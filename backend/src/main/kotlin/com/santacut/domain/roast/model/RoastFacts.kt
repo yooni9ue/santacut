@@ -67,6 +67,19 @@ class RoastFacts(private val values: List<RoastFact>) {
         return if (spare) others else this
     }
 
+    /**
+     * 입버릇 칩 표기를 본인이 가장 많이 친 꼴로 바꾼 후보. [formOf]는 입버릇 key의 본인 최다 표면형이다('했어?' 묶음을 '했냐'로 가장 많이 쳤으면 '했냐').
+     * 칩 글자와 말풍선이 같은 꼴을 보여 줘야 해서([RoastBrief.quoteHasPhrase]) 사전 대표 표기만 쓰면 본인 말풍선이 칩과 맞지 않는다.
+     * 인용할 수 없는 꼴([RoastRules.isQuotable])이거나 표면형을 모르면 그대로 둔다.
+     */
+    fun shownAs(formOf: (String) -> String?, spec: PhraseFactSpec, rules: RoastRules): RoastFacts = RoastFacts(
+        values.map { fact ->
+            val key = fact.key.removePrefix(PhraseFactSpec.KEY_PREFIX).takeIf { fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) }
+            val form = key?.let(formOf)?.takeIf { shown -> shown != fact.chip.quotedPhrase() && rules.isQuotable(key, shown) }
+            if (form == null) fact else fact.copy(meaning = spec.meaning.replace(PhraseFactSpec.QUOTE, form), chip = fact.chip.copy(label = spec.chipLabel.replace(PhraseFactSpec.QUOTE, form)))
+        },
+    )
+
     /** 이 후보들에 [other]를 덧붙인다. */
     operator fun plus(other: RoastFacts): RoastFacts = RoastFacts(values + other.values)
 

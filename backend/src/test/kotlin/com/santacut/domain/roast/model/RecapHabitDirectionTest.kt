@@ -8,6 +8,7 @@ import com.santacut.TestRecapFacts.phrase
 import com.santacut.TestRecapFacts.pusherFacts
 import com.santacut.TestRoasts
 import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -63,8 +64,25 @@ class RecapHabitDirectionTest {
         assertTrue(problems.contains("말풍선에 칩 입버릇('했어?')이 없다"), problems.toString())
     }
 
+    @Test
+    fun `회귀 - 입버릇 칩은 본인이 가장 많이 친 꼴로 찍혀 본인 말풍선이 칩과 맞는다`() {
+        val messages = TestDossiers.selves(List(MESSAGES) { index -> ASKER_TEXTS[index % ASKER_TEXTS.size] }, minutesApart = 7)
+        val brief = TestRoasts.brief(messages, COAL)
+        val key = PhraseFactSpec.KEY_PREFIX + "haeteo_q"
+        val entry = checkNotNull(TestRoasts.dossier.phrases.find("haeteo_q"))
+
+        assertEquals("했냐", RoastLines.of(messages, rules).mostFrequentForm(entry))
+        assertTrue(brief.hasFact(key), brief.facts.keys().toString())
+        assertEquals("'했냐'", brief.chipOf(key)?.label)
+        val lineId = (1..MESSAGES).first { id -> brief.quoteOf(id) == "이거 누가 했냐" }
+        assertTrue(brief.quoteFits(key, lineId))
+    }
+
     companion object {
         private const val ORGANIZER = 7671
+
+        /** '했어?' 묶음을 주로 '했냐'로 친 합성 말풍선. */
+        private val ASKER_TEXTS = listOf("이거 누가 했냐", "숙제는 했냐 다들", "내일 저녁 뭐 먹을지 정하자", "이거 누가 했냐", "숙제 다 했어?")
         private const val MESSAGES = 150
 
         /** 합성 organizer의 본인 말풍선. */

@@ -15,6 +15,7 @@ import java.time.format.DateTimeParseException
  * @property punchMarkers 구간 펀치 틀 표지(이야~, 혐의로, 프리패스 등). 결론 마지막 한 줄은 허용 유행어나 이 표지 하나가 있어야 한다. 유행어로 세지 않는다.
  * @property invented 작가가 지어내던 목록 밖 유행어(라우럴 등). 허용 목록에 없는 밈 낱말이 덱에 새지 않게 막는다.
  * @property inventedPatterns 지어낸 유행어의 꼴 정규식. 흔한 우리말이 걸리지 않게 좁게 둔다(세 음절 이상이 '럴'로 끝나는 외래어풍 낱말 등).
+ * @property inventedExceptions 그 꼴에 걸려도 실제로 쓰는 외래어(내추럴, 센트럴 등). 지어낸 유행어로 보지 않는다.
  */
 data class RoastSlang(
     val updated: String,
@@ -28,6 +29,7 @@ data class RoastSlang(
     @JsonProperty("punch_markers") val punchMarkers: List<String> = emptyList(),
     val invented: List<String> = emptyList(),
     @JsonProperty("invented_patterns") val inventedPatterns: List<String> = emptyList(),
+    @JsonProperty("invented_exceptions") val inventedExceptions: List<String> = emptyList(),
 ) {
     fun violations(): List<String> = listOfNotNull(
         "slang.updated: YYYY-MM-DD 날짜여야 한다".takeUnless { isDate(updated) },

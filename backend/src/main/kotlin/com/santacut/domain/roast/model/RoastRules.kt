@@ -154,9 +154,10 @@ data class RoastRules(
 
     /**
      * 따옴표 인용 밖에 처음 나온 지어낸 유행어([RoastSlang.invented], [RoastSlang.inventedPatterns]). 허용 유행어 줄기는 빼고 본다.
-     * '따뜻한 말에 산타도 라우럴.'처럼 slang 목록 밖 밈 낱말이 덱에 새지 않게 한다. 없으면 null이다.
+     * '따뜻한 말에 산타도 라우럴.'처럼 slang 목록 밖 밈 낱말이 덱에 새지 않게 한다. 실제로 쓰는 외래어([RoastSlang.inventedExceptions])는 빼고 본다. 없으면 null이다.
      */
-    fun inventedIn(text: String): String? = invented.find(slangStems.replace(TextProblems.QUOTE.replace(text, ""), SPACE))?.value
+    fun inventedIn(text: String): String? = invented.findAll(slangStems.replace(TextProblems.QUOTE.replace(text, ""), SPACE))
+        .map { match -> match.value }.firstOrNull { word -> word !in slang.inventedExceptions }
 
     /** 판정과 어긋난 말. 석탄인데 선물을 받는다거나, 선물인데 석탄이라는 말이다. 없으면 null이다. */
     fun wrongDirectionIn(text: String, passed: Boolean): String? = (if (passed) giftWrong else coalWrong).find(text)?.value

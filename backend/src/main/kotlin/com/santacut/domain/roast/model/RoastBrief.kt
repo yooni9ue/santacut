@@ -156,6 +156,19 @@ class RoastBrief(
     }
 
     /**
+     * 근거 카드가 쓴 줄 [taken] 밖에 대표로 쓸 수 있는 본인 줄이 남았는지. 대표로 쓸 수 있는 칩은 말풍선 조건이 있고 고마워 칩이 아닌 칩이며,
+     * 본인 말 대표 칩([heroKey])이 입버릇 칩이면 입버릇 칩만이다(대표는 입버릇 칩이어야 하므로). 그 칩의 말풍선 조건에 맞는 다른 줄이 없으면 거짓이라,
+     * 짧은 덱이 하나뿐인 입버릇 줄을 근거 카드와 대표에 함께 써도 된다. 대표를 고를 수 없어 결론이 끝내 떨어지던 막힘을 막는다.
+     */
+    fun hasFreeHeroLine(taken: Set<Int>): Boolean {
+        val phraseOnly = heroKey()?.startsWith(PhraseFactSpec.KEY_PREFIX) == true
+        val keys = facts.keys().filter { key ->
+            key != ThanksFactSpec.KEY && quoteRuleOf(key) != QuoteRule.NONE && (!phraseOnly || key.startsWith(PhraseFactSpec.KEY_PREFIX))
+        }
+        return lineQuotes.usableIds().any { lineId -> lineId !in taken && keys.any { key -> quoteFits(key, lineId) } }
+    }
+
+    /**
      * 카드 하나(칩 [key], 말풍선 [quote])와 반대편 카드(칩 [otherKey], 말풍선 [otherQuote])가 같은 버릇을 말하는지.
      * 같은 버릇([topicOf])이거나, 한쪽 입버릇 칩의 입버릇이 다른 쪽 말풍선에 들어 있으면 같은 버릇이다.
      * '언제 가능?'을 이유로 칭찬하고 '가능' 칩을 깎인 말로 쓰는 것처럼 한 버릇을 칭찬하고 깎지 않게 한다.
@@ -353,7 +366,8 @@ class RoastBrief(
             val refreshed = stats?.refreshedBy(dossier.phrases)
             val drawnFacts = refreshed?.let { stats -> RoastFacts.of(stats, dossier, catalog, seed) } ?: RoastFacts.EMPTY
             val slots = RoastSlots.of(verdict, dimensions)
-            val facts = drawnFacts.withoutSpareThanks(slots, lineQuotes.usableCount())
+            val shown = drawnFacts.shownAs({ key -> dossier.phrases.find(key)?.let(all::mostFrequentForm) }, catalog.phrase, catalog.rules)
+            val facts = shown.withoutSpareThanks(slots, lineQuotes.usableCount())
             val punches = catalog.punch.candidatesFor(verdict, seed)
             val supply = facts.supply()
             return RoastBrief(

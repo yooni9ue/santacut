@@ -88,6 +88,36 @@ class RecapConclusionPathTest {
         assertNull(rules.inventedIn("이럴 줄 알았다."))
         assertNull(rules.inventedIn("올해 너는 '라우럴'이야~"))
         assertEquals("쿠키럴", rules.inventedIn("새벽마다 쿠키럴."))
+        listOf("내추럴", "센트럴", "제너럴", "리버럴", "뉴트럴").forEach { word -> assertNull(rules.inventedIn("올해 감성은 $word 그 자체다."), word) }
+    }
+
+    @Test
+    fun `회귀 - 입버릇이 맞는 줄이 하나뿐인 짧은 석탄 덱은 그 줄을 깎인 말과 대표에 함께 써도 결론이 통과한다`() {
+        val short = briefOf(COAL, listOf(phrase("ppalri", "빨리", "84번"), metric("active_days", 247.0, 80.0)), SHORT_COAL_LINES, RoastSlots(0, 1, 1))
+        val evidence = EvidenceDrafts(
+            listOf(
+                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다."),
+                EvidenceDraft("keep", null, "active_days", "개근도장상", "남긴 날만큼은 성실했다."),
+            ),
+        )
+
+        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 명단 퇴사할게여.").check(short, rules, evidence = evidence)
+
+        assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", short.quoteCutKey())
+        assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", short.heroKey())
+        assertFalse(short.hasFreeHeroLine(setOf(1)))
+        assertEquals(emptyList(), check.reasons)
+    }
+
+    @Test
+    fun `짧은 덱이라도 대표로 쓸 다른 입버릇 줄이 남아 있으면 근거 카드 줄을 대표로 다시 쓰지 않는다`() {
+        val short = briefOf(COAL, listOf(phrase("ppalri", "빨리", "84번"), metric("active_days", 247.0, 80.0)), SHORT_COAL_LINES + "빨리빨리 좀 하자", RoastSlots(0, 1, 1))
+        val evidence = EvidenceDrafts(listOf(EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다.")))
+
+        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 명단 퇴사할게여.").check(short, rules, evidence = evidence)
+
+        assertTrue(short.hasFreeHeroLine(setOf(1)))
+        assertTrue(check.reasons.any { reason -> reason.startsWith("다섯 장 덱이라") }, check.reasons.toString())
     }
 
     @Test
@@ -166,6 +196,9 @@ class RecapConclusionPathTest {
 
         /** 합성 sweet의 본인 말풍선. */
         private val SWEET_LINES = listOf("오늘 얘기 들어줘서 고마워", "조심히 가 내일 봐", "오늘 너무 웃겼어 ㅋㅋ")
+
+        /** 입버릇 '빨리'가 한 줄에만 든 짧은 석탄 덱의 본인 말풍선. */
+        private val SHORT_COAL_LINES = listOf("빨리 대답좀", "아직도 안 옴?", "읽었으면 말을 해")
 
         /** 합성 nightowl의 본인 말풍선. */
         private val NIGHTOWL_LINES = listOf("헐 벌써 세시네", "이거 레전드다 진짜", "야식 뭐 먹지")

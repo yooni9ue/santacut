@@ -12,7 +12,8 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 마지막 한 줄은 대표 말풍선이나 대표 칩(이름, 뜻 풀이)과 낱말이 겹쳐야 한다([TextProblems.grounding]).
      * 판정 한 줄 [verdictLine]과 같은 유행어나 같은 펀치 틀을 쓰면 떨어진다. 대표 말풍선은 대표 칩의 말풍선 조건에 맞아야 하고,
      * 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])을 대표 칩으로 고르면 대표 말 없이(hero_line_id null) 칩만 크게 띄운다.
-     * 근거 카드 [evidence]가 [RoastEvidences.MIN_CARDS]장뿐인 다섯 장 덱이면 대표 말을 근거 카드 말과 다른 줄로 골라야 한다(다른 줄이 남아 있을 때).
+     * 근거 카드 [evidence]가 [RoastEvidences.MIN_CARDS]장뿐인 다섯 장 덱이면 대표 말을 근거 카드 말과 다른 줄로 골라야 한다. 다만 대표로 쓸 수 있는 칩에
+     * 맞는 다른 줄이 실제로 남아 있을 때만이다([RoastBrief.hasFreeHeroLine]). 입버릇 하나가 맞는 줄 하나뿐이면 그 줄을 대표로 다시 쓴다.
      * 짧은 덱에서 같은 말풍선이 두 번 뜨지 않게 한다. 대표 사실 칩([RoastBrief.signatureKey])은 근거 카드나 대표 칩 가운데 한 곳에 써야 하고,
      * 칭호는 근거 카드 라벨과 덱 되풀이 금지 줄기를 함께 쓰지 않으며, 마지막 한 줄은 대표 칩·대표 말풍선에 없는 시간대를 말하지 않는다.
      * 본인 말풍선을 붙일 칩([RoastBrief.heroKey])이 있으면 대표는 통계 칩이 아니라 본인 말풍선과 그 칩이어야 하고, 그 칩이 입버릇 칩이면 대표 칩도 입버릇 칩이어야 한다.
@@ -100,7 +101,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
 
     private fun heroRepeatProblem(brief: RoastBrief, evidence: EvidenceDrafts): String? {
         val lineIds = evidence.lineIds()
-        val short = brief.slots.total() <= RoastEvidences.MIN_CARDS && brief.usableLineCount() > lineIds.size
+        val short = brief.slots.total() <= RoastEvidences.MIN_CARDS && brief.hasFreeHeroLine(lineIds)
         return "다섯 장 덱이라 hero_line_id($heroLineId)는 근거 카드와 다른 줄로 고른다".takeIf { short && heroLineId != null && heroLineId in lineIds }
     }
 
