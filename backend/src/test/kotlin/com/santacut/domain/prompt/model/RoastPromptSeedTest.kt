@@ -20,6 +20,7 @@ import kotlin.test.assertTrue
  * 8판은 구간별 판정 틀을 모두 싣지 않고 정해 준 틀(verdict_template) 하나만 받게 하고, 칩 방향(kinds), 시간대 칩 말풍선 금지, 대표 사실,
  * 다른 구간 표현·예시 베끼기 금지를 더한다. 베낄 수 있는 구체 예문은 싣지 않는다.
  * 9판은 본인 말 깎인 말(quote_cut_chip_key), 고마워 칩 순서, 살아남은 말 버릇, 라벨 꼴, 칭호 끝말·구간 이름·점수 어긋남, 인격 단정어 규칙을 더한다.
+ * 10판은 대표 본인 말(hero_quote_chip_key), 한 버릇 한쪽만, 입버릇 표기 그대로, 같은 뜻 라벨 금지, 사람을 부르는 칭호, 빈칸 조사 받침, 지어낸 유행어 금지를 더한다.
  */
 class RoastPromptSeedTest {
     private val sql: String by lazy { Files.readString(Path.of("src/main/resources/prompts.sql")) }
@@ -32,6 +33,7 @@ class RoastPromptSeedTest {
     private val seventh: String by lazy { contentOf(SEVENTH_HEAD) }
     private val eighth: String by lazy { contentOf(EIGHTH_HEAD) }
     private val ninth: String by lazy { contentOf(NINTH_HEAD) }
+    private val tenth: String by lazy { contentOf(TENTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -284,7 +286,20 @@ class RoastPromptSeedTest {
         assertFalse(ninth.contains("이건 산타도 인정한다는 온도"))
     }
 
+    @Test
+    fun `10판은 대표 본인 말, 한 버릇 한쪽만, 입버릇 표기, 같은 뜻 라벨, 사람을 부르는 칭호, 빈칸 조사, 지어낸 유행어 규칙을 알린다`() {
+        listOf(
+            "hero_quote_chip_key", "한 버릇은 한쪽에만 쓴다", "칩에 찍힌 표기가 글자 그대로", "같은 뜻 말 두 개를 겹친 라벨", "title은 사람을 부르는 말이다",
+            "받침에 맞게 조사를 고친다", "slang에 없는 밈 낱말을 지어내지 않는다", "90점 이상 구간 틀", "quote_cut_chip_key", "banned_marks",
+        ).forEach { rule -> assertTrue(tenth.contains(rule), rule) }
+        TestRoasts.catalog.rules.promptExamples.forEach { example -> assertFalse(tenth.contains(example), example) }
+        assertFalse(tenth.contains("라우럴"))
+        assertTrue(sql.indexOf(TENTH_HEAD) > sql.indexOf(NINTH_HEAD))
+    }
+
     companion object {
+        private const val TENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0010','roast',10,'"
+
         /** 6판 때의 구간 펀치 틀 표지. 그 뒤에 더한 표지(앞자리 예약 등)는 10판부터 작가 입력으로만 받는다. */
         private val V6_PUNCH_MARKERS = listOf("야~", "혐의로", "프리패스", "퇴사할게여", "는 너야")
         private const val NINTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0009','roast',9,'"
