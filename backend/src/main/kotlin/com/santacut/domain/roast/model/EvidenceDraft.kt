@@ -79,7 +79,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val kind = kind() ?: return null
         return RoastEvidence(
             kind, lineId, chipKey, brief.chipOf(chipKey), lineId?.let(brief::quoteOf), RoastEvidence.labelOf(label), line, RoastSource.AI,
-            brief.dimensionOf(chipKey),
+            brief.dimensionOf(chipKey, kind),
         )
     }
 

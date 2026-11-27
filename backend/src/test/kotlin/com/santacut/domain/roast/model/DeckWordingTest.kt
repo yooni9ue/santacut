@@ -119,7 +119,7 @@ class DeckWordingTest {
     }
 
     @Test
-    fun `대표 말풍선은 대표 칩의 말풍선 조건에 맞아야 하고 말풍선 없이 쓰는 대표 칩이면 대표 말을 비운다`() {
+    fun `대표 말풍선은 대표 칩의 말풍선 조건에 맞아야 하고 본인 말이 있는 덱은 말풍선 없는 통계 칩만 대표로 띄우지 못한다`() {
         val quoteless = brief.facts.keys().first { key -> brief.quoteRuleOf(key) == QuoteRule.NONE && key != ThanksFactSpec.KEY }
         val (quoted, heroLine) = brief.facts.keys().filter { key -> brief.quoteRuleOf(key) != QuoteRule.NONE }.firstNotNullOf { key ->
             substantialLineIds(brief).lastOrNull { id -> !brief.quoteFits(key, id) }?.let { id -> key to id }
@@ -132,7 +132,10 @@ class DeckWordingTest {
 
         assertTrue(mismatched.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.startsWith("conclusion 대표 말풍선이 대표 칩과 맞지 않는다") })
         assertTrue(withQuote.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("hero_line_id를 null로 둔다") })
-        assertTrue(chipOnly.passed(ConclusionDraft.FIELD), chipOnly.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
+        assertTrue(
+            chipOnly.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("본인 말풍선이 있는 덱이라 대표는 본인 말과 그 칩으로 고른다") },
+            chipOnly.reasonsFor(listOf(ConclusionDraft.FIELD)).toString(),
+        )
     }
 
     private fun chipWord(target: RoastBrief, chipKey: String): String = chipWordOf(target, chipKey)

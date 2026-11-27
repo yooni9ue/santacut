@@ -28,7 +28,7 @@ class RoastFacts(private val values: List<RoastFact>) {
 
     /** 근거 카드 칩 후보. 순서는 사실 순서다. */
     fun chipFacts(): RoastChipFacts =
-        RoastChipFacts(values.map { fact -> RoastChipFact(fact.key, fact.chip, fact.direction, fact.dimension, fact.topic()) })
+        RoastChipFacts(values.map { fact -> RoastChipFact(fact.key, fact.chip, fact.direction, fact.dimension, fact.topic(), fact.cutDimension) })
 
     /**
      * 작가 입력의 칩 후보와 말풍선 조건. 칩마다 쓸 수 있는 근거 종류(kinds)를 방향([ChipDirection.kindKeys])으로 싣는다.
@@ -148,6 +148,9 @@ class RoastFacts(private val values: List<RoastFact>) {
         private const val MAX_PHRASE_FACTS = 2
         private const val MAX_PHRASES = 3
 
+        /** 입버릇 표기에서 찾는 지표 버릇 낱말의 최소 길이. 한 글자 낱말은 아무 말에나 들어 묶지 않는다. */
+        private const val MIN_TOPIC_LENGTH = 2
+
         /**
          * 조서 집계 [stats](지금 사전으로 다시 읽은 것)에서 사실을 고른다. 지표는 놀릴 수 있고(mockable) 카드에 실을 수 있고 값이 0이 아니며
          * 백분위가 가운데가 아닌 것만 후보다. 입버릇은 인용해도 되는 말 가운데 보통보다 튀는 것만 후보다.
@@ -176,9 +179,20 @@ class RoastFacts(private val values: List<RoastFact>) {
             (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList())
                 .distinctBy(PhraseTally::key)
                 .filter { tally -> catalog.rules.isQuotable(tally.key, tally.display) }
+                .filterNot { tally -> catalog.rules.isCutFiller(tally.display) && catalog.phrase.directionOf(tally.key) != ChipDirection.GOOD }
                 .mapNotNull { tally -> dossier.phrases.find(tally.key)?.let { entry -> tally to entry } }
                 .sortedByDescending { (tally, entry) -> entry.specificity(tally.count, stats.textCount()) }
-                .mapNotNull { (tally, entry) -> catalog.phrase.factOf(tally, entry, stats.textCount()) },
+                .mapNotNull { (tally, entry) -> catalog.phrase.factOf(tally, entry, stats.textCount())?.let { fact -> withTopic(fact, tally.display, catalog) } },
         )
+
+        /**
+         * 입버릇 [fact]의 표기 [display]가 지표 칩의 버릇 낱말(따뜻한 말의 고맙·수고, 웃음의 웃기 등)이나 고맙다는 말을 품으면 그 계열을 버릇 묶음으로 단다.
+         * '고마워' 입버릇과 따뜻한 말 칩이 한 덱에 두 버릇처럼 겹쳐 뜨지 않게 한다.
+         */
+        private fun withTopic(fact: RoastFact, display: String, catalog: RoastCatalog): RoastFact {
+            val group = catalog.facts.toList().firstOrNull { spec -> spec.topics.any { topic -> topic.length >= MIN_TOPIC_LENGTH && topic in display } }?.group
+                ?: catalog.thanks.group.takeIf { catalog.thanks.words.any { word -> word in display } }
+            return if (group == null) fact else fact.copy(topicKey = group)
+        }
     }
 }

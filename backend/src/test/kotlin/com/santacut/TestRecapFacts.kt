@@ -40,11 +40,16 @@ object TestRecapFacts {
 
     fun metric(key: String, value: Double, percentile: Double): RoastFact = checkNotNull(metricOrNull(key, value, percentile)) { key }
 
-    /** 입버릇 [key]('[display]') 사실. 방향은 facts.json의 praise·negative 목록을 따른다. */
-    fun phrase(key: String, display: String, count: String = "43번"): RoastFact = RoastFact(
-        PhraseFactSpec.KEY_PREFIX + key, "'$display'라고 보낸 횟수", "남들보다 훨씬 많음", catalog.phrase.group,
-        RoastChip(catalog.phrase.chipLabel.replace(PhraseFactSpec.QUOTE, display), count), 0.8, direction = catalog.phrase.directionOf(key),
-    )
+    /** 입버릇 [key]('[display]') 사실. 방향과 영역 태그 항목은 facts.json의 praise·negative 목록과 praise_dimension·cut_dimension을 따른다. */
+    fun phrase(key: String, display: String, count: String = "43번"): RoastFact {
+        val direction = catalog.phrase.directionOf(key)
+        return RoastFact(
+            PhraseFactSpec.KEY_PREFIX + key, "'$display'라고 보낸 횟수", "남들보다 훨씬 많음", catalog.phrase.group,
+            RoastChip(catalog.phrase.chipLabel.replace(PhraseFactSpec.QUOTE, display), count), 0.8, direction = direction,
+            dimension = if (direction == ChipDirection.BAD) catalog.phrase.cutDimension else catalog.phrase.praiseDimension,
+            cutDimension = if (direction == ChipDirection.GOOD) catalog.phrase.praiseDimension else catalog.phrase.cutDimension,
+        )
+    }
 
     /** '고마워' 0번 사실. */
     fun thanks(): RoastFact = RoastFact(
@@ -52,13 +57,13 @@ object TestRecapFacts {
         direction = ChipDirection.BAD, dimension = catalog.thanks.dimension,
     )
 
-    /** 본인 줄 [lines](번호는 1부터)와 사실 [facts]로 만든 작가 입력. */
+    /** 본인 줄 [lines](번호는 1부터)와 사실 [facts]로 만든 작가 입력. 대체 마지막 한 줄 후보(펀치 틀)는 싣지만 작가에게 정해 주는 틀은 비운다. */
     fun briefOf(hundredths: Int, facts: List<RoastFact>, lines: List<String> = emptyList(), slots: RoastSlots = COAL_SLOTS): RoastBrief {
         val verdict = GiftVerdict(hundredths)
         return RoastBrief(
             verdict, RoastFacts(facts), RoastQuotes.EMPTY, RoastTopics.EMPTY, RoastLines.EMPTY, BlockedWords.EMPTY,
             slang = catalog.rules.slang.allowed, slots = slots, lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text) }),
-            statSlots = slots, phrases = TestRoasts.dossier.phrases, verdictPunch = catalog.punch.verdictFor(verdict, 0, catalog.rules),
+            statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = catalog.punch.candidatesFor(verdict, 0), verdictPunch = catalog.punch.verdictFor(verdict, 0, catalog.rules),
             foreignMarks = catalog.punch.foreignMarksFor(verdict.grade()), examples = catalog.examples, thanksWords = catalog.thanks.words,
         )
     }

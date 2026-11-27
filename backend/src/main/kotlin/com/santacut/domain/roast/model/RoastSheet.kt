@@ -56,8 +56,10 @@ class RoastSheet(
      * 빈칸을 서버 대체 문장으로 채워 저장할 내용을 만든다. 판정 한 줄은 이 사람에게 정해 준 판정 틀의 대체 문장, 결론 칭호는 [brief] 판정 구간의 고정 문장이다.
      * 근거 카드는 통과한 작가 카드를 쓰고, 빈 슬롯은 칩 후보로 만든 통계 카드(입버릇·튀는 지표 칩)로 채운다.
      * 슬롯이 다 찼어도 근거 카드가 [RoastEvidences.MIN_CARDS]장 아래면 같은 통계 카드로 그 수까지 채운다. 항목 점수 카드는 덱에 실을 때([RoastContent.forDeck])만 쓴다.
-     * 작가 문장과 합쳐 덱 전체 유행어가 상한을 넘으면 유행어 없는 고정 문장을 쓴다. 대체 마지막 한 줄은 이 사람의 펀치 틀 후보(시드 순서)에서
-     * 판정 한 줄과 펀치가 겹치지 않는 첫 문장이라 사람마다 다르다([RoastBrief.punchFallback]). 후보가 없으면 구간 고정 문장이다.
+     * 작가 문장과 합쳐 덱 전체 유행어가 상한을 넘으면 유행어 없는 고정 문장을 쓴다. 대체 결론은 이 사람의 대표 버릇에서 만든다: 대표 카드는 본인 말풍선 카드를 먼저 고르고
+     * ([RoastEvidences.hero]), 칭호는 그 칩의 칭호 후보([RoastFallback.titleOf]), 마지막 한 줄은 이 사람의 펀치 틀 후보(시드 순서)에서 판정 한 줄과 펀치가 겹치지 않는
+     * 첫 틀의 빈칸을 그 버릇 이름으로 채운 문장이다([RoastBrief.punchFallback]). 채울 수 없으면 그 틀의 고정 문장, 후보가 없으면 구간 고정 문장이다.
+     * 저장할 내용에는 'ㅇㅇ만 치는 애' 유형의 근거([RoastBrief.shortReplier])를 싣는다.
      */
     fun toContent(brief: RoastBrief, fallback: RoastFallback, rules: RoastRules): RoastContent {
         val grade = brief.verdict.grade()
@@ -65,21 +67,36 @@ class RoastSheet(
         val kept = evidence.toEvidences(brief)
         val stats = brief.fallbackEvidence(fallback, kept)
         val cards = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
-        val plain = isPlain(brief, band, rules)
+        val hero = cards.hero(brief.heroKey())
+        val habit = signatureHabit(brief, fallback, hero)
+        val plain = isPlain(brief, band, rules, habit)
         val verdictText = verdictLine ?: fallbackVerdict(brief, band, plain, rules)
-        val finalText = conclusion?.finalLine ?: brief.punchFallback(verdictText, plain, rules) ?: band.finalLine(plain)
+        val finalText = conclusion?.finalLine ?: brief.punchFallback(verdictText, plain, rules, habit?.habit, habit?.phrase, habit?.title)
+            ?: band.finalLine(plain)
         return RoastContent(
             brief.verdict.key(),
             RoastText.of(verdictLine, verdictText),
             cards,
-            conclusion?.toConclusion(brief) ?: fallback.conclusionOf(grade, cards.hero(), finalText),
+            conclusion?.toConclusion(brief) ?: fallback.conclusionOf(grade, hero, finalText, habit?.title ?: band.title),
+            shortReplier = brief.shortReplier.takeIf { replier -> replier },
         )
     }
 
+    /**
+     * 대체 결론을 만들 대표 버릇. 대표 카드 [hero]의 칩(고마워 칩이 아닐 때), 없으면 대표 사실 칩([RoastBrief.signatureKey])이다.
+     * 칩별 문구가 없는 칩이면 null이고, 이때는 구간 고정 칭호와 틀의 고정 문장을 쓴다.
+     */
+    private fun signatureHabit(brief: RoastBrief, fallback: RoastFallback, hero: RoastEvidence?): SignatureHabit? {
+        val key = hero?.chipKey?.takeUnless { key -> key == ThanksFactSpec.KEY } ?: brief.signatureKey() ?: return null
+        val chip = hero?.chip?.takeIf { hero.chipKey == key } ?: brief.chipOf(key) ?: return null
+        val title = fallback.titleOf(key, chip, brief.seed) ?: return null
+        return SignatureHabit(title, fallback.habitOf(key, chip, brief.seed), chip.quotedPhrase())
+    }
+
     /** 작가 문장과 대체 문장을 합쳐 덱 전체 유행어가 상한을 넘으면 유행어 없는 대체 문장을 쓴다. */
-    private fun isPlain(brief: RoastBrief, band: RoastBandCopy, rules: RoastRules): Boolean {
+    private fun isPlain(brief: RoastBrief, band: RoastBandCopy, rules: RoastRules, habit: SignatureHabit?): Boolean {
         val verdictText = verdictLine ?: assignedVerdict(brief, band)
-        val finalText = conclusion?.finalLine ?: brief.punchFallback(verdictText, false, rules) ?: band.finalLine
+        val finalText = conclusion?.finalLine ?: brief.punchFallback(verdictText, false, rules, habit?.habit, habit?.phrase, habit?.title) ?: band.finalLine
         val fallbackSlang = (if (verdictLine == null) rules.slangCountIn(verdictText) else 0) +
             (if (conclusion == null) rules.slangCountIn(finalText) else 0)
         return slangCount(rules) + fallbackSlang > rules.slang.maxPerDeck

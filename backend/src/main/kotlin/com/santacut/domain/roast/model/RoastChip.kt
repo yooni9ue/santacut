@@ -8,7 +8,12 @@ data class RoastChip(val label: String, val value: String) {
     /** 칩 이름에 작은따옴표로 든 말(입버릇 칩 `'수고'`의 수고). 없으면 null이다. */
     fun quotedPhrase(): String? = QUOTED.find(label)?.groupValues?.get(PHRASE_GROUP)
 
+    /** 칩 값 앞의 횟수('84번'의 84, 쉼표는 뗀다). 숫자로 시작하지 않으면 null이다. 입버릇 칩 가운데 가장 많이 친 것을 고를 때 쓴다. */
+    fun count(): Int? = LEADING_NUMBER.find(value)?.value?.replace(COMMA, "")?.toIntOrNull()
+
     companion object {
+        private val LEADING_NUMBER = Regex("^[0-9][0-9,]*")
+        private const val COMMA = ","
         private val QUOTED = Regex("'([^']+)'")
         private const val PHRASE_GROUP = 1
     }

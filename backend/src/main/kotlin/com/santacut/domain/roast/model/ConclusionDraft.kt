@@ -15,6 +15,9 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 근거 카드 [evidence]가 [RoastEvidences.MIN_CARDS]장뿐인 다섯 장 덱이면 대표 말을 근거 카드 말과 다른 줄로 골라야 한다(다른 줄이 남아 있을 때).
      * 짧은 덱에서 같은 말풍선이 두 번 뜨지 않게 한다. 대표 사실 칩([RoastBrief.signatureKey])은 근거 카드나 대표 칩 가운데 한 곳에 써야 하고,
      * 칭호는 근거 카드 라벨과 덱 되풀이 금지 줄기를 함께 쓰지 않으며, 마지막 한 줄은 대표 칩·대표 말풍선에 없는 시간대를 말하지 않는다.
+     * 본인 말풍선을 붙일 칩([RoastBrief.heroKey])이 있으면 대표는 통계 칩이 아니라 본인 말풍선과 그 칩이어야 하고, 그 칩이 입버릇 칩이면 대표 칩도 입버릇 칩이어야 한다.
+     * 칭호는 대표 버릇(대표 칩·대표 말풍선, 대표 사실 칩, 근거 카드 칩)과 낱말이 겹쳐야 하고([titleGroundingProblem]),
+     * 마지막 한 줄은 칭호·입버릇을 빈칸에 넣고 조사를 받침에 맞춰야 한다([TextProblems.particles]).
      */
     fun check(
         brief: RoastBrief,
@@ -29,6 +32,8 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             heroChipProblem(brief),
             heroRepeatProblem(brief, evidence),
             heroFitProblem(brief),
+            statHeroProblem(brief),
+            titleGroundingProblem(brief, evidence, kept),
             rules.punchClashIn(verdictLine, finalLine)?.let { mark -> "$FINAL_LINE: 판정 한 줄과 같은 펀치($mark)를 되풀이했다" },
             signatureProblem(brief, evidence, kept),
         ) +
@@ -38,6 +43,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
                 .labeled(FINAL_LINE) +
             TextProblems.of(title, RoastTextKind.TITLE, brief, rules).labeled(TITLE) +
             TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules).labeled(FINAL_LINE) +
+            TextProblems.particles(finalLine, listOf(title)).labeled(FINAL_LINE) +
             TextProblems.grounding(finalLine, heroLineId?.let(brief::quoteOf), heroChipKey?.let(brief::chipTextsOf).orEmpty())
                 .labeled(FINAL_LINE),
     )
@@ -67,6 +73,27 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         return "대표 말풍선이 대표 칩과 맞지 않는다(${rule.hint})".takeUnless { brief.quoteFits(heroChipKey, heroLineId) }
     }
 
+    /**
+     * 본인 말풍선을 붙일 대표 칩([RoastBrief.heroKey])이 있는데 대표를 통계로 띄운 사유. 대표 말이 없거나, 대표 칩이 입버릇 칩이어야 하는데 아니면 떨어진다.
+     * '빨리 대답좀'이 있는 덱에 새벽 출몰률을 대표로 띄우지 않게 한다. 그런 칩이 없으면 보지 않는다.
+     */
+    private fun statHeroProblem(brief: RoastBrief): String? {
+        val key = brief.heroKey() ?: return null
+        val phraseNeeded = key.startsWith(PhraseFactSpec.KEY_PREFIX) && heroChipKey?.startsWith(PhraseFactSpec.KEY_PREFIX) != true
+        return "본인 말풍선이 있는 덱이라 대표는 본인 말과 그 칩으로 고른다(hero_quote_chip_key $key)".takeIf { heroLineId == null || phraseNeeded }
+    }
+
+    /**
+     * 칭호가 이 사람의 대표 버릇을 말하지 않는 사유. 칭호가 대표 칩·대표 말풍선·대표 사실 칩·근거 카드 칩(이 응답 [evidence]와 받아 둔 [kept])의
+     * 칩 이름·뜻·버릇 낱말과 낱말 하나도 겹치지 않으면 떨어진다('다정한 일상'). 근거가 하나도 없으면 보지 않는다.
+     */
+    private fun titleGroundingProblem(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts): String? {
+        val keys = listOfNotNull(heroChipKey, brief.signatureKey()) + evidence.chipKeys() + kept.chipKeys()
+        val texts = keys.distinct().flatMap(brief::chipTextsOf) + evidence.lineIds().plus(kept.lineIds()).mapNotNull(brief::quoteOf)
+        val problems = TextProblems.grounding(title, heroLineId?.let(brief::quoteOf), texts)
+        return TITLE_UNGROUNDED.takeUnless { problems.toList().isEmpty() }
+    }
+
     /** 대표 칩이 말풍선으로 보여 줄 수 없는 칩 후보인지. 고마워 칩은 대표 칩이 될 수 없어 빼고 본다. */
     private fun isQuotelessHero(brief: RoastBrief): Boolean =
         heroChipKey != null && heroChipKey != ThanksFactSpec.KEY && brief.hasFact(heroChipKey) && brief.quoteRuleOf(heroChipKey) == QuoteRule.NONE
@@ -79,11 +106,13 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
 
     /**
      * 대표 사실 칩을 이 응답의 근거 카드 [evidence], 앞 응답에서 받아 둔 근거 카드 [kept], 대표 칩 어디에도 쓰지 않은 사유. 대표 사실이 없으면 보지 않는다.
-     * 다시 쓰기 응답이 결론만 고쳐 낼 때 받아 둔 카드가 대표 사실을 이미 썼으면 통과한다.
+     * 다시 쓰기 응답이 결론만 고쳐 낼 때 받아 둔 카드가 대표 사실을 이미 썼으면 통과한다. 대표는 본인 말이어야 하는 덱([RoastBrief.heroKey])에서
+     * 말풍선 없이 쓰는 대표 사실 칩은 대표가 될 수 없으므로, 그 칩을 놓을 근거 카드 자리도 없으면 보지 않는다.
      */
     private fun signatureProblem(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts): String? {
         val signature = brief.signatureKey() ?: return null
         if (signature == heroChipKey || signature in evidence.chipKeys() || signature in kept.chipKeys()) return null
+        if (brief.heroKey() != null && brief.quoteRuleOf(signature) == QuoteRule.NONE && !brief.hasSlotFor(signature)) return null
         return "대표 사실 칩($signature)을 근거 카드나 hero_chip_key 가운데 한 곳에 쓴다"
     }
 
@@ -100,6 +129,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         private const val HERO_LINE_ID = "hero_line_id"
         private const val HERO_CHIP_KEY = "hero_chip_key"
         private const val FINAL_LINE = "final_line"
+        private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(
             RoastJson.textOf(node, TITLE), RoastJson.intOf(node, HERO_LINE_ID),

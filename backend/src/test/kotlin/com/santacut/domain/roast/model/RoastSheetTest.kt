@@ -13,6 +13,7 @@ import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.GiftGrade
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -52,7 +53,7 @@ class RoastSheetTest {
         assertEquals(brief.quoteOf(chosen["line_id"] as Int), first.quote)
         assertEquals(brief.chipOf(chosen["chip_key"] as String), first.chip)
         assertEquals(chosen["label"], first.label)
-        assertEquals(brief.signatureKey(), content.conclusion?.heroChipKey)
+        assertEquals(heroOf(brief).second, content.conclusion?.heroChipKey)
     }
 
     @Test
@@ -115,10 +116,12 @@ class RoastSheetTest {
         assertEquals(brief.slots.total(), content.evidence.size())
         assertTrue(content.evidence.toList().all { card -> card.chip != null && card.source == RoastSource.FALLBACK })
         val quoted = content.evidence.toList().filter { card -> card.quote != null }
-        assertEquals(listOfNotNull(brief.quoteCutKey()), quoted.map(RoastEvidence::chipKey))
-        assertTrue(quoted.all(RoastEvidence::isQuotedPhraseCut))
-        assertEquals(band.title, content.conclusion?.title?.text)
-        assertEquals(content.evidence.hero()?.chip, content.conclusion?.heroChip)
+        assertTrue(quoted.map(RoastEvidence::chipKey).containsAll(listOfNotNull(brief.quoteCutKey())), quoted.toString())
+        assertTrue(quoted.all { card -> brief.quoteFits(card.chipKey, assertNotNull(card.lineId)) }, quoted.toString())
+        val hero = assertNotNull(content.evidence.hero(brief.heroKey()))
+        assertEquals(hero.chip, content.conclusion?.heroChip)
+        assertEquals(fallback.titleOf(hero.chipKey, assertNotNull(hero.chip), brief.seed), content.conclusion?.title?.text)
+        assertFalse(content.conclusion?.title?.text == band.title)
     }
 
     @Test

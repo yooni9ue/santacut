@@ -534,7 +534,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertEquals(1, roast.promptVersion)
         assertEquals(ROAST_MODEL, roast.model)
-        assertTrue(roast.contentJson.contains("\"text\":\"$VALID_TITLE\",\"source\":\"AI\""))
+        assertTrue(roast.contentJson.contains("\"text\":\"$VALID_TITLE\",\"source\":\"AI\""), roast.contentJson)
         assertFalse(roast.contentJson.contains(SAMPLE_TEXT))
         assertNull(storedJob(job).payload)
     }
@@ -720,15 +720,17 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     /**
      * 작가 입력 [input]의 슬롯 수·본인 줄·칩 후보·정해 준 판정·펀치 틀로 채운, 결론 칭호가 [title]이고 나머지는 규칙을 지킨 작가 응답(프롬프트 9판).
      * 깎인 말 첫 장은 본인 말 입버릇 칩(quote_cut_chip_key)에 그 입버릇이 든 본인 줄을 붙인다.
-     * 근거 카드는 그 kind를 쓸 수 있는(kinds) 서로 다른 칩을 쓰고, 말풍선 없이 쓰는 칩을 먼저 써 line_id 없이 둔다(이 테스트의 말풍선에는
+     * 근거 카드는 그 kind를 쓸 수 있는(kinds) 서로 다른 칩을 쓰고, 대표 사실 칩을 맨 먼저, 그다음 말풍선 없이 쓰는 칩을 써 line_id 없이 둔다(이 테스트의 말풍선에는
      * 칭찬을 뒤집는 '덕분에'가 있어 이유·살아남은 말 근거가 못 된다). 말풍선이 필요한 칩은 그 말이 든 본인 줄로 쓴다.
-     * 대표 칩은 대표 사실 칩(signature_chip_key)이고(없으면 첫 칩 후보), 대표 말은 그 칩에 맞는 마지막 본인 줄이다(말풍선 없이 쓰는 칩이면 없다).
+     * 대표 칩은 본인 말 대표 칩(hero_quote_chip_key), 없으면 대표 사실 칩(signature_chip_key)이고(둘 다 없으면 첫 칩 후보),
+     * 대표 말은 그 칩에 맞는 마지막 본인 줄이다(말풍선 없이 쓰는 칩이면 없다).
      * 판정 한 줄과 마지막 한 줄은 정해 준 틀의 빈칸을 채워 쓴다.
      */
     private fun roastJson(input: String, title: String): String {
         val root = objectMapper.readTree(input)
         val lines = root.path("transcript").values().flatMap { act -> act.path("lines").values().map { line -> line.asString() } }
         val chips = root.path("chips").values().sortedBy { chip -> chip.path("quote").asString() != QuoteRule.NONE.hint }
+            .sortedBy { chip -> chip.path("chip_key").asString() != root.path("signature_chip_key").asString() }
         val slots = root.path("slots")
         val kinds = listOf("reason", "cut", "keep").flatMap { kind -> List(slots.path(kind).asInt()) { kind } }
         val used = mutableSetOf<Int>()
@@ -744,7 +746,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
             mapOf("kind" to kind, "line_id" to lineId, "chip_key" to chip.path("chip_key").asString(), "label" to EVIDENCE_LABELS[index],
                 "line" to EVIDENCE_LINES[index].replace(WORD_SLOT, word))
         }
-        val signature = root.path("signature_chip_key").asString()
+        val signature = root.path("hero_quote_chip_key").asString().ifEmpty { root.path("signature_chip_key").asString() }
         val hero = chips.firstOrNull { chip -> chip.path("chip_key").asString() == signature } ?: chips.firstOrNull()
         val heroLine = if (hero == null) lines.lastOrNull() else lines.lastOrNull { line -> fits(hero, line) }
         val heroWord = hero?.let { chip -> topicOf(root, chip.path("chip_key").asString()) } ?: HERO_WORD
@@ -871,7 +873,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private const val FIRST_PROMPT = "채점 프롬프트 1판"
         private const val ROAST_PROMPT = "작가 프롬프트 1판"
         private const val ROAST_MODEL = "gemini-3.5-flash"
-        private const val VALID_TITLE = "감사 연타범"
+        private const val VALID_TITLE = "고마움 수다꾼"
         private val EVIDENCE_LABELS = listOf("감사연타상", "힘보탬상", "인사발사상", "고마움상", "말풍선상")
 
         /** 칩 낱말([WORD_SLOT])을 받아 일반론 검사를 통과하고 카드끼리 낱말이 겹치지 않는 근거 한 줄. 모두 완결된 문장 끝으로 맺는다. */

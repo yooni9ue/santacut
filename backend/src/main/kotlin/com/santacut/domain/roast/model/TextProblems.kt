@@ -1,5 +1,8 @@
 package com.santacut.domain.roast.model
 
+import com.santacut.domain.dossier.model.FinalSound
+import com.santacut.domain.dossier.model.Josa
+
 /**
  * 작가 문장 하나가 검증에 떨어진 사유 목록. 비어 있으면 통과다.
  * 사유는 다시 쓰기 요청과 검증 결과에만 쓰고 로그에는 남기지 않는다(로그에는 필드 이름과 수만 남긴다).
@@ -49,6 +52,13 @@ class TextProblems(private val values: List<String>) {
             "있다", "없다", "했다", "한다", "이다", "거다", "거야", "오늘도", "수준이다",
         )
 
+        /** 빈칸 낱말 바로 뒤에서 받침을 맞춰 보는 조사 꼴. 긴 꼴(으로, 이야)을 먼저 맞춘다. */
+        private const val PARTICLE_FORMS = "으로|이야|은|는|이|가|을|를|로|야|과|와"
+
+        /** 조사를 맞춰 볼 빈칸 낱말의 최소 음절 수. 한 음절 낱말은 다른 말('나이')에 섞여 오탐이 잦다. */
+        private const val MIN_PARTICLE_WORD = 2
+        private const val PARTICLE_GROUP = 2
+
         /** 라벨끼리 이만큼의 첫머리 음절이 같으면 겹친 라벨로 본다. */
         private const val LABEL_HEAD_LENGTH = 3
 
@@ -90,6 +100,25 @@ class TextProblems(private val values: List<String>) {
             } || phrases.any(text::contains)
             return TextProblems(listOfNotNull(GENERIC.takeUnless { shared }))
         }
+
+        /**
+         * 빈칸 낱말 [words](칭호, 입버릇, 인용 후보) 바로 뒤(닫는 따옴표 뒤도)에 붙은 조사가 그 낱말의 받침과 맞지 않는 첫 자리. '올해 다정왕국는 너야.'의
+         * '다정왕국는'처럼 틀의 빈칸을 채우고 조사를 고치지 않은 문장을 막는다. 조사 뒤에 한글이 이어지면 조사가 아니라 보지 않고,
+         * 자모로 끝나 읽는 소리를 모르는 낱말('ㅇㅇ')과 한 음절 낱말은 보지 않는다.
+         */
+        fun particles(text: String, words: Collection<String>): TextProblems {
+            val wrong = words.asSequence()
+                .filter { word -> word.codePointCount(0, word.length) >= MIN_PARTICLE_WORD && FinalSound.of(word) != FinalSound.UNKNOWN }
+                .firstNotNullOfOrNull { word -> particleMismatchAfter(text, word) }
+            return TextProblems(listOfNotNull(wrong?.let { found -> "조사가 받침과 맞지 않는다($found)" }))
+        }
+
+        private fun particleMismatchAfter(text: String, word: String): String? =
+            Regex(Regex.escape(word) + "(['’]?)($PARTICLE_FORMS)(?![가-힣])").findAll(text).firstNotNullOfOrNull { match ->
+                val particle = match.groupValues[PARTICLE_GROUP]
+                val expected = Josa.of(particle)?.after(word)
+                match.value.takeIf { expected != null && expected != particle }
+            }
 
         /**
          * 작가 문장 [text]가 예시 문장(프롬프트 예시, 서버 대체 문장, 유행어 예문, [RoastBrief.isExample])을 그대로 옮겼는지.
@@ -202,12 +231,16 @@ class TextProblems(private val values: List<String>) {
          * [kind] 문장 [text]를 검사한다. 글자 수, 숫자·셈말 표현, 금지 말투(옛말투·유행어·이모지·느낌표·ㅋㅋ, 따옴표 인용 밖만), 칭호 금지어,
          * 필드마다 하나를 넘은 유행어, 판정 방향, 칭찬 뒤집기 말(근데·덕분에·그래도, 따옴표로 든 본인 입버릇 '근데'는 제외), 상 이름 꼴이 아닌 라벨, 밈 펀치가 아닌 결론 한 줄([RoastRules.isPunch]),
          * 추천 펀치 틀을 쓰지 않은 결론 한 줄, 끝이 밋밋한 근거 한 줄([isFlatEnding]), 서술형 칭호([isDescriptiveTitle]),
-         * 금지어(영포티 말투 포함), 가린 낱말(이름 등), 알파벳(허용 유행어 안 제외), 괄호 표기, 이름·사는 곳 의심, 목록 밖 인용, 본인 말풍선을 길게 베낀 말을 본다.
+         * 금지어(영포티 말투 포함), 지어낸 유행어([RoastRules.inventedIn]), 가린 낱말(이름 등), 알파벳(허용 유행어 안 제외), 괄호 표기, 이름·사는 곳 의심, 목록 밖 인용,
+         * 본인 말풍선을 길게 베낀 말, 입버릇 뒤 받침과 어긋난 조사([particles])를 본다. 라벨은 같은 뜻 말 짝([RoastRules.synonymPairIn]), 칭호는 곳·추상 명사 끝([RoastRules.titlePlaceIn])도 본다.
          * 다른 구간의 표현([RoastBrief.foreignMarkIn])은 판정 한 줄·칭호·마지막 한 줄에서 떨어진다. 예시 베끼기는 작가 문장에만 [copiedExample]로 본다.
          * 판정 한 줄은 정해 준 판정 틀, 빈 판정 자리, 고마워 칩 말도 본다([verdictProblems]).
          */
         fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): TextProblems =
-            TextProblems(wordingProblems(text, kind, brief, rules) + safetyProblems(text, brief, rules) + quoteProblems(text, brief))
+            TextProblems(
+                wordingProblems(text, kind, brief, rules) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
+                    particles(text, brief.phraseTokens()).toList(),
+            )
 
         private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
             kind.lengthProblemOf(text),
@@ -224,6 +257,7 @@ class TextProblems(private val values: List<String>) {
             brief.foreignMarkIn(text)?.takeIf { kind in BAND_KINDS }?.let { mark -> "다른 구간의 표현($mark)" },
             "라벨은 '${rules.labelSuffix}'으로 끝나는 상 이름이어야 한다".takeIf { kind == RoastTextKind.LABEL && !rules.isAwardLabel(text) },
             rules.labelShapeProblemIn(text)?.takeIf { kind == RoastTextKind.LABEL },
+            rules.synonymPairIn(text)?.takeIf { kind == RoastTextKind.LABEL }?.let { pair -> "라벨이 같은 뜻 말을 겹쳤다($pair, 행동 하나만 말한다)" },
             rules.personalityIn(text)?.let { found -> "인격 단정어($found, 놀림은 행동에만 한다)" },
             rules.stockPhraseIn(text)?.let { found -> "예시 상투 문구($found)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules)
@@ -235,6 +269,7 @@ class TextProblems(private val values: List<String>) {
             if (kind != RoastTextKind.TITLE) return emptyList()
             return listOfNotNull(
                 rules.titleEndingIn(text)?.let { found -> "칭호 끝말 금지($found)" },
+                rules.titlePlaceIn(text)?.let { found -> "칭호가 곳·추상 명사로 끝난다($found, 사람을 부르는 말로 쓴다)" },
                 brief.bandNameIn(text)?.let { found -> "구간 이름을 되풀이한 칭호($found)" },
                 brief.farNearMissIn(text, rules)?.let { found -> "점수와 어긋난 칭호($found, 컷과 붙지 않았다)" },
             )
@@ -271,6 +306,7 @@ class TextProblems(private val values: List<String>) {
 
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
             rules.bannedIn(text)?.let { found -> "금지어($found)" },
+            rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
             brief.blockedIn(text)?.let { found -> "가린 낱말($found)" },
             "알파벳 낱말".takeIf { rules.hasLatin(text) },
             "괄호 표기".takeIf { text.any { character -> character in PARENTHESES } },

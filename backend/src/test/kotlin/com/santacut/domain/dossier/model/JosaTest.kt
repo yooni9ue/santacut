@@ -5,9 +5,11 @@ import kotlin.test.assertEquals
 
 class JosaTest {
     @Test
-    fun `받침이 있으면 을·이·은·과·으로, 없으면 를·가·는·와·로를 고른다`() {
-        assertEquals(listOf("을", "이", "은", "과", "으로"), Josa.entries.map { josa -> josa.after("밥") })
-        assertEquals(listOf("를", "가", "는", "와", "로"), Josa.entries.map { josa -> josa.after("진짜") })
+    fun `받침이 있으면 을·이·은·과·으로·이야, 없으면 를·가·는·와·로·야를 고른다`() {
+        assertEquals(listOf("을", "이", "은", "과", "으로", "이야"), Josa.entries.map { josa -> josa.after("밥") })
+        assertEquals(listOf("를", "가", "는", "와", "로", "야"), Josa.entries.map { josa -> josa.after("진짜") })
+        assertEquals(Josa.COPULA, Josa.of("야"))
+        assertEquals(Josa.COPULA, Josa.of("이야"))
     }
 
     @Test

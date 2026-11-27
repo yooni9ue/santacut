@@ -51,14 +51,15 @@ class EvidenceDraftTest {
     }
 
     @Test
-    fun `입버릇은 칩 횟수를 센 사전 표면형으로 찾아 미쳤어·ㅈㅉ·말도안돼도 그 입버릇으로 본다`() {
+    fun `입버릇 칩 말풍선에는 칩 표기가 글자 그대로 보여야 하고 같은 묶음의 다른 꼴(미쳤어·ㅈㅉ)만 든 말풍선은 맞지 않는다`() {
         val formBrief = formBrief()
 
-        listOf(1 to "michyeotda", 2 to "jinjja", 3 to "maldo_an_dwae").forEach { (lineId, key) ->
+        assertTrue(formBrief.quoteHasPhrase(PhraseFactSpec.KEY_PREFIX + "maldo_an_dwae", formBrief.quoteOf(3).orEmpty()))
+        listOf(1 to "michyeotda", 2 to "jinjja").forEach { (lineId, key) ->
             val chipKey = PhraseFactSpec.KEY_PREFIX + key
-            assertTrue(formBrief.quoteHasPhrase(chipKey, formBrief.quoteOf(lineId).orEmpty()), key)
+            assertFalse(formBrief.quoteHasPhrase(chipKey, formBrief.quoteOf(lineId).orEmpty()), key)
             val problems = EvidenceDraft("reason", lineId, chipKey, "입버릇장인상", "입버릇 발사로 방을 굴렸다.").problems(formBrief, rules)
-            assertFalse(problems.any { reason -> reason.contains("입버릇(") }, "$key $problems")
+            assertTrue(problems.any { reason -> reason.contains("입버릇(") }, "$key $problems")
         }
         assertFalse(formBrief.quoteHasPhrase(PhraseFactSpec.KEY_PREFIX + "michyeotda", formBrief.quoteOf(PLAIN_LINE).orEmpty()))
         assertTrue(

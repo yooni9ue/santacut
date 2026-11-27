@@ -59,14 +59,15 @@ object TestRoastAnswers {
     /**
      * [brief] 슬롯 수만큼 서로 다른 본인 줄과 칩으로 채운 근거 카드. 한 줄은 칩 낱말을 받아 쓴다.
      * 본인 줄은 근거로 쓸 만한 줄 가운데 아직 쓰지 않았고 그 칩의 말풍선 조건([RoastBrief.quoteFits])에 맞는 줄이다.
-     * 칩은 그 종류에 방향이 맞는 것만 쓰고, 말풍선을 붙일 수 있는 칩을 먼저 쓴다. 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])은 줄 없이 쓴다. 맞는 줄이 없는 칩은 건너뛴다.
+     * 칩은 그 종류에 방향이 맞는 것만 쓰고, 대표 사실 칩([RoastBrief.signatureKey])을 맨 먼저, 그다음 말풍선을 붙일 수 있는 칩을 쓴다. 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])은 줄 없이 쓴다. 맞는 줄이 없는 칩은 건너뛴다.
      */
     fun evidenceOf(brief: RoastBrief): List<Map<String, Any?>> {
         val lineIds = substantialLineIds(brief)
         val kinds = List(brief.slots.reason) { EvidenceKind.REASON } + List(brief.slots.cut) { EvidenceKind.CUT } +
             List(brief.slots.keep) { EvidenceKind.KEEP }
         val used = mutableSetOf<Int>()
-        val chips = brief.facts.keys().filterNot { key -> key == ThanksFactSpec.KEY }.sortedBy { key -> brief.quoteRuleOf(key) == QuoteRule.NONE }.toMutableList()
+        val chips = brief.facts.keys().filterNot { key -> key == ThanksFactSpec.KEY }.sortedBy { key -> brief.quoteRuleOf(key) == QuoteRule.NONE }
+            .sortedBy { key -> key != brief.signatureKey() }.toMutableList()
         return kinds.mapIndexed { index, kind ->
             val (chipKey, lineId) = chips.filter { key -> brief.directionOf(key)?.allows(kind) == true }.firstNotNullOf { key ->
                 if (brief.quoteRuleOf(key) == QuoteRule.NONE) key to null
@@ -79,11 +80,14 @@ object TestRoastAnswers {
     }
 
     /**
-     * 대표 말과 대표 칩. 대표 사실 칩([RoastBrief.signatureKey])을 대표 칩으로 쓰고(그래야 결론 검사를 통과한다), 대표 말은 그 칩의 말풍선 조건에 맞는
-     * 본인 줄(뒤의 줄부터 찾는다)이다. 말풍선 없이 쓰는 칩이면 대표 말은 null이다. 대표 사실이 없으면 맞는 줄이 있는 첫 칩이다.
+     * 대표 말과 대표 칩. 본인 말 대표 칩([RoastBrief.heroKey])이 있으면 그 칩과 그 칩의 말풍선 조건에 맞는 본인 줄(뒤의 줄부터 찾는다)이다.
+     * 없으면 대표 사실 칩([RoastBrief.signatureKey])을 대표 칩으로 쓰고(그래야 결론 검사를 통과한다), 말풍선 없이 쓰는 칩이면 대표 말은 null이다.
+     * 대표 사실이 없으면 맞는 줄이 있는 첫 칩이다.
      */
     fun heroOf(brief: RoastBrief): Pair<Int?, String> {
         val lineIds = substantialLineIds(brief).reversed()
+        val quoted = brief.heroKey()
+        if (quoted != null) return lineIds.first { id -> brief.quoteFits(quoted, id) } to quoted
         val signature = brief.signatureKey()
         if (signature != null) {
             val lineId = if (brief.quoteRuleOf(signature) == QuoteRule.NONE) null else lineIds.firstOrNull { id -> brief.quoteFits(signature, id) }
@@ -116,9 +120,9 @@ object TestRoastAnswers {
         brief: RoastBrief,
         verdictLine: String = verdictLineFor(brief),
         evidence: List<Map<String, Any?>> = evidenceOf(brief),
-        title: String = "물음표 총대",
         heroLineId: Int? = heroOf(brief).first,
         heroChipKey: String = heroOf(brief).second,
+        title: String = titleFor(brief, heroChipKey),
         finalLine: String = finalLineFor(brief, heroChipKey, verdictLine),
     ): String = TestRoasts.mapper.writeValueAsString(
         mapOf(
@@ -127,6 +131,9 @@ object TestRoastAnswers {
             "conclusion" to mapOf("title" to title, "hero_line_id" to heroLineId, "hero_chip_key" to heroChipKey, "final_line" to finalLine),
         ),
     )
+
+    /** 대표 칩 [heroChipKey] 낱말로 부르는 칭호. 칭호가 이 사람의 대표 버릇과 낱말을 나누게 한다. */
+    fun titleFor(brief: RoastBrief, heroChipKey: String): String = "${chipWordOf(brief, heroChipKey)} 총대"
 
     fun review(brief: RoastBrief, json: String): RoastReview = RoastReview.of(json, brief, TestRoasts.catalog.rules, TestRoasts.mapper)
 

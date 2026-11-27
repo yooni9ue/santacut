@@ -122,10 +122,10 @@ class RecapQuoteCutTest {
         val cards = pusher.fallbackEvidence(catalog.fallback).toList()
         val quoted = cards.filter(RoastEvidence::isQuotedPhraseCut)
 
-        assertEquals(listOf(PhraseFactSpec.KEY_PREFIX + "ppalri"), quoted.map(RoastEvidence::chipKey))
-        assertEquals("빨리 대답좀", quoted.single().quote)
+        assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", quoted.first().chipKey)
+        assertEquals("빨리 대답좀", quoted.first().quote)
         assertEquals(TestRecapFacts.COAL_SLOTS.cut, cards.count { card -> card.kind == EvidenceKind.CUT })
-        assertEquals("그 옷 뭐임 ㅋㅋㅋ", roaster.fallbackEvidence(catalog.fallback).toList().single(RoastEvidence::isQuotedPhraseCut).quote)
+        assertEquals("그 옷 뭐임 ㅋㅋㅋ", roaster.fallbackEvidence(catalog.fallback).toList().first(RoastEvidence::isQuotedPhraseCut).quote)
     }
 
     @Test

@@ -41,10 +41,19 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     /** 대체 문장으로 채운 근거 카드 수. */
     fun fallbackCount(): Int = values.sumOf(RoastEvidence::fallbackCount)
 
-    /** 결론 카드의 대표 근거로 쓸 첫 카드. 말풍선이 있는 카드, 고마워 칩이 아닌 카드 순으로 고른다. 없으면 null이다. */
-    fun hero(): RoastEvidence? = values.firstOrNull { evidence -> evidence.quote != null }
-        ?: values.firstOrNull { evidence -> evidence.chipKey != ThanksFactSpec.KEY }
-        ?: values.firstOrNull()
+    /**
+     * 결론 카드의 대표 근거. 본인 말풍선이 있는 카드가 있으면 통계 카드를 대표로 띄우지 않는다. 말풍선 카드 가운데
+     * 대표 본인 말 칩 [preferred]([RoastBrief.heroKey])를 쓴 카드, 입버릇 칩 카드(횟수 많은 순), 나머지 말풍선 카드 순이다.
+     * 말풍선 카드가 없으면 고마워 칩이 아닌 첫 카드, 그다음 첫 카드다. 카드가 없으면 null이다.
+     */
+    fun hero(preferred: String? = null): RoastEvidence? {
+        val quoted = values.filter { evidence -> evidence.quote != null }
+        return quoted.firstOrNull { evidence -> evidence.chipKey == preferred }
+            ?: quoted.filter { evidence -> evidence.chipKey.startsWith(PhraseFactSpec.KEY_PREFIX) }.maxByOrNull { evidence -> evidence.chip?.count() ?: 0 }
+            ?: quoted.firstOrNull()
+            ?: values.firstOrNull { evidence -> evidence.chipKey != ThanksFactSpec.KEY }
+            ?: values.firstOrNull()
+    }
 
     /**
      * 덱에 실을 근거 카드. 판정([passed])마다 종류별 상한으로 자르고, 덱이 다섯 장 아래로 내려가지 않게 항목 점수 통계 카드로 채운다.
@@ -80,7 +89,9 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         return RoastEvidences(values + fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild))
     }
 
-    private fun inDeckOrder(): RoastEvidences = RoastEvidences(values.sortedBy { evidence -> evidence.kind.ordinal })
+    /** 덱 순서(이유, 깎인 말, 살아남은 말)로 줄 세운 카드. 같은 종류 안에서 고마워 칩('고마워' 0번)은 언제나 맨 뒤다. */
+    fun inDeckOrder(): RoastEvidences =
+        RoastEvidences(values.sortedWith(compareBy({ evidence -> evidence.kind.ordinal }, { evidence -> evidence.chipKey == ThanksFactSpec.KEY })))
 
     companion object {
         val EMPTY = RoastEvidences(emptyList())

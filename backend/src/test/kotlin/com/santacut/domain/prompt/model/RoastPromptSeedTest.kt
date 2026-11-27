@@ -189,7 +189,7 @@ class RoastPromptSeedTest {
             .forEach { template -> assertTrue(sixth.contains(template), template) }
         listOf("\"'빨리'를 적게 써라.\"", "\"고마워 넘치는 따뜻한 말.\"", "\"강릉 약속 잘 잡으니 선물 챙겨 가.\"")
             .forEach { bad -> assertTrue(sixth.contains(bad), bad) }
-        TestRoasts.catalog.rules.slang.punchMarkers.forEach { marker -> assertTrue(sixth.contains(marker), marker) }
+        V6_PUNCH_MARKERS.forEach { marker -> assertTrue(sixth.contains(marker), marker) }
     }
 
     @Test
@@ -285,6 +285,8 @@ class RoastPromptSeedTest {
     }
 
     companion object {
+        /** 6판 때의 구간 펀치 틀 표지. 그 뒤에 더한 표지(앞자리 예약 등)는 10판부터 작가 입력으로만 받는다. */
+        private val V6_PUNCH_MARKERS = listOf("야~", "혐의로", "프리패스", "퇴사할게여", "는 너야")
         private const val NINTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0009','roast',9,'"
         private const val EIGHTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0008','roast',8,'"
         private const val SEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0007','roast',7,'"

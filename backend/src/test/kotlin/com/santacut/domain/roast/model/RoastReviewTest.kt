@@ -31,8 +31,10 @@ class RoastReviewTest {
 
     @Test
     fun `규칙을 지킨 응답은 선물·석탄 모두 모든 필드가 통과한다`() {
-        assertEquals(emptyList(), review(gift, validJson(gift)).checks.failedFields())
-        assertEquals(emptyList(), review(coal, validJson(coal)).checks.failedFields())
+        listOf(gift, coal).forEach { brief ->
+            val checks = review(brief, validJson(brief)).checks
+            assertEquals(emptyList(), checks.failedFields(), checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
+        }
     }
 
     @Test
@@ -126,10 +128,11 @@ class RoastReviewTest {
 
     @Test
     fun `결론의 대표 말과 칩은 근거 카드와 같아도 된다`() {
-        val first = evidenceOf(gift)[0]
+        val first = evidenceOf(gift).first { card -> card["line_id"] != null && (card["chip_key"] as String).startsWith(PhraseFactSpec.KEY_PREFIX) }
         val json = validJson(gift, heroLineId = first["line_id"] as Int, heroChipKey = first["chip_key"] as String)
 
-        assertEquals(emptyList(), review(gift, json).checks.failedFields())
+        val checks = review(gift, json).checks
+        assertEquals(emptyList(), checks.failedFields(), checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
     }
 
     @Test

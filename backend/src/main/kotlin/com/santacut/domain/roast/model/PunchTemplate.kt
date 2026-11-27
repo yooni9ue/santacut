@@ -1,5 +1,8 @@
 package com.santacut.domain.roast.model
 
+import com.santacut.domain.dossier.model.FinalSound
+import com.santacut.domain.dossier.model.Josa
+
 /**
  * 결론 마지막 한 줄(final_line)의 펀치 틀 하나(roast/punch.json). 작가에게는 [template]만 추천으로 보내고, 서버는 [marker]로 그 틀을 썼는지 본다.
  * 작가 문장이 끝내 검증을 통과하지 못하면 [fallback]을 대체 마지막 한 줄로 쓴다.
@@ -21,4 +24,45 @@ data class PunchTemplate(val template: String, val marker: String, val fallback:
 
     /** [text]가 이 틀을 썼는지. 따옴표 인용 밖에 [marker]가 있어야 한다. */
     fun isUsedIn(text: String, rules: RoastRules): Boolean = marker in rules.punchMarksIn(text)
+
+    /**
+     * 틀의 괄호 빈칸을 이 사람 버릇으로 채운 마지막 한 줄. (칭호)는 [title], (입버릇)은 입버릇 표기 [phrase], 나머지 빈칸((버릇), (습관), (사실) 등)은
+     * 버릇 이름 [habit]으로 채운다. 빈칸 바로 뒤(닫는 따옴표 뒤도)의 조사는 채운 말의 받침에 맞춘다('다정왕국는'이 아니라 '다정왕국은').
+     * 채울 말이 없는 빈칸이 있으면 null이다.
+     */
+    fun filledWith(habit: String?, phrase: String?, title: String?): String? {
+        val slots = SLOT.findAll(template).toList()
+        if (slots.isEmpty() || slots.any { slot -> valueOf(slot.groupValues[NAME_GROUP], habit, phrase, title) == null }) return null
+        return SLOT.replace(template) { slot ->
+            val value = checkNotNull(valueOf(slot.groupValues[NAME_GROUP], habit, phrase, title))
+            value + slot.groupValues[QUOTE_GROUP] + particleAfter(value, slot.groupValues[PARTICLE_GROUP])
+        }
+    }
+
+    companion object {
+        /** 괄호 빈칸과 그 뒤의 닫는 따옴표·조사. 조사는 긴 꼴(으로, 이야, 이라)을 먼저 맞춘다. */
+        private val SLOT = Regex("\\(([^()]+)\\)(['’]?)(으로|이야|이라|은|는|이|가|을|를|로|야|과|와)?")
+        private const val NAME_GROUP = 1
+        private const val QUOTE_GROUP = 2
+        private const val PARTICLE_GROUP = 3
+        private const val TITLE_SLOT = "칭호"
+        private const val PHRASE_SLOT = "입버릇"
+
+        /** 서술격 '이라'. 받침 없는 말 뒤에서는 '라'다(새벽 출몰이라고요, '빨리'라고요). */
+        private const val COPULA_QUOTE = "이라"
+        private const val COPULA_QUOTE_AFTER_VOWEL = "라"
+
+        private fun valueOf(name: String, habit: String?, phrase: String?, title: String?): String? = when (name) {
+            TITLE_SLOT -> title
+            PHRASE_SLOT -> phrase
+            else -> habit
+        }
+
+        /** [value] 뒤에 붙일 조사. 틀에 적힌 조사 [particle]을 받침에 맞는 꼴로 바꾼다. 조사가 없으면 빈 문자열이다. */
+        private fun particleAfter(value: String, particle: String): String = when {
+            particle.isEmpty() -> particle
+            particle == COPULA_QUOTE -> if (FinalSound.of(value) == FinalSound.NONE) COPULA_QUOTE_AFTER_VOWEL else COPULA_QUOTE
+            else -> Josa.of(particle)?.after(value) ?: particle
+        }
+    }
 }

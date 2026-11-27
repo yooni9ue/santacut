@@ -15,7 +15,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property line 한 줄(20자 이하, 숫자 없음)
  * @property source 라벨과 한 줄의 출처
  * @property dimension 칩 방향이 가리키는 항목 점수 key([com.santacut.domain.analysis.model.ScoreDimension.key]). 근거 카드 영역 태그에 쓴다.
- * 이어 볼 항목이 없는 칩(중립·어느 쪽으로도 읽히는 입버릇)이나 이 필드 전에 저장한 결과면 null이다.
+ * 입버릇 칩은 근거 종류에 따라 칭찬 항목이나 깎는 항목이다([RoastFact.dimensionFor]). 이어 볼 항목이 없는 칩이나 이 필드 전에 저장한 결과면 null이다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastEvidence(

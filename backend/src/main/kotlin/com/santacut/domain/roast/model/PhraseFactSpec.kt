@@ -15,7 +15,8 @@ import kotlin.math.ln
  * @property minCount 칩으로 쓰려면 필요한 최소 횟수. 이보다 적게 쓴 입버릇은 칩 값이 뜻이 없어 사실로 쓰지 않는다.
  * @property praise 칭찬 입버릇 key('와', '대박', '굳'). 좋은 쪽([ChipDirection.GOOD])이라 점수 깎인 말 근거로 쓰지 않는다.
  * @property negative 나쁜 쪽 입버릇 key('귀찮', '빨리'). 선물 받는 이유·살아남은 말 근거로 쓰지 않는다. 나머지 입버릇은 어느 쪽으로도 쓴다.
- * @property praiseDimension 칭찬 입버릇이 가리키는 항목 점수 key. 근거 카드 영역 태그에 쓴다.
+ * @property praiseDimension 칭찬 입버릇이 가리키는 항목 점수 key. 근거 카드 영역 태그에 쓴다. 어느 쪽으로도 읽히는 입버릇을 이유·살아남은 말로 쓸 때도 이 항목이다.
+ * @property cutDimension 나쁜 입버릇과 어느 쪽으로도 읽히는 입버릇을 깎인 말로 쓸 때의 항목 점수 key. 본인 말 깎인 말 카드의 영역 태그가 비지 않게 한다.
  */
 data class PhraseFactSpec(
     val group: String,
@@ -27,6 +28,7 @@ data class PhraseFactSpec(
     val praise: List<String> = emptyList(),
     val negative: List<String> = emptyList(),
     @JsonProperty("praise_dimension") val praiseDimension: String? = null,
+    @JsonProperty("cut_dimension") val cutDimension: String? = null,
 ) {
     fun violations(): List<String> = listOfNotNull(
         "facts.phrase: levels는 ${LEVEL_COUNT}개다".takeUnless { levels.size == LEVEL_COUNT },
@@ -34,6 +36,7 @@ data class PhraseFactSpec(
         "facts.phrase: weight는 0보다 크고 ${MAX_WEIGHT} 이하다".takeUnless { weight > 0.0 && weight <= MAX_WEIGHT },
         "facts.phrase: praise와 negative에 함께 든 key ${praise.intersect(negative.toSet())}".takeIf { praise.any(negative::contains) },
         "facts.phrase: 모르는 praise_dimension $praiseDimension".takeIf { praiseDimension != null && ScoreDimension.ofKey(praiseDimension) == null },
+        "facts.phrase: 모르는 cut_dimension $cutDimension".takeIf { cutDimension != null && ScoreDimension.ofKey(cutDimension) == null },
     )
 
     /** 입버릇 [phraseKey]의 방향. 칭찬 입버릇은 좋은 쪽, 나쁜 입버릇은 나쁜 쪽, 나머지는 어느 쪽으로도 쓴다. */
@@ -60,7 +63,8 @@ data class PhraseFactSpec(
         val direction = directionOf(tally.key)
         return RoastFact(
             KEY_PREFIX + tally.key, meaning.replace(QUOTE, tally.display), level, group, chip, score,
-            direction = direction, dimension = praiseDimension.takeIf { direction == ChipDirection.GOOD },
+            direction = direction, dimension = (if (direction == ChipDirection.BAD) cutDimension else praiseDimension),
+            cutDimension = (if (direction == ChipDirection.GOOD) praiseDimension else cutDimension),
         )
     }
 

@@ -13,6 +13,11 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
     @JsonValue
     fun toList(): List<String> = values.toList()
 
+    fun isEmpty(): Boolean = values.isEmpty()
+
+    /** 후보 수. */
+    fun size(): Int = values.size
+
     /** 고정 문장이 하나도 없는지. 틀을 채우지 못할 때 쓸 문장이 있어야 한다. */
     fun lacksPlain(): Boolean = values.none { template -> PHRASE !in template }
 
@@ -33,6 +38,8 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
     }
 
     companion object {
+        val EMPTY = CopyTemplates(emptyList())
+
         /** 입버릇 표기를 넣을 자리. */
         const val PHRASE = "{phrase}"
     }

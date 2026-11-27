@@ -658,7 +658,8 @@
    "nn",
    "anya"
   ],
-  "praise_dimension": "positivity_support"
+  "praise_dimension": "positivity_support",
+  "cut_dimension": "respectful_communication"
  },
  "thanks": {
   "group": "kind",

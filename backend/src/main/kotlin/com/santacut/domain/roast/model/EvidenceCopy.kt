@@ -10,6 +10,9 @@ data class EvidenceCopy(val labels: CopyTemplates, val lines: CopyTemplates) {
 
     fun isMalformed(): Boolean = labels.lacksPlain() || lines.lacksPlain()
 
+    /** 한 줄 후보 수. */
+    fun lineCount(): Int = lines.size()
+
     /** [index]번째 라벨. 입버릇 [phrase]를 넣어도 라벨 상한 안이면 입버릇을 넣은 상 이름('수고'장인상)을 쓴다. */
     fun labelAt(index: Int, phrase: String?): String = labels.pick(index, phrase, RoastTextKind.LABEL.maxLength)
 
