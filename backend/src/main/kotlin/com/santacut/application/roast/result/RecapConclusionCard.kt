@@ -57,11 +57,11 @@ data class RecapConclusionCard(
     companion object {
         /**
          * 판정 [gift]와 꾸밈 값 [profile](산타 유형), 저장한 결론 문장 [conclusion]으로 만든다. 석탄 덱은 유형을 석탄 덱용([Archetype.forCoal])으로 바꾸고,
-         * 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
+         * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거 [shortReplier]가 있을 때만 싣는다([Archetype.gatedBy]). 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
          */
-        fun of(gift: GiftVerdict, profile: ResultProfile, conclusion: RoastConclusion): RecapConclusionCard {
+        fun of(gift: GiftVerdict, profile: ResultProfile, conclusion: RoastConclusion, shortReplier: Boolean = false): RecapConclusionCard {
             val grade = gift.grade()
-            val archetype = if (gift.passed) profile.archetype else profile.archetype.forCoal()
+            val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores)
             val sharePercent = profile.archetypeSharePercent.takeIf { archetype == profile.archetype }
             return RecapConclusionCard(
                 0, gift.childLabel(), gift.passed, grade.label, grade.name, grade.tag, grade.ordinal, conclusion.title.text,

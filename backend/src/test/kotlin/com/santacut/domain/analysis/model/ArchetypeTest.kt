@@ -44,19 +44,34 @@ class ArchetypeTest {
     }
 
     @Test
-    fun `위 두 항목 차이가 3점보다 작으면 평균에 따라 균형형이다`() {
-        assertEquals(Archetype.SANTA_CANDIDATE, Archetype.of(components(80, 78, 60, 60), 90, SPLIT))
-        assertEquals(Archetype.GRINCH_APPRENTICE, Archetype.of(components(40, 38, 30, 30), 90, SPLIT))
+    fun `네 항목의 최고·최저 차이가 3점보다 작을 때만 평균에 따라 균형형이다`() {
+        assertEquals(Archetype.SANTA_CANDIDATE, Archetype.of(components(80, 79, 78, 78), 90, SPLIT))
+        assertEquals(Archetype.GRINCH_APPRENTICE, Archetype.of(components(40, 39, 38, 38), 90, SPLIT))
     }
 
     @Test
-    fun `위 두 항목 차이가 3점 이상 7점 미만이면 수축 전 평균의 차이가 6점 미만일 때 균형형이고 아니면 그 순서로 가른다`() {
+    fun `회귀 - 위 두 항목만 붙고 아래 항목이 처지면 육각형 인간이 아니라 가장 높은 항목의 유형이다`() {
+        assertEquals(Archetype.HOT_COCOA_COURIER, Archetype.of(components(80, 78, 60, 60), 90, SPLIT))
+        assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.of(components(40, 38, 30, 30), 10, SPLIT))
+    }
+
+    @Test
+    fun `위 두 항목 차이가 7점 미만이면 수축 전 평균의 순서로 가장 높은 항목을 고른다`() {
         val shrunk = components(84, 80, 60, 60)
 
-        assertEquals(Archetype.SANTA_CANDIDATE, Archetype.of(shrunk, 10, SPLIT, components(90, 88, 60, 60)))
-        assertEquals(Archetype.SANTA_CANDIDATE, Archetype.of(shrunk, 10, SPLIT, components(90, 85, 60, 60)))
+        assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.of(shrunk, 10, SPLIT, components(90, 88, 60, 60)))
         assertEquals(Archetype.TREE_TOP_STAR, Archetype.of(shrunk, 10, SPLIT, components(80, 90, 60, 60)))
-        assertEquals(Archetype.SANTA_CANDIDATE, Archetype.of(shrunk, 10, SPLIT))
+        assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.of(shrunk, 10, SPLIT))
+    }
+
+    @Test
+    fun `회귀 - ㅇㅇ만 치는 애는 짧은 답·ㅇㅇ 근거가 있을 때만 남고 없으면 가장 높은 항목의 차분한 유형이다`() {
+        val dimensions = components(40, 38, 45, 30)
+
+        assertEquals(Archetype.GRINCH_APPRENTICE, Archetype.SANTA_CANDIDATE.forCoal().gatedBy(true, dimensions))
+        assertEquals(Archetype.GIFT_WRAPPER, Archetype.SANTA_CANDIDATE.forCoal().gatedBy(false, dimensions))
+        assertEquals(Archetype.GIFT_WRAPPER, Archetype.GRINCH_APPRENTICE.gatedBy(false, dimensions))
+        assertEquals(Archetype.WORKSHOP_ELF, Archetype.WORKSHOP_ELF.gatedBy(false, dimensions))
     }
 
     @Test
