@@ -42,6 +42,15 @@ class RecapMemeToneTest {
     }
 
     @Test
+    fun `밈 끝은 동사에서 온 끝 음절과 따로 띄어 쓴 각·중만이고 명사 끝은 밋밋하다`() {
+        assertTrue(lineProblems("약속마다 물음표 던짐. 그런 사람.", question.key).any { reason -> reason.contains("끝이 밋밋하다") })
+        listOf("약속마다 물음표 던짐. 다들 모임.", "약속마다 물음표 던짐. 총무 생각.", "약속마다 물음표 던짐. 단톡 밤중.", "약속마다 물음표 던짐. 총무 착각.")
+            .forEach { line -> assertTrue(TextProblems.isFlatEnding(line, rules, meme = true), line) }
+        listOf("약속마다 물음표 던짐. 총무 각.", "약속마다 물음표 던짐. 조율 중.", "약속마다 물음표 던짐. 답장 강제됨.", "약속마다 물음표 던짐. 답 나옴.")
+            .forEach { line -> assertFalse(TextProblems.isFlatEnding(line, rules, meme = true), line) }
+    }
+
+    @Test
     fun `칩 이름의 자모 버릇을 쓴 한 줄은 칩과 겹친 것으로 본다`() {
         assertEquals(emptyList(), TextProblems.grounding("말끝마다 ㅋ 첨가함. 공기 말랑해짐.", null, listOf("ㅋ 밀도")).toList())
         assertTrue(TextProblems.grounding("말끝마다 첨가함. 공기 말랑해짐.", null, listOf("ㅋ 밀도")).toList().isNotEmpty())
@@ -54,6 +63,10 @@ class RecapMemeToneTest {
 
         assertFalse(own.any { reason -> reason.startsWith("금지 말투") }, own.toString())
         assertTrue(other.any { reason -> reason.startsWith("금지 말투") }, other.toString())
+        val quotedOnly = briefOf(SCRAPED, listOf(laugh), seed = 1, quotes = listOf("레전드"))
+        assertTrue(TextProblems.of("레전드 남발이 문제냐고? 아뇨아뇨아뇨.", RoastTextKind.VERDICT_LINE, quotedOnly, rules).toList().any { reason -> reason.startsWith("금지 말투") })
+        val laughChip = briefOf(SCRAPED, listOf(laugh, phrase("kk_laugh", "ㅋㅋ", "9번")), seed = 1)
+        assertTrue(TextProblems.of("ㅋㅋ 남발이 문제냐고? 아뇨아뇨아뇨.", RoastTextKind.VERDICT_LINE, laughChip, rules).toList().any { reason -> reason.startsWith("금지 말투") })
     }
 
     @Test
@@ -72,6 +85,10 @@ class RecapMemeToneTest {
 
         assertTrue(overflow.any { reason -> reason.startsWith("판정 한 줄이 판정 틀보다 박자가 많다") }, overflow.toString())
         assertEquals(emptyList(), fitting)
+        val gift = briefOf(GIFT, listOf(laugh, legend, question), seed = 0)
+        assertEquals("(버릇) 싣고 출발, 티~원.", checkNotNull(gift.verdictPunch).template)
+        val period = TextProblems.of("레전드 싣고 출발. 티~원.", RoastTextKind.VERDICT_LINE, gift, rules).toList()
+        assertFalse(period.any { reason -> reason.startsWith("판정 한 줄이 판정 틀보다") }, period.toString())
     }
 
     @Test
@@ -90,5 +107,8 @@ class RecapMemeToneTest {
     companion object {
         /** 65~74점 구간(굴뚝에 걸쳐서 통과). */
         private const val SCRAPED = 6612
+
+        /** 75~89점 구간(썰매 탑승 완료). 시드 0이면 판정 틀이 '(버릇) 싣고 출발, 티~원.'이다. */
+        private const val GIFT = 8222
     }
 }
