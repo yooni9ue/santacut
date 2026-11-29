@@ -8,73 +8,110 @@ import tools.jackson.databind.JsonNode
  */
 data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChipKey: String?, val finalLine: String, val santaMemo: String = "") {
     /**
-     * 결론 검증(필드 conclusion). 대표 줄은 보낸 본인 줄이어야 하고 대표 칩은 고마워 칩이 아닌 칩 후보여야 한다. 보낸 줄·후보가 없을 때만 비워도 된다.
-     * 마지막 한 줄은 대표 말풍선이나 대표 칩(이름, 뜻 풀이)과 낱말이 겹쳐야 한다([TextProblems.grounding]).
-     * 판정 한 줄 [verdictLine]과 같은 유행어나 같은 펀치 틀을 쓰면 떨어진다. 대표 말풍선은 대표 칩의 말풍선 조건에 맞아야 하고,
-     * 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])을 대표 칩으로 고르면 대표 말 없이(hero_line_id null) 칩만 크게 띄운다.
-     * 근거 카드 [evidence]가 [RoastEvidences.MIN_CARDS]장뿐인 다섯 장 덱이면 대표 말을 근거 카드 말과 다른 줄로 골라야 한다. 다만 대표로 쓸 수 있는 칩에
-     * 맞는 다른 줄이 실제로 남아 있을 때만이다([RoastBrief.hasFreeHeroLine]). 입버릇 하나가 맞는 줄 하나뿐이면 그 줄을 대표로 다시 쓴다.
-     * 짧은 덱에서 같은 말풍선이 두 번 뜨지 않게 한다. 대표 사실 칩([RoastBrief.signatureKey])은 근거 카드나 대표 칩 가운데 한 곳에 써야 하고,
-     * 칭호는 근거 카드 라벨과 덱 되풀이 금지 줄기를 함께 쓰지 않으며, 마지막 한 줄은 대표 칩·대표 말풍선에 없는 시간대를 말하지 않는다.
-     * 본인 말풍선을 붙일 칩([RoastBrief.heroKey])이 있으면 대표는 통계 칩이 아니라 본인 말풍선과 그 칩이어야 하고, 그 칩이 입버릇 칩이면 대표 칩도 입버릇 칩이어야 한다.
-     * 칭호는 대표 버릇(대표 칩·대표 말풍선, 대표 사실 칩, 근거 카드 칩)과 낱말이 겹쳐야 하고([titleGroundingProblem]),
-     * 마지막 한 줄은 칭호·입버릇을 빈칸에 넣고 조사를 받침에 맞춰야 한다([TextProblems.particles]).
+     * 결론 검증을 칭호(필드 conclusion.title), 대표(conclusion.hero: 대표 말·대표 칩), 마지막 한 줄(conclusion.final_line)로 나눠 한 장씩 낸다.
+     * 나눈 필드는 따로 받는다: 칭호만 떨어지면 칭호만 대체 문장이고, 대표와 마지막 한 줄은 작가 것을 쓴다. 필드끼리 걸린 규칙은 실제로 어긋난 필드만 떨어뜨린다.
+     *
+     * 대표: 대표 줄은 보낸 본인 줄이어야 하고 대표 칩은 고마워 칩이 아닌 칩 후보여야 한다. 보낸 줄·후보가 없을 때만 비워도 된다. 대표 말풍선은 대표 칩의 말풍선 조건에 맞아야 하고,
+     * 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])을 대표 칩으로 고르면 대표 말 없이(hero_line_id null) 칩만 크게 띄운다. 본인 말풍선을 붙일 칩([RoastBrief.heroKey])이
+     * 있으면 대표는 통계 칩만 띄우지 않고 본인 말풍선을 붙여야 한다. 근거 카드가 [RoastEvidences.MIN_CARDS]장뿐인 짧은 덱은 대표 말을 근거 카드 말과 다른 줄로 골라야 하지만
+     * 서버가 먼저 맞는 다른 줄로 바꿔 끼운다([resolved]). 대표 사실 칩([RoastBrief.signatureKey])은 근거 카드나 대표 칩 가운데 한 곳에 써야 한다.
+     *
+     * 칭호: 공통 문장 검사와 예시 베끼기, 근거 카드 라벨과 덱 되풀이 금지 줄기를 함께 쓰는지, 대표 버릇(대표 칩·대표 말풍선, 대표 사실 칩, 근거 카드 칩·말풍선)과
+     * 낱말이 겹치는지([titleGroundingProblem]) 본다.
+     *
+     * 마지막 한 줄: 공통 문장 검사, 예시 베끼기, 판정 한 줄 [verdictLine]과 같은 펀치, 대표 칩·대표 말풍선에 없는 시간대, 칭호·입버릇 뒤 조사([TextProblems.particles]),
+     * 근거 겹침을 본다. 근거는 대표 말풍선·대표 칩과 근거 카드 칩·말풍선(이 응답 [evidence]와 받아 둔 [kept])이다. 대표만 떨어져 대체 대표가 들어와도
+     * 마지막 한 줄이 덱의 버릇을 말하면 받는다.
      */
+    fun checks(
+        brief: RoastBrief,
+        rules: RoastRules,
+        verdictLine: String = "",
+        evidence: EvidenceDrafts = EvidenceDrafts.EMPTY,
+        kept: EvidenceDrafts = EvidenceDrafts.EMPTY,
+    ): List<RoastCheck> = listOf(
+        RoastCheck(TITLE_FIELD, titleProblems(brief, rules, evidence, kept)),
+        RoastCheck(HERO_FIELD, heroProblems(brief, evidence, kept)),
+        RoastCheck(FINAL_LINE_FIELD, finalLineProblems(brief, rules, verdictLine, evidence, kept)),
+    )
+
+    /** 나눈 결론 검증([checks])을 한 장(필드 conclusion)으로 합친 것. 결론 전체가 통과하는지 한눈에 볼 때 쓴다. */
     fun check(
         brief: RoastBrief,
         rules: RoastRules,
         verdictLine: String = "",
         evidence: EvidenceDrafts = EvidenceDrafts.EMPTY,
         kept: EvidenceDrafts = EvidenceDrafts.EMPTY,
-    ): RoastCheck = RoastCheck(
-        FIELD,
-        listOfNotNull(
-            heroLineProblem(brief),
-            heroChipProblem(brief),
-            heroRepeatProblem(brief, evidence),
-            heroFitProblem(brief),
-            statHeroProblem(brief),
-            titleGroundingProblem(brief, evidence, kept),
-            rules.punchClashIn(verdictLine, finalLine)?.let { mark -> "$FINAL_LINE: 판정 한 줄과 같은 펀치($mark)를 되풀이했다" },
-            signatureProblem(brief, evidence, kept),
-        ) +
-            TextProblems.repeatedStem(title, evidence.labels(), rules).labeled(TITLE) +
-            TextProblems.copiedExample(title, brief).labeled(TITLE) + TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
+    ): RoastCheck = RoastCheck(FIELD, checks(brief, rules, verdictLine, evidence, kept).flatMap(RoastCheck::reasons))
+
+    private fun heroProblems(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts): List<String> = listOfNotNull(
+        heroLineProblem(brief),
+        heroChipProblem(brief),
+        heroRepeatProblem(brief, evidence, kept),
+        heroFitProblem(brief),
+        statHeroProblem(brief),
+        signatureProblem(brief, evidence, kept),
+    )
+
+    private fun titleProblems(brief: RoastBrief, rules: RoastRules, evidence: EvidenceDrafts, kept: EvidenceDrafts): List<String> =
+        listOfNotNull(titleGroundingProblem(brief, evidence, kept)) +
+            TextProblems.repeatedStem(title, evidence.labels() + kept.labels(), rules).labeled(TITLE) +
+            TextProblems.copiedExample(title, brief).labeled(TITLE) +
+            TextProblems.of(title, RoastTextKind.TITLE, brief, rules).labeled(TITLE)
+
+    private fun finalLineProblems(brief: RoastBrief, rules: RoastRules, verdictLine: String, evidence: EvidenceDrafts, kept: EvidenceDrafts): List<String> =
+        listOfNotNull(rules.punchClashIn(verdictLine, finalLine)?.let { mark -> "$FINAL_LINE: 판정 한 줄과 같은 펀치($mark)를 되풀이했다" }) +
+            TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
             TextProblems.timeClaims(finalLine, rules, heroChipKey?.let(brief::chipTimeTextsOf).orEmpty(), heroLineId?.let(brief::quoteOf))
                 .labeled(FINAL_LINE) +
-            TextProblems.of(title, RoastTextKind.TITLE, brief, rules).labeled(TITLE) +
             TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules).labeled(FINAL_LINE) +
             TextProblems.particles(finalLine, listOf(title)).labeled(FINAL_LINE) +
-            TextProblems.grounding(finalLine, heroLineId?.let(brief::quoteOf), heroChipKey?.let(brief::chipTextsOf).orEmpty())
-                .labeled(FINAL_LINE),
-    )
+            TextProblems.grounding(finalLine, heroLineId?.let(brief::quoteOf), deckTexts(brief, evidence, kept)).labeled(FINAL_LINE)
+
+    /** 대표 칩·대표 사실 칩과 근거 카드 칩의 글, 근거 카드 말풍선. 마지막 한 줄과 산타의 한마디가 덱의 버릇을 말하는지 볼 근거다. */
+    private fun deckTexts(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts): List<String> =
+        (listOfNotNull(heroChipKey, brief.signatureKey()) + evidence.chipKeys() + kept.chipKeys()).distinct().flatMap(brief::chipTextsOf) +
+            evidence.lineIds().plus(kept.lineIds()).mapNotNull(brief::quoteOf)
+
+    /**
+     * 짧은 덱에서 대표 말이 근거 카드 말과 같거나 대표 말풍선이 대표 칩과 맞지 않을 때, 대표 칩의 말풍선 조건에 맞는 다른 본인 줄로 바꿔 끼운 결론.
+     * 근거 카드([evidence]와 받아 둔 [kept])가 쓰지 않은 줄을 먼저 고르고, 맞는 줄이 없으면 그대로 둔다(검증이 대표만 떨어뜨린다).
+     * 모델은 대표 칩에 가장 센 말을 붙이느라 근거 카드 말을 다시 고르기 쉽다. 그 하나 때문에 대표를 대체 문장으로 바꾸지 않으려는 것이다.
+     */
+    fun resolved(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts = EvidenceDrafts.EMPTY): ConclusionDraft {
+        val chip = heroChipKey?.takeIf { key -> brief.hasFact(key) && brief.quoteRuleOf(key) != QuoteRule.NONE } ?: return this
+        val line = heroLineId?.takeIf { id -> brief.quoteOf(id) != null } ?: return this
+        val taken = evidence.lineIds() + kept.lineIds()
+        val repeated = brief.slots.total() <= RoastEvidences.MIN_CARDS && line in taken && brief.hasFreeHeroLine(taken)
+        if (!repeated && brief.quoteFits(chip, line)) return this
+        val fitting = brief.fittingLines(chip)
+        val swap = fitting.firstOrNull { id -> id !in taken } ?: fitting.firstOrNull().takeUnless { repeated } ?: return this
+        return copy(heroLineId = swap)
+    }
 
     fun slangCount(rules: RoastRules): Int = rules.slangCountIn(title) + rules.slangCountIn(finalLine)
 
     /**
      * 산타의 한마디 검증(필드 santa_memo). 결론 묶음과 따로 본다: 한마디만 떨어지면 결론은 받고 한마디만 대표 버릇 대체 문장으로 채운다.
-     * 글자 수·숫자·말투·유행어 상한·칭찬 뒤집기 말 같은 공통 문장 검사([TextProblems.of])를 지키고, 대표 말풍선이나 대표 칩(이름, 뜻 풀이, 버릇 낱말)과 낱말이 겹쳐야 한다.
+     * 글자 수·숫자·말투·유행어 상한·칭찬 뒤집기 말 같은 공통 문장 검사([TextProblems.of])를 지키고, 대표 말풍선이나 대표 칩·근거 카드 칩(이름, 뜻 풀이, 버릇 낱말),
+     * 근거 카드 말풍선 가운데 하나와 낱말이 겹쳐야 한다.
      * 마지막 한 줄과 같은 펀치 표지를 되풀이하지 않는다. 예시 문장을 그대로 옮기면 떨어진다.
      */
-    fun memoCheck(brief: RoastBrief, rules: RoastRules): RoastCheck = RoastCheck(
+    fun memoCheck(
+        brief: RoastBrief,
+        rules: RoastRules,
+        evidence: EvidenceDrafts = EvidenceDrafts.EMPTY,
+        kept: EvidenceDrafts = EvidenceDrafts.EMPTY,
+    ): RoastCheck = RoastCheck(
         MEMO_FIELD,
         TextProblems.of(santaMemo, RoastTextKind.SANTA_MEMO, brief, rules).toList() +
             TextProblems.copiedExample(santaMemo, brief).toList() +
-            TextProblems.grounding(santaMemo, heroLineId?.let(brief::quoteOf), heroChipKey?.let(brief::chipTextsOf).orEmpty()).toList() +
+            TextProblems.grounding(santaMemo, heroLineId?.let(brief::quoteOf), deckTexts(brief, evidence, kept)).toList() +
             listOfNotNull(rules.punchClashIn(finalLine, santaMemo)?.let { mark -> "마지막 한 줄과 같은 펀치($mark)를 되풀이했다" }),
     )
 
     /** 산타의 한마디 유행어 수. 한마디를 받을 때만 덱 전체 유행어에 센다. */
     fun memoSlangCount(rules: RoastRules): Int = rules.slangCountIn(santaMemo)
-
-    /**
-     * 검증을 통과한 결론을 저장할 값으로 바꾼다. 대표 말풍선과 칩은 [brief]에서 서버가 채운다.
-     * 산타의 한마디는 검증을 통과했을 때만([memoPassed]) 작가 문장으로 싣고, 아니면 비워 두어 대체 문장으로 채운다.
-     */
-    fun toConclusion(brief: RoastBrief, memoPassed: Boolean = false): RoastConclusion = RoastConclusion(
-        RoastText(title, RoastSource.AI), heroLineId, heroChipKey, heroLineId?.let(brief::quoteOf), heroChipKey?.let(brief::chipOf),
-        RoastText(finalLine, RoastSource.AI), RoastText(santaMemo, RoastSource.AI).takeIf { memoPassed },
-    )
 
     private fun heroLineProblem(brief: RoastBrief): String? = when {
         heroLineId == null -> "hero_line_id가 없다".takeIf { brief.lineCount() > 0 && !isQuotelessHero(brief) }
@@ -94,23 +131,22 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     }
 
     /**
-     * 본인 말풍선을 붙일 대표 칩([RoastBrief.heroKey])이 있는데 대표를 통계로 띄운 사유. 대표 말이 없거나, 대표 칩이 입버릇 칩이어야 하는데 아니면 떨어진다.
-     * '빨리 대답좀'이 있는 덱에 새벽 출몰률을 대표로 띄우지 않게 한다. 그런 칩이 없으면 보지 않는다.
+     * 본인 말풍선을 붙일 대표 칩([RoastBrief.heroKey])이 있는데 대표를 말풍선 없이 통계로만 띄운 사유. '빨리 대답좀'이 있는 덱에 새벽 출몰률을 대표로 띄우지 않게 한다.
+     * 대표 말이 있으면 칩은 그 말풍선 조건에 맞는 어느 칩이든 된다([heroFitProblem]). 따뜻한 말이 든 본인 말에 따뜻한 말 칩을 대표로 고른 덱을
+     * 입버릇 칩이 아니라는 이유로 떨어뜨리지 않는다. 그런 칩이 없으면 보지 않는다.
      */
     private fun statHeroProblem(brief: RoastBrief): String? {
         val key = brief.heroKey() ?: return null
-        val phraseNeeded = key.startsWith(PhraseFactSpec.KEY_PREFIX) && heroChipKey?.startsWith(PhraseFactSpec.KEY_PREFIX) != true
-        return "본인 말풍선이 있는 덱이라 대표는 본인 말과 그 칩으로 고른다(hero_quote_chip_key $key)".takeIf { heroLineId == null || phraseNeeded }
+        return "본인 말풍선이 있는 덱이라 대표는 본인 말과 그 칩으로 고른다(hero_quote_chip_key $key)".takeIf { heroLineId == null }
     }
 
     /**
-     * 칭호가 이 사람의 대표 버릇을 말하지 않는 사유. 칭호가 대표 칩·대표 말풍선·대표 사실 칩·근거 카드 칩(이 응답 [evidence]와 받아 둔 [kept])의
-     * 칩 이름·뜻·버릇 낱말과 낱말 하나도 겹치지 않으면 떨어진다('다정한 일상'). 근거가 하나도 없으면 보지 않는다.
+     * 칭호가 이 사람의 대표 버릇을 말하지 않는 사유. 칭호가 대표 칩·대표 말풍선·대표 사실 칩·근거 카드(이 응답 [evidence]와 받아 둔 [kept])의
+     * 칩 글·말풍선([deckTexts])과 카드 라벨·한 줄과 낱말 하나도 겹치지 않으면 떨어진다('다정한 일상'). 카드 문장은 제 칩·말풍선과 겹쳐야 통과하므로
+     * 카드가 버릇을 풀어 쓴 낱말('박수 담당')을 칭호가 받아 써도 버릇을 말한 것이다. 근거가 하나도 없으면 보지 않는다.
      */
     private fun titleGroundingProblem(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts): String? {
-        val keys = listOfNotNull(heroChipKey, brief.signatureKey()) + evidence.chipKeys() + kept.chipKeys()
-        val texts = keys.distinct().flatMap(brief::chipTextsOf) + evidence.lineIds().plus(kept.lineIds()).mapNotNull(brief::quoteOf)
-        val problems = TextProblems.grounding(title, heroLineId?.let(brief::quoteOf), texts)
+        val problems = TextProblems.grounding(title, heroLineId?.let(brief::quoteOf), deckTexts(brief, evidence, kept) + evidence.texts() + kept.texts())
         return TITLE_UNGROUNDED.takeUnless { problems.toList().isEmpty() }
     }
 
@@ -118,8 +154,8 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     private fun isQuotelessHero(brief: RoastBrief): Boolean =
         heroChipKey != null && heroChipKey != ThanksFactSpec.KEY && brief.hasFact(heroChipKey) && brief.quoteRuleOf(heroChipKey) == QuoteRule.NONE
 
-    private fun heroRepeatProblem(brief: RoastBrief, evidence: EvidenceDrafts): String? {
-        val lineIds = evidence.lineIds()
+    private fun heroRepeatProblem(brief: RoastBrief, evidence: EvidenceDrafts, kept: EvidenceDrafts): String? {
+        val lineIds = evidence.lineIds() + kept.lineIds()
         val short = brief.slots.total() <= RoastEvidences.MIN_CARDS && brief.hasFreeHeroLine(lineIds)
         return "다섯 장 덱이라 hero_line_id($heroLineId)는 근거 카드와 다른 줄로 고른다".takeIf { short && heroLineId != null && heroLineId in lineIds }
     }
@@ -145,6 +181,18 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
 
     companion object {
         const val FIELD = "conclusion"
+
+        /** 결론 칭호 검증 필드. */
+        const val TITLE_FIELD = "conclusion.title"
+
+        /** 결론 대표(대표 말·대표 칩) 검증 필드. */
+        const val HERO_FIELD = "conclusion.hero"
+
+        /** 결론 마지막 한 줄 검증 필드. */
+        const val FINAL_LINE_FIELD = "conclusion.final_line"
+
+        /** 결론을 나눈 필드. 다시 쓰기와 빈 필드 목록에 쓴다. */
+        val PART_FIELDS = listOf(TITLE_FIELD, HERO_FIELD, FINAL_LINE_FIELD)
 
         /** 산타의 한마디 검증 필드. 결론 묶음과 따로 본다. */
         const val MEMO_FIELD = "santa_memo"

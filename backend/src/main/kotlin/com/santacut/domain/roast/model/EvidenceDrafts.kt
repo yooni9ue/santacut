@@ -65,6 +65,9 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     /** 카드 라벨. 결론 칭호가 라벨과 같은 줄기를 되풀이하는지 볼 때 쓴다. */
     fun labels(): List<String> = values.map(EvidenceDraft::label)
 
+    /** 카드 라벨과 한 줄. 칭호가 덱의 버릇을 말하는지 볼 근거에 넣는다(카드 문장은 제 칩·말풍선과 겹쳐야 통과한다). */
+    fun texts(): List<String> = values.flatMap { draft -> listOf(draft.label, draft.line) }
+
     /** 쓴 칩 key. 대표 사실 칩을 썼는지 볼 때 쓴다. */
     fun chipKeys(): Set<String> = values.map(EvidenceDraft::chipKey).toSet()
 

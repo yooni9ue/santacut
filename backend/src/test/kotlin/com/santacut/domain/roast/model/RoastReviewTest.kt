@@ -97,7 +97,7 @@ class RoastReviewTest {
         val keep = evidenceOf(coal).map { card -> if (card["kind"] == "keep") card + ("chip_key" to ThanksFactSpec.KEY) else card }
         assertTrue(review(coal, validJson(coal, evidence = keep)).checks.failedFields().any { field -> field.startsWith("evidence[") })
         val hero = review(thankless, validJson(thankless, evidence = listOf(reasonCard, thanksCut), heroChipKey = ThanksFactSpec.KEY)).checks
-        assertTrue(ConclusionDraft.FIELD in hero.failedFields(), hero.failedFields().toString())
+        assertEquals(listOf(ConclusionDraft.HERO_FIELD), hero.failedFields())
     }
 
     @Test
@@ -142,7 +142,7 @@ class RoastReviewTest {
 
         val checks = review(gift, json).checks
 
-        assertEquals(listOf("verdict_line", "conclusion", "evidence[0]"), checks.failedFields())
+        assertEquals(listOf("verdict_line", ConclusionDraft.TITLE_FIELD, ConclusionDraft.FINAL_LINE_FIELD, "evidence[0]"), checks.failedFields())
         val reasons = checks.reasonsFor(listOf("verdict_line", "conclusion", "evidence"))
         assertTrue(reasons.any { reason -> reason.contains("숫자 표현(7)") })
         assertTrue(reasons.any { reason -> reason.contains("숫자 표현(세 번)") })
@@ -188,7 +188,7 @@ class RoastReviewTest {
 
         val checks = review(gift, json).checks
 
-        assertEquals(listOf(ConclusionDraft.FIELD, "evidence[0]"), checks.failedFields())
+        assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD, "evidence[0]"), checks.failedFields())
         assertTrue(checks.reasonsFor(listOf("evidence")).any { reason -> reason.contains("line: 일반론") })
         assertTrue(checks.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("final_line: 일반론") })
     }

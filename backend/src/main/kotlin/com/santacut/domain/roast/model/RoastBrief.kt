@@ -236,6 +236,9 @@ class RoastBrief(
         return if (rule == QuoteRule.PHRASE) quoteHasPhrase(key, quote.text) else rule.accepts(quote, peakHour, kinds)
     }
 
+    /** [key] 칩의 말풍선 조건에 맞는 근거로 쓸 만한 본인 줄 번호(보낸 순서). 대표 말을 맞는 줄로 바꿔 끼울 때 쓴다. */
+    fun fittingLines(key: String): List<Int> = lineQuotes.usableIds().filter { lineId -> quoteFits(key, lineId) }
+
     /** 근거로 고를 수 있는(말풍선이 넉넉한) 본인 줄 수. */
     fun usableLineCount(): Int = lineQuotes.usableCount()
 

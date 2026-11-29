@@ -34,6 +34,12 @@ data class RoastConclusion(
     /** 문장 수. 칭호와 마지막 한 줄에 산타의 한마디가 있으면 하나를 더한다. */
     fun textCount(): Int = BASE_TEXTS + (if (santaMemo == null) 0 else 1)
 
+    /** 대표 말·대표 칩을 작가 결론 [draft]의 것으로 바꾼 결론. 말풍선 표시와 칩 값은 [brief]에서 서버가 채운다. */
+    fun withHero(draft: ConclusionDraft, brief: RoastBrief): RoastConclusion = copy(
+        heroLineId = draft.heroLineId, heroChipKey = draft.heroChipKey,
+        heroQuote = draft.heroLineId?.let(brief::quoteOf), heroChip = draft.heroChipKey?.let(brief::chipOf),
+    )
+
     /** 산타의 한마디가 없으면 [memo]로 채운 결론. 이미 있으면 그대로다. */
     fun withMemo(memo: () -> RoastText): RoastConclusion = if (santaMemo != null) this else copy(santaMemo = memo())
 
