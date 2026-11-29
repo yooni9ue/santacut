@@ -311,9 +311,10 @@ class RoastBrief(
     fun copiedIn(text: String): String? = lines.sharedRun(text, COPIED_LENGTH)
 
     /**
-     * [text]가 본인 말(보낸 줄, 말풍선 표시)에 그대로 있거나 차단 낱말을 품는지. 로그에 남길 검증 사유에서 대화 원문을 가릴 때 쓴다.
+     * [text]가 본인 말(보낸 줄, 말풍선 표시)에 띄어쓰기를 빼고 그대로 있거나 차단 낱말을 품는지. 로그에 남길 검증 사유에서 대화 원문을 가릴 때 쓴다.
      */
-    fun echoesChat(text: String): Boolean = lines.containsText(text) || lineQuotes.containsText(text) || blocked.foundIn(text) != null
+    fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || blocked.foundIn(text) != null ||
+        blocked.foundIn(text.replace(WHITESPACE, "")) != null
 
     /** [text]에 나온 차단 낱말(입력에서 가린 사람 이름·사는 곳 이름·영문). 없으면 null이다. */
     fun blockedIn(text: String): String? = blocked.foundIn(text)
@@ -336,6 +337,8 @@ class RoastBrief(
 
         /** 막 하나에 보내는 본인 말풍선 글자 수 상한. 세 막 합이 약 6천 자(입력 약 4~5천 토큰)다. */
         const val CHARS_PER_ACT = 2_000
+
+        private val WHITESPACE = Regex("\\s+")
 
         /** 이만큼 이어진 글자가 본인 말풍선과 같으면 베낀 것으로 본다. */
         const val COPIED_LENGTH = 8

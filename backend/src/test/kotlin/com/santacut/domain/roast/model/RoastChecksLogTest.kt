@@ -17,15 +17,44 @@ class RoastChecksLogTest {
     fun `본인 말을 옮긴 괄호 조각은 가리고 작가 문장 조각과 검증 문구는 그대로 남긴다`() {
         val checks = RoastChecks(
             listOf(
-                RoastCheck("evidence[0]", listOf("line: 말풍선 베낌(와 몸풀어야)", "line: 목록 밖 인용(출석체크)")),
+                RoastCheck("evidence[0]", listOf("line: 말풍선 베낌(와 몸풀어야)", "line: 칩이 말하지 않는 시간대(출석체크)")),
                 RoastCheck(RoastChecks.VERDICT_LINE_FIELD, emptyList()),
             ),
         )
 
         val logged = checks.loggedReasons(brief)
 
-        assertEquals(listOf("evidence[0] line: 말풍선 베낌(○○)", "evidence[0] line: 목록 밖 인용(출석체크)"), logged)
+        assertEquals(listOf("evidence[0] line: 말풍선 베낌(○○)", "evidence[0] line: 칩이 말하지 않는 시간대(출석체크)"), logged)
         assertFalse(logged.any { reason -> "몸풀어야" in reason })
+    }
+
+    @Test
+    fun `이름 의심·가린 낱말·목록 밖 인용 같은 사유의 조각은 본인 말과 견주지 않고 늘 가린다`() {
+        val checks = RoastChecks(
+            listOf(
+                RoastCheck(
+                    "evidence[0]",
+                    listOf("line: 이름 의심(지훈이가)", "line: 가린 낱말(민수)", "line: 목록 밖 인용(출석체크)", "label: 라벨이 말풍선을 그대로 옮겼다(몸풀어)", "line: 숫자 표현(세 번)"),
+                ),
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                "evidence[0] line: 이름 의심(○○)", "evidence[0] line: 가린 낱말(○○)", "evidence[0] line: 목록 밖 인용(○○)",
+                "evidence[0] label: 라벨이 말풍선을 그대로 옮겼다(○○)", "evidence[0] line: 숫자 표현(세 번)",
+            ),
+            checks.loggedReasons(brief),
+        )
+    }
+
+    @Test
+    fun `띄어쓰기가 다르거나 큰따옴표로 감싼 본인 말 조각도 가린다`() {
+        val checks = RoastChecks(listOf(RoastCheck("conclusion.final_line", listOf("final_line: 칩이 말하지 않는 시간대(와몸풀어야)", "final_line: 겹친 말 \"어디쯤이야  빨리\""))))
+
+        val logged = checks.loggedReasons(brief)
+
+        assertEquals(listOf("conclusion.final_line final_line: 칩이 말하지 않는 시간대(○○)", "conclusion.final_line final_line: 겹친 말 \"○○\""), logged)
     }
 
     @Test
