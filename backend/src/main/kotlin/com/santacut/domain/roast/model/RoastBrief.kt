@@ -258,18 +258,20 @@ class RoastBrief(
     /**
      * 칩 후보로 만든 대체 카드. 작가 근거가 검증을 끝내 통과하지 못한 자리에 쓴다. 이미 받은 근거 [kept]가 있으면
      * 통계 카드 슬롯 수에서 그 수를 뺀 만큼만, [kept]가 쓰지 않은 칩으로 만든다. 고마워 칩은 다른 깎인 말 칩이 모자랄 때만 맨 뒤에 쓴다.
+     * 짧은 덱이면 받아 둔 결론 대표 말 줄 [heroLines]도 쓴 줄로 본다(대표 말풍선이 근거 카드에 다시 뜨지 않게 한다).
      * 본인 말풍선을 붙일 수 있는 칩(좋은 버릇의 본인 말 등)을 통계 칩보다 먼저 쓰고, 그런 카드에는 아직 쓰지 않은 본인 말풍선을 붙인다
      * ('고마워' 75번만 띄우지 않고 고맙다는 본인 말을 함께 띄운다). 다른 카드가 이미 말한 버릇은 다시 쓰지 않고, 반대편 카드와 버릇이 겹치는 칩·말풍선도 쓰지 않는다.
      */
-    fun fallbackEvidence(fallback: RoastFallback, kept: RoastEvidences = RoastEvidences.EMPTY): RoastEvidences {
-        val quoted = quotedCutFallback(fallback, kept)
+    fun fallbackEvidence(fallback: RoastFallback, kept: RoastEvidences = RoastEvidences.EMPTY, heroLines: Set<Int> = emptySet()): RoastEvidences {
+        val reserved = heroLines.takeIf { slots.total() <= RoastEvidences.MIN_CARDS }.orEmpty()
+        val quoted = quotedCutFallback(fallback, kept, reserved)
         val taken = if (quoted == null) kept else RoastEvidences(kept.toList() + quoted)
-        val quotable = facts.keys().filter { key -> key != ThanksFactSpec.KEY && freeLineFor(key, taken.toList()) != null }.toSet()
+        val quotable = facts.keys().filter { key -> key != ThanksFactSpec.KEY && freeLineFor(key, taken.toList(), reserved = reserved) != null }.toSet()
         val stats = facts.chipFacts().fallbackEvidence(statSlots.remainingAfter(taken), fallback, taken, seed, quotable) { fact, card ->
             sharesHabit(fact.key, null, card.chipKey, card.quote)
         }
         val withQuotes = stats.toList().fold(emptyList<RoastEvidence>()) { cards, card ->
-            val lineId = freeLineFor(card.chipKey, taken.toList() + cards, card.kind)
+            val lineId = freeLineFor(card.chipKey, taken.toList() + cards, card.kind, reserved)
             cards + if (lineId == null) card else card.copy(lineId = lineId, quote = quoteOf(lineId))
         }
         return if (quoted == null) RoastEvidences(withQuotes) else RoastEvidences(withQuotes).withFirst(quoted)
@@ -277,11 +279,11 @@ class RoastBrief(
 
     /**
      * [key] 칩에 붙일 수 있는 아직 쓰지 않은 본인 줄 번호. 칩의 말풍선 조건에 맞고, 덱 [cards]가 이미 쓴 줄이 아니며,
-     * [kind] 쪽의 반대편 카드와 버릇이 겹치지 않는 첫 줄이다([kind]가 null이면 반대편은 보지 않는다). 말풍선 없이 쓰는 칩이거나 맞는 줄이 없으면 null이다.
+     * [kind] 쪽의 반대편 카드와 버릇이 겹치지 않는 첫 줄이다([kind]가 null이면 반대편은 보지 않는다). 대표 말로 잡아 둔 줄 [reserved]도 쓰지 않는다. 말풍선 없이 쓰는 칩이거나 맞는 줄이 없으면 null이다.
      */
-    private fun freeLineFor(key: String, cards: List<RoastEvidence>, kind: EvidenceKind? = null): Int? {
+    private fun freeLineFor(key: String, cards: List<RoastEvidence>, kind: EvidenceKind? = null, reserved: Set<Int> = emptySet()): Int? {
         if (quoteRuleOf(key) == QuoteRule.NONE) return null
-        val used = cards.mapNotNull(RoastEvidence::lineId).toSet()
+        val used = cards.mapNotNull(RoastEvidence::lineId).toSet() + reserved
         val opposite = cards.filter { card -> kind != null && (card.kind == EvidenceKind.CUT) != (kind == EvidenceKind.CUT) }
         return lineQuotes.usableIds().firstOrNull { lineId ->
             lineId !in used && quoteFits(key, lineId) && opposite.none { card -> sharesHabit(key, quoteOf(lineId), card.chipKey, card.quote) }
@@ -292,11 +294,11 @@ class RoastBrief(
      * 깎인 말 자리가 남았는데 받아 둔 카드 [kept]에 본인 말을 붙인 입버릇 깎인 말이 없으면 [quoteCutKey] 칩으로 만든 대체 카드.
      * 말풍선은 그 입버릇이 든 본인 줄 가운데 아직 쓰지 않은 첫 줄이다. 만들 수 없으면 null이다.
      */
-    private fun quotedCutFallback(fallback: RoastFallback, kept: RoastEvidences): RoastEvidence? {
+    private fun quotedCutFallback(fallback: RoastFallback, kept: RoastEvidences, reserved: Set<Int>): RoastEvidence? {
         if (statSlots.remainingAfter(kept).cut == 0 || kept.hasQuotedPhraseCut()) return null
         val key = quoteCutKey()?.takeIf { key -> key !in kept.chipKeys() } ?: return null
         val fact = facts.chipFacts().find(key) ?: return null
-        val lineId = freeLineFor(key, kept.toList(), EvidenceKind.CUT) ?: return null
+        val lineId = freeLineFor(key, kept.toList(), EvidenceKind.CUT, reserved) ?: return null
         return fallback.evidenceOf(EvidenceKind.CUT, kept.countOf(EvidenceKind.CUT), fact, seed = seed, deckLines = kept.toList().map(RoastEvidence::line))
             .copy(lineId = lineId, quote = quoteOf(lineId))
     }

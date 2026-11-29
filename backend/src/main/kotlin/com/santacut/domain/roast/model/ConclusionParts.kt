@@ -36,11 +36,23 @@ data class ConclusionParts(
     /** 아직 받지 못한 결론 조각 필드(다시 쓰기 대상). 산타의 한마디는 다시 쓰기를 부르지 않아 빼고 본다. */
     fun missingFields(): List<String> = ConclusionDraft.PART_FIELDS.filterNot(::has)
 
+    /**
+     * 받아 둔 조각끼리 어긋난 사유. 칭호 틀((칭호))로 쓴 마지막 한 줄이 받아 둔 칭호를 품지 않거나(칭호가 아직 없어도), 산타의 한마디가 마지막 한 줄과 같은 펀치를 쓰면 그 사유다.
+     * 다른 응답에서 온 조각이 섞여도 어긋난 짝이 실리지 않게 한다. 어긋나지 않으면 null이다.
+     */
+    fun pairProblem(brief: RoastBrief, rules: RoastRules): String? {
+        val final = finalLine ?: return null
+        if (brief.suggestedPunches.titleTemplateUsedIn(final, rules) && title?.let(final::contains) != true) return TITLE_PAIR
+        return memo?.let { written -> rules.punchClashIn(final, written) }?.let { mark -> "$MEMO_CLASH($mark)" }
+    }
+
     /** 받아 둔 칭호·마지막 한 줄·산타의 한마디의 허용 유행어 수. */
     fun slangCount(rules: RoastRules): Int = listOfNotNull(title, finalLine, memo).sumOf(rules::slangCountIn)
 
     companion object {
         /** 결론 조각 필드. 응답에서 이 순서로 받는다. */
         val FIELDS = ConclusionDraft.PART_FIELDS + ConclusionDraft.MEMO_FIELD
+        private const val TITLE_PAIR = "칭호 틀 마지막 한 줄이 받아 둔 칭호를 품지 않아 받지 않았다"
+        private const val MEMO_CLASH = "산타의 한마디가 받아 둔 마지막 한 줄과 같은 펀치를 써 받지 않았다"
     }
 }

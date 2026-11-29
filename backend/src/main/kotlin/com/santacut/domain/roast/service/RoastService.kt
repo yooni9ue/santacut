@@ -189,7 +189,7 @@ class RoastService(
             return sheet
         }
         backoff.recordSuccess()
-        val review = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence())
+        val review = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence(), sheet.keptConclusion())
         val next = sheet.absorb(review, brief, catalog.rules)
         logCall(call, answer.usage, review, next)
         logReasons(call, brief, review)

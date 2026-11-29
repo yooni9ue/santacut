@@ -86,14 +86,120 @@ class RecapPartialConclusionTest {
         assertTrue(reviewOf(draft).checks.failedFields().isEmpty(), reviewOf(draft).checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
     }
 
-    private fun conclusionOf(sheet: RoastSheet): RoastConclusion = assertNotNull(sheet.toContent(brief, fallback, rules).conclusion)
+    @Test
+    fun `회귀 - 대표가 떨어진 응답의 칭호와 마지막 한 줄은 떨어진 대표 칩이 아니라 실릴 대체 대표로 잰다`() {
+        val draft = ConclusionDraft("밤샘 단골", null, "night_ratio", "밤샘 출근, 딸깍.", "'ㄱㄱ' 한마디면 다들 모이는 거 산타도 앎.")
 
-    private fun reviewOf(draft: ConclusionDraft): RoastReview {
-        val output = RoastOutput(VERDICT, cards, draft).resolved(brief)
-        return RoastReview(output, RoastChecks.of(output, brief, rules))
+        val failed = reviewOf(draft).checks.failedFields()
+
+        assertTrue(ConclusionDraft.HERO_FIELD in failed, failed.toString())
+        assertTrue(ConclusionDraft.TITLE_FIELD in failed, failed.toString())
+        assertTrue(ConclusionDraft.FINAL_LINE_FIELD in failed, failed.toString())
     }
 
+    @Test
+    fun `두 번째 호출의 칭호와 마지막 한 줄은 첫 호출에서 받아 둔 대표로 잰다`() {
+        val first = RoastSheet.EMPTY.absorb(reviewOf(ConclusionDraft("ㄱㄱ 소집왕", 4, gogo.key, "피시방 소집 두 번, 딸깍.", "")), brief, rules)
+        assertEquals(listOf(ConclusionDraft.TITLE_FIELD, ConclusionDraft.FINAL_LINE_FIELD), first.missingFields())
+        assertEquals(4, first.keptConclusion().hero?.heroLineId)
+
+        val nightly = reviewOf(ConclusionDraft("밤샘 단골", null, "night_ratio", "밤샘 출근, 딸깍.", ""), first)
+        assertTrue(ConclusionDraft.TITLE_FIELD in nightly.checks.failedFields(), nightly.checks.failedFields().toString())
+        val fitting = reviewOf(ConclusionDraft("피시방 소집꾼", null, "night_ratio", "피시방 소집, 딸깍.", ""), first)
+        assertFalse(ConclusionDraft.TITLE_FIELD in fitting.checks.failedFields(), fitting.checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
+
+        val second = first.absorb(fitting, brief, rules)
+        assertTrue(second.isComplete())
+        val conclusion = conclusionOf(second)
+        assertEquals(4, conclusion.heroLineId)
+        assertEquals("피시방 소집꾼", conclusion.title.text)
+        val kept = assertNotNull(first.rewriteFor(nightly).kept)
+        assertEquals(4, kept.heroLineId)
+        assertEquals(gogo.key, kept.heroChipKey)
+    }
+
+    @Test
+    fun `산타의 한마디는 받아 둔 마지막 한 줄이나 대체 마지막 한 줄과 같은 펀치를 쓰면 실리지 않는다`() {
+        val first = RoastSheet.EMPTY.absorb(reviewOf(ConclusionDraft("ㄱㄱ 소집꾼", 4, gogo.key, "치킨 소집, 딸깍.", "")), brief, rules)
+        val clashing = reviewOf(ConclusionDraft("ㄱㄱ 소집꾼", 4, gogo.key, "피시방 소집 두 번, 딸깍.", "'ㄱㄱ' 한마디면 판 열림, 딸깍."), first)
+        assertTrue(ConclusionDraft.MEMO_FIELD in clashing.checks.failedFields(), clashing.checks.failedFields().toString())
+
+        val mixed = RoastSheet(null, cards, true, ConclusionParts(finalLine = "치킨 소집, 딸깍.", memo = "'ㄱㄱ' 한마디면 판 열림, 딸깍."))
+        assertEquals(RoastSource.FALLBACK, assertNotNull(conclusionOf(mixed).santaMemo).source)
+        val calm = RoastSheet(null, cards, true, ConclusionParts(finalLine = "치킨 소집, 딸깍.", memo = "'ㄱㄱ' 한마디면 다들 모이는 거 산타도 앎."))
+        assertEquals(RoastSource.AI, assertNotNull(conclusionOf(calm).santaMemo).source)
+    }
+
+    @Test
+    fun `짧은 덱은 받아 둔 대표 말 줄을 근거 카드와 대체 근거 카드에 다시 쓰지 않는다`() {
+        val kept = ConclusionParts(hero = ConclusionDraft("", 4, gogo.key, ""))
+        val reused = EvidenceDrafts(listOf(EvidenceDraft("reason", 4, gogo.key, "피시방소집상", "피시방 'ㄱㄱ'로 소집함. 다들 바로 열림.")))
+        val output = RoastOutput(VERDICT, reused, ConclusionDraft("", null, null, ""))
+
+        val reasons = RoastChecks.of(output, brief, rules, keptConclusion = kept).reasonsFor(listOf(EvidenceDrafts.FIELD))
+
+        assertTrue(reasons.any { reason -> reason.contains("받아 둔 대표 말과 같은 line_id(4)") }, reasons.toString())
+        val fallbackCards = brief.fallbackEvidence(fallback, RoastEvidences.EMPTY, setOf(4)).toList()
+        assertTrue(fallbackCards.none { card -> card.lineId == 4 }, fallbackCards.toString())
+    }
+
+    @Test
+    fun `받아 둔 대표 칩이 빈 문자열이면 대체 칭호와 한마디는 대표 사실 칩으로 만든다`() {
+        val sheet = RoastSheet(null, cards, true, ConclusionParts(hero = ConclusionDraft("", null, "", "")))
+
+        val conclusion = conclusionOf(sheet)
+
+        assertTrue(conclusion.title.text.isNotBlank())
+        assertTrue(assertNotNull(conclusion.santaMemo).text.isNotBlank())
+    }
+
+    @Test
+    fun `칭호 틀 마지막 한 줄은 실릴 칭호를 품어야 하고 칭호가 떨어지면 함께 떨어진다`() {
+        val failedTitle = premiumReview(ConclusionDraft("ㄱㄱ 소집왕", 4, gogo.key, "올해의 ㄱㄱ 소집왕은 너야.", ""))
+        assertTrue(ConclusionDraft.FINAL_LINE_FIELD in failedTitle.checks.failedFields(), failedTitle.checks.failedFields().toString())
+        assertTrue(failedTitle.checks.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("칭호 틀 마지막 한 줄은 실릴 칭호를") })
+
+        val paired = premiumReview(ConclusionDraft("ㄱㄱ 소집꾼", 4, gogo.key, "올해의 ㄱㄱ 소집꾼은 너야.", ""))
+        assertTrue(paired.checks.failedFields().none { field -> field.startsWith(ConclusionDraft.FIELD) }, paired.checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
+    }
+
+    @Test
+    fun `칭호 틀 마지막 한 줄은 다른 호출에서도 받아 둔 칭호와 짝을 이룬다`() {
+        val first = RoastSheet.EMPTY.absorb(premiumReview(ConclusionDraft("ㄱㄱ 소집꾼", 4, gogo.key, "올해의 ㄱㄱ 소집꾼은 너야 두 번.", "")), premium, rules)
+        assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), first.missingFields())
+
+        val other = premiumReview(ConclusionDraft("치킨 소집러", 4, gogo.key, "올해의 치킨 소집러는 너야.", ""), first)
+        assertTrue(ConclusionDraft.FINAL_LINE_FIELD in other.checks.failedFields(), other.checks.failedFields().toString())
+        val same = premiumReview(ConclusionDraft("치킨 소집러", 4, gogo.key, "올해의 ㄱㄱ 소집꾼은 너야.", ""), first)
+        val done = first.absorb(same, premium, rules)
+
+        assertTrue(done.isComplete())
+        val conclusion = assertNotNull(done.toContent(premium, fallback, rules).conclusion)
+        assertTrue(conclusion.title.text in conclusion.finalLine.text, conclusion.toString())
+    }
+
+    private fun conclusionOf(sheet: RoastSheet): RoastConclusion = assertNotNull(sheet.toContent(brief, fallback, rules).conclusion)
+
+    private fun reviewOf(draft: ConclusionDraft, sheet: RoastSheet = RoastSheet.EMPTY): RoastReview {
+        val output = RoastOutput(VERDICT, cards, draft).resolved(brief, sheet.keptEvidence())
+        return RoastReview(output, RoastChecks.of(output, brief, rules, sheet.keptEvidence(), sheet.keptConclusion()))
+    }
+
+    private fun premiumReview(draft: ConclusionDraft, sheet: RoastSheet = RoastSheet.EMPTY): RoastReview {
+        val output = RoastOutput(PREMIUM_VERDICT, cards, draft).resolved(premium, sheet.keptEvidence())
+        return RoastReview(output, RoastChecks.of(output, premium, rules, sheet.keptEvidence(), sheet.keptConclusion()))
+    }
+
+    /** 90점 이상 구간. 시드 3이면 마지막 한 줄 틀로 칭호 틀('올해의 (칭호)는 너야.')을 받는다. */
+    private val premium = briefOf(
+        PREMIUM, listOf(gogo, ppalri, metric("night_ratio", 0.41, 99.0)),
+        listOf("저녁에 다 같이 ㄱㄱ 치킨 내가 쏜다", "빨리 와 몸풀어야 됨", "빨리빨리 다들 어디임", "오늘 피시방 ㄱㄱ 하실 분"),
+        RoastSlots(1, 1, 0), seed = 3, quotes = listOf("ㄱㄱ", "빨리"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+    )
+
     companion object {
+        private const val PREMIUM = 9300
+        private const val PREMIUM_VERDICT = "ㄱㄱ으로 굴뚝 프리패스."
         private const val GIFT = 8000
         private const val VERDICT = "ㄱㄱ 싣고 출발, 티~원."
     }
