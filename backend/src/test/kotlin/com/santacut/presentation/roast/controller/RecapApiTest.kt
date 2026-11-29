@@ -85,7 +85,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[1].band_position").value(0))
             .andExpect(jsonPath("$.cards[2].chip_text").isString)
             .andExpect(jsonPath("$.cards[2].label").value(endsWith("상")))
-            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.GIFT_GROUP_CALLS))))
+            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(true, null)))))
             .andExpect(jsonPath("$.cards[-1:].band_tag", contains("굴뚝프리패스")))
     }
 
@@ -129,7 +129,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[2].kind").value("CUT"))
             .andExpect(jsonPath("$.cards[-2:].kind", contains("KEEP", "CONCLUSION")))
             .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("REASON")))))
-            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.COAL_GROUP_CALLS))))
+            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(false, null)))))
     }
 
     @Test

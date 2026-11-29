@@ -39,7 +39,7 @@ data class RecapResult(
          * 덱에 맞춘 팩폭 내용 [content]([com.santacut.domain.roast.model.RoastContent.forDeck])로 만든다.
          * 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 싣고, 최신 평가가 아직 순위에 반영되지 않았을 때만 null이다.
          * 상위 비율은 참가자가 [ResultProfile.MIN_PARTICIPANTS_FOR_TOP_PERCENT]명 아래면 null이다(작은 모집단의 '상위 100%'는 꼴찌로 읽힌다).
-         * 덱 시드는 참가자와 총점으로 만든다(도착 시각 분 흩기, 친구 소환 문구).
+         * 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구를 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
          */
         fun of(latest: Assessment, snapshot: ResultSnapshot?, profile: ResultProfile, content: RoastContent): RecapResult {
             val gift = GiftVerdict(latest.scoreHundredths)

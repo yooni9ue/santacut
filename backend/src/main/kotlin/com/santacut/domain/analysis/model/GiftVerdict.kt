@@ -55,12 +55,7 @@ data class GiftVerdict(val hundredths: Int) {
      * 둘이 나눈 대화에 '우리 방에서'를 붙이지 않고, 모든 덱이 같은 문구로 끝나지 않게 한다. 시드 0이면 각 후보 목록의 첫 문구다.
      */
     fun friendCall(groupChat: Boolean? = null, seed: Int = 0): String {
-        val calls = when {
-            passed && groupChat == false -> GIFT_PAIR_CALLS
-            passed -> GIFT_GROUP_CALLS
-            groupChat == false -> COAL_PAIR_CALLS
-            else -> COAL_GROUP_CALLS
-        }
+        val calls = friendCallsOf(passed, groupChat)
         return calls[seed.mod(calls.size)]
     }
 
@@ -84,16 +79,24 @@ data class GiftVerdict(val hundredths: Int) {
         private const val MILD_COAL_STAMP = "내년 명단 예약"
         private const val GOOD_CHILD = "착한 아이"
         private const val BAD_CHILD = "나쁜 아이"
+        /** 판정([passed])과 대화 종류([groupChat]: 둘이면 false, 여럿이거나 모르면 그 밖)의 친구 소환 문구 후보. */
+        fun friendCallsOf(passed: Boolean, groupChat: Boolean?): List<String> = when {
+            passed && groupChat == false -> GIFT_PAIR_CALLS
+            passed -> GIFT_GROUP_CALLS
+            groupChat == false -> COAL_PAIR_CALLS
+            else -> COAL_GROUP_CALLS
+        }
+
         /** 여럿이 나눈 대화의 선물 덱 친구 소환 문구. */
-        val GIFT_GROUP_CALLS = listOf("우리 방에서 나보다 착한 애 나와", "이 방 착한 아이 나 말고 또 있음?", "단톡 착한 순위 매겨 볼 사람")
+        private val GIFT_GROUP_CALLS = listOf("우리 방에서 나보다 착한 애 나와", "이 방 착한 아이 나 말고 또 있음?", "단톡 착한 순위 매겨 볼 사람")
 
         /** 둘이 나눈 대화의 선물 덱 친구 소환 문구. */
-        val GIFT_PAIR_CALLS = listOf("너도 해 봐, 누가 더 착한지 보자", "둘 중 누가 더 착한지 붙어 보자", "너도 산타 장부 열어 봐")
+        private val GIFT_PAIR_CALLS = listOf("너도 해 봐, 누가 더 착한지 보자", "둘 중 누가 더 착한지 붙어 보자", "너도 산타 장부 열어 봐")
 
         /** 여럿이 나눈 대화의 석탄 덱 친구 소환 문구. */
-        val COAL_GROUP_CALLS = listOf("우리 방 석탄 동기 구함", "이 방 석탄 나만 받았을 리 없음", "석탄 받은 사람 손 들어")
+        private val COAL_GROUP_CALLS = listOf("우리 방 석탄 동기 구함", "이 방 석탄 나만 받았을 리 없음", "석탄 받은 사람 손 들어")
 
         /** 둘이 나눈 대화의 석탄 덱 친구 소환 문구. */
-        val COAL_PAIR_CALLS = listOf("너도 석탄인지 확인해 봐", "석탄 동기 해 줄 사람 너뿐임", "둘이 같이 석탄 받자")
+        private val COAL_PAIR_CALLS = listOf("너도 석탄인지 확인해 봐", "석탄 동기 해 줄 사람 너뿐임", "둘이 같이 석탄 받자")
     }
 }
