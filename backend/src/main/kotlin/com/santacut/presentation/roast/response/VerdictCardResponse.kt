@@ -44,11 +44,28 @@ data class VerdictCardResponse(
     @field:Schema(description = "구간 코드", allowableValues = ["PREMIUM", "GIFT_DEPARTED", "SCRAPED_THROUGH", "ONE_STEP_SHORT", "OFF_LIST", "COAL"])
     val gradeCode: String,
     @field:JsonProperty("verdict_line")
-    @field:Schema(description = "AI 한 줄(18자 이하, 숫자 없음). 옛 결과는 더 길 수 있습니다.")
+    @field:Schema(description = "AI 한 줄(24자 이하, 숫자 없음). 이 사람 버릇을 찌르는 펀치입니다. 옛 결과는 더 길 수 있습니다.")
     val verdictLine: String,
     @field:JsonProperty("delivery_eta")
     @field:Schema(description = "선물 도착 예정 시각(UTC). 석탄이거나 순위 계산 전이면 null입니다.", format = "date-time", nullable = true)
     val deliveryEta: String?,
+    @field:JsonProperty("delivery_label")
+    @field:Schema(
+        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 날짜와 때(0~5시 새벽, 6~11시 아침, 12~17시 오후, 18~23시 밤), 12시간제 시:분입니다. " +
+            "그대로 찍습니다. delivery_eta가 null이면 null입니다.",
+        nullable = true,
+        example = "12월 25일 새벽 2:24",
+    )
+    val deliveryLabel: String?,
+    @field:JsonProperty("rank_label")
+    @field:Schema(
+        description = "순위 표시(서버가 만든 글). 상위 비율이 있으면 '전국 3등 · 상위 12%', 없으면 '전국 3등'입니다. 순위가 없으면(순위 반영 전) null입니다.",
+        nullable = true,
+        example = "전국 3등 · 상위 12%",
+    )
+    val rankLabel: String?,
+    @field:Schema(description = "도장 문구. 구간마다 다른 서버 상수입니다.", example = "겨우 실었다")
+    val stamp: String,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "VERDICT"
@@ -56,7 +73,7 @@ data class VerdictCardResponse(
         fun from(card: RecapVerdictCard, top: RecapTopResult, scoreText: String): VerdictCardResponse = VerdictCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.verdict,
             card.passed, card.score, card.cut, card.cutDistance, card.cutDistanceValue, card.grade, card.gradeCode, card.verdictLine,
-            card.deliveryEta?.toString(),
+            card.deliveryEta?.toString(), card.deliveryLabel, top.rankLabel(), card.stamp,
         )
     }
 }
