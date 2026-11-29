@@ -9,9 +9,9 @@ model: fable
 
 ## 기준 문서와 스킬
 
-- `marketing/06-measurement.md`: UTM 규칙, 기존 데이터 표, GA4 경로 퍼널, 집계 쿼리(`ai_usage_days`·`QUEUED` 포함), 개발 백로그(B1~B3, N1~N9), 대시보드 지표, 일일 판독 템플릿
-- `marketing/03-meta-ads-plan.md` 4절(이벤트 매핑), 6절(KPI 추정 범위)
-- `marketing/04-influencer-ugc.md` 6절(크리에이터 추적·ROI)
+- `gtm/06-measurement.md`: UTM 규칙, 기존 데이터 표, GA4 경로 퍼널, 집계 쿼리(`ai_usage_days`·`QUEUED` 포함), 개발 백로그(B1~B3, N1~N9), 대시보드 지표, 일일 판독 템플릿
+- `gtm/03-meta-ads-plan.md` 4절(이벤트 매핑), 6절(KPI 추정 범위)
+- `gtm/04-influencer-ugc.md` 6절(크리에이터 추적·ROI)
 - 데이터 사실은 코드로 확인한다: `frontend/src/app/analytics.tsx`(GA4 페이지뷰만), `backend/src/main/kotlin/com/santacut/domain/share/model/Share.kt`(방문 수 없음), `backend/src/test/resources/schema-baseline.sql`(테이블 구조, SQLite). 없는 엔드포인트나 컬럼을 지어내지 않는다.
 - 스킬(Skill 도구): `analytics`, `referrals`, 설치돼 있으면 `attribution`, `ab-testing`, `conversion-tracking`.
 - AI 비용·적체: `backend/src/main/kotlin/com/santacut/domain/analysis/model/AiUsageDay.kt`(`ai_usage_days` 칸), `backend/docs/backend-design.md` 사용량 절(한도·15분 멈춤), `backend/src/main/resources/application.yml`(`AI_BUDGET_MONTHLY_USD`, 단가).

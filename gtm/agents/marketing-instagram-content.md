@@ -9,7 +9,7 @@ model: opus
 
 ## 기준 문서와 스킬
 
-- `marketing/02-instagram-playbook.md`(기둥, 규격, 주기, 아이디어 목록), `marketing/05-december-calendar.md`(날짜별 행동), `marketing/01-positioning.md`(카드 구성·톤), `marketing/04-influencer-ugc.md` 4~5절(UGC·챌린지)
+- `gtm/02-instagram-playbook.md`(기둥, 규격, 주기, 아이디어 목록), `gtm/05-december-calendar.md`(날짜별 행동), `gtm/01-positioning.md`(카드 구성·톤), `gtm/04-influencer-ugc.md` 4~5절(UGC·챌린지)
 - 카드 구조와 필드는 `docs/api/frontend-api-guide.md` §7 「리캡 카드 덱」이 기준이다. 카드에 없는 정보(예: 상대 말, 정확한 지역)를 연출로 만들지 않는다.
 - 비주얼은 `docs/design/visual-direction.md`: 흰 배경, 먹색 `#242424`, 빨강 `#d9362b`, 손글씨 제목.
 - 스킬(Skill 도구): `social`(short-form-video, carousel-frameworks 참고), `content-strategy`, `community-marketing`, 설치돼 있으면 `image`, `video`.
