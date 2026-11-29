@@ -32,6 +32,7 @@ import com.santacut.domain.dossier.model.DossierTally
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
+import com.santacut.domain.roast.model.PunchTemplate
 import com.santacut.domain.roast.model.QuoteRule
 import com.santacut.domain.roast.model.RoastAnswer
 import com.santacut.domain.ranking.model.Season
@@ -751,7 +752,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val heroLine = if (hero == null) lines.lastOrNull() else lines.lastOrNull { line -> fits(hero, line) }
         val heroWord = hero?.let { chip -> topicOf(root, chip.path("chip_key").asString()) } ?: HERO_WORD
         val punch = root.path("punch_templates").values().firstOrNull()?.asString()?.let { template ->
-            template.replace(PUNCH_BLANK, heroWord).takeIf { line -> line.length >= MIN_FINAL_LENGTH } ?: template.replace(PUNCH_BLANK, "$heroWord $LEDGER")
+            filledPunch(template, heroWord, title).takeIf { line -> line.length >= MIN_FINAL_LENGTH } ?: filledPunch(template, "$heroWord $LEDGER", title)
         } ?: "고마움 장부 결산, 딸깍."
         val verdictLine = root.path("verdict_template").asString().ifEmpty { "(판정), 딸깍." }.replace(PUNCH_BLANK, VERDICT_WORD)
         return objectMapper.writeValueAsString(
@@ -765,6 +766,13 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
             ),
         )
     }
+
+    /**
+     * 펀치 틀 [template]의 빈칸을 채운 마지막 한 줄. 칭호 틀((칭호))은 실릴 칭호 [title]을 그대로 품어야 해 [title]로, 나머지 빈칸은 [word]로 채우고 조사는 받침에 맞춘다.
+     * 시드(참가자 id)로 칭호 틀이 첫 추천이 돼도 다시 쓰기 없이 한 번에 통과하게 하려는 것이다.
+     */
+    private fun filledPunch(template: String, word: String, title: String): String =
+        PunchTemplate(template, "", "").filledWith(word, word, title) ?: template
 
     /** 작가 입력 [root]의 [key] 사실이 실은 첫 버릇 낱말(topics). 한 줄이 칩과 뜻을 나누게(일반론 검사) 쓴다. 없으면 null이다. */
     private fun topicOf(root: JsonNode, key: String): String? =
