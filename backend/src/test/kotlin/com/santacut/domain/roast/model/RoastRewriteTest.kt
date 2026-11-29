@@ -26,7 +26,7 @@ class RoastRewriteTest {
 
     @Test
     fun `다시 쓰기 요청은 받아 둔 판정 한 줄과 근거 카드를 kept로 싣는다`() {
-        val first = review(brief, validJson(brief, title = "두 배 장인"))
+        val first = review(brief, validJson(brief, finalLine = ""))
         val sheet = RoastSheet.EMPTY.absorb(first, brief, rules)
 
         val rewrite = sheet.rewriteFor(first)
@@ -46,15 +46,15 @@ class RoastRewriteTest {
     fun `받아 둔 판정 한 줄과 펀치가 겹쳐 버린 결론은 사유를 다시 쓰기 요청에 싣는다`() {
         val loose = TestRoasts.briefWithoutPunches(habitMessages())
         val word = chipWordOf(loose, heroOf(loose).second)
-        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "$word 결산, 딸깍.", title = "두 배 장인")), loose, rules)
+        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "$word 결산, 딸깍.", finalLine = "")), loose, rules)
         val clashing = finalLineFor(loose, heroOf(loose).second, "").replace("요이~", "딸깍.")
         val second = review(loose, validJson(loose, verdictLine = "$word 판정 한 줄이다.", finalLine = clashing))
 
         val after = sheet.absorb(second, loose, rules)
 
-        assertEquals(listOf(ConclusionDraft.FIELD), after.missingFields())
+        assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), after.missingFields())
         val reasons = after.rewriteFor(second).reasons
-        assertTrue(reasons.contains("conclusion 판정 한 줄과 결론 마지막 한 줄이 같은 펀치를 써 받지 않았다(딸깍)"), reasons.toString())
+        assertTrue(reasons.contains("conclusion.final_line 판정 한 줄과 결론 마지막 한 줄이 같은 펀치를 써 받지 않았다(딸깍)"), reasons.toString())
     }
 
     @Test

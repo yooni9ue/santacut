@@ -30,10 +30,10 @@ class RoastSheetTest {
         val first = review(brief, validJson(brief, title = "두 배 장인"))
         val sheet = RoastSheet.EMPTY.absorb(first, brief, rules)
 
-        assertEquals(listOf(ConclusionDraft.FIELD), sheet.missingFields())
+        assertEquals(listOf(ConclusionDraft.TITLE_FIELD), sheet.missingFields())
         val rewrite = sheet.rewriteFor(first)
-        assertEquals(listOf(ConclusionDraft.FIELD), rewrite.fields)
-        assertTrue(rewrite.reasons.any { reason -> reason.startsWith("conclusion title: 숫자 표현") })
+        assertEquals(listOf(ConclusionDraft.TITLE_FIELD), rewrite.fields)
+        assertTrue(rewrite.reasons.any { reason -> reason.startsWith("conclusion.title title: 숫자 표현") })
 
         val finalLine = finalLineFor(brief, heroOf(brief).second, keptVerdict)
         val fixed = sheet.absorb(review(brief, validJson(brief, verdictLine = "바뀌면 안 되는 한 줄이다.", finalLine = finalLine)), brief, rules)
@@ -93,7 +93,7 @@ class RoastSheetTest {
             slots = RoastSlots.NONE, statSlots = brief.slots,
         )
         val writerless = RoastSheet.EMPTY.toContent(quiet, fallback, rules).evidence.toList()
-        val written = RoastSheet(null, EvidenceDrafts.EMPTY, true, null).toContent(quiet, fallback, rules).evidence.toList()
+        val written = RoastSheet(null, EvidenceDrafts.EMPTY, true).toContent(quiet, fallback, rules).evidence.toList()
 
         assertEquals(RoastEvidences.MIN_CARDS, written.size)
         assertEquals(writerless.take(RoastEvidences.MIN_CARDS).map(RoastEvidence::chipKey), written.map(RoastEvidence::chipKey))
@@ -104,7 +104,7 @@ class RoastSheetTest {
     fun `읽을 수 없는 응답은 아무것도 채우지 않는다`() {
         val sheet = RoastSheet.EMPTY.absorb(review(brief, "not json"), brief, rules)
 
-        assertEquals(3, sheet.missingFields().size)
+        assertEquals(2 + ConclusionDraft.PART_FIELDS.size, sheet.missingFields().size)
     }
 
     @Test

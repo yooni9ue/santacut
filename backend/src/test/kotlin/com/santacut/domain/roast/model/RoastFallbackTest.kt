@@ -6,6 +6,7 @@ import com.santacut.domain.analysis.model.ScoreDimension
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** 통계 카드 대체 문구. 라벨과 한 줄이 칩마다·근거 종류마다 따로 있어 그 칩을 말한다. */
@@ -22,14 +23,53 @@ class RoastFallbackTest {
     }
 
     @Test
-    fun `칩별 대체 라벨과 한 줄은 모든 순번에서 검증 규칙을 지키고 자기 칩과 낱말을 나눈다`() {
+    fun `칩별 대체 라벨과 한 줄은 모든 순번과 펀치 시드에서 검증 규칙을 지키고 자기 칩과 낱말을 나눈다`() {
         chipFacts().forEach { fact ->
             EvidenceKind.entries.forEach { kind ->
                 listOf(false, true).forEach { mild ->
-                    (0 until INDICES).forEach { index -> assertCardPasses(fallback.evidenceOf(kind, index, fact, mild), fact, kind) }
+                    (0 until INDICES).forEach { index ->
+                        PUNCH_SEEDS.forEach { seed -> assertCardPasses(fallback.evidenceOf(kind, index, fact, mild, seed), fact, kind) }
+                    }
                 }
             }
         }
+    }
+
+    @Test
+    fun `회귀 - 대체 한 줄의 두 박자는 같지 않고 덱에 이미 나온 펀치는 다시 쓰지 않는다`() {
+        val roaster = phraseFact("mwoim", "뭐임")
+        PUNCH_SEEDS.forEach { seed ->
+            (0 until INDICES).forEach { index ->
+                val line = fallback.evidenceOf(EvidenceKind.REASON, index, roaster, seed = seed).line
+                assertFalse(line.substringBefore(". ").trim('.') == EvidenceCopy.punchOf(line)?.trim('.'), line)
+            }
+        }
+        val first = fallback.evidenceOf(EvidenceKind.REASON, 0, roaster)
+        val second = fallback.evidenceOf(EvidenceKind.REASON, 0, phraseFact("nodap", "노답"), deckLines = listOf(first.line))
+        val third = fallback.evidenceOf(EvidenceKind.REASON, 0, phraseFact("gogo", "ㄱㄱ"), deckLines = listOf(first.line, second.line))
+
+        val punches = listOf(first, second, third).map { card -> assertNotNull(EvidenceCopy.punchOf(card.line)) }
+        assertEquals(punches.size, punches.toSet().size, punches.toString())
+    }
+
+    @Test
+    fun `회귀 - 대체 펀치는 관찰의 낱말 줄기를 되읽지 않는다`() {
+        val kind = RoastChipFact("kind_words_density", RoastChip("따뜻한 말", "3번에 1번"))
+        PUNCH_SEEDS.forEach { seed ->
+            (0 until INDICES).forEach { index ->
+                val line = fallback.evidenceOf(EvidenceKind.REASON, index, kind, seed = seed).line
+                assertFalse(line.contains("녹였다") && line.contains("녹아"), line)
+            }
+        }
+    }
+
+    @Test
+    fun `회귀 - 산타가 감동받았다 같은 덱 공용 펀치 대신 칩별 펀치 풀을 시드로 고른다`() {
+        val kind = RoastChipFact("kind_words_density", RoastChip("따뜻한 말", "3번에 1번"))
+        val punches = PUNCH_SEEDS.map { seed -> EvidenceCopy.punchOf(fallback.evidenceOf(EvidenceKind.REASON, 0, kind, seed = seed).line) }.toSet()
+
+        assertTrue(punches.size >= ChipCopy.MIN_LINES, punches.toString())
+        assertFalse(fallback.allTexts().any { text -> text.endsWith("산타가 감동받았다.") || text.endsWith("판이 열렸다. 판이 열렸다.") })
     }
 
     @Test
@@ -62,6 +102,7 @@ class RoastFallbackTest {
         assertEquals(emptyList(), TextProblems.grounding(card.line, null, listOf(fact.chip.label)).toList(), where)
         assertEquals(emptyList(), TextProblems.echoedPunch(card.line, null, listOf(fact.chip.label), catalog.rules).toList(), where)
         assertTrue(TextProblems.beatsOf(card.line, catalog.rules).size >= 2, where)
+        assertFalse(card.line.substringBefore(". ").trim('.') == EvidenceCopy.punchOf(card.line)?.trim('.'), where)
         assertEquals(0, catalog.rules.slangCountIn(card.label + card.line), where)
     }
 
@@ -130,6 +171,9 @@ class RoastFallbackTest {
 
         /** 문구를 돌려 쓰는 순번. 후보 목록 길이(최대 둘)보다 넉넉히 본다. */
         private const val INDICES = 4
+
+        /** 펀치 자리를 바꾸는 시드. 시드 아랫자리는 관찰 후보, 윗자리는 펀치 자리를 고른다. */
+        private val PUNCH_SEEDS = (0..30 step 3).toList()
 
         /** 입버릇 칩은 작가 인용 후보가 될 수 있는 입버릇(비속어·사람 부르는 말·긴 말 제외)으로만 만든다. 사전 대부분이 여기에 든다. */
         private const val MIN_CHIP_PHRASES = 100

@@ -25,6 +25,9 @@ data class PunchTemplate(val template: String, val marker: String, val fallback:
     /** [text]가 이 틀을 썼는지. 따옴표 인용 밖에 [marker]가 있어야 한다. */
     fun isUsedIn(text: String, rules: RoastRules): Boolean = marker in rules.punchMarksIn(text)
 
+    /** 칭호 빈칸((칭호))이 있는 틀인지. 이 틀로 쓴 마지막 한 줄은 실릴 칭호를 품어야 한다. */
+    fun hasTitleSlot(): Boolean = SLOT.findAll(template).any { slot -> slot.groupValues[NAME_GROUP] == TITLE_SLOT }
+
     /**
      * 틀의 괄호 빈칸을 이 사람 버릇으로 채운 마지막 한 줄. (칭호)는 [title], (입버릇)은 입버릇 표기 [phrase], 나머지 빈칸((버릇), (습관), (사실) 등)은
      * 버릇 이름 [habit]으로 채운다. 빈칸 바로 뒤(닫는 따옴표 뒤도)의 조사는 채운 말의 받침에 맞춘다('다정왕국는'이 아니라 '다정왕국은').

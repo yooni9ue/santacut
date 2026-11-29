@@ -10,10 +10,16 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property verdictLine 받아 둔 판정 한 줄. 아직 없으면 싣지 않는다.
  * @property evidence 받아 둔 근거 카드
  * @property finalLine 받아 둔 결론 마지막 한 줄. 아직 없으면 싣지 않는다.
+ * @property title 받아 둔 결론 칭호. 아직 없으면 싣지 않는다.
+ * @property heroLineId 받아 둔 결론 대표 말 줄 번호. 대표가 없거나 말풍선 없는 대표면 싣지 않는다.
+ * @property heroChipKey 받아 둔 결론 대표 칩. 아직 없으면 싣지 않는다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class RoastKept(
     @JsonProperty("verdict_line") val verdictLine: String?,
     val evidence: List<KeptCard>,
     @JsonProperty("final_line") val finalLine: String?,
+    val title: String? = null,
+    @JsonProperty("hero_line_id") val heroLineId: Int? = null,
+    @JsonProperty("hero_chip_key") val heroChipKey: String? = null,
 )

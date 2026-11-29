@@ -571,7 +571,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
 
         assertEquals(3, inputs.size)
         assertFalse(inputs[0].contains("\"rewrite\""))
-        assertTrue(inputs[1].contains("\"rewrite\"") && inputs[1].contains("conclusion title: 숫자 표현(세 번)"))
+        assertTrue(inputs[1].contains("\"rewrite\"") && inputs[1].contains("conclusion.title title: 숫자 표현(세 번)"))
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertFalse(roast.contentJson.contains("물음표 세 번 요정"))
         assertEquals("SUCCEEDED", rankedStatus(job).status)

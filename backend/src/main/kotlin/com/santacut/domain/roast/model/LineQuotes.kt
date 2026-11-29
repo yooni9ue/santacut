@@ -16,7 +16,14 @@ class LineQuotes(private val values: List<LineQuote>) {
     /** 근거로 쓸 만한 말풍선 표시가 남은 줄 번호. 대표 사실 칩을 붙일 줄이 있는지 볼 때 쓴다. */
     fun usableIds(): List<Int> = values.filter { quote -> QuoteText.isSubstantial(quote.text) }.map(LineQuote::lineId)
 
+    /** [text]가 어느 말풍선 표시 안에 띄어쓰기를 빼고 그대로 있는지. 로그에 남길 검증 사유에서 본인 말을 가릴 때 쓴다. */
+    fun containsText(text: String): Boolean {
+        val bare = text.replace(WHITESPACE, "")
+        return bare.isNotEmpty() && values.any { quote -> bare in quote.text.replace(WHITESPACE, "") }
+    }
+
     companion object {
         val EMPTY = LineQuotes(emptyList())
+        private val WHITESPACE = Regex("\\s+")
     }
 }

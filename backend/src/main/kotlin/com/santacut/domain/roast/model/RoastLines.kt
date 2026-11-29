@@ -38,6 +38,12 @@ class RoastLines(private val values: List<RoastLine>) {
     /** 어느 줄 본문에 [text]가 글자 그대로 있는지. */
     fun containsText(text: String): Boolean = values.any { line -> text in line.text }
 
+    /** [text]가 어느 줄 본문에 띄어쓰기를 빼고 그대로 있는지. 로그 사유에서 본인 말을 가릴 때 쓴다. */
+    fun containsBare(text: String): Boolean {
+        val bare = text.replace(WHITESPACE, "")
+        return bare.isNotEmpty() && values.any { line -> bare in line.text.replace(WHITESPACE, "") }
+    }
+
     /** [text]에서 [length]자 이상 이어져 어느 줄 본문에 그대로 있는 첫 구간([length]자). 공백만 있는 구간은 보지 않는다. 없으면 null이다. */
     fun sharedRun(text: String, length: Int): String? {
         if (text.length < length) return null
@@ -57,6 +63,7 @@ class RoastLines(private val values: List<RoastLine>) {
     }
 
     companion object {
+        private val WHITESPACE = Regex("\\s+")
         val EMPTY = RoastLines(emptyList())
         private const val LINE_BREAK = "\n"
 

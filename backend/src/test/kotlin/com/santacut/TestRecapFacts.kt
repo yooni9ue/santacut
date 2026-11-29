@@ -2,6 +2,7 @@ package com.santacut
 
 import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.dossier.model.DossierMetric
+import com.santacut.domain.dossier.model.KindWords
 import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.roast.model.BlockedWords
 import com.santacut.domain.roast.model.ChipDirection
@@ -57,14 +58,29 @@ object TestRecapFacts {
         direction = ChipDirection.BAD, dimension = catalog.thanks.dimension,
     )
 
-    /** 본인 줄 [lines](번호는 1부터)와 사실 [facts]로 만든 작가 입력. 대체 마지막 한 줄 후보(펀치 틀)는 싣지만 작가에게 정해 주는 틀은 비운다. */
-    fun briefOf(hundredths: Int, facts: List<RoastFact>, lines: List<String> = emptyList(), slots: RoastSlots = COAL_SLOTS): RoastBrief {
+    /**
+     * 본인 줄 [lines](번호는 1부터)와 사실 [facts]로 만든 작가 입력. 대체 마지막 한 줄 후보(펀치 틀)는 싣지만 작가에게 정해 주는 틀은 비운다.
+     * 펀치 틀은 [seed]로 고르고, 인용 후보는 [quotes]다. [suggested]가 0보다 크면 운영처럼 앞 틀 그만큼을 작가에게 정해 준다.
+     * 따뜻한 말 사전 [kinds]를 주면 따뜻한 말 칩의 말풍선 조건을 운영처럼 본다.
+     */
+    fun briefOf(
+        hundredths: Int,
+        facts: List<RoastFact>,
+        lines: List<String> = emptyList(),
+        slots: RoastSlots = COAL_SLOTS,
+        seed: Int = 0,
+        quotes: List<String> = emptyList(),
+        suggested: Int = 0,
+        kinds: KindWords? = null,
+    ): RoastBrief {
         val verdict = GiftVerdict(hundredths)
+        val punches = catalog.punch.candidatesFor(verdict, seed)
         return RoastBrief(
-            verdict, RoastFacts(facts), RoastQuotes.EMPTY, RoastTopics.EMPTY, RoastLines.EMPTY, BlockedWords.EMPTY,
+            verdict, RoastFacts(facts), RoastQuotes(quotes), RoastTopics.EMPTY, RoastLines.EMPTY, BlockedWords.EMPTY,
             slang = catalog.rules.slang.allowed, slots = slots, lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text) }),
-            statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = catalog.punch.candidatesFor(verdict, 0), verdictPunch = catalog.punch.verdictFor(verdict, 0, catalog.rules),
+            statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = punches, suggestedPunches = punches.take(suggested), verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules),
             foreignMarks = catalog.punch.foreignMarksFor(verdict.grade()), examples = catalog.examples, thanksWords = catalog.thanks.words,
+            seed = seed, kinds = kinds,
         )
     }
 

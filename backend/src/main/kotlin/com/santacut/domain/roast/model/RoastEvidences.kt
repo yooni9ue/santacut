@@ -92,7 +92,7 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         val ranked = dimensions.rankedDimensions().let { order -> if (kind == EvidenceKind.CUT) order.reversed() else order }
         val dimension = ranked.getOrNull(index) ?: return this
         val mild = kind == EvidenceKind.CUT && dimensions.scoreOf(dimension) >= CUT_POINTS
-        return RoastEvidences(values + fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild))
+        return RoastEvidences(values + fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild, deckLines = values.map(RoastEvidence::line)))
     }
 
     /** 덱 순서(이유, 깎인 말, 살아남은 말)로 줄 세운 카드. 같은 종류 안에서 고마워 칩('고마워' 0번)은 언제나 맨 뒤다. */

@@ -1,0 +1,431 @@
+package com.santacut.domain.roast.model
+
+import com.santacut.TestRecapFacts.briefOf
+import com.santacut.TestRecapFacts.metric
+import com.santacut.TestRecapFacts.phrase
+import com.santacut.TestRoasts
+import org.junit.jupiter.api.Test
+import kotlin.test.assertTrue
+
+/**
+ * 리캡 8차(작가 프롬프트 12판) 검증 규칙 실측 도구. 판정 한 줄은 12판 판정 틀('(버릇)이 문제냐고? 아뇨아뇨아뇨.')을 따른다. v11 실측 덱 여섯 개(합성 대화 organizer·pusher·quietish·roaster·sweet·nightowl)의 칩과 말풍선으로
+ * 입력을 만들고, 모델이 낼 법한 응답(v11 실측처럼 분석조로 쓴 응답과 12판이 노리는 반말 밈 말투 응답)을 실제 검증에 돌려
+ * 어느 규칙이 몇 번 떨어뜨리는지 표로 찍는다. 필드 단위(판정 한 줄, 근거 카드, 칭호, 대표, 마지막 한 줄, 산타의 한마디)로 대체 문장 비율을 센다.
+ * 말풍선은 합성 대화의 본인 말을 옮긴 것이고 실제 대화는 쓰지 않는다.
+ */
+class RecapRuleHarnessTest {
+    private val rules = TestRoasts.catalog.rules
+
+    @Test
+    fun `반말 밈 말투로 쓴 그럴듯한 응답은 필드 대부분이 통과해 대체 문장이 15퍼센트 아래다`() {
+        val report = reportOf(CASUAL)
+        println(report.table("반말 밈 말투(12판 목표)"))
+
+        assertTrue(report.fallbackRate() < MAX_FALLBACK_RATE, report.table("반말 밈 말투(12판 목표)"))
+    }
+
+    @Test
+    fun `v11 실측처럼 분석조로 쓴 응답도 필드 대부분이 통과한다`() {
+        val report = reportOf(FORMAL)
+        println(report.table("분석조(v11 실측 말투)"))
+
+        assertTrue(report.fallbackRate() < MAX_FALLBACK_RATE, report.table("분석조(v11 실측 말투)"))
+    }
+
+    @Test
+    fun `낱장으로 쓴 그럴듯한 두 박자 근거 한 줄도 대부분 통과한다`() {
+        val report = Report(
+            LOOSE_LINES.map { sample ->
+                val persona = PERSONAS.getValue(sample.persona)
+                val draft = EvidenceDraft(sample.kind, sample.lineId, sample.chipKey, sample.label, sample.line)
+                Unit("${sample.persona} ${sample.line}", draft.problems(persona.brief, rules))
+            },
+        )
+        println(report.table("낱장 근거 한 줄"))
+
+        assertTrue(report.fallbackRate() < MAX_FALLBACK_RATE, report.table("낱장 근거 한 줄"))
+    }
+
+    @Test
+    fun `완화한 뒤에도 숫자·칩에 없는 시간대·목록 밖 인용을 쓴 근거 한 줄은 떨어진다`() {
+        INTENT_LINES.forEach { sample ->
+            val persona = PERSONAS.getValue(sample.persona)
+            val reasons = EvidenceDraft(sample.kind, sample.lineId, sample.chipKey, sample.label, sample.line).problems(persona.brief, rules)
+            assertTrue(reasons.isNotEmpty(), sample.line)
+        }
+    }
+
+    @Test
+    fun `반말 밈 말투로 쓴 그럴듯한 결론 조각도 대부분 통과한다`() {
+        val samples = LOOSE_CONCLUSIONS.map { loose ->
+            val casual = CASUAL.first { sample -> sample.persona == loose.persona }
+            casual.copy(title = loose.title, heroLineId = loose.heroLineId, heroChipKey = loose.heroChipKey, finalLine = loose.finalLine, memo = loose.memo)
+        }
+        val report = Report(samples.flatMap(::unitsOf).filterNot { unit -> unit.name.contains("evidence[") || unit.name.endsWith("verdict_line") })
+        println(report.table("결론 조각"))
+
+        assertTrue(report.fallbackRate() < MAX_FALLBACK_RATE, report.table("결론 조각"))
+    }
+
+    private fun reportOf(samples: List<Sample>): Report = Report(samples.flatMap(::unitsOf))
+
+    /** 응답 하나를 실제 검증에 돌려 필드 단위 결과로 나눈다. 결론 묶음 사유는 머리말(title:, final_line:)로, 나머지는 대표로 나눈다. */
+    private fun unitsOf(sample: Sample): List<Unit> {
+        val persona = PERSONAS.getValue(sample.persona)
+        val checks = RoastChecks.of(sample.output().resolved(persona.brief), persona.brief, rules).toList()
+        val evidence = checks.filter { check -> check.field.startsWith(EvidenceDrafts.FIELD + "[") }
+            .map { check -> Unit("${sample.persona} ${check.field}", check.reasons) }
+        val conclusion = checks.filter { check -> check.field in CONCLUSION_FIELDS }.flatMap(RoastCheck::reasons)
+        val parts = conclusion.groupBy { reason -> CONCLUSION_PARTS.firstOrNull { part -> reason.startsWith("$part:") } ?: HERO }
+        return evidence + listOf(
+            Unit("${sample.persona} verdict_line", checks.reasonsOf(RoastChecks.VERDICT_LINE_FIELD)),
+            Unit("${sample.persona} santa_memo", checks.reasonsOf(ConclusionDraft.MEMO_FIELD)),
+        ) + (CONCLUSION_PARTS + HERO).map { part -> Unit("${sample.persona} $part", parts[part].orEmpty()) }
+    }
+
+    private fun List<RoastCheck>.reasonsOf(field: String): List<String> = filter { check -> check.field == field }.flatMap(RoastCheck::reasons)
+
+    /** 필드 하나의 검증 결과. */
+    private data class Unit(val name: String, val reasons: List<String>)
+
+    /** 필드 단위 결과 묶음. 규칙별 적중 수와 대체 문장 비율을 낸다. */
+    private class Report(private val units: List<Unit>) {
+        fun fallbackRate(): Double = units.count { unit -> unit.reasons.isNotEmpty() }.toDouble() / units.size
+
+        fun table(title: String): String {
+            val hits = units.flatMap { unit -> unit.reasons.map(::ruleOf).distinct() }.groupingBy { rule -> rule }.eachCount()
+            val rows = hits.entries.sortedByDescending { entry -> entry.value }
+                .joinToString("\n") { (rule, count) -> "| $rule | $count | ${percent(count)} |" }
+            val failures = units.filter { unit -> unit.reasons.isNotEmpty() }
+                .joinToString("\n") { unit -> "  - ${unit.name}: ${unit.reasons.joinToString(" / ")}" }
+            return "\n## $title: 필드 ${units.size}개, 대체 ${units.count { unit -> unit.reasons.isNotEmpty() }}개(${percent(units.count { it.reasons.isNotEmpty() })})\n" +
+                "| 규칙 | 적중 | 비율 |\n|---|---|---|\n$rows\n$failures"
+        }
+
+        private fun percent(count: Int): String = "%.1f%%".format(count * PERCENT / units.size)
+    }
+
+    /** 페르소나 하나의 작가 입력. */
+    private data class Persona(val brief: RoastBrief)
+
+    /** 근거 카드 하나의 응답. */
+    private data class Card(val kind: String, val lineId: Int?, val chipKey: String, val label: String, val line: String)
+
+    /** 응답 하나. */
+    private data class Sample(
+        val persona: String,
+        val verdict: String,
+        val cards: List<Card>,
+        val title: String,
+        val heroLineId: Int?,
+        val heroChipKey: String?,
+        val finalLine: String,
+        val memo: String,
+    ) {
+        fun output(): RoastOutput = RoastOutput(
+            verdict,
+            EvidenceDrafts(cards.map { card -> EvidenceDraft(card.kind, card.lineId, card.chipKey, card.label, card.line) }),
+            ConclusionDraft(title, heroLineId, heroChipKey, finalLine, memo),
+        )
+    }
+
+    /** 결론 조각 하나의 응답. 근거 카드와 판정 한 줄은 같은 페르소나의 반말 밈 응답 것을 쓴다. */
+    private data class LooseConclusion(
+        val persona: String,
+        val title: String,
+        val heroLineId: Int?,
+        val heroChipKey: String?,
+        val finalLine: String,
+        val memo: String,
+    )
+
+    /** 낱장 근거 한 줄. */
+    private data class LooseLine(val persona: String, val kind: String, val lineId: Int?, val chipKey: String, val label: String, val line: String)
+
+    companion object {
+        private const val MAX_FALLBACK_RATE = 0.15
+        private const val PERCENT = 100.0
+        private const val HERO = "hero"
+        private val CONCLUSION_PARTS = listOf("title", "final_line")
+        private val CONCLUSION_FIELDS = setOf(ConclusionDraft.FIELD) + ConclusionDraft.PART_FIELDS
+
+        private const val ORGANIZER = "organizer"
+        private const val PUSHER = "pusher"
+        private const val QUIETISH = "quietish"
+        private const val ROASTER = "roaster"
+        private const val SWEET = "sweet"
+        private const val NIGHTOWL = "nightowl"
+        private const val KIND = "kind_words_density"
+        private const val QUESTION = "question_ratio"
+        private const val NIGHT = "night_ratio"
+        private const val SHORT = "short_ratio"
+        private const val LAUGH = "laugh_density"
+        private const val REASON = "reason"
+        private const val CUT = "cut"
+
+        /** 사유를 규칙 이름으로 묶는다. 표의 행이다. */
+        private val RULES = listOf(
+            "한 박자 묘사" to "two-beat(한 박자)",
+            "첫 박자 끝이 밋밋" to "flat first beat",
+            "두 번째 박자가 칩·말풍선을 되읽는다" to "echoed punch",
+            "끝이 밋밋하다" to "flat ending",
+            "앞 카드와 같은 낱말" to "line repeat(cards)",
+            "같은 줄기" to "stem repeat",
+            "칭호가 이 사람의 버릇" to "title grounding(overlap)",
+            "칭호 끝말 금지" to "title banned ending",
+            "곳·추상 명사" to "title place ending",
+            "칭호가 서술형" to "title descriptive",
+            "칭호 금지어" to "title banned word",
+            "hero_quote_chip_key" to "hero_quote_chip_key",
+            "대표 말풍선이 대표 칩과 맞지" to "heroFit",
+            "다섯 장 덱이라" to "heroRepeat",
+            "대표 사실 칩" to "signature chip",
+            "조사가 받침" to "particles",
+            "다른 구간의 표현" to "band mark(foreign)",
+            "판정과 어긋남" to "verdict direction",
+            "일반론" to "grounding",
+            "금지 말투" to "tone",
+            "글자 수" to "length",
+            "숫자 표현" to "number",
+            "밈 펀치가 아니다" to "final not punch",
+            "추천 펀치 틀" to "punch template",
+            "같은 펀치" to "punch clash",
+            "칭찬 뒤집기" to "flip word",
+            "칩 이름을 그대로" to "restated chip",
+            "시간대" to "time claim",
+            "지어낸 유행어" to "invented slang",
+            "판정 틀" to "verdict template",
+            "구간·판정만 되읽는다" to "habitless verdict",
+            "판정 한 줄이 판정 틀보다" to "verdict overflow",
+            "말풍선에 칩 입버릇" to "quote fit",
+            "말풍선이 칩과 맞지" to "quote fit",
+            "목록 밖 인용" to "quote list",
+            "라벨" to "label rules",
+            "유행어" to "slang cap",
+            "인격 단정어" to "personality",
+            "예시" to "copied example",
+        )
+
+        private fun ruleOf(reason: String): String = RULES.firstOrNull { (needle, _) -> needle in reason }?.second ?: "other: ${reason.take(40)}"
+
+        private val PERSONAS: Map<String, Persona> by lazy {
+            mapOf(
+                ORGANIZER to Persona(
+                    briefOf(
+                        8222, listOf(metric(KIND, 16.0, 99.0), metric(QUESTION, 0.34, 97.0), phrase("giyeok_q", "ㄱ?", "38번")),
+                        listOf("○○ 입금 확인했어 고마워", "11일 토 다들 가능?", "오 좋다 4월 둘째주 주말 ㄱ?", "회비 정리해서 올릴게 다들 고마워", "그럼 토요일 저녁 ㄱ?"),
+                        RoastSlots(2, 1, 0), seed = 0, quotes = listOf("ㄱ?"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+                    ),
+                ),
+                PUSHER to Persona(
+                    briefOf(
+                        8000, listOf(phrase("gogo", "ㄱㄱ", "23번"), phrase("ppalri", "빨리", "41번"), metric(NIGHT, 0.41, 99.0)),
+                        listOf("저녁에 다 ○○네로 ㄱㄱ 치킨 내가 쏜다", "빨리 와 몸풀어야 됨", "빨리빨리 다들 어디임", "오늘 피시방 ㄱㄱ 하실 분"),
+                        RoastSlots(1, 1, 0), seed = 0, quotes = listOf("ㄱㄱ", "빨리"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+                    ),
+                ),
+                QUIETISH to Persona(
+                    briefOf(
+                        6800, listOf(phrase("chukhahae", "축하", "4번"), phrase("gogo", "ㄱㄱ", "3번"), metric(SHORT, 0.51, 76.0)),
+                        listOf("헐 축하해 진짜", "그럼 내일 바로 ㄱㄱ 하자", "와 진짜 축하한다 대박", "응 알겠어 갈게"),
+                        RoastSlots(2, 1, 0), seed = 1, quotes = listOf("축하", "ㄱㄱ"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+                    ),
+                ),
+                ROASTER to Persona(
+                    briefOf(
+                        6700,
+                        listOf(metric(KIND, 16.0, 99.0), metric(LAUGH, 1.2, 82.0), phrase("mwoim", "뭐임", "38번"), phrase("nodap", "노답", "27번")),
+                        listOf(
+                            "생일 축하한다고 전해줘 단톡 막내", "이번 달만 세 번째 아님? ㅋㅋ", "와 이 자신감 뭐임 인정 ㅋㅋ",
+                            "400장 중에 고른 게 이거면 노답", "노답 꿈이네 ㅋㅋㅋ", "그 옷 뭐임 ㅋㅋㅋ",
+                        ),
+                        RoastSlots(3, 1, 0), seed = 0, quotes = listOf("뭐임", "노답"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+                    ),
+                ),
+                SWEET to Persona(
+                    briefOf(
+                        8500, listOf(metric(KIND, 33.0, 99.0), phrase("hwaiting", "화이팅", "18번"), phrase("gomawo", "고마워", "53번")),
+                        listOf("고마워 자기 진짜 최고야", "오늘 하루도 화이팅이야 점심 꼭 챙겨", "포폴부터 모의면접까지 다 고마워 진짜", "내일 면접 화이팅 할 수 있어", "늘 고마워 내가 더 잘할게"),
+                        RoastSlots(3, 0, 0), seed = 2, quotes = listOf("화이팅", "고마워"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+                    ),
+                ),
+                NIGHTOWL to Persona(
+                    briefOf(
+                        6600, listOf(phrase("rejeondeu", "레전드", "34번"), phrase("michyeotda", "미쳤", "32번"), metric(NIGHT, 0.41, 99.0)),
+                        listOf("이거 레전드 아니냐 진짜", "근데 크래미 샐러드는 미쳤다 마요", "새벽 세시에 라면 미쳤다", "오늘 경기 레전드 찍었다"),
+                        RoastSlots(1, 1, 0), seed = 1, quotes = listOf("레전드", "미쳤"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+                    ),
+                ),
+            )
+        }
+
+        /** v11 실측 덱처럼 분석조('~책임감이다', '~건넨다', '~훈훈해진다')로 쓴 응답. 실측에서 통과한 문장과 떨어졌을 법한 문장을 섞었다. */
+        private val FORMAL = listOf(
+            Sample(
+                ORGANIZER, "따뜻함 싣고 출발, 티~원.",
+                listOf(
+                    Card(REASON, 1, KIND, "감사수집상", "고맙다고 인사를 계속 건넨다. 다정함이 방을 감싼다."),
+                    Card(REASON, 2, QUESTION, "질문수집상", "물음표로 동의를 꼭 확인한다. 끝까지 챙기는 책임감이다."),
+                    Card(CUT, 3, "phrase_giyeok_q", "약속조르기상", "ㄱ? 질문을 자주 던진다. 답을 은근히 재촉하는 모습이다."),
+                ),
+                "다정 총무", 1, KIND, "고맙다는 인사, 딸깍.", "고맙다는 말 챙기는 다정함, 내년에도 산타가 기대한다.",
+            ),
+            Sample(
+                PUSHER, "새벽재촉 싣고 출발, 티~원.",
+                listOf(
+                    Card(REASON, 1, "phrase_gogo", "추진력상", "치킨 사들고 모이자고 찌른다. 방의 판을 순식간에 키운다."),
+                    Card(CUT, 2, "phrase_ppalri", "재촉마왕상", "빨리 올라고 계속 닦달한다. 느긋한 꼴을 못 참는다."),
+                ),
+                "ㄱㄱ 대장", 1, "phrase_gogo", "모이자는 ㄱㄱ, 딸깍.", "ㄱㄱ 한마디로 판을 키우는 추진력, 산타도 따라가고 싶다.",
+            ),
+            Sample(
+                QUIETISH, "축하 소식이 문제냐고? 아뇨아뇨아뇨.",
+                listOf(
+                    Card(REASON, 1, "phrase_chukhahae", "축하전문상", "기쁜 소식마다 축하를 꽂았다. 방 분위기가 확 살아났다."),
+                    Card(REASON, 2, "phrase_gogo", "추진력상", "ㄱㄱ로 바로 판을 연다. 망설임이 없는 실행력이다."),
+                    Card(CUT, null, SHORT, "단답폭격상", "말을 극도로 줄여서 쓴다. 반응이 짧아서 방이 서늘해졌다."),
+                ),
+                "축하 담당", 1, "phrase_chukhahae", "올해 너는 '축하'야~", "축하 한마디로 방을 데우는 따뜻함, 산타가 장부에 적어 뒀다.",
+            ),
+            Sample(
+                ROASTER, "노답 입버릇 들고 겨우 통과야~",
+                listOf(
+                    Card(REASON, 1, KIND, "다정배달상", "생일 축하를 대신 전해 준다. 다정함이 방을 데운다."),
+                    Card(REASON, 2, LAUGH, "웃음담당상", "ㅋ를 아낌없이 붙여 준다. 방 분위기가 가벼워진다."),
+                    Card(REASON, 3, "phrase_mwoim", "감탄사수집상", "뭐임으로 감탄을 건넨다. 대화에 활기가 생긴다."),
+                    Card(CUT, 4, "phrase_nodap", "노답남발상", "노답을 습관처럼 내뱉는다. 듣는 쪽 기운이 빠진다."),
+                ),
+                "노답발사기", 5, "phrase_nodap", "노답 버릇이 나쁘냐고? 아뇨아뇨아뇨.", "노답 타령은 적당히 하고 다정한 말만 남겨봐.",
+            ),
+            Sample(
+                SWEET, "따뜻함, 딸깍.",
+                listOf(
+                    Card(REASON, 1, KIND, "다정훈훈상", "습관처럼 고맙다고 전한다. 방 안 온도가 쑥 올라간다."),
+                    Card(REASON, 2, "phrase_hwaiting", "응원폭격상", "화이팅을 잊지 않고 챙긴다. 하루 치 힘이 절로 난다."),
+                    Card(REASON, 3, "phrase_gomawo", "감사배달상", "고마워를 아끼지 않고 날린다. 방 공기가 훈훈해진다."),
+                ),
+                "다정응원대장", 3, "phrase_gomawo", "다정함 들고 등극, 티~원.", "언제나 고맙다는 다정한 인사로 방을 가득 채워줘서 고마워.",
+            ),
+            Sample(
+                NIGHTOWL, "레전드 남발이 문제냐고? 아뇨아뇨아뇨.",
+                listOf(
+                    Card(REASON, 1, "phrase_rejeondeu", "감탄전문상", "레전드로 모든 장면을 치켜세운다. 방의 텐션을 끌어올린다."),
+                    Card(CUT, 2, "phrase_michyeotda", "과몰입상", "미쳤다를 습관처럼 붙인다. 과장된 반응이 이어진다."),
+                ),
+                "레전드 감별사", 1, "phrase_rejeondeu", "올해 너는 '레전드'야~", "레전드 소리로 한 해를 채운 열정, 산타도 감탄했다.",
+            ),
+        )
+
+        /** 12판이 노리는 반말 밈 말투(~함·~임·~각·~중, 유행어)로 쓴 응답. */
+        private val CASUAL = listOf(
+            Sample(
+                ORGANIZER, "다정 정산 싣고 출발, 티~원.",
+                listOf(
+                    Card(REASON, 4, KIND, "감사정산상", "회비 정리에도 고마워 붙임. 정산이 훈훈해지는 중."),
+                    Card(REASON, 2, QUESTION, "날짜투표상", "날짜마다 다들 가능? 돌림. 총무 각 나옴."),
+                    Card(CUT, 5, "phrase_giyeok_q", "출발재촉상", "약속 잡자마자 'ㄱ?' 장전함. 답장 독촉 중."),
+                ),
+                "ㄱ? 총무", 1, KIND, "정산 고마워, 딸깍.", "정산할 때마다 고마워 붙이는 총무, 산타 장부에 별표 쳐 둠.",
+            ),
+            Sample(
+                PUSHER, "ㄱㄱ 싣고 출발, 티~원.",
+                listOf(
+                    Card(REASON, 1, "phrase_gogo", "치킨소집상", "치킨 들고 'ㄱㄱ' 외침. 저녁 판 바로 열림."),
+                    Card(CUT, 2, "phrase_ppalri", "재촉마왕상", "'빨리'로 출석 체크함. 느긋한 애들 다 쫄림."),
+                ),
+                "ㄱㄱ 소집꾼", 1, "phrase_gogo", "치킨 소집, 딸깍.", "'ㄱㄱ' 한마디에 다들 모이는 거 산타도 봤음. 내년 판도 맡김.",
+            ),
+            Sample(
+                QUIETISH, "축하 폭격이 문제냐고? 아뇨아뇨아뇨.",
+                listOf(
+                    Card(REASON, 1, "phrase_chukhahae", "축하선착상", "좋은 소식엔 '축하'부터 꽂음. 단톡 박수 담당임."),
+                    Card(REASON, 2, "phrase_gogo", "즉답출동상", "약속 잡히면 'ㄱㄱ'로 바로 탑승. 고민 시간 없음."),
+                    Card(CUT, null, SHORT, "단답속사상", "대답은 짧게 끊고 퇴장함. 대화가 자꾸 끊기는 중."),
+                ),
+                "축하 선착순", 1, "phrase_chukhahae", "올해 너는 '축하'야~", "말은 짧아도 '축하'는 꼭 챙기는 타입, 산타 장부에 박제함.",
+            ),
+            Sample(
+                ROASTER, "뭐임 감탄 들고 겨우 통과야~",
+                listOf(
+                    Card(REASON, 1, KIND, "생일전달상", "생일 축하를 대신 전해 줌. 막내 챙기는 각."),
+                    Card(REASON, 2, LAUGH, "웃음첨가상", "말끝마다 ㅋ 첨가함. 단톡 공기 말랑해짐."),
+                    Card(REASON, 6, "phrase_mwoim", "리액션담당상", "옷 하나에도 '뭐임' 발사. 리액션 맛집 인정."),
+                    Card(CUT, 4, "phrase_nodap", "노답판정상", "고른 사진마다 '노답' 판정함. 심사위원 등판 중."),
+                ),
+                "노답 심사위원", 5, "phrase_nodap", "노답 판정이 나쁘냐고? 아뇨아뇨아뇨.", "'노답' 판정은 그만 내리고 내년엔 '뭐임' 리액션만 남기셈.",
+            ),
+            Sample(
+                SWEET, "다정 폭격, 딸깍.",
+                listOf(
+                    Card(REASON, 1, KIND, "칭찬배송상", "자기 최고야를 수시로 배송함. 듣는 쪽 광대 승천 중."),
+                    Card(REASON, 2, "phrase_hwaiting", "점심응원상", "화이팅에 점심 메뉴까지 챙김. 하루 응원 풀코스임."),
+                    Card(REASON, 3, "phrase_gomawo", "감사도장상", "포폴 하나에도 '고마워' 찍음. 고마움 적립 중."),
+                ),
+                "고마워 적립러", 3, "phrase_gomawo", "고마워 적립 들고 등극, 티~원.", "'고마워'를 이렇게 많이 들은 해는 처음이라 산타도 고마워함.",
+            ),
+            Sample(
+                NIGHTOWL, "'미쳤' 감탄이 문제냐고? 아뇨아뇨아뇨.",
+                listOf(
+                    Card(REASON, 4, "phrase_rejeondeu", "감탄도장상", "경기마다 '레전드' 도장 쾅. 단톡 하이라이트 담당임."),
+                    Card(CUT, 3, "phrase_michyeotda", "야식감탄상", "라면 하나에도 '미쳤' 터짐. 단톡 볼륨 최대 중."),
+                ),
+                "'레전드' 감별사", 1, "phrase_rejeondeu", "올해 너는 '레전드'야~", "'레전드' 도장 찍는 손이 쉬질 않음. 내년 장면도 산타가 기대함.",
+            ),
+        )
+
+        /** 모델이 낼 법하지만 규칙 취지(숫자 금지, 칩에 없는 시간대, 목록 밖 인용, 말풍선 베낀 라벨)대로 떨어져야 하는 근거 한 줄. */
+        private val INTENT_LINES = listOf(
+            LooseLine(ORGANIZER, CUT, 5, "phrase_giyeok_q", "약속조르기상", "'ㄱ?' 한 글자로 약속 잡음. 답은 강제임."),
+            LooseLine(PUSHER, REASON, 4, "phrase_gogo", "피시방소집상", "피시방 'ㄱㄱ'로 소집함. 저녁 판 바로 열림."),
+            LooseLine(PUSHER, CUT, 3, "phrase_ppalri", "독촉연타상", "'빨리빨리'로 위치 추적함. 다들 뛰는 각."),
+            LooseLine(SWEET, REASON, 3, "phrase_gomawo", "감사도장상", "포폴 하나에도 '고마워' 찍음. 고마움 적립 중."),
+            LooseLine(ROASTER, REASON, 6, "phrase_mwoim", "옷평가상", "옷 하나에도 뭐임 소리. 패션 심사 시작함."),
+        )
+
+        /** 모델이 낼 법한 결론 조각(칭호·대표·마지막 한 줄·산타의 한마디). 정해 준 펀치 틀을 따르고 반말 밈 말투로 쓴 것이다. */
+        private val LOOSE_CONCLUSIONS = listOf(
+            LooseConclusion(ORGANIZER, "정산 총무", 1, KIND, "입금 확인 고마워, 딸깍.", "입금 확인마다 고마워 붙이는 총무, 내년 회비도 맡김."),
+            LooseConclusion(ORGANIZER, "날짜 조율러", 2, QUESTION, "날짜 투표, 딸깍.", "날짜 물어보는 물음표만 모아도 달력 꽉 참."),
+            LooseConclusion(ORGANIZER, "고마워 총무", 4, KIND, "회비 정리 고마워, 딸깍.", "회비 정리하고 고맙다는 말까지 얹는 총무, 산타가 기억함."),
+            LooseConclusion(PUSHER, "ㄱㄱ 소집꾼", 4, "phrase_gogo", "피시방 소집, 딸깍.", "'ㄱㄱ' 한마디면 다들 모이는 거 산타도 앎."),
+            LooseConclusion(PUSHER, "치킨 소집러", 1, "phrase_gogo", "치킨 소집, 딸깍.", "치킨 걸고 'ㄱㄱ' 외치는 추진력, 내년 모임도 부탁함."),
+            LooseConclusion(QUIETISH, "축하 선착순", 3, "phrase_chukhahae", "올해 너는 '축하'야~", "'축하'만큼은 제일 먼저 꽂는 타입, 산타가 다 봤음."),
+            LooseConclusion(QUIETISH, "박수 담당", 1, "phrase_chukhahae", "올해 너는 '축하' 담당이야~", "짧게 말해도 '축하'는 꼭 챙김. 그 박수 산타한테도 들렸음."),
+            LooseConclusion(ROASTER, "노답 심사위원", 5, "phrase_nodap", "노답 판정이 나쁘냐고? 아뇨아뇨아뇨.", "'노답' 판정은 그만, 내년엔 '뭐임' 리액션만 남기셈."),
+            LooseConclusion(ROASTER, "뭐임 리액터", 3, "phrase_mwoim", "뭐임 리액션이 나쁘냐고? 아뇨아뇨아뇨.", "'뭐임' 한마디로 단톡 살리는 리액션, 산타도 따라 함."),
+            LooseConclusion(SWEET, "고마워 적립러", 5, "phrase_gomawo", "고마워 적립 들고 등극, 티~원.", "'고마워'를 이렇게 자주 들은 해는 처음이라 산타도 고마워함."),
+            LooseConclusion(SWEET, "응원 배송러", 2, "phrase_hwaiting", "화이팅 배송 들고 등극, 티~원.", "점심까지 챙기는 '화이팅', 산타한테도 하나 보내 주셈."),
+            LooseConclusion(NIGHTOWL, "'레전드' 감별사", 4, "phrase_rejeondeu", "올해 너는 '레전드'야~", "'레전드' 도장 찍는 손이 쉬질 않음. 산타 장면도 찍어 주셈."),
+            LooseConclusion(NIGHTOWL, "감탄 제조기", 1, "phrase_rejeondeu", "올해 너는 '레전드' 제조기야~", "장면마다 '레전드' 붙이는 감탄 센스, 산타가 인정함."),
+        )
+
+        /** 낱장으로 본 그럴듯한 두 박자 근거 한 줄. 작업 지시에 든 두 줄과 v11 실측에서 떨어졌을 법한 꼴을 섞었다. */
+        private val LOOSE_LINES = listOf(
+            LooseLine(ORGANIZER, REASON, 2, QUESTION, "질문확인상", "물음표로 동의를 꼭 확인한다. 끝까지 챙기는 책임감이다."),
+            LooseLine(PUSHER, REASON, 1, "phrase_gogo", "추진력상", "치킨 사들고 모이자고 찌른다. 방의 판을 순식간에 키운다."),
+            LooseLine(ORGANIZER, REASON, 1, KIND, "감사정산상", "입금 확인에도 고마워 붙임. 정산이 훈훈해짐."),
+            LooseLine(ORGANIZER, REASON, 2, QUESTION, "날짜투표상", "날짜 잡을 때마다 물음표 돌림. 총무 각 나옴."),
+            LooseLine(ORGANIZER, CUT, 3, "phrase_giyeok_q", "출발재촉상", "주말마다 'ㄱ?'부터 날림. 답장 독촉 중."),
+            LooseLine(PUSHER, CUT, 2, "phrase_ppalri", "재촉마왕상", "'빨리' 소리로 출석 부름. 느긋한 애들 긴장 중."),
+            LooseLine(QUIETISH, REASON, 1, "phrase_chukhahae", "축하선착상", "좋은 소식엔 '축하'부터 꽂음. 박수 담당임."),
+            LooseLine(QUIETISH, REASON, 3, "phrase_chukhahae", "축하확성상", "남의 경사에 '축하' 크게 외침. 방이 환해짐."),
+            LooseLine(QUIETISH, CUT, null, SHORT, "단답속사상", "대답은 짧게 끊고 퇴장함. 대화 끊기는 중."),
+            LooseLine(QUIETISH, CUT, null, SHORT, "한마디퇴장상", "짧은 대답만 툭 던짐. 대화가 자꾸 멈춤."),
+            LooseLine(ROASTER, REASON, 1, KIND, "생일전달상", "생일 축하를 대신 전해 줌. 막내 챙기는 각."),
+            LooseLine(ROASTER, REASON, 2, LAUGH, "웃음첨가상", "말끝마다 ㅋ 첨가함. 단톡 공기 말랑해짐."),
+            LooseLine(ROASTER, REASON, 3, "phrase_mwoim", "리액션담당상", "자신감 보고 '뭐임' 발사. 리액션 맛집 인정."),
+            LooseLine(ROASTER, CUT, 4, "phrase_nodap", "노답판정상", "고른 사진마다 '노답' 판정. 심사위원 등판 중."),
+            LooseLine(ROASTER, CUT, 5, "phrase_nodap", "노답남발상", "꿈 얘기에도 '노답' 꽂음. 희망 회로 차단 각."),
+            LooseLine(SWEET, REASON, 1, KIND, "칭찬배송상", "자기 최고야를 수시로 배송함. 광대 승천 중."),
+            LooseLine(SWEET, REASON, 2, "phrase_hwaiting", "점심응원상", "화이팅에 점심까지 챙김. 응원 풀코스임."),
+            LooseLine(SWEET, REASON, 5, "phrase_gomawo", "감사연타상", "늘 '고마워'로 대화 마무리함. 다정함 과다 복용 각."),
+            LooseLine(NIGHTOWL, REASON, 4, "phrase_rejeondeu", "감탄도장상", "경기마다 '레전드' 도장 쾅. 하이라이트 담당임."),
+            LooseLine(NIGHTOWL, REASON, 1, "phrase_rejeondeu", "명장면선정상", "장면마다 '레전드' 찍음. 단톡 편집자 각."),
+            LooseLine(NIGHTOWL, CUT, 3, "phrase_michyeotda", "야식감탄상", "라면에도 '미쳤' 터짐. 볼륨 최대 중."),
+            LooseLine(NIGHTOWL, CUT, 2, "phrase_michyeotda", "과몰입상", "샐러드에도 '미쳤' 붙임. 감탄 인플레 중."),
+            LooseLine(ORGANIZER, REASON, 1, KIND, "감사수집상", "고맙다고 인사를 계속 건넨다. 다정함이 방을 감싼다."),
+            LooseLine(SWEET, REASON, 3, "phrase_gomawo", "감사배달상", "고마워를 아끼지 않고 날린다. 방 공기가 훈훈해진다."),
+            LooseLine(PUSHER, CUT, 2, "phrase_ppalri", "재촉마왕상", "빨리 오라고 계속 닦달한다. 느긋한 꼴을 못 참는다."),
+        )
+    }
+}

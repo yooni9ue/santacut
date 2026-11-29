@@ -61,6 +61,9 @@ class PunchTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     /** 표지 목록. 다시 쓰기 사유에 싣는다. */
     fun markers(): List<String> = values.map(PunchTemplate::marker)
 
+    /** [text]가 이 목록의 칭호 틀((칭호))을 썼는지. */
+    fun titleTemplateUsedIn(text: String, rules: RoastRules): Boolean = values.any { punch -> punch.hasTitleSlot() && punch.isUsedIn(text, rules) }
+
     /** [text]가 이 목록의 틀 가운데 하나를 썼는지. 목록이 비었으면 참이다(추천이 없으면 따지지 않는다). */
     fun anyUsedIn(text: String, rules: RoastRules): Boolean = values.isEmpty() || values.any { punch -> punch.isUsedIn(text, rules) }
 

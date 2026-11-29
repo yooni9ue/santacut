@@ -6,10 +6,17 @@ package com.santacut.domain.roast.model
 class RoastChecks(private val values: List<RoastCheck>) {
     fun toList(): List<RoastCheck> = values.toList()
 
-    /** [field]의 검증이 있고 통과했는지. */
-    fun passed(field: String): Boolean = values.any { check -> check.field == field && check.passed }
+    /**
+     * [field]의 검증이 있고 통과했는지. 나눈 필드의 묶음 이름(conclusion)이면 그 아래 필드(conclusion.title 등)가 모두 통과했는지 본다.
+     */
+    fun passed(field: String): Boolean {
+        val exact = values.filter { check -> check.field == field }
+        if (exact.isNotEmpty()) return exact.any(RoastCheck::passed)
+        val parts = values.filter { check -> check.field.startsWith("$field$PART_SEPARATOR") }
+        return parts.isNotEmpty() && parts.all(RoastCheck::passed)
+    }
 
-    /** 떨어진 필드 이름. 로그에는 이 이름과 수만 남긴다. */
+    /** 떨어진 필드 이름. 로그에 이 이름과 수를 남긴다. */
     fun failedFields(): List<String> = values.filterNot(RoastCheck::passed).map(RoastCheck::field)
 
     /** [fields](verdict_line, evidence 같은 묶음 이름) 가운데 떨어진 필드의 사유. `evidence[2] line: 숫자 표현(세 번)`처럼 필드 이름을 앞에 붙인다. */
@@ -17,7 +24,14 @@ class RoastChecks(private val values: List<RoastCheck>) {
         .filter { check -> !check.passed && fields.any { field -> isIn(check, field) } }
         .flatMap { check -> check.reasons.map { reason -> "${check.field} $reason" } }
 
-    private fun isIn(check: RoastCheck, field: String): Boolean = check.field == field || check.field.startsWith("$field[")
+    /**
+     * 로그에 남길 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이지만, 괄호·따옴표 안에 본인 말이나 차단 낱말([RoastBrief.echoesChat])이
+     * 든 조각은 [MASK]로 가리고, 사유 하나는 [MAX_LOGGED_REASON]자에서 자른다. 대화 원문이 로그에 남지 않게 한다.
+     */
+    fun loggedReasons(brief: RoastBrief): List<String> = reasonsFor(failedFields()).map { reason -> maskedReason(reason, brief) }
+
+    private fun isIn(check: RoastCheck, field: String): Boolean =
+        check.field == field || check.field.startsWith("$field[") || check.field.startsWith("$field$PART_SEPARATOR")
 
     companion object {
         const val JSON_FIELD = "json"
@@ -25,27 +39,67 @@ class RoastChecks(private val values: List<RoastCheck>) {
         const val VERDICT_LINE_FIELD = "verdict_line"
         private const val UNREADABLE = "JSON으로 읽을 수 없다"
 
+        /** 묶음 이름과 나눈 필드 이름 사이 표시(conclusion.title). */
+        private const val PART_SEPARATOR = "."
+
+        /** 로그에 남기는 사유 하나의 글자 수 상한. */
+        const val MAX_LOGGED_REASON = 160
+        private const val MASK = "○○"
+        private const val ELLIPSIS = "…"
+
+        /** 사유 안에서 값을 감싸는 괄호·따옴표 조각(작은·큰따옴표, 둥근 따옴표). 이 안의 글이 본인 말이면 가린다. */
+        private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
+
+        /** 값이 늘 대화 원문이나 사람 이름에서 온 사유. 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다")
+        private val WRAPPING = Regex("^['\"‘’“”]+|['\"‘’“”]+$")
+
+        /**
+         * [reason]의 괄호·따옴표 조각 가운데 본인 말을 옮긴 것(띄어쓰기를 빼고 견준다)을 가리고 [MAX_LOGGED_REASON]자에서 자른다.
+         * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각을 늘 가린다.
+         */
+        private fun maskedReason(reason: String, brief: RoastBrief): String {
+            val always = ALWAYS_MASKED.any(reason::contains)
+            val masked = EMBEDDED.replace(reason) { match ->
+                val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
+                val inner = WRAPPING.replace(raw, "")
+                if (inner.isNotBlank() && (always || brief.echoesChat(inner))) match.value.replace(raw, MASK) else match.value
+            }
+            return if (masked.length <= MAX_LOGGED_REASON) masked else masked.take(MAX_LOGGED_REASON) + ELLIPSIS
+        }
+
         /** JSON으로 읽을 수 없는 응답의 검증 결과. */
         fun unreadable(): RoastChecks = RoastChecks(listOf(RoastCheck(JSON_FIELD, listOf(UNREADABLE))))
 
         /**
          * 응답 [output]의 모든 필드를 입력 [brief] 기준으로 검사한다. 근거 카드는 kind별 개수가 서버 슬롯 수와 같아야 하고,
          * 덱 전체 허용 유행어는 [RoastSlang.maxPerDeck]개까지다(필드 deck). 결론은 판정 한 줄·근거 카드와 함께 본다(펀치 되풀이, 다섯 장 덱의 대표 말 되풀이),
-         * 근거 카드 라벨은 판정 한 줄을 옮기면 떨어진다. 산타의 한마디(필드 santa_memo)는 결론과 따로 검사한다. 대표 사실 칩은 앞 응답에서 받아 둔 근거 카드 [kept]에 있어도 쓴 것으로 본다.
+         * 근거 카드 라벨은 판정 한 줄을 옮기면 떨어진다. 결론은 칭호·대표·마지막 한 줄로 나눠([ConclusionDraft.checks]), 산타의 한마디(필드 santa_memo)는 따로 검사한다.
+         * 대표 사실 칩과 덱 근거 겹침은 앞 응답에서 받아 둔 근거 카드 [kept]도 본다. 결론 조각끼리 걸린 검사는 받아 둔 결론 조각 [keptConclusion]과
+         * 이 응답에서 통과한 조각·카드처럼 실제로 실릴 것만 본다([ConclusionContext]).
          */
-        fun of(output: RoastOutput, brief: RoastBrief, rules: RoastRules, kept: EvidenceDrafts = EvidenceDrafts.EMPTY): RoastChecks = RoastChecks(
-            listOf(
-                RoastCheck(
-                    VERDICT_LINE_FIELD,
-                    TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                        TextProblems.copiedExample(output.verdictLine, brief).toList(),
-                ),
-                output.evidence.countCheck(brief),
-                output.conclusion.check(brief, rules, output.verdictLine, output.evidence, kept),
-                output.conclusion.memoCheck(brief, rules),
-                deckCheck(output, rules),
-            ) + output.evidence.checks(brief, rules, output.verdictLine),
-        )
+        fun of(
+            output: RoastOutput,
+            brief: RoastBrief,
+            rules: RoastRules,
+            kept: EvidenceDrafts = EvidenceDrafts.EMPTY,
+            keptConclusion: ConclusionParts = ConclusionParts(),
+        ): RoastChecks {
+            val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId)
+            val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion)
+            return RoastChecks(
+                listOf(
+                    RoastCheck(
+                        VERDICT_LINE_FIELD,
+                        TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
+                            TextProblems.copiedExample(output.verdictLine, brief).toList(),
+                    ),
+                    output.evidence.countCheck(brief),
+                    output.conclusion.memoCheck(brief, rules, context),
+                    deckCheck(output, rules),
+                ) + output.conclusion.checks(brief, rules, context) + cards,
+            )
+        }
 
         private fun deckCheck(output: RoastOutput, rules: RoastRules): RoastCheck {
             val count = output.slangCount(rules)

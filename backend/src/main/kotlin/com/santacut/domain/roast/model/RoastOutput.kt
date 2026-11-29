@@ -11,6 +11,10 @@ class RoastOutput(
     /** 응답 전체에 쓴 허용 유행어 수. 덱 전체 상한을 넘었는지 볼 때 쓴다. */
     fun slangCount(rules: RoastRules): Int = rules.slangCountIn(verdictLine) + evidence.slangCount(rules) + conclusion.slangCount(rules)
 
+    /** 결론 대표 말을 서버가 맞는 줄로 바꿔 끼운 응답([ConclusionDraft.resolved]). [kept]는 앞 응답에서 받아 둔 근거 카드다. */
+    fun resolved(brief: RoastBrief, kept: EvidenceDrafts = EvidenceDrafts.EMPTY): RoastOutput =
+        RoastOutput(verdictLine, evidence, conclusion.resolved(brief, evidence, kept))
+
     companion object {
         private const val VERDICT_LINE = "verdict_line"
         private const val EVIDENCE = "evidence"

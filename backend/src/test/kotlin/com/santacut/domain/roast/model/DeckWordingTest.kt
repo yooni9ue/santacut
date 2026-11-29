@@ -12,6 +12,7 @@ import com.santacut.domain.analysis.model.ScoreComponents
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -99,7 +100,7 @@ class DeckWordingTest {
     }
 
     @Test
-    fun `다섯 장 덱이면 대표 말을 근거 카드와 다른 줄로 골라야 한다`() {
+    fun `다섯 장 덱에서 대표 말이 근거 카드 말과 같으면 서버가 맞는 다른 줄로 바꿔 끼워 대표를 떨어뜨리지 않는다`() {
         val short = TestRoasts.briefWithoutPunches(habitMessages(), TestRoasts.COAL_SCORE, ONE_WEAK)
         assertTrue(short.slots.total() <= RoastEvidences.MIN_CARDS, short.slots.toString())
         val usedChip = QUESTION
@@ -111,11 +112,14 @@ class DeckWordingTest {
             if (card["kind"] == "keep") card + ("chip_key" to usedChip) + ("line_id" to usedLine) + ("line" to lineFor(short, usedChip, index = 1)) else card
         }
 
-        val repeated = review(short, validJson(short, evidence = cards, heroLineId = usedLine, heroChipKey = usedChip, finalLine = "${chipWord(short, usedChip)} 장부 결산, 요이~")).checks
-        val fresh = review(short, validJson(short, evidence = cards, heroLineId = freshLine, heroChipKey = usedChip, finalLine = "${chipWord(short, usedChip)} 장부 결산, 요이~")).checks
+        val repeated = review(short, validJson(short, evidence = cards, heroLineId = usedLine, heroChipKey = usedChip, finalLine = "${chipWord(short, usedChip)} 장부 결산, 요이~"))
+        val fresh = review(short, validJson(short, evidence = cards, heroLineId = freshLine, heroChipKey = usedChip, finalLine = "${chipWord(short, usedChip)} 장부 결산, 요이~"))
 
-        assertTrue(repeated.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("다섯 장 덱이라 hero_line_id") })
-        assertFalse(fresh.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("다섯 장 덱이라") })
+        val swapped = assertNotNull(repeated.output).conclusion.heroLineId
+        assertTrue(swapped != usedLine && swapped != null && short.quoteFits(usedChip, swapped), swapped.toString())
+        assertFalse(repeated.checks.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("다섯 장 덱이라") })
+        assertEquals(freshLine, assertNotNull(fresh.output).conclusion.heroLineId)
+        assertFalse(fresh.checks.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("다섯 장 덱이라") })
     }
 
     @Test
@@ -126,11 +130,18 @@ class DeckWordingTest {
         }
         val finalLine = "${chipWordOf(brief, quoteless)} 장부 결산, 요이~"
 
-        val mismatched = review(brief, validJson(brief, heroLineId = heroLine, heroChipKey = quoted)).checks
+        val mismatched = review(brief, validJson(brief, heroLineId = heroLine, heroChipKey = quoted))
         val withQuote = review(brief, validJson(brief, heroLineId = heroLine, heroChipKey = quoteless, finalLine = finalLine)).checks
         val chipOnly = review(brief, validJson(brief, heroLineId = null, heroChipKey = quoteless, finalLine = finalLine)).checks
 
-        assertTrue(mismatched.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.startsWith("conclusion 대표 말풍선이 대표 칩과 맞지 않는다") })
+        val fitted = assertNotNull(mismatched.output).conclusion.heroLineId
+        assertTrue(fitted != null && brief.quoteFits(quoted, fitted), fitted.toString())
+        assertFalse(mismatched.checks.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("대표 말풍선이 대표 칩과 맞지 않는다") })
+        assertEquals(
+            listOf("대표 말풍선이 대표 칩과 맞지 않는다(${brief.quoteRuleOf(quoted).hint})"),
+            ConclusionDraft("칭호", heroLine, quoted, "").checks(brief, rules).first { check -> check.field == ConclusionDraft.HERO_FIELD }.reasons
+                .filter { reason -> reason.startsWith("대표 말풍선") },
+        )
         assertTrue(withQuote.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("hero_line_id를 null로 둔다") })
         assertTrue(
             chipOnly.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("본인 말풍선이 있는 덱이라 대표는 본인 말과 그 칩으로 고른다") },

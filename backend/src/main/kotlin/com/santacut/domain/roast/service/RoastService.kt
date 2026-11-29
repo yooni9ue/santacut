@@ -41,7 +41,7 @@ import java.time.Year
  *
  * 작가를 부르면 응답을 묶음(판정 한 줄, 근거 카드, 결론)마다 검증하고, 떨어진 묶음이 있으면 사유를 붙여 설정한 횟수(기본 한 번)만큼 다시 불러 그 묶음만 갈아 끼운다.
  * 그래도 빈 묶음은 판정 구간별 서버 대체 문장과 칩 통계 카드로 채운다. 호출 자체가 실패하면(제공자 오류, 한도 초과, 시간 초과) 다시 쓰지 않고 바로 대체 문장으로 넘어가며,
- * 연달아 [MAX_CONSECUTIVE_FAILURES]번 실패하면 [PAUSE] 동안 작가를 부르지 않는다. 로그에는 호출 수, 토큰 수, 필드 이름과 수만 남기고 문장·원문·사유는 남기지 않는다.
+ * 연달아 [MAX_CONSECUTIVE_FAILURES]번 실패하면 [PAUSE] 동안 작가를 부르지 않는다. 로그에는 호출 수, 토큰 수, 필드 이름과 수, 떨어진 사유(본인 말을 가리고 길이를 자른 것)를 남기고 문장·원문은 남기지 않는다.
  */
 @Service
 class RoastService(
@@ -189,9 +189,10 @@ class RoastService(
             return sheet
         }
         backoff.recordSuccess()
-        val review = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence())
+        val review = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence(), sheet.keptConclusion())
         val next = sheet.absorb(review, brief, catalog.rules)
         logCall(call, answer.usage, review, next)
+        logReasons(call, brief, review)
         if (next.isComplete() || call >= properties.maxCalls()) return next
         return refine(brief, prompt, recordUsage, next, next.rewriteFor(review), call + 1)
     }
@@ -203,6 +204,16 @@ class RoastService(
             call, usage.inputTokens, usage.cachedInputTokens, usage.outputTokens, usage.thoughtTokens, usage.finishReason,
             review.checks.failedFields(), sheet.missingFields(),
         )
+    }
+
+    /**
+     * 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이고, 본인 말을 옮긴 조각은 가리고 사유마다 길이를 자른다([com.santacut.domain.roast.model.RoastChecks.loggedReasons]).
+     * 무엇이 대체 문장을 부르는지 운영 로그로 보려는 것이다. 떨어진 필드가 없으면 남기지 않는다.
+     */
+    private fun logReasons(call: Int, brief: RoastBrief, review: RoastReview) {
+        val reasons = review.checks.loggedReasons(brief)
+        if (reasons.isEmpty()) return
+        logger.info("팩폭 작가 {}번째 호출 떨어진 사유 {}개: {}", call, reasons.size, reasons)
     }
 
     /** 사용량 기록 실패(일시적인 DB 오류 등)가 받은 답을 버리게 하지 않는다. */

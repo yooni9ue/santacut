@@ -36,13 +36,21 @@ data class RoastFallback(
      * 영역 태그용 항목 점수 key는 칩의 것이다. 문구는 그 칩의 칩별 문구를 쓰고, 입버릇 칩이면 칩 이름의 입버릇 표기를 틀에 넣는다. 칩별 문구가 없으면 종류별 기본 문구다.
      * [mild]면 깎인 말에 순한 문구([ChipCopy.mildCut])를 쓴다. 높은 점수 가운데 가장 낮아 억지로 깎인 말이 된 칩이 그렇다.
      * 문구 후보는 순번에 시드 [seed]를 더한 자리부터 고른다. 사람마다 같은 칩이 같은 꼴('{phrase}' 소리는 봐준다)로 찍히지 않게 한다.
+     * 펀치는 그 칩·종류의 펀치 풀에서 시드로 고르고, 덱의 다른 카드 한 줄 [deckLines]가 이미 쓴 펀치는 쓰지 않는다([EvidenceCopy.lineAt]).
      */
-    fun evidenceOf(kind: EvidenceKind, index: Int, fact: RoastChipFact, mild: Boolean = false, seed: Int = 0): RoastEvidence {
+    fun evidenceOf(
+        kind: EvidenceKind,
+        index: Int,
+        fact: RoastChipFact,
+        mild: Boolean = false,
+        seed: Int = 0,
+        deckLines: List<String> = emptyList(),
+    ): RoastEvidence {
         val copy = chips.find(fact.key)?.copyOf(kind, mild) ?: evidence.getValue(kind.key)
         val phrase = fact.chip.quotedPhrase()
         val at = index + seed.mod(SEED_SPREAD)
         return RoastEvidence(
-            kind, null, fact.key, fact.chip, null, RoastEvidence.labelOf(copy.labelAt(at, phrase)), copy.lineAt(at, phrase), RoastSource.FALLBACK,
+            kind, null, fact.key, fact.chip, null, RoastEvidence.labelOf(copy.labelAt(at, phrase)), copy.lineAt(at, phrase, seed, deckLines), RoastSource.FALLBACK,
             fact.dimensionFor(kind),
         )
     }
