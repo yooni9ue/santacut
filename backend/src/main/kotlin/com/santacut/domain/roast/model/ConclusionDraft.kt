@@ -6,7 +6,7 @@ import tools.jackson.databind.JsonNode
  * 작가 응답의 결론 카드(conclusion). 빠진 문자열은 빈 문자열, 빠진 번호·key는 null로 읽는다.
  * 대표 말과 칩은 근거 카드에서 쓴 것을 다시 써도 된다.
  */
-data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChipKey: String?, val finalLine: String) {
+data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChipKey: String?, val finalLine: String, val santaMemo: String = "") {
     /**
      * 결론 검증(필드 conclusion). 대표 줄은 보낸 본인 줄이어야 하고 대표 칩은 고마워 칩이 아닌 칩 후보여야 한다. 보낸 줄·후보가 없을 때만 비워도 된다.
      * 마지막 한 줄은 대표 말풍선이나 대표 칩(이름, 뜻 풀이)과 낱말이 겹쳐야 한다([TextProblems.grounding]).
@@ -51,10 +51,29 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
 
     fun slangCount(rules: RoastRules): Int = rules.slangCountIn(title) + rules.slangCountIn(finalLine)
 
-    /** 검증을 통과한 결론을 저장할 값으로 바꾼다. 대표 말풍선과 칩은 [brief]에서 서버가 채운다. */
-    fun toConclusion(brief: RoastBrief): RoastConclusion = RoastConclusion(
+    /**
+     * 산타의 한마디 검증(필드 santa_memo). 결론 묶음과 따로 본다: 한마디만 떨어지면 결론은 받고 한마디만 대표 버릇 대체 문장으로 채운다.
+     * 글자 수·숫자·말투·유행어 상한·칭찬 뒤집기 말 같은 공통 문장 검사([TextProblems.of])를 지키고, 대표 말풍선이나 대표 칩(이름, 뜻 풀이, 버릇 낱말)과 낱말이 겹쳐야 한다.
+     * 마지막 한 줄과 같은 펀치 표지를 되풀이하지 않는다. 예시 문장을 그대로 옮기면 떨어진다.
+     */
+    fun memoCheck(brief: RoastBrief, rules: RoastRules): RoastCheck = RoastCheck(
+        MEMO_FIELD,
+        TextProblems.of(santaMemo, RoastTextKind.SANTA_MEMO, brief, rules).toList() +
+            TextProblems.copiedExample(santaMemo, brief).toList() +
+            TextProblems.grounding(santaMemo, heroLineId?.let(brief::quoteOf), heroChipKey?.let(brief::chipTextsOf).orEmpty()).toList() +
+            listOfNotNull(rules.punchClashIn(finalLine, santaMemo)?.let { mark -> "마지막 한 줄과 같은 펀치($mark)를 되풀이했다" }),
+    )
+
+    /** 산타의 한마디 유행어 수. 한마디를 받을 때만 덱 전체 유행어에 센다. */
+    fun memoSlangCount(rules: RoastRules): Int = rules.slangCountIn(santaMemo)
+
+    /**
+     * 검증을 통과한 결론을 저장할 값으로 바꾼다. 대표 말풍선과 칩은 [brief]에서 서버가 채운다.
+     * 산타의 한마디는 검증을 통과했을 때만([memoPassed]) 작가 문장으로 싣고, 아니면 비워 두어 대체 문장으로 채운다.
+     */
+    fun toConclusion(brief: RoastBrief, memoPassed: Boolean = false): RoastConclusion = RoastConclusion(
         RoastText(title, RoastSource.AI), heroLineId, heroChipKey, heroLineId?.let(brief::quoteOf), heroChipKey?.let(brief::chipOf),
-        RoastText(finalLine, RoastSource.AI),
+        RoastText(finalLine, RoastSource.AI), RoastText(santaMemo, RoastSource.AI).takeIf { memoPassed },
     )
 
     private fun heroLineProblem(brief: RoastBrief): String? = when {
@@ -126,15 +145,19 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
 
     companion object {
         const val FIELD = "conclusion"
+
+        /** 산타의 한마디 검증 필드. 결론 묶음과 따로 본다. */
+        const val MEMO_FIELD = "santa_memo"
         private const val TITLE = "title"
         private const val HERO_LINE_ID = "hero_line_id"
         private const val HERO_CHIP_KEY = "hero_chip_key"
         private const val FINAL_LINE = "final_line"
+        private const val SANTA_MEMO = "santa_memo"
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(
             RoastJson.textOf(node, TITLE), RoastJson.intOf(node, HERO_LINE_ID),
-            RoastJson.textOf(node, HERO_CHIP_KEY).ifEmpty { null }, RoastJson.textOf(node, FINAL_LINE),
+            RoastJson.textOf(node, HERO_CHIP_KEY).ifEmpty { null }, RoastJson.textOf(node, FINAL_LINE), RoastJson.textOf(node, SANTA_MEMO),
         )
     }
 }

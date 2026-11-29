@@ -33,6 +33,10 @@ object TestRoasts {
     fun briefWithoutPunches(messages: List<ScoringMessage>, hundredths: Int = GIFT_SCORE, dimensions: ScoreComponents = MIXED): RoastBrief =
         RoastBrief.compose(messages, TestDossiers.tally(messages, dossier).stats, GiftVerdict(hundredths), dimensions, catalogWithoutPunches, dossier)
 
+    /** 본인 줄도 조서 집계도 없어 사실(칩 후보)이 없는 작가 입력. 버릇을 모를 때 쓰는 구간 고정 문장을 볼 때 쓴다. */
+    fun briefWithoutFacts(hundredths: Int = GIFT_SCORE): RoastBrief =
+        RoastBrief.compose(emptyList(), null, GiftVerdict(hundredths), MIXED, catalogWithoutPunches, dossier)
+
     private val catalogWithoutPunches: RoastCatalog by lazy {
         RoastCatalog(catalog.rules, catalog.facts, catalog.phrase, catalog.thanks, catalog.fallback, RoastPunch.EMPTY)
     }

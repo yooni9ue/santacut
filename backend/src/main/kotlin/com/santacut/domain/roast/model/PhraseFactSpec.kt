@@ -48,9 +48,10 @@ data class PhraseFactSpec(
 
     /**
      * 본인 메시지 [messageCount]개 중 [tally]만큼 쓴 입버릇 [entry]의 사실. 보통 사람보다 드물게 튀지 않거나 [minCount]번보다 적으면 null이다.
-     * 점수는 특이도를 [FULL_SCORE](보통의 여섯 배)에서 1이 되게 줄인 값 × [weight]다.
+     * 점수는 특이도를 [FULL_SCORE](보통의 여섯 배)에서 1이 되게 줄인 값 × [weight]다. 칩 아래 비교 문구([ChipNote.ofPhrase])는 본인이 가장 많이 친 입버릇이면([top])
+     * 순위로, 아니면 보통 사람 대비 배수나 말풍선 몇 개 중 하나꼴인지로 쓴다.
      */
-    fun factOf(tally: PhraseTally, entry: PhraseEntry, messageCount: Int): RoastFact? {
+    fun factOf(tally: PhraseTally, entry: PhraseEntry, messageCount: Int, top: Boolean = false): RoastFact? {
         if (messageCount <= 0 || tally.count < minCount) return null
         val specificity = entry.specificity(tally.count, messageCount)
         val level = when {
@@ -58,7 +59,8 @@ data class PhraseFactSpec(
             specificity >= MORE -> levels[MORE_INDEX]
             else -> return null
         }
-        val chip = RoastChip(chipLabel.replace(QUOTE, tally.display), DossierFormat.times(tally.count))
+        val note = ChipNote.ofPhrase(top, tally.count, messageCount, entry.baselinePer100)
+        val chip = RoastChip(chipLabel.replace(QUOTE, tally.display), DossierFormat.times(tally.count), note)
         val score = minOf(specificity / FULL_SCORE, 1.0) * weight
         val direction = directionOf(tally.key)
         return RoastFact(

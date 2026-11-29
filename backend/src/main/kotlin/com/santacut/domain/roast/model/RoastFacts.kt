@@ -53,6 +53,9 @@ class RoastFacts(private val values: List<RoastFact>) {
         values.count { fact -> fact.direction == ChipDirection.EITHER },
     )
 
+    /** 버릇을 말하는 글: 칩 이름과 버릇 낱말([RoastFact.topics]). 판정 한 줄이 이 사람 버릇을 한 낱말이라도 말했는지 볼 때 쓴다([TextProblems.mentionsHabit]). */
+    fun habitTexts(): List<String> = values.flatMap { fact -> listOf(fact.chip.label) + fact.topics }
+
     /** 칩 후보 가운데 입버릇 칩의 입버릇 표기. 판정 한 줄이 입버릇 하나만으로 판정 자리를 채웠는지 볼 때 쓴다. */
     fun phrases(): List<String> = values.mapNotNull { fact -> fact.chip.quotedPhrase()?.takeIf { fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) } }
 
@@ -181,22 +184,39 @@ class RoastFacts(private val values: List<RoastFact>) {
             return drawn + phrases.without(drawn) + RoastFacts(listOfNotNull(catalog.thanks.factOf(stats)))
         }
 
+        /**
+         * 조서 집계 [stats]에서 칩이 될 수 있는 사실 전부(지표, 입버릇, 고마워). 뽑지 않고 모두 돌려준다. 저장한 근거 카드에 칩 아래 비교 문구가 없을 때
+         * 같은 chip_key의 문구를 다시 계산해 채우는 데 쓴다([RoastContent.withChipNotes]).
+         */
+        fun candidatesOf(stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): RoastFacts =
+            metricFacts(dossier.metrics.readings(stats).toList(), catalog.facts) + phraseFacts(stats, dossier, catalog) +
+                RoastFacts(listOfNotNull(catalog.thanks.factOf(stats)))
+
         private fun metricFacts(readings: List<MetricReading>, specs: RoastFactSpecs): RoastFacts = RoastFacts(
             readings
                 .filter { reading -> reading.isMockable() && reading.isShareable() && !reading.isZero() }
                 .mapNotNull { reading -> specs.find(reading.key)?.factOf(reading) },
         )
 
-        /** 입버릇 사실 후보. 특이도(보통 사람보다 몇 배 튀는지, 점수 상한 없이)가 큰 순서다. 같은 점수로 묶인 입버릇 가운데 대표 입버릇을 가린다. */
-        private fun phraseFacts(stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): RoastFacts = RoastFacts(
-            (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList())
-                .distinctBy(PhraseTally::key)
+        /**
+         * 입버릇 사실 후보. 특이도(보통 사람보다 몇 배 튀는지, 점수 상한 없이)가 큰 순서다. 같은 점수로 묶인 입버릇 가운데 대표 입버릇을 가린다.
+         * 본인이 가장 많이 친 입버릇(인용할 수 없는 말까지 모두 견준 1위)은 칩 아래 비교 문구를 순위로 쓴다.
+         */
+        private fun phraseFacts(stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): RoastFacts {
+            val tallies = (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList()).distinctBy(PhraseTally::key)
+            val topKey = tallies.maxByOrNull(PhraseTally::count)?.key
+            return RoastFacts(phraseFactsOf(tallies, topKey, stats, dossier, catalog))
+        }
+
+        private fun phraseFactsOf(tallies: List<PhraseTally>, topKey: String?, stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): List<RoastFact> =
+            tallies
                 .filter { tally -> catalog.rules.isQuotable(tally.key, tally.display) }
                 .filterNot { tally -> catalog.rules.isCutFiller(tally.display) && catalog.phrase.directionOf(tally.key) != ChipDirection.GOOD }
                 .mapNotNull { tally -> dossier.phrases.find(tally.key)?.let { entry -> tally to entry } }
                 .sortedByDescending { (tally, entry) -> entry.specificity(tally.count, stats.textCount()) }
-                .mapNotNull { (tally, entry) -> catalog.phrase.factOf(tally, entry, stats.textCount())?.let { fact -> withTopic(fact, tally.display, catalog) } },
-        )
+                .mapNotNull { (tally, entry) ->
+                    catalog.phrase.factOf(tally, entry, stats.textCount(), tally.key == topKey)?.let { fact -> withTopic(fact, tally.display, catalog) }
+                }
 
         /**
          * 입버릇 [fact]의 표기 [display]가 지표 칩의 버릇 낱말(따뜻한 말의 고맙·수고, 웃음의 웃기 등)이나 고맙다는 말을 품으면 그 계열을 버릇 묶음으로 단다.

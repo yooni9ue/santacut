@@ -38,6 +38,9 @@ class MetricReading(
     /** 팩폭 카드 칩 값. 100개당 값은 'N번에 1번'처럼 읽기 쉽게 바꾸고([MetricSpec.chipFormat]), 나머지는 [formattedValue]와 같다. */
     fun chipValue(): String = spec.chipFormat(value)
 
+    /** 값이 기준 분포 중앙값의 몇 배인지([MetricSpec.multipleOf]). 배수를 말할 수 없는 단위면 null이다. */
+    fun medianMultiple(): Double? = spec.multipleOf(value)
+
     /** 느린 답장과 삐 처리는 카드에 싣지 않는다. 나머지는 공유할 수 있다. */
     fun isShareable(): Boolean = metric.isCardSafe(isHigh())
 

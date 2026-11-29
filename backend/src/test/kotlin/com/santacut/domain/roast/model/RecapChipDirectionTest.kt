@@ -46,7 +46,7 @@ class RecapChipDirectionTest {
         assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_THREE, VERY_LOW).direction)
         assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_THREE, LOW).direction)
         assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_ELEVEN, LOW).direction)
-        val card = EvidenceDraft("cut", null, "laugh_density", "노웃음상", "방에서 웃지 않고 말을 끝낸다.")
+        val card = EvidenceDraft("cut", null, "laugh_density", "노웃음상", "방에서 웃지 않고 말을 끝낸다. 포장지가 모자라다.")
         val roaster = briefOf(COAL, roasterFacts(), ROASTER_LINES)
         assertTrue(card.problems(roaster, rules).any { reason -> reason.startsWith("이 칩(laugh_density)은 cut에 쓰지 않는다") })
     }
@@ -64,8 +64,8 @@ class RecapChipDirectionTest {
         val roaster = briefOf(COAL, roasterFacts(), ROASTER_LINES)
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다."),
-                EvidenceDraft("keep", 4, "kind_words_density", "칭찬투척상", "잘했다는 칭찬은 툭 던진다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다. 리본이 풀렸다."),
+                EvidenceDraft("keep", 4, "kind_words_density", "칭찬투척상", "잘했다는 칭찬은 툭 던진다. 루돌프가 놀랐다."),
             ),
         )
 
@@ -80,8 +80,8 @@ class RecapChipDirectionTest {
         val roaster = briefOf(COAL, roasterFacts(), ROASTER_LINES)
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷평가상", "옷 보자마자 뭐임부터 날린다."),
-                EvidenceDraft("keep", 3, PhraseFactSpec.KEY_PREFIX + "chukhahae", "축하배달상", "축하는 꼬박꼬박 챙겨 준다."),
+                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷평가상", "옷 보자마자 뭐임부터 날린다. 양말이 흔들린다."),
+                EvidenceDraft("keep", 3, PhraseFactSpec.KEY_PREFIX + "chukhahae", "축하배달상", "축하는 꼬박꼬박 챙겨 준다. 썰매 종이 울린다."),
             ),
         )
 

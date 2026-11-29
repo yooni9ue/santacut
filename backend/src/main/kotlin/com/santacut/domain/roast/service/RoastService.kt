@@ -20,6 +20,7 @@ import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastCatalog
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastRewrite
 import com.santacut.domain.roast.model.RoastSheet
@@ -148,8 +149,9 @@ class RoastService(
      * [assessment] 평가의 리캡 덱 내용. 이 기능 전 평가라 팩폭 결과가 없으면 [ErrorCode.RECAP_NOT_FOUND]다.
      * 작가 프롬프트 1~4판으로 쓴 옛 결과는 짝의 칩으로 통계 카드를 만들고 구간별 대체 결론을 붙인다([RoastContent.forDeck]).
      * 저장한 JSON을 읽을 수 없으면 구간별 대체 내용으로 보여 준다. 옛 데이터 때문에 리캡 조회가 실패하지 않게 하려는 것이다.
+     * 근거 카드 칩에 아래 비교 문구가 없으면(이 필드 전에 저장한 결과) 그 평가의 조서 집계 [stats]로 다시 계산해 채운다. 집계가 없으면 비워 둔다.
      */
-    fun get(assessment: Assessment): RoastContent {
+    fun get(assessment: Assessment, stats: DossierStats? = null): RoastContent {
         val roast = roastRepository.findByAssessmentId(assessment.id) ?: throw SantaCutException(ErrorCode.RECAP_NOT_FOUND)
         val gift = GiftVerdict(assessment.scoreHundredths)
         val stored = try {
@@ -158,8 +160,12 @@ class RoastService(
             logger.warn("저장한 팩폭 결과를 읽지 못해 대체 내용으로 보여 준다: {}", exception.javaClass.simpleName)
             RoastContent.fallbackOf(gift, catalog.fallback)
         }
-        return stored.forDeck(gift, assessment.dimensionScores(), catalog.fallback)
+        return stored.withChipNotes(chipFactsOf(stats)).forDeck(gift, assessment.dimensionScores(), catalog.fallback)
     }
+
+    /** 조서 집계 [stats](지금 사전으로 다시 읽은 것)의 칩 후보 전부. 집계가 없으면 빈 목록이다. */
+    private fun chipFactsOf(stats: DossierStats?): RoastFacts =
+        stats?.let { counted -> RoastFacts.candidatesOf(counted.refreshedBy(dossierCatalog.phrases), dossierCatalog, catalog) } ?: RoastFacts.EMPTY
 
     /**
      * 사실과 대체 문장을 고르는 시드. 참가자 [userId]와 [at]의 서울 기준 해로 만든다(String.hashCode는 JVM마다 같다).

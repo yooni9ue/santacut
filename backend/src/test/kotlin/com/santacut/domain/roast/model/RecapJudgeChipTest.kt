@@ -35,7 +35,7 @@ class RecapJudgeChipTest {
     fun `회귀 - 맛집 리스트 공유함에 피크타임 몰빵률 칩은 말풍선을 붙일 수 없고 칩에 없는 점심을 말하면 떨어진다`() {
         val brief = briefOf(GIFT, metric("peak_hour_share", 0.15, VERY_HIGH), quotes = listOf(LineQuote(SHARE, "맛집 리스트 공유함", MONDAY.withHour(12))))
 
-        val withQuote = EvidenceDraft("cut", SHARE, "peak_hour_share", "저녁집중상", "피크타임 공유 폭격이 매섭다.").problems(brief, rules)
+        val withQuote = EvidenceDraft("cut", SHARE, "peak_hour_share", "저녁집중상", "피크타임 공유 폭격이 매섭다. 포장지가 모자라다.").problems(brief, rules)
         val inventedTime = TextProblems.timeClaims("점심마다 공유 폭격이 매섭다.", rules, brief.chipTimeTextsOf("peak_hour_share"), null).toList()
 
         assertTrue(withQuote.contains("이 칩(peak_hour_share)은 말풍선 없이 쓴다(line_id를 null로)"), withQuote.toString())
@@ -74,10 +74,10 @@ class RecapJudgeChipTest {
         assertEquals(ChipDirection.GOOD, wa.direction)
         assertEquals(ChipDirection.BAD, ppalli.direction)
         assertEquals(ChipDirection.EITHER, catalog.phrase.directionOf("chulbal"))
-        assertTrue(EvidenceDraft("cut", WOW, wa.key, "감탄연발상", "와 소리로 방을 흔든다.").problems(brief, rules).any { reason ->
+        assertTrue(EvidenceDraft("cut", WOW, wa.key, "감탄연발상", "와 소리로 방을 흔든다. 리본이 풀렸다.").problems(brief, rules).any { reason ->
             reason.startsWith("이 칩(${wa.key})은 cut에 쓰지 않는다")
         })
-        assertTrue(EvidenceDraft("keep", RUSH, ppalli.key, "재촉생존상", "빨리 소리로 판을 굴린다.").problems(brief, rules).any { reason ->
+        assertTrue(EvidenceDraft("keep", RUSH, ppalli.key, "재촉생존상", "빨리 소리로 판을 굴린다. 루돌프가 놀랐다.").problems(brief, rules).any { reason ->
             reason.startsWith("이 칩(${ppalli.key})은 keep에 쓰지 않는다")
         })
     }
@@ -87,10 +87,10 @@ class RecapJudgeChipTest {
         val kind = metric("kind_words_density", 18.0, VERY_HIGH)
         val brief = briefOf(COAL, kind, quotes = listOf(LineQuote(FLIP, "수고했다 근데 별로임")), kinds = true)
 
-        val reasons = EvidenceDraft("keep", FLIP, kind.key, "수고배달상", "수고 소리는 꼬박 챙긴다.").problems(brief, rules)
+        val reasons = EvidenceDraft("keep", FLIP, kind.key, "수고배달상", "수고 소리는 꼬박 챙긴다. 양말이 흔들린다.").problems(brief, rules)
 
         assertTrue(reasons.contains("칭찬을 뒤집는 말풍선(근데)은 reason·keep 근거로 쓰지 않는다"), reasons.toString())
-        assertFalse(EvidenceDraft("cut", FLIP, kind.key, "수고배달상", "수고 소리는 꼬박 챙긴다.").problems(brief, rules).any { reason ->
+        assertFalse(EvidenceDraft("cut", FLIP, kind.key, "수고배달상", "수고 소리는 꼬박 챙긴다. 썰매 종이 울린다.").problems(brief, rules).any { reason ->
             reason.startsWith("칭찬을 뒤집는 말풍선")
         })
     }
@@ -100,8 +100,8 @@ class RecapJudgeChipTest {
         val short = metric("short_ratio", 0.6, VERY_HIGH)
         val brief = briefOf(COAL, short)
 
-        assertTrue(EvidenceDraft("cut", null, short.key, "단답끊기상", "짧은 말풍선만 골라 보낸다.").problems(brief, rules).contains("line: 칩 이름을 그대로 옮겼다(칩이 센 버릇의 뜻을 말한다)"))
-        assertEquals(emptyList(), EvidenceDraft("cut", null, short.key, "단답끊기상", "단답으로 대화를 툭 끊는다.").problems(brief, rules))
+        assertTrue(EvidenceDraft("cut", null, short.key, "단답끊기상", "짧은 말풍선만 골라 보낸다. 트리 전구가 깜빡인다.").problems(brief, rules).contains("line: 칩 이름을 그대로 옮겼다(칩이 센 버릇의 뜻을 말한다)"))
+        assertEquals(emptyList(), EvidenceDraft("cut", null, short.key, "단답끊기상", "단답으로 대화를 툭 끊는다. 포장지가 모자라다.").problems(brief, rules))
     }
 
     @Test
@@ -159,7 +159,7 @@ class RecapJudgeChipTest {
         val night = metric("night_ratio", 0.4, VERY_HIGH)
         val brief = briefOf(COAL, night, metric("question_ratio", 0.3, VERY_HIGH))
         val conclusion = ConclusionDraft("물음표반장", null, "question_ratio", "물음표 결산. 넌 나가라.")
-        val kept = EvidenceDrafts(listOf(EvidenceDraft("cut", null, night.key, "새벽출몰상", "새벽마다 방을 깨운다.")))
+        val kept = EvidenceDrafts(listOf(EvidenceDraft("cut", null, night.key, "새벽출몰상", "새벽마다 방을 깨운다. 리본이 풀렸다.")))
         val reason = "대표 사실 칩(night_ratio)을 근거 카드나 hero_chip_key 가운데 한 곳에 쓴다"
 
         assertTrue(reason in conclusion.check(brief, rules).reasons)
@@ -216,7 +216,7 @@ class RecapJudgeChipTest {
         assertEquals("cooperation_sharing", metric("question_ratio", 0.3, VERY_HIGH).dimension)
         assertEquals("respectful_communication", thanks().dimension)
         val brief = briefOf(GIFT, metric("question_ratio", 0.3, VERY_HIGH), quotes = listOf(LineQuote(ASK, "내일 저녁 가능??")))
-        val evidence = assertNotNull(EvidenceDraft("reason", ASK, "question_ratio", "물음표총대상", "물음표로 약속을 굴린다.").toEvidence(brief))
+        val evidence = assertNotNull(EvidenceDraft("reason", ASK, "question_ratio", "물음표총대상", "물음표로 약속을 굴린다. 루돌프가 놀랐다.").toEvidence(brief))
         assertEquals("cooperation_sharing", evidence.dimension)
     }
 

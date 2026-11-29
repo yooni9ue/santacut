@@ -33,7 +33,7 @@ class RoastResponseSchemaTest {
             listOf("kind", "line_id", "chip_key", "label", "line"),
             properties.getValue("evidence").items().orElseThrow().required().orElseThrow(),
         )
-        assertEquals(listOf("title", "hero_line_id", "hero_chip_key", "final_line"), properties.getValue("conclusion").required().orElseThrow())
+        assertEquals(listOf("title", "hero_line_id", "hero_chip_key", "final_line", "santa_memo"), properties.getValue("conclusion").required().orElseThrow())
         assertTrue("verdict_mild" !in RoastResponseSchema.JSON)
     }
 

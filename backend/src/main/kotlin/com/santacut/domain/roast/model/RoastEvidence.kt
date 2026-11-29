@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property chip 서버가 센 칩 값
  * @property quote 말풍선에 싣는 본인 말([QuoteText]). 이름을 가리고 20자 안으로 자른 것이다. 통계 카드면 null이다.
  * @property label 상 이름 꼴 라벨(8자 이하)
- * @property line 한 줄(20자 이하, 숫자 없음)
+ * @property line 한 줄(32자 이하, 숫자 없음). 관찰과 펀치의 두 박자 문장이다. 이 규칙 전에 저장한 결과는 20자 이하 한 박자일 수 있다.
  * @property source 라벨과 한 줄의 출처
  * @property dimension 칩 방향이 가리키는 항목 점수 key([com.santacut.domain.analysis.model.ScoreDimension.key]). 근거 카드 영역 태그에 쓴다.
  * 입버릇 칩은 근거 종류에 따라 칭찬 항목이나 깎는 항목이다([RoastFact.dimensionFor]). 이어 볼 항목이 없는 칩이나 이 필드 전에 저장한 결과면 null이다.
@@ -29,6 +29,10 @@ data class RoastEvidence(
     val source: RoastSource,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val dimension: String? = null,
 ) {
+    /** 칩 아래 비교 문구가 비었으면 [note]로 채운 카드. 이미 있거나 칩이 없거나 [note]가 null이면 그대로다. */
+    fun withChipNote(note: String?): RoastEvidence =
+        if (chip == null || chip.note != null || note == null) this else copy(chip = chip.copy(note = note))
+
     /** 대체 문장이면 1, 작가 문장이면 0. */
     fun fallbackCount(): Int = if (source == RoastSource.FALLBACK) 1 else 0
 

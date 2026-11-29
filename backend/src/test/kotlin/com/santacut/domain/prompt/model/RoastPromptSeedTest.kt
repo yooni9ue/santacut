@@ -21,6 +21,7 @@ import kotlin.test.assertTrue
  * 다른 구간 표현·예시 베끼기 금지를 더한다. 베낄 수 있는 구체 예문은 싣지 않는다.
  * 9판은 본인 말 깎인 말(quote_cut_chip_key), 고마워 칩 순서, 살아남은 말 버릇, 라벨 꼴, 칭호 끝말·구간 이름·점수 어긋남, 인격 단정어 규칙을 더한다.
  * 10판은 대표 본인 말(hero_quote_chip_key), 한 버릇 한쪽만, 입버릇 표기 그대로, 같은 뜻 라벨 금지, 사람을 부르는 칭호, 빈칸 조사 받침, 지어낸 유행어 금지를 더한다.
+ * 11판은 두 박자 근거 한 줄(관찰 + 펀치, 12~32자), 버릇을 넣은 판정 한 줄(6~24자), 산타의 한마디(santa_memo, 10~40자), 칩 아래 서버 비교 문구를 더한다.
  */
 class RoastPromptSeedTest {
     private val sql: String by lazy { Files.readString(Path.of("src/main/resources/prompts.sql")) }
@@ -34,6 +35,7 @@ class RoastPromptSeedTest {
     private val eighth: String by lazy { contentOf(EIGHTH_HEAD) }
     private val ninth: String by lazy { contentOf(NINTH_HEAD) }
     private val tenth: String by lazy { contentOf(TENTH_HEAD) }
+    private val eleventh: String by lazy { contentOf(ELEVENTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -206,7 +208,7 @@ class RoastPromptSeedTest {
 
     @Test
     fun `7판은 리캡 덱 필드를 지니고 글자 수 범위가 지금 서버 검증과 같다`() {
-        RoastTextKind.entries.forEach { kind -> assertTrue(seventh.contains("${kind.minLength}자 이상 ${kind.maxLength}자 이하"), kind.name) }
+        V7_RANGES.forEach { range -> assertTrue(seventh.contains(range), range) }
         listOf("verdict_line", "evidence", "conclusion", "line_id", "chip_key", "hero_line_id", "hero_chip_key", "final_line", "slots", "chips", "punch_templates")
             .forEach { field -> assertTrue(seventh.contains(field), field) }
         assertTrue(seventh.contains("반드시 '상'으로 끝낸다"))
@@ -241,7 +243,7 @@ class RoastPromptSeedTest {
 
     @Test
     fun `8판은 리캡 덱 필드와 지금 서버 검증의 글자 수 범위, 새 입력 필드를 지닌다`() {
-        RoastTextKind.entries.forEach { kind -> assertTrue(eighth.contains("${kind.minLength}자 이상 ${kind.maxLength}자 이하"), kind.name) }
+        V7_RANGES.forEach { range -> assertTrue(eighth.contains(range), range) }
         listOf(
             "verdict_line", "evidence", "conclusion", "line_id", "chip_key", "hero_line_id", "hero_chip_key", "final_line", "slots", "chips",
             "punch_templates", "verdict_template", "near_miss", "signature_chip_key", "kinds", "topics", "banned_marks",
@@ -267,7 +269,7 @@ class RoastPromptSeedTest {
 
     @Test
     fun `9판은 8판의 필드와 지금 서버 검증의 글자 수 범위, 본인 말 깎인 말 입력을 지닌다`() {
-        RoastTextKind.entries.forEach { kind -> assertTrue(ninth.contains("${kind.minLength}자 이상 ${kind.maxLength}자 이하"), kind.name) }
+        V7_RANGES.forEach { range -> assertTrue(ninth.contains(range), range) }
         listOf(
             "verdict_line", "evidence", "conclusion", "line_id", "chip_key", "hero_line_id", "hero_chip_key", "final_line", "slots", "chips",
             "punch_templates", "verdict_template", "near_miss", "signature_chip_key", "kinds", "topics", "banned_marks", "quote_cut_chip_key",
@@ -297,7 +299,24 @@ class RoastPromptSeedTest {
         assertTrue(sql.indexOf(TENTH_HEAD) > sql.indexOf(NINTH_HEAD))
     }
 
+    @Test
+    fun `11판은 지금 서버 검증의 글자 수 범위와 두 박자 한 줄, 버릇을 넣은 판정 한 줄, 산타의 한마디 규칙을 알린다`() {
+        listOf(RoastTextKind.EVIDENCE_LINE, RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
+            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .forEach { range -> assertTrue(eleventh.contains(range), range) }
+        listOf(
+            "line은 두 박자다", "한 박자 문장은 떨어진다", "뒤 박자에 칩이나 말풍선 낱말만 다시 쓰면 떨어진다", "앞 박자도 완결된 문장 끝으로 맺는다",
+            "구간이나 판정(통과, 탈락, 선물, 석탄 같은 말)만 다시 말하고", "santa_memo", "칩 아래 서버 비교 문구", "hero_quote_chip_key", "banned_marks",
+        ).forEach { rule -> assertTrue(eleventh.contains(rule), rule) }
+        assertTrue(RoastResponseSchema.JSON.contains("\"santa_memo\""))
+        TestRoasts.catalog.rules.promptExamples.forEach { example -> assertFalse(eleventh.contains(example), example) }
+        assertFalse(eleventh.contains("10자 이상 20자 이하"))
+        assertTrue(sql.indexOf(ELEVENTH_HEAD) > sql.indexOf(TENTH_HEAD))
+        assertTrue(tenth.contains("10자 이상 20자 이하"), "10판은 고치지 않는다")
+    }
+
     companion object {
+        private const val ELEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0011','roast',11,'"
         private const val TENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0010','roast',10,'"
 
         /** 6판 때의 구간 펀치 틀 표지. 그 뒤에 더한 표지(앞자리 예약 등)는 10판부터 작가 입력으로만 받는다. */
@@ -305,6 +324,9 @@ class RoastPromptSeedTest {
         private const val NINTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0009','roast',9,'"
         private const val EIGHTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0008','roast',8,'"
         private const val SEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0007','roast',7,'"
+
+        /** 7~10판이 준 글자 수 범위(판정 한 줄, 라벨, 근거 한 줄, 칭호, 마지막 한 줄). 그때 서버 검증과 같았다. 11판에서 판정 한 줄·근거 한 줄이 길어졌다. */
+        private val V7_RANGES = listOf("6자 이상 18자 이하", "3자 이상 8자 이하", "10자 이상 20자 이하", "2자 이상 8자 이하", "8자 이상 22자 이하")
 
         /** 6판이 준 글자 수 범위(판정 한 줄, 라벨, 근거 한 줄, 칭호, 마지막 한 줄). 그때 서버 검증과 같았다. */
         private val V6_RANGES = listOf("6자 이상 18자 이하", "3자 이상 8자 이하", "6자 이상 20자 이하", "2자 이상 8자 이하", "8자 이상 22자 이하")

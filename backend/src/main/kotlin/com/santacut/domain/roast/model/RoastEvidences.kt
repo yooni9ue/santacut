@@ -38,6 +38,12 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     fun plus(other: RoastEvidences, limit: Int): RoastEvidences =
         RoastEvidences(values + other.values.take(limit.coerceAtLeast(0))).inDeckOrder()
 
+    /**
+     * 칩 아래 비교 문구가 없는 카드에 사실 후보 [facts]에서 같은 chip_key 칩의 문구를 채운 목록. 이 필드 전에 저장한 결과도 조회할 때 문구를 보여 주게 한다.
+     * 이미 문구가 있거나 칩이 없거나 후보에 없는 칩(항목 점수 칩 등)이면 그대로다.
+     */
+    fun withChipNotes(facts: RoastFacts): RoastEvidences = RoastEvidences(values.map { evidence -> evidence.withChipNote(facts.find(evidence.chipKey)?.chip?.note) })
+
     /** 대체 문장으로 채운 근거 카드 수. */
     fun fallbackCount(): Int = values.sumOf(RoastEvidence::fallbackCount)
 

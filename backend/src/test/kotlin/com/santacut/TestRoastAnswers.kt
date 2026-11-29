@@ -16,9 +16,10 @@ object TestRoastAnswers {
     private const val WORD = "{word}"
     private val SLANGS = listOf("요이~", "티~원", "엄…", "예?")
 
-    /** 카드마다 낱말이 겹치지 않는 근거 한 줄 틀. 모두 완결된 문장 끝으로 맺는다. */
+    /** 카드마다 낱말이 겹치지 않는 두 박자 근거 한 줄 틀(관찰, 펀치). 모두 완결된 문장 끝으로 맺는다. */
     private val LINE_TEMPLATES = listOf(
-        "{word} 발사로 방이 굴러갔다.", "{word} 들고 판을 깔았다.", "{word} 장전 소리가 요란하다.", "{word} 기록은 산타도 본다.", "{word} 습관이 또 터졌다.",
+        "{word} 발사로 방이 굴러갔다. 썰매가 들썩인다.", "{word} 들고 판을 깔았다. 다들 따라온다.", "{word} 장전 소리가 요란하다. 귀가 얼얼하다.",
+        "{word} 기록은 산타도 본다. 수첩이 꽉 찼다.", "{word} 습관이 또 터졌다. 알림이 비명이다.",
     )
 
     /** 펀치 틀 표지를 문장에 쓸 꼴. 줄기가 활용형 앞부분인 유행어만 적는다. */
@@ -98,11 +99,19 @@ object TestRoastAnswers {
         }
     }
 
-    /** 정해 준 판정 틀([RoastBrief.verdictPunch])의 펀치 말로 맺은 판정 한 줄. 정해 준 틀이 없으면 딸깍으로 맺는다. */
+    /**
+     * 정해 준 판정 틀([RoastBrief.verdictPunch])의 펀치 말로 맺은 판정 한 줄. 정해 준 틀이 없으면 딸깍으로 맺는다.
+     * 판정 자리는 대표 사실 칩(없으면 첫 칩) 낱말로 채워 이 사람 버릇을 말한다([com.santacut.domain.roast.model.TextProblems.mentionsHabit]).
+     */
     fun verdictLineFor(brief: RoastBrief): String {
         val marker = brief.verdictPunch?.marker ?: "딸깍"
-        return "장부 결산, ${PUNCH_WORDS[marker] ?: marker}"
+        val key = brief.signatureKey() ?: brief.facts.keys().firstOrNull()
+        val habit = key?.let { chipKey -> chipWordOf(brief, chipKey) } ?: "장부"
+        return "$habit 결산, ${PUNCH_WORDS[marker] ?: marker}"
     }
+
+    /** 대표 칩 [heroChipKey] 낱말을 받아 쓴 산타의 한마디. */
+    fun memoFor(brief: RoastBrief, heroChipKey: String): String = "내년에도 ${chipWordOf(brief, heroChipKey)} 보이면 산타가 먼저 알아본다."
 
     /**
      * 추천 펀치 틀 가운데 판정 한 줄 [verdictLine]과 겹치지 않는 첫 틀로 쓴 마지막 한 줄. 대표 칩 [heroChipKey] 낱말을 받아 쓴다.
@@ -124,11 +133,14 @@ object TestRoastAnswers {
         heroChipKey: String = heroOf(brief).second,
         title: String = titleFor(brief, heroChipKey),
         finalLine: String = finalLineFor(brief, heroChipKey, verdictLine),
+        santaMemo: String = memoFor(brief, heroChipKey),
     ): String = TestRoasts.mapper.writeValueAsString(
         mapOf(
             "verdict_line" to verdictLine,
             "evidence" to evidence,
-            "conclusion" to mapOf("title" to title, "hero_line_id" to heroLineId, "hero_chip_key" to heroChipKey, "final_line" to finalLine),
+            "conclusion" to mapOf(
+                "title" to title, "hero_line_id" to heroLineId, "hero_chip_key" to heroChipKey, "final_line" to finalLine, "santa_memo" to santaMemo,
+            ),
         ),
     )
 

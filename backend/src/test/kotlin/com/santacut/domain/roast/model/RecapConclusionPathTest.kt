@@ -96,8 +96,8 @@ class RecapConclusionPathTest {
         val short = briefOf(COAL, listOf(phrase("ppalri", "빨리", "84번"), metric("active_days", 247.0, 80.0)), SHORT_COAL_LINES, RoastSlots(0, 1, 1))
         val evidence = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다."),
-                EvidenceDraft("keep", null, "active_days", "개근도장상", "남긴 날만큼은 성실했다."),
+                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다. 포장지가 모자라다."),
+                EvidenceDraft("keep", null, "active_days", "개근도장상", "남긴 날만큼은 성실했다. 리본이 풀렸다."),
             ),
         )
 
@@ -112,7 +112,7 @@ class RecapConclusionPathTest {
     @Test
     fun `짧은 덱이라도 대표로 쓸 다른 입버릇 줄이 남아 있으면 근거 카드 줄을 대표로 다시 쓰지 않는다`() {
         val short = briefOf(COAL, listOf(phrase("ppalri", "빨리", "84번"), metric("active_days", 247.0, 80.0)), SHORT_COAL_LINES + "빨리빨리 좀 하자", RoastSlots(0, 1, 1))
-        val evidence = EvidenceDrafts(listOf(EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다.")))
+        val evidence = EvidenceDrafts(listOf(EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다. 루돌프가 놀랐다.")))
 
         val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 명단 퇴사할게여.").check(short, rules, evidence = evidence)
 

@@ -32,6 +32,30 @@ class TextProblems(private val values: List<String>) {
         private const val COPIED_EXAMPLE = "예시 문장을 그대로 옮겼다(이 사람의 말풍선과 칩으로 새로 쓴다)"
         private const val EMPTY_VERDICT_SLOT = "판정 자리가 비었거나 입버릇만 넣었다(판정을 말하는 낱말로 채운다)"
         private const val RESTATED_CHIP = "칩 이름을 그대로 옮겼다(칩이 센 버릇의 뜻을 말한다)"
+        private const val ONE_BEAT = "한 박자 묘사다(관찰 한 마디 뒤에 펀치나 결과를 한 마디 더 붙인 두 박자로 쓴다)"
+        private const val FLAT_FIRST_BEAT = "첫 박자 끝이 밋밋하다(관찰도 ~함·~음 같은 요약이나 명사로 끝내지 말고 완결된 문장으로 맺는다)"
+        private const val ECHOED_PUNCH = "두 번째 박자가 칩·말풍선을 되읽는다(칩 낱말 말고 그 버릇이 낳은 결과나 펀치를 말한다)"
+        private const val HABITLESS_VERDICT = "판정 한 줄이 구간·판정만 되읽는다(이 사람 버릇이나 입버릇을 한 낱말 넣어 찌른다)"
+
+        /** 박자를 가르는 자리: 문장 끝 표시(마침표, 물음표, 느낌표, 말줄임표, 물결표, 쉼표) 뒤의 공백. */
+        private val BEAT_BREAK = Regex("[.?!…~,]+\\s+")
+
+        /** 근거 한 줄이 가져야 하는 박자 수(관찰, 펀치). */
+        private const val MIN_BEATS = 2
+
+        /** 박자로 치려면 있어야 하는 한글·자모 글자 수. 허용 유행어만으로 된 박자('엄…')는 글자가 적어도 박자다. */
+        private const val MIN_BEAT_LETTERS = 2
+        private val LETTER = Regex("[가-힣ㄱ-ㅎㅏ-ㅣ]")
+
+        /** 박자를 가를 때 따옴표 인용 안을 채우는 글자. 인용한 입버릇('ㄱ?')의 물음표로 박자를 가르지 않게 한다. */
+        private const val QUOTE_FILL = "_"
+
+        /** 판정 한 줄의 버릇 낱말을 견줄 앞 글자 수. 활용으로 끝이 바뀌어도(폭격·폭격기) 같은 낱말로 본다. */
+        private const val HABIT_STEM_LENGTH = 2
+
+        /** 판정 한 줄의 버릇 검사에서 버릇 낱말로 치지 않는 앞 두 글자. 어느 판정에나 붙는 말이다. */
+        private val VERDICT_GENERIC_STEMS = setOf("산타", "올해", "장부", "명단", "선물", "석탄", "굴뚝", "판정", "결산")
+        private val JAMO_RUN = Regex("[ㄱ-ㅎㅏ-ㅣ]+")
 
         /** 판정 자리의 낱말이 입버릇 뒤에 붙여도 되는 조사 길이. '출발이'도 입버릇 '출발'로 본다. */
         private const val PARTICLE_LENGTH = 1
@@ -214,6 +238,56 @@ class TextProblems(private val values: List<String>) {
             return jongseong == JONGSEONG_MIEUM || (jongseong != 0 && jongseong !in SENTENCE_JONGSEONG) || last in NOMINAL_ENDINGS
         }
 
+        /**
+         * 문장 [text]를 박자로 나눈다. 문장 끝 표시 뒤 공백([BEAT_BREAK])에서 가르고, 따옴표 인용 안의 표시는 보지 않는다.
+         * 한글·자모가 [MIN_BEAT_LETTERS]자보다 적은 조각은 허용 유행어가 들지 않는 한 박자로 치지 않는다.
+         */
+        fun beatsOf(text: String, rules: RoastRules): List<String> {
+            val masked = QUOTE.replace(text) { match -> QUOTE_FILL.repeat(match.value.length) }
+            val cuts = BEAT_BREAK.findAll(masked).map { match -> match.range.last + 1 }.filter { cut -> cut < text.length }.toList()
+            return (listOf(0) + cuts).zip(cuts + text.length)
+                .map { (start, end) -> text.substring(start, end).trim() }
+                .filter { beat -> LETTER.findAll(beat).count() >= MIN_BEAT_LETTERS || rules.slangCountIn(beat) > 0 }
+        }
+
+        /**
+         * 근거 한 줄 [text]의 박자 검사. 박자가 둘보다 적으면 칩을 묘사만 한 한 박자 문장이고('약속날 물음표를 연발했네.'),
+         * 첫 박자(관찰)도 끝이 밋밋하면([isFlatEnding]) 떨어진다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
+         */
+        private fun beatProblems(text: String, rules: RoastRules): List<String> {
+            val beats = beatsOf(text, rules)
+            return listOfNotNull(
+                ONE_BEAT.takeIf { beats.size < MIN_BEATS },
+                FLAT_FIRST_BEAT.takeIf { beats.size >= MIN_BEATS && isFlatEnding(beats.first(), rules) },
+            )
+        }
+
+        /**
+         * 근거 한 줄 [text]의 마지막 박자(펀치)가 칩 글 [chipTexts]·말풍선 [quote]의 낱말만 되읽는지. 마지막 박자의 내용 낱말이 모두 근거 낱말과 첫 글자가 같으면
+         * 칩을 한 번 더 묘사한 것이지 펀치가 아니다. 낱말이 없는 박자(유행어만 든 '엄…')나 한 박자 문장은 보지 않는다.
+         */
+        fun echoedPunch(text: String, quote: String?, chipTexts: List<String>, rules: RoastRules): TextProblems {
+            val beats = beatsOf(text, rules)
+            if (beats.size < MIN_BEATS) return TextProblems(emptyList())
+            val words = contentWordsOf(QUOTE.replace(beats.last(), ""))
+            val sources = (listOfNotNull(quote) + chipTexts).flatMap(::contentWordsOf).map(String::first).toSet()
+            return TextProblems(listOfNotNull(ECHOED_PUNCH.takeIf { words.isNotEmpty() && words.all { word -> word.first() in sources } }))
+        }
+
+        /**
+         * 판정 한 줄 [text]가 이 사람 버릇을 한 낱말이라도 말하는지. 버릇 글 [habitTexts](칩 이름, 버릇 낱말)의 낱말과 앞 [HABIT_STEM_LENGTH]글자가 같은 낱말,
+         * 칩 이름의 자모 버릇('ㅋ'), 입버릇 [phrases]가 있으면 참이다. 판정·구간에 늘 붙는 말([VERDICT_GENERIC_STEMS])은 버릇 낱말로 치지 않는다.
+         * 버릇 글이 없으면(사실 없는 덱) 참이다.
+         */
+        fun mentionsHabit(text: String, habitTexts: List<String>, phrases: Set<String>): Boolean {
+            if (habitTexts.isEmpty() && phrases.isEmpty()) return true
+            val stems = habitTexts.flatMap { habit -> HANGUL_RUN.findAll(habit).map { match -> match.value.take(HABIT_STEM_LENGTH) } }
+                .filterNot(VERDICT_GENERIC_STEMS::contains).toSet()
+            val jamo = habitTexts.flatMap { habit -> JAMO_RUN.findAll(habit).map { match -> match.value } }.toSet()
+            val words = HANGUL_RUN.findAll(text).map { match -> match.value.take(HABIT_STEM_LENGTH) }
+            return words.any(stems::contains) || jamo.any(text::contains) || phrases.any { phrase -> phrase.isNotBlank() && phrase in text }
+        }
+
         /** 칭호 [text]가 서술형인지. 끝 표시가 붙었거나, 서술형 끝 음절로 끝나거나, 관형형 낱말(~하는, ~했던)로 꾸민 구다. */
         fun isDescriptiveTitle(text: String): Boolean {
             val trimmed = text.trim()
@@ -260,7 +334,8 @@ class TextProblems(private val values: List<String>) {
             rules.synonymPairIn(text)?.takeIf { kind == RoastTextKind.LABEL }?.let { pair -> "라벨이 같은 뜻 말을 겹쳤다($pair, 행동 하나만 말한다)" },
             rules.personalityIn(text)?.let { found -> "인격 단정어($found, 놀림은 행동에만 한다)" },
             rules.stockPhraseIn(text)?.let { found -> "예시 상투 문구($found)" },
-        ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules)
+        ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) +
+            (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 
         /**
          * 칭호만의 검사. 금지 끝말(왕, 장인)로 끝나거나, 이 사람 구간 이름을 되풀이하거나('명단 실종자'), 컷과 붙지 않았는데 턱걸이 같은 아슬아슬하다는 말을 쓰면 떨어진다.
@@ -286,8 +361,12 @@ class TextProblems(private val values: List<String>) {
                 punch?.takeUnless { template -> template.isUsedIn(text, rules) }?.let { template -> "정해 준 판정 틀(verdict_template)을 쓰지 않았다(표지 ${template.marker})" },
                 EMPTY_VERDICT_SLOT.takeIf { hasEmptySlot(text, brief, rules) },
                 brief.thanksWordIn(text)?.let { word -> "판정 한 줄은 고마워 칩으로 이끌지 않는다($word)" },
+                HABITLESS_VERDICT.takeUnless { mentionsHabit(bareVerdict(text, rules), brief.facts.habitTexts(), brief.phraseTokens()) },
             )
         }
+
+        /** 펀치 표지를 뺀 판정 한 줄. 펀치 말('줴줴이야')이 버릇 낱말로 잘못 세지지 않게 한다. 따옴표 인용(입버릇)은 남긴다. */
+        private fun bareVerdict(text: String, rules: RoastRules): String = rules.punchMarksIn(text).fold(text) { rest, mark -> rest.replace(mark, SPACE) }
 
         /** 펀치 표지와 따옴표 인용을 뺀 판정 한 줄에 입버릇이 아닌 두 글자 이상 낱말이 하나도 없는지. */
         private fun hasEmptySlot(text: String, brief: RoastBrief, rules: RoastRules): Boolean {

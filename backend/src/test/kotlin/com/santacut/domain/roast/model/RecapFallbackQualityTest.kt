@@ -69,10 +69,10 @@ class RecapFallbackQualityTest {
 
     @Test
     fun `회귀 - 본인 말 깎인 말 카드도 칩의 영역 항목으로 영역 태그를 단다`() {
-        val quoted = assertNotNull(EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다.").toEvidence(pusher))
-        val either = assertNotNull(EvidenceDraft("cut", 5, PhraseFactSpec.KEY_PREFIX + "haeteo_q", "숙제검사상", "숙제 검사를 또 한다.").toEvidence(pusher))
+        val quoted = assertNotNull(EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다. 포장지가 모자라다.").toEvidence(pusher))
+        val either = assertNotNull(EvidenceDraft("cut", 5, PhraseFactSpec.KEY_PREFIX + "haeteo_q", "숙제검사상", "숙제 검사를 또 한다. 리본이 풀렸다.").toEvidence(pusher))
         val roaster = briefOf(COAL, roasterFacts(), ROASTER_LINES)
-        val keep = assertNotNull(EvidenceDraft("keep", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷평가상", "뭐임 한마디는 봐준다.").toEvidence(roaster))
+        val keep = assertNotNull(EvidenceDraft("keep", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷평가상", "뭐임 한마디는 봐준다. 루돌프가 놀랐다.").toEvidence(roaster))
 
         assertEquals(RESPECT, quoted.dimension)
         assertEquals(RESPECT, either.dimension)
@@ -85,9 +85,9 @@ class RecapFallbackQualityTest {
         val nightowl = briefOf(COAL, listOf(metric("night_ratio", 0.65, 99.0), phrase("beolsseo", "벌써", "42번"), thanks()), NIGHTOWL_LINES, COAL_SLOTS)
         val drafts = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", null, "night_ratio", "새벽활동상", "깊은 새벽에 유독 자주 온다."),
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사기근상", "고맙다는 표현이 전무하다."),
-                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "beolsseo", "벌써타령상", "벌써 세시라며 매번 깬다."),
+                EvidenceDraft("cut", null, "night_ratio", "새벽활동상", "깊은 새벽에 유독 자주 온다. 양말이 흔들린다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사기근상", "고맙다는 표현이 전무하다. 썰매 종이 울린다."),
+                EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "beolsseo", "벌써타령상", "벌써 세시라며 매번 깬다. 트리 전구가 깜빡인다."),
             ),
         )
 

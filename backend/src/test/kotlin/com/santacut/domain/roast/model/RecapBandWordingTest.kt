@@ -125,7 +125,7 @@ class RecapBandWordingTest {
         assertEquals("말수미달상", RoastEvidence.labelOf("말수 미달상"))
         assertEquals("했어생존상", RoastEvidence.labelOf("'했어?'생존상"))
         val brief = briefOf(COAL, roasterFacts(), ROASTER_LINES)
-        val stored = EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷 평가상", "옷 보자마자 뭐임부터 날린다.").toEvidence(brief)
+        val stored = EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷 평가상", "옷 보자마자 뭐임부터 날린다. 포장지가 모자라다.").toEvidence(brief)
         assertEquals("옷평가상", stored?.label)
     }
 

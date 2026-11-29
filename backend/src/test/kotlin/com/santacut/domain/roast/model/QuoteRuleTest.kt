@@ -73,15 +73,15 @@ class QuoteRuleTest {
         )
 
         listOf(
-            EvidenceDraft("cut", WHEN, PEAK_SHARE, "시간독촉상", "피크타임마다 같은 질문이 온다."),
-            EvidenceDraft("reason", CAFE, KIND_WORDS, "카페추천상", "따뜻한 말로 카페 지도를 폈다."),
+            EvidenceDraft("cut", WHEN, PEAK_SHARE, "시간독촉상", "피크타임마다 같은 질문이 온다. 포장지가 모자라다."),
+            EvidenceDraft("reason", CAFE, KIND_WORDS, "카페추천상", "따뜻한 말로 카페 지도를 폈다. 리본이 풀렸다."),
         ).forEach { draft ->
             assertTrue(draft.problems(brief, rules).any { reason -> reason.startsWith("말풍선이 칩과 맞지 않는다") }, draft.toString())
         }
-        val shortChip = EvidenceDraft("cut", SORRY, SHORT_RATIO, "답장지연상", "짧은 답 대신 사과가 먼저 온다.")
+        val shortChip = EvidenceDraft("cut", SORRY, SHORT_RATIO, "답장지연상", "짧은 답 대신 사과가 먼저 온다. 루돌프가 놀랐다.")
         assertTrue(shortChip.problems(brief, rules).contains("이 칩($SHORT_RATIO)은 말풍선 없이 쓴다(line_id를 null로)"))
         assertEquals(QuoteRule.NONE, TestRoasts.catalog.facts.find(SHORT_RATIO)?.quoteRule)
-        val fitting = EvidenceDraft("cut", WHEN, QUESTION, "질문살포상", "물음표 살포로 약속을 굴린다.")
+        val fitting = EvidenceDraft("cut", WHEN, QUESTION, "질문살포상", "물음표 살포로 약속을 굴린다. 양말이 흔들린다.")
         assertFalse(fitting.problems(brief, rules).any { reason -> reason.contains("말풍선이 칩과") }, fitting.problems(brief, rules).toString())
     }
 
@@ -89,8 +89,8 @@ class QuoteRuleTest {
     fun `말풍선으로 못 보여 주는 칩은 어느 종류든 line_id 없이 쓰고 말풍선을 붙이면 떨어진다`() {
         val brief = briefOf(LineQuote(SORRY, "미안 늦게 봤어", at(21)))
 
-        val withQuote = EvidenceDraft("reason", SORRY, EMOJI, "이모지장인상", "이모지로 말풍선을 꾸몄다.")
-        val statCard = EvidenceDraft("reason", null, EMOJI, "이모지장인상", "이모지로 말풍선을 꾸몄다.")
+        val withQuote = EvidenceDraft("reason", SORRY, EMOJI, "이모지장인상", "이모지로 말풍선을 꾸몄다. 썰매 종이 울린다.")
+        val statCard = EvidenceDraft("reason", null, EMOJI, "이모지장인상", "이모지로 말풍선을 꾸몄다. 트리 전구가 깜빡인다.")
 
         assertTrue(withQuote.problems(brief, rules).contains("이 칩($EMOJI)은 말풍선 없이 쓴다(line_id를 null로)"))
         assertEquals(emptyList(), statCard.problems(brief, rules))
@@ -142,7 +142,7 @@ class QuoteRuleTest {
 
         assertEquals(QuoteRule.NONE, unknownPeak.quoteRuleOf(PEAK_SHARE))
         assertEquals(QuoteRule.PEAK_HOUR, briefOf().quoteRuleOf(PEAK_SHARE))
-        assertEquals(emptyList(), EvidenceDraft("cut", null, PEAK_SHARE, "몰빵출몰상", "피크타임에만 몰빵한다.").problems(unknownPeak, rules))
+        assertEquals(emptyList(), EvidenceDraft("cut", null, PEAK_SHARE, "몰빵출몰상", "피크타임에만 몰빵한다. 포장지가 모자라다.").problems(unknownPeak, rules))
     }
 
     private fun briefOf(vararg quotes: LineQuote, peakHour: Int? = PEAK_HOUR): RoastBrief = RoastBrief(

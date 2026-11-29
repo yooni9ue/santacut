@@ -61,6 +61,13 @@ data class ConclusionCardResponse(
     @field:JsonProperty("final_line")
     @field:Schema(description = "마지막 한 줄(22자 이하, 숫자 없음)")
     val finalLine: String,
+    @field:JsonProperty("santa_memo")
+    @field:Schema(
+        description = "산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 장난스러운 맺음말입니다. AI 문장이거나 대표 버릇으로 만든 서버 대체 문장이고, " +
+            "옛 결과도 대체 문장으로 채워 늘 있습니다. 손글씨 메모처럼 그립니다.",
+        example = "내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다.",
+    )
+    val santaMemo: String,
     @field:JsonProperty("cut_distance")
     @field:Schema(description = "컷 거리 칩 표시", example = "+8.73")
     val cutDistance: String,
@@ -74,7 +81,8 @@ data class ConclusionCardResponse(
         fun from(card: RecapConclusionCard, top: RecapTopResult, scoreText: String): ConclusionCardResponse = ConclusionCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.verdict,
             card.passed, card.grade, card.gradeCode, card.bandTag, card.bandPosition, card.title, card.archetypeCode, card.archetypeName,
-            card.archetypeSharePercent, card.heroQuote, card.heroChipText, card.finalLine, card.cutDistance, card.friendCall,
+            card.archetypeSharePercent, card.heroQuote, card.heroChipText, card.finalLine, card.santaMemo, card.cutDistance,
+            card.friendCall,
         )
     }
 }

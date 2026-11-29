@@ -26,8 +26,8 @@ class RecapHabitDirectionTest {
     fun `회귀 - 언제 가능을 이유로 칭찬한 덱은 가능 칩을 깎인 말로 쓰지 못한다`() {
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("reason", 1, "question_ratio", "일정조율상", "물음표로 일정을 챙겨 묻는다."),
-                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ganeung", "일정확인상", "가능하냐며 일정만 물어본다."),
+                EvidenceDraft("reason", 1, "question_ratio", "일정조율상", "물음표로 일정을 챙겨 묻는다. 포장지가 모자라다."),
+                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ganeung", "일정확인상", "가능하냐며 일정만 물어본다. 리본이 풀렸다."),
             ),
         )
 
@@ -60,7 +60,7 @@ class RecapHabitDirectionTest {
 
         assertFalse(pusher.quoteFits(key, 1))
         assertTrue(pusher.quoteFits(key, 2))
-        val problems = EvidenceDraft("cut", 1, key, "숙제검사상", "누가 했는지 캐묻기만 한다.").problems(pusher, rules)
+        val problems = EvidenceDraft("cut", 1, key, "숙제검사상", "누가 했는지 캐묻기만 한다. 루돌프가 놀랐다.").problems(pusher, rules)
         assertTrue(problems.contains("말풍선에 칩 입버릇('했어?')이 없다"), problems.toString())
     }
 

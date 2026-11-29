@@ -60,6 +60,8 @@ class RoastFallbackTest {
         assertEquals(emptyList(), problemsOf(card.label, RoastTextKind.LABEL, brief), where)
         assertEquals(emptyList(), problemsOf(card.line, RoastTextKind.EVIDENCE_LINE, brief), where)
         assertEquals(emptyList(), TextProblems.grounding(card.line, null, listOf(fact.chip.label)).toList(), where)
+        assertEquals(emptyList(), TextProblems.echoedPunch(card.line, null, listOf(fact.chip.label), catalog.rules).toList(), where)
+        assertTrue(TextProblems.beatsOf(card.line, catalog.rules).size >= 2, where)
         assertEquals(0, catalog.rules.slangCountIn(card.label + card.line), where)
     }
 

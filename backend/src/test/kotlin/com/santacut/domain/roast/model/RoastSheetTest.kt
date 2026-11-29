@@ -112,7 +112,6 @@ class RoastSheetTest {
         val content = RoastSheet.EMPTY.toContent(brief, fallback, rules)
         val band = fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE))
 
-        assertEquals(RoastText(assertNotNull(brief.verdictPunch).fallback, RoastSource.FALLBACK), content.verdictLine)
         assertEquals(brief.slots.total(), content.evidence.size())
         assertTrue(content.evidence.toList().all { card -> card.chip != null && card.source == RoastSource.FALLBACK })
         val quoted = content.evidence.toList().filter { card -> card.quote != null }
@@ -122,6 +121,11 @@ class RoastSheetTest {
         assertEquals(hero.chip, content.conclusion?.heroChip)
         assertEquals(fallback.titleOf(hero.chipKey, assertNotNull(hero.chip), brief.seed), content.conclusion?.title?.text)
         assertFalse(content.conclusion?.title?.text == band.title)
+        val habit = assertNotNull(fallback.habitOf(hero.chipKey, assertNotNull(hero.chip), brief.seed))
+        val filled = assertNotNull(brief.verdictPunch?.filledWith(habit, hero.chip?.quotedPhrase(), content.conclusion?.title?.text))
+        assertEquals(RoastText(filled, RoastSource.FALLBACK), content.verdictLine)
+        assertFalse(content.verdictLine.text == brief.verdictPunch?.fallback)
+        assertEquals(RoastSource.FALLBACK, content.conclusion?.santaMemo?.source)
     }
 
     @Test
@@ -133,7 +137,10 @@ class RoastSheetTest {
 
         val content = sheet.toContent(brief, fallback, rules)
 
-        assertEquals(fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE)).plainVerdictLine, content.verdictLine.text)
+        val hero = assertNotNull(content.evidence.hero(brief.heroKey()))
+        val habit = fallback.habitOf(hero.chipKey, assertNotNull(hero.chip), brief.seed)
+        assertEquals(fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE)).plainVerdictLine(habit), content.verdictLine.text)
+        assertEquals(0, rules.slangCountIn(content.verdictLine.text))
     }
 
     @Test

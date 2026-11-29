@@ -1,5 +1,6 @@
 package com.santacut.domain.roast.model
 
+import com.santacut.TestRoastAnswers.chipWordOf
 import com.santacut.TestRoastAnswers.finalLineFor
 import com.santacut.TestRoastAnswers.habitMessages
 import com.santacut.TestRoastAnswers.heroOf
@@ -96,12 +97,12 @@ class PunchTemplatesTest {
     @Test
     fun `다른 응답에서 온 결론도 이미 받은 판정 한 줄과 펀치가 겹치면 받지 않는다`() {
         val brief = TestRoasts.briefWithoutPunches(habitMessages())
-        val verdict = "올해 장부 결산, 딸깍."
+        val verdict = "${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
         val first = review(brief, validJson(brief, verdictLine = verdict, title = "두 배 장인"))
         val sheet = RoastSheet.EMPTY.absorb(first, brief, rules)
         assertEquals(listOf(ConclusionDraft.FIELD), sheet.missingFields())
         val clashingFinal = finalLineFor(brief, heroOf(brief).second, "").replace("요이~", "딸깍.")
-        val clashing = validJson(brief, verdictLine = "다른 판정 한 줄이다.", finalLine = clashingFinal)
+        val clashing = validJson(brief, verdictLine = "${chipWordOf(brief, heroOf(brief).second)} 판정 한 줄이다.", finalLine = clashingFinal)
 
         val after = sheet.absorb(review(brief, clashing), brief, rules)
 

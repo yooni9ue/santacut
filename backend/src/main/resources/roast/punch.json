@@ -184,9 +184,9 @@
     "fallback": "나쁜 아이냐고? 아뇨아뇨아뇨."
    },
    {
-    "template": "올해 너는 '(입버릇)'이야~",
+    "template": "(버릇) 들고 겨우 통과야~",
     "marker": "야~",
-    "fallback": "올해 너는 겨우 통과야~"
+    "fallback": "바지 걸린 채 겨우 통과야~"
    }
   ],
   "ONE_STEP_SHORT": [

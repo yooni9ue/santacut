@@ -84,6 +84,20 @@ class DossierService(
         dossierRepository.findByAssessmentId(assessmentId)?.takeIf(Dossier::isCurrentVersion)
             ?: throw SantaCutException(ErrorCode.DOSSIER_NOT_FOUND)
 
+    /**
+     * [assessmentId] 평가의 조서 집계. 조서가 없거나 집계 규칙 판이 지금과 다르거나 읽을 수 없으면 null이다.
+     * 리캡 근거 카드의 칩 아래 비교 문구를 다시 계산할 때 쓴다. 곁가지라 읽기 실패가 리캡 조회를 막지 않는다.
+     */
+    fun findStats(assessmentId: String): DossierStats? {
+        val dossier = dossierRepository.findByAssessmentId(assessmentId)?.takeIf(Dossier::isCurrentVersion) ?: return null
+        return try {
+            objectMapper.readValue(dossier.statsJson, DossierStats::class.java)
+        } catch (exception: RuntimeException) {
+            logger.warn("리캡 비교 문구용 조서 집계를 읽지 못해 문구 없이 보여 준다: {}", exception.javaClass.simpleName)
+            null
+        }
+    }
+
     /** 참가자의 지역 이름. 판결 장 메모에 쓴다. */
     fun regionNameOf(participantId: UUID): String? = regionRepository.findNameOfParticipantRegion(participantId.toString())
 

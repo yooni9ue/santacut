@@ -10,11 +10,13 @@ import com.santacut.domain.analysis.model.GiftGrade
  * @property bands 등급 이름([GiftGrade.name])별 고정 문장
  * @property evidence 근거 카드 종류 key([EvidenceKind.key])별 기본 대체 라벨과 한 줄
  * @property chips 칩 key(또는 머리말)별·근거 종류별 대체 라벨과 한 줄
+ * @property memos 대체 산타의 한마디 후보. [CopyTemplates.PHRASE] 자리에 대표 버릇 이름을 넣는 틀과, 버릇을 모를 때 쓰는 고정 문장이다.
  */
 data class RoastFallback(
     val bands: Map<String, RoastBandCopy>,
     val evidence: Map<String, EvidenceCopy>,
     val chips: ChipCopies = ChipCopies.EMPTY,
+    val memos: CopyTemplates = CopyTemplates.EMPTY,
 ) {
     /** 문구 위반. 칩 후보가 될 수 있는 칩 key [chipKeys]마다 칩별 문구가 있어야 한다. */
     fun violations(chipKeys: List<String> = emptyList()): List<String> = listOfNotNull(
@@ -24,6 +26,7 @@ data class RoastFallback(
         },
         "fallback.chips: 칩별 문구마다 key나 머리말, 종류별 고정 라벨·한 줄이 있어야 한다".takeIf { chips.hasMalformed() },
         chips.missing(chipKeys).takeIf(List<String>::isNotEmpty)?.let { keys -> "fallback.chips: 문구가 없는 칩 $keys" },
+        "fallback.memos: 버릇 틀과 고정 문장이 함께 있어야 한다".takeIf { memos.lacksPlain() || memos.allFilled(null).size == memos.size() },
     )
 
     fun bandOf(grade: GiftGrade): RoastBandCopy = bands.getValue(grade.name)
@@ -77,11 +80,23 @@ data class RoastFallback(
     fun habitOf(chipKey: String, chip: RoastChip, seed: Int): String? =
         chips.find(chipKey)?.habits?.takeUnless(CopyTemplates::isEmpty)?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), HABIT_MAX_LENGTH)
 
+    /**
+     * 대표 칩 [chipKey]([chip])의 버릇으로 만든 대체 산타의 한마디(40자 이하). 그 칩의 버릇 이름 후보([ChipCopy.habits])를 틀에 넣어
+     * 근거 글 [chipTexts](칩 이름, 뜻 풀이, 버릇 낱말)와 낱말이 겹치는([TextProblems.grounding]) 첫 문장을 고르고, 없으면 첫 버릇 이름 문장이다(틀은 시드 [seed] 자리부터).
+     * 버릇 이름이 없는 칩은 칩 이름을 넣고, 대표 칩이 없으면 고정 문장이다. 칩 이름은 숫자를 품을 수 있어('ㅋ 한 번에 최대') 버릇 이름이 있으면 쓰지 않는다.
+     */
+    fun memoOf(chipKey: String?, chip: RoastChip?, seed: Int, chipTexts: List<String>): String {
+        val habits = chipKey?.let(chips::find)?.habits?.allFilled(chip?.quotedPhrase()).orEmpty().ifEmpty { listOfNotNull(chip?.label) }
+        return memos.pickGrounded(seed.mod(SEED_SPREAD), habits, RoastTextKind.SANTA_MEMO.maxLength) { text ->
+            TextProblems.grounding(text, null, chipTexts).toList().isEmpty()
+        }
+    }
+
     /** 모든 대체 문장. 배포 전에 검증 규칙을 통과하는지 테스트가 확인한다. */
     fun allBandTexts(): List<String> = bands.values.flatMap(RoastBandCopy::all)
 
     /** 구간 문장과 근거 카드 고정 문구 전부. 작가가 베끼면 안 되는 예시 문장([ExampleLines])에 넣는다. */
-    fun allTexts(): List<String> = allBandTexts() + evidence.values.flatMap(EvidenceCopy::plainTexts) + chips.plainTexts()
+    fun allTexts(): List<String> = allBandTexts() + evidence.values.flatMap(EvidenceCopy::plainTexts) + chips.plainTexts() + memos.plainTexts()
 
     companion object {
         /** 시드를 문구 순번에 더하기 전에 줄이는 폭. 순번과 더해도 넘치지 않게 한다. */

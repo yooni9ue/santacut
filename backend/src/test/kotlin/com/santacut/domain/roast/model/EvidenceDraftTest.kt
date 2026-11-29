@@ -27,8 +27,8 @@ class EvidenceDraftTest {
     fun `입버릇 칩을 고르면 말풍선에 그 입버릇이 있어야 한다`() {
         val chipKey = phraseChipKey()
 
-        val wrong = EvidenceDraft("reason", lineIdOf(GOOD_NIGHT), chipKey, "수고장인상", "'수고' 발사로 방을 굴렸다.")
-        val right = EvidenceDraft("reason", lineIdOf(THANKS), chipKey, "수고장인상", "'수고' 발사로 방을 굴렸다.")
+        val wrong = EvidenceDraft("reason", lineIdOf(GOOD_NIGHT), chipKey, "수고장인상", "'수고' 발사로 방을 굴렸다. 포장지가 모자라다.")
+        val right = EvidenceDraft("reason", lineIdOf(THANKS), chipKey, "수고장인상", "'수고' 발사로 방을 굴렸다. 리본이 풀렸다.")
 
         assertTrue(wrong.problems(brief, rules).contains("말풍선에 칩 입버릇('수고')이 없다"))
         assertFalse(right.problems(brief, rules).any { reason -> reason.contains("입버릇") || reason.contains("말풍선이") })
@@ -36,8 +36,8 @@ class EvidenceDraftTest {
 
     @Test
     fun `회귀 - 푹 자 내일 보자에 수고 칩을 붙이거나 살아남은 말로 ㅇㅇ을 고르면 떨어진다`() {
-        val mismatched = EvidenceDraft("reason", lineIdOf(GOOD_NIGHT), phraseChipKey(), "수고장인상", "'수고' 발사로 방을 굴렸다.")
-        val keepReaction = EvidenceDraft("keep", lineIdOf(REACTION), phraseChipKey(), "수고생존상", "'수고' 발사는 봐준다.")
+        val mismatched = EvidenceDraft("reason", lineIdOf(GOOD_NIGHT), phraseChipKey(), "수고장인상", "'수고' 발사로 방을 굴렸다. 루돌프가 놀랐다.")
+        val keepReaction = EvidenceDraft("keep", lineIdOf(REACTION), phraseChipKey(), "수고생존상", "'수고' 발사는 봐준다. 양말이 흔들린다.")
 
         assertTrue(mismatched.problems(brief, rules).any { reason -> reason.contains("입버릇('수고')") })
         assertTrue(keepReaction.problems(brief, rules).any { reason -> reason.startsWith("말풍선이 너무 짧다") })
@@ -45,7 +45,7 @@ class EvidenceDraftTest {
 
     @Test
     fun `말풍선 없이 칩만 쓴 깎인 말은 말풍선 검사를 하지 않는다`() {
-        val draft = EvidenceDraft("cut", null, phraseChipKey(), "수고연발상", "'수고' 연발에 귀가 닳았다.")
+        val draft = EvidenceDraft("cut", null, phraseChipKey(), "수고연발상", "'수고' 연발에 귀가 닳았다. 썰매 종이 울린다.")
 
         assertFalse(draft.problems(brief, rules).any { reason -> reason.contains("말풍선") })
     }
@@ -58,12 +58,12 @@ class EvidenceDraftTest {
         listOf(1 to "michyeotda", 2 to "jinjja").forEach { (lineId, key) ->
             val chipKey = PhraseFactSpec.KEY_PREFIX + key
             assertFalse(formBrief.quoteHasPhrase(chipKey, formBrief.quoteOf(lineId).orEmpty()), key)
-            val problems = EvidenceDraft("reason", lineId, chipKey, "입버릇장인상", "입버릇 발사로 방을 굴렸다.").problems(formBrief, rules)
+            val problems = EvidenceDraft("reason", lineId, chipKey, "입버릇장인상", "입버릇 발사로 방을 굴렸다. 트리 전구가 깜빡인다.").problems(formBrief, rules)
             assertTrue(problems.any { reason -> reason.contains("입버릇(") }, "$key $problems")
         }
         assertFalse(formBrief.quoteHasPhrase(PhraseFactSpec.KEY_PREFIX + "michyeotda", formBrief.quoteOf(PLAIN_LINE).orEmpty()))
         assertTrue(
-            EvidenceDraft("reason", PLAIN_LINE, PhraseFactSpec.KEY_PREFIX + "jinjja", "입버릇장인상", "입버릇 발사로 방을 굴렸다.")
+            EvidenceDraft("reason", PLAIN_LINE, PhraseFactSpec.KEY_PREFIX + "jinjja", "입버릇장인상", "입버릇 발사로 방을 굴렸다. 포장지가 모자라다.")
                 .problems(formBrief, rules).contains("말풍선에 칩 입버릇('진짜')이 없다"),
         )
     }

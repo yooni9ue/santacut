@@ -20,6 +20,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
      * 문장 검증과 본인 줄·칩 후보 확인. 칩은 방향이 맞는 종류에만 쓴다([ChipDirection.allows]): 이유·살아남은 말은 좋은 쪽, 깎인 말은 나쁜 쪽(고마워 칩 포함),
      * 중립 칩(달별 기복, 근무시간 비율 등)은 어느 근거에도 못 쓴다. 한 줄은 고른 말풍선이나 칩(이름, 뜻 풀이, 버릇 낱말)과 낱말이 겹쳐야 하고([TextProblems.grounding]),
      * 지표 칩 이름을 그대로 옮기거나([TextProblems.restated]) 칩·말풍선에 없는 시간대를 말하면([TextProblems.timeClaims]) 떨어진다.
+     * 한 줄은 관찰과 펀치의 두 박자여야 하고([TextProblems.beatsOf]), 펀치 박자가 칩·말풍선 낱말만 되읽어도([TextProblems.echoedPunch]) 떨어진다.
      * 말풍선으로 보여 줄 수 없는 지표 칩([QuoteRule.NONE])은 어느 종류 카드든 말풍선 없이(line_id null) 칩만 크게 띄운다.
      * 앞 카드와 겹치는지는 [EvidenceDrafts]가 본다. 말풍선 검사는 [quoteProblems]다.
      */
@@ -39,6 +40,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
             TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules).labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
+            TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
             TextProblems.timeClaims(line, rules, brief.chipTimeTextsOf(chipKey), quote).labeled(LINE)
     }
