@@ -45,7 +45,8 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
             TextProblems.timeClaims(line, rules, brief.chipTimeTextsOf(chipKey), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
-            TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey)).labeled(LINE)
+            TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey), habitsOf(brief)).labeled(LINE) +
+            TextProblems.lazyBeat(line, rules, habitsOf(brief)).labeled(LINE)
     }
 
     /**
@@ -56,6 +57,10 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val length = line.codePointCount(0, line.length)
         return "line: 한 줄이 짧다(${length}자, 관찰과 펀치 두 문장을 ${MIN_WRITTEN_LINE}자 이상으로 채운다)".takeIf { length in 1 until MIN_WRITTEN_LINE }
     }
+
+    /** 이 카드 칩의 버릇 낱말(칩 이름, 버릇 낱말, 입버릇 표기). 첫 박자가 칩을 되읽는지 볼 때 쓴다. */
+    private fun habitsOf(brief: RoastBrief): List<String> =
+        listOfNotNull(brief.chipOf(chipKey)?.label, brief.phraseOf(chipKey)) + brief.facts.find(chipKey)?.topics.orEmpty()
 
     /** 칩 방향이 이 카드 종류와 맞지 않는 사유. 칩 후보가 아니거나 종류를 모르면 보지 않는다. */
     private fun directionProblem(brief: RoastBrief, kind: EvidenceKind?): String? {

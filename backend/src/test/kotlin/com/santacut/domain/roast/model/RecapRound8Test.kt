@@ -4,6 +4,7 @@ import com.santacut.TestDossiers
 import com.santacut.TestRecapFacts.briefOf
 import com.santacut.TestRecapFacts.metric
 import com.santacut.TestRecapFacts.phrase
+import com.santacut.TestRecapFacts.thanks
 import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.analysis.model.ScoreComponents
@@ -66,8 +67,19 @@ class RecapRound8Test {
         assertTrue(comma.any { reason -> "쉼표로 이었다" in reason }, comma.toString())
         assertTrue(short.any { reason -> "한 줄이 짧다" in reason }, short.toString())
         assertTrue(lazy.any { reason -> "입버릇 +" in reason }, lazy.toString())
-        assertNull(rules.lazyBeatEndingIn("새벽에 프레임 고치자고 먼저 외침."))
-        assertEquals("연발함", rules.lazyBeatEndingIn("'고마워' 연발함."))
+        assertNull(rules.lazyBeatEndingIn("새벽에 프레임 고치자고 먼저 외침.", listOf("프레임")))
+        assertNull(rules.lazyBeatEndingIn("회식 가자고 외침.", listOf("화이팅")))
+        assertEquals("연발함", rules.lazyBeatEndingIn("'고마워' 연발함.", listOf("고마워")))
+        assertFalse(lineProblems(sweet, 2, "phrase_hwaiting", "회식 가자고 외침. 화이팅까지 얹어서 메뉴판보다 먼저 도착함.").any { reason -> "입버릇 +" in reason })
+    }
+
+    @Test
+    fun `고마워 0번 깎인 말 카드는 매번 빼먹는다고 써도 잦음 낱말로 떨어지지 않는다`() {
+        val coal = briefOf(COAL, listOf(thanks()), listOf("이건 내가 다 했음"), RoastSlots(0, 1, 0))
+
+        val reasons = EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "매번 고마워를 빼먹음. 받은 쪽만 일 년 내내 서운한 중.").problems(coal, rules)
+
+        assertFalse(reasons.any { reason -> "잦음 낱말" in reason }, reasons.toString())
     }
 
     @Test
@@ -84,6 +96,7 @@ class RecapRound8Test {
         val rejected = { value: String -> TextProblems.frequencyClaims(claim, rules, RoastChip("칩", value)).toList().isNotEmpty() }
 
         assertTrue(rejected("3번"))
+        assertFalse(rejected("0번"))
         assertFalse(rejected("12번"))
         assertFalse(rejected("1,250번"))
         assertFalse(rejected("4번에 1번"))
@@ -127,6 +140,9 @@ class RecapRound8Test {
         assertNull(chat.concreteWordIn("볼까 소리에 출발, 딸깍.", rules))
         assertNull(chat.concreteWordIn("사람 챙기다 출발, 딸깍.", rules))
         assertEquals("회비", chat.concreteWordIn("회비까지 챙기고 출발, 딸깍.", rules))
+        val pizza = briefOf(GIFT, emptyList(), listOf("오늘 저녁 피자 시킴", "라면은 별로"), transcript = true)
+        assertEquals(emptyList(), TextProblems.templateTail("피자 들고 겨우 통과야~", pizza, rules).toList())
+        assertEquals("라면", pizza.concreteWordIn("라면 끓이다 출발, 딸깍.", rules))
         assertNull(chat.concreteWordIn("회비왕 등극, 딸깍.", rules))
         val weak = TextProblems.of("사람 챙기다 출발 완료.", RoastTextKind.FINAL_LINE, chat, rules).toList()
         assertTrue(weak.any { reason -> "밈 펀치가 아니다" in reason }, weak.toString())

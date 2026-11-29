@@ -244,15 +244,15 @@ class TextProblems(private val values: List<String>) {
          * 'N번에 1번'에서 N이 [FREQUENT_EVERY] 이하이거나 비율이 [FREQUENT_PERCENT]% 이상일 때만 잦다고 말할 수 있다. '축하' 4번에 '기쁜 일마다 축하'라 쓰지 않게 한다.
          * 칩이 없으면 보지 않는다. 게으른 첫 박자('고마워 연발함.')는 박자 검사가 떨어뜨리므로 여기서 다시 세지 않는다.
          */
-        fun frequencyClaims(text: String, rules: RoastRules, chip: RoastChip?): TextProblems {
+        fun frequencyClaims(text: String, rules: RoastRules, chip: RoastChip?, habits: List<String> = emptyList()): TextProblems {
             if (chip == null || isFrequent(chip)) return TextProblems(emptyList())
             val beats = beatsOf(text, rules)
-            val checked = if (beats.size >= MIN_BEATS && rules.lazyBeatEndingIn(beats.first()) != null) beats.drop(1).joinToString(SPACE) else text
+            val checked = if (beats.size >= MIN_BEATS && rules.lazyBeatEndingIn(beats.first(), habits) != null) beats.drop(1).joinToString(SPACE) else text
             return TextProblems(listOfNotNull(rules.frequencyWordIn(checked)?.let { word -> "칩 횟수가 받쳐 주지 않는 잦음 낱말($word)" }))
         }
 
         /**
-         * 칩 값이 잦음을 받쳐 주는지. 횟수('53번', '1,250번'), 'N번에 1번'(쉼표 허용), 비율('21%') 꼴만 기준으로 재고, '한 번에 0.7개'는 말풍선마다 나오는 꼴이라 늘 잦다.
+         * 칩 값이 잦음을 받쳐 주는지. 횟수 0('고마워' 0번)은 '매번 빼먹음'처럼 늘 그렇다는 말을 받쳐 주므로 잦은 것으로 본다. 횟수('53번', '1,250번'), 'N번에 1번'(쉼표 허용), 비율('21%') 꼴만 기준으로 재고, '한 번에 0.7개'는 말풍선마다 나오는 꼴이라 늘 잦다.
          * 글자 수·분('6.9자', '3분') 같은 다른 단위 칩은 잦음을 셀 수 없어 막지 않는다.
          */
         private fun isFrequent(chip: RoastChip): Boolean {
@@ -261,7 +261,7 @@ class TextProblems(private val values: List<String>) {
             val every = EVERY.matchEntire(value)?.let { match -> numberOf(match.groupValues[1]) }
             val percent = PERCENT_VALUE.matchEntire(value)?.let { match -> numberOf(match.groupValues[1]) }
             return when {
-                count != null -> count >= FREQUENT_COUNT
+                count != null -> count == 0.0 || count >= FREQUENT_COUNT
                 every != null -> every <= FREQUENT_EVERY
                 percent != null -> percent >= FREQUENT_PERCENT
                 else -> true
@@ -269,6 +269,17 @@ class TextProblems(private val values: List<String>) {
         }
 
         private fun numberOf(text: String): Double? = text.replace(",", "").toDoubleOrNull()
+
+        /**
+         * 근거 한 줄 [text]의 첫 박자가 칩 버릇([habits]: 칩 이름, 버릇 낱말, 입버릇)을 되읽고 '연발함·외침·덧붙임'으로 맺은 짧은 박자인지([RoastRules.lazyBeatEndingIn]).
+         * '고마워를 매번 덧붙임.'은 떨어지고, '회식 가자고 외침.'처럼 버릇 낱말 없이 무엇을 했는지 짚은 관찰은 끝이 같아도 통과한다. 한 박자 문장은 박자 검사가 따로 본다.
+         */
+        fun lazyBeat(text: String, rules: RoastRules, habits: List<String>): TextProblems {
+            val beats = beatsOf(text, rules)
+            if (beats.size < MIN_BEATS) return TextProblems(emptyList())
+            val ending = rules.lazyBeatEndingIn(beats.first(), habits) ?: return TextProblems(emptyList())
+            return TextProblems(listOf("첫 박자가 '입버릇 + $ending' 꼴이다(말풍선의 누가·무엇·언제·어떤 물건을 짚은 관찰로 쓴다)"))
+        }
 
         /**
          * 문장 [text]가 지표 칩 이름 [chipLabel]을 띄어쓰기만 바꿔 그대로 옮겼는지. '평균 길이 6.9자' 칩에 '평균 길이 짧게 툭 던진다'처럼
@@ -391,7 +402,7 @@ class TextProblems(private val values: List<String>) {
          * 근거 한 줄 [text]의 박자 검사. 박자가 둘보다 적으면 칩을 묘사만 한 한 박자 문장이고('약속날 물음표를 연발했네.'),
          * 첫 박자(관찰)가 문장 끝 부호(마침표·물음표·느낌표·말줄임표·물결표)로 맺었는데 끝이 밋밋하면([isFlatEnding]) 떨어진다('물음표 폭격. 방이 얼었다.').
          * 두 박자는 마침표 같은 문장 끝 부호로 끊은 두 문장이어야 하고 쉼표로 이으면('화이팅 외침, 활기 충전됨.') 떨어진다. 첫 박자는 반말 밈 끝('고마워 붙임.')이나 '~할 듯', '~인 셈'으로 맺어도 된다.
-         * 첫 박자를 '입버릇 + 연발함·외침·덧붙임'으로 맺으면([RoastRules.lazyBeatEndings]) 관찰이 아니라 칩 되읽기라 떨어진다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
+         * '입버릇 + 연발함·외침·덧붙임' 첫 박자는 칩을 알아야 해 작가 카드 검사([lazyBeat])가 본다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
          */
         private fun beatProblems(text: String, rules: RoastRules): List<String> {
             val beats = beatsOf(text, rules)
@@ -402,9 +413,6 @@ class TextProblems(private val values: List<String>) {
                 ONE_BEAT.takeIf { !twoBeats },
                 COMMA_JOINED.takeIf { twoBeats && sentenceCount(text) < MIN_BEATS },
                 FLAT_FIRST_BEAT.takeIf { twoBeats && closed && !first.endsWith(QUESTION_MARK) && isFlatEnding(first, rules, meme = true) },
-                rules.lazyBeatEndingIn(first)?.takeIf { twoBeats }?.let { ending ->
-                    "첫 박자가 '입버릇 + $ending' 꼴이다(말풍선의 누가·무엇·언제·어떤 물건을 짚은 관찰로 쓴다)"
-                },
             )
         }
 

@@ -244,12 +244,12 @@ data class RoastRules(
     fun frequencyWordIn(text: String): String? = frequencies.find(TextProblems.QUOTE.replace(text, ""))?.value
 
     /**
-     * 박자 [beat]가 '입버릇 + 연발함' 꼴(끝 낱말이 [lazyBeatEndings]이고 낱말이 [MAX_LAZY_WORDS]개 이하)이면 그 끝 낱말. 끝 부호는 떼고 본다. 아니면 null이다.
-     * '고마워를 매번 덧붙임.'은 걸리고, '새벽에 프레임 고치자고 먼저 외침.'처럼 무엇을 했는지 짚은 관찰은 끝이 같아도 걸리지 않는다.
+     * 박자 [beat]가 '입버릇 + 연발함' 꼴(끝 낱말이 [lazyBeatEndings]이고 낱말이 [MAX_LAZY_WORDS]개 이하이며 칩 버릇 낱말 [habits] 가운데 하나를 품는다)이면 그 끝 낱말.
+     * 끝 부호는 떼고 본다. 아니면 null이다. '고마워를 매번 덧붙임.'은 걸리고, '새벽에 프레임 고치자고 먼저 외침.'이나 '회식 가자고 외침.'은 걸리지 않는다.
      */
-    fun lazyBeatEndingIn(beat: String): String? {
+    fun lazyBeatEndingIn(beat: String, habits: List<String>): String? {
         val core = TRAILING_MARKS.replace(beat.trim(), "")
-        if (core.split(WHITESPACE).size > MAX_LAZY_WORDS) return null
+        if (core.split(WHITESPACE).size > MAX_LAZY_WORDS || habits.none { habit -> habit.isNotBlank() && habit in core }) return null
         val last = core.substringAfterLast(SPACE)
         return lazyBeatEndings.firstOrNull { ending -> last == ending || (last.length > ending.length && last.endsWith(ending) && ending.length >= MIN_LAZY_SUFFIX) }
     }
