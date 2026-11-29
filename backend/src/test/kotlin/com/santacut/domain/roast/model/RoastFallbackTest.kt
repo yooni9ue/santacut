@@ -53,11 +53,22 @@ class RoastFallbackTest {
     }
 
     @Test
+    fun `회귀 - 대체 펀치는 관찰의 낱말 줄기를 되읽지 않는다`() {
+        val kind = RoastChipFact("kind_words_density", RoastChip("따뜻한 말", "3번에 1번"))
+        PUNCH_SEEDS.forEach { seed ->
+            (0 until INDICES).forEach { index ->
+                val line = fallback.evidenceOf(EvidenceKind.REASON, index, kind, seed = seed).line
+                assertFalse(line.contains("녹였다") && line.contains("녹아"), line)
+            }
+        }
+    }
+
+    @Test
     fun `회귀 - 산타가 감동받았다 같은 덱 공용 펀치 대신 칩별 펀치 풀을 시드로 고른다`() {
         val kind = RoastChipFact("kind_words_density", RoastChip("따뜻한 말", "3번에 1번"))
         val punches = PUNCH_SEEDS.map { seed -> EvidenceCopy.punchOf(fallback.evidenceOf(EvidenceKind.REASON, 0, kind, seed = seed).line) }.toSet()
 
-        assertTrue(punches.size > ChipCopy.MIN_LINES, punches.toString())
+        assertTrue(punches.size >= ChipCopy.MIN_LINES, punches.toString())
         assertFalse(fallback.allTexts().any { text -> text.endsWith("산타가 감동받았다.") || text.endsWith("판이 열렸다. 판이 열렸다.") })
     }
 

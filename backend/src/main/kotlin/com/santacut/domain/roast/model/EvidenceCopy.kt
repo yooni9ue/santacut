@@ -23,19 +23,22 @@ data class EvidenceCopy(val labels: CopyTemplates, val lines: CopyTemplates, val
     /**
      * [index]번째 관찰에 펀치 풀에서 고른 펀치를 붙인 한 줄. 입버릇 [phrase]를 넣고 한 줄 상한 안이면 그 문장을 쓴다.
      * 펀치는 [index]에 시드 [seed]의 윗자리를 더한 자리부터 돌려 고르고(시드 0이면 그 후보의 제 펀치), 덱의 다른 카드 한 줄 [deckLines]가 쓴 펀치와
-     * 관찰 자체와 같은 펀치는 건너뛴다. 붙일 펀치가 없으면 후보 한 줄을 그대로 쓴다.
+     * 관찰 자체와 같은 펀치, 관찰과 낱말 첫 음절이 겹치는 펀치(녹였다·녹아내렸다)는 건너뛴다. 겹치지 않는 펀치가 없으면 덱에 아직 없는 펀치를 쓰고,
+     * 그것도 없을 때만 후보 한 줄을 그대로 쓴다.
      */
     fun lineAt(index: Int, phrase: String?, seed: Int = 0, deckLines: List<String> = emptyList()): String {
         val candidates = lines.candidates(phrase, RoastTextKind.EVIDENCE_LINE.maxLength)
         val line = candidates[index.mod(candidates.size)]
         val setup = setupOf(line) ?: return line
+        val own = punchOf(line)
         val pool = (candidates.mapNotNull(::punchOf) + punches.allFilled(phrase)).distinctBy(::bare)
         val used = deckLines.mapNotNull(::punchOf).map(::bare).toSet()
         val start = (index + seed.mod(SEED_SPREAD) / PUNCH_SHIFT).mod(pool.size)
-        return (pool.drop(start) + pool.take(start)).asSequence()
-            .filter { punch -> bare(punch) != bare(setup) && bare(punch) !in used }
-            .map { punch -> "$setup $punch" }
-            .firstOrNull { text -> text.codePointCount(0, text.length) <= RoastTextKind.EVIDENCE_LINE.maxLength } ?: line
+        val fresh = (pool.drop(start) + pool.take(start)).filter { punch ->
+            bare(punch) != bare(setup) && bare(punch) !in used && "$setup $punch".codePointCount(0, "$setup $punch".length) <= RoastTextKind.EVIDENCE_LINE.maxLength
+        }
+        val punch = fresh.firstOrNull { candidate -> candidate == own || !echoes(setup, candidate) } ?: fresh.firstOrNull()
+        return punch?.let { chosen -> "$setup $chosen" } ?: line
     }
 
     companion object {
@@ -52,6 +55,14 @@ data class EvidenceCopy(val labels: CopyTemplates, val lines: CopyTemplates, val
             ?.takeIf(String::isNotEmpty)
 
         private fun setupOf(line: String): String? = line.indexOf(BEAT_BREAK).takeIf { at -> at >= 0 }?.let { at -> line.substring(0, at + 1) }
+
+        private val WORD = Regex("[가-힣]{2,}")
+
+        /** 펀치 [punch]가 관찰 [setup]의 낱말과 첫 음절이 같은 낱말을 쓰는지(같은 줄기를 되읽는지). */
+        private fun echoes(setup: String, punch: String): Boolean {
+            val heads = WORD.findAll(setup).map { match -> match.value.first() }.toSet()
+            return WORD.findAll(punch).any { match -> match.value.first() in heads }
+        }
 
         /** 견줄 때 쓰는 글자만 남긴 꼴. 끝 마침표와 띄어쓰기 차이는 같은 박자로 본다. */
         private fun bare(beat: String): String = beat.replace(NON_LETTERS, "")
