@@ -59,7 +59,7 @@ data class VerdictCardResponse(
     val deliveryLabel: String?,
     @field:JsonProperty("rank_label")
     @field:Schema(
-        description = "순위 표시(서버가 만든 글). 상위 비율이 있으면 '전국 3등 · 상위 12%', 상위 비율이 없는 작은 모집단(100명 아래)이면 '4명 중 2등', 참가자 수도 모르면 '전국 3등'입니다. 순위가 없으면(순위 반영 전) null입니다.",
+        description = "순위 표시(서버가 만든 글). 상위 비율이 있으면 '전국 3등 · 상위 12%', 상위 비율이 없는 작은 모집단(100명 아래)이면 '참가자 4명 중 2등', 참가자 수도 모르면 '전국 3등'입니다. 순위가 없으면(순위 반영 전) null입니다.",
         nullable = true,
         example = "전국 3등 · 상위 12%",
     )

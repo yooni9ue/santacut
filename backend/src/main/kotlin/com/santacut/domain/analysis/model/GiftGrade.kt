@@ -28,12 +28,20 @@ enum class GiftGrade(
     COAL("석탄 당첨", "반품 불가", "산타가 내 단톡방 읽고 석탄 보냄. 반품도 안 된대. 혼자 받긴 억울하다. 석탄 동기 구함.", "석탄", "≤49", "석탄 특송 출발", "석탄당첨"),
     ;
 
-    /** 총점 표시 [scoreText]를 넣고 해시태그(#산타컷 #구간 태그)를 붙인 공유 문구. 결론 카드의 해시태그와 같다. */
-    fun shareTextWith(scoreText: String): String = shareText.replace(SCORE_SLOT, scoreText) + HASHTAG_SEPARATOR + BRAND_TAG + HASHTAG_SEPARATOR + HASH + tag
+    /**
+     * 총점 표시 [scoreText]를 넣고 해시태그(#산타컷 #구간 태그)를 붙인 공유 문구. 결론 카드의 해시태그와 같다.
+     * 둘이 나눈 대화([groupChat]이 false)면 '단톡방'을 '갠톡'으로 바꾼다. 1:1 대화를 올리고 '내 단톡방 다 읽음'이라 공유하지 않게 한다. 모르면(null) 그대로다.
+     */
+    fun shareTextWith(scoreText: String, groupChat: Boolean? = null): String {
+        val text = shareText.replace(SCORE_SLOT, scoreText).let { filled -> if (groupChat == false) filled.replace(GROUP_ROOM, ONE_ON_ONE_ROOM) else filled }
+        return text + HASHTAG_SEPARATOR + BRAND_TAG + HASHTAG_SEPARATOR + HASH + tag
+    }
 
     companion object {
         /** 공유 문구 틀에서 총점 표시가 들어갈 자리. */
         const val SCORE_SLOT = "{점수}"
+        private const val GROUP_ROOM = "단톡방"
+        private const val ONE_ON_ONE_ROOM = "갠톡"
         private const val HASHTAG_SEPARATOR = " "
         private const val HASH = "#"
         private const val BRAND_TAG = "#산타컷"

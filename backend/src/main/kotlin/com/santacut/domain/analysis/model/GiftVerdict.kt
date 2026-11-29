@@ -44,8 +44,8 @@ data class GiftVerdict(val hundredths: Int) {
     /** 리캡 카드 스킨. 선물이면 GIFT, 아니면 COAL이다. */
     fun skin(): String = key().uppercase()
 
-    /** 서버가 고정한 공유 문구. 등급마다 다르고 총점 표시를 넣는다([GiftGrade.shareTextWith]). */
-    fun shareText(): String = grade().shareTextWith(scoreText())
+    /** 서버가 고정한 공유 문구. 등급마다 다르고 총점 표시를 넣는다([GiftGrade.shareTextWith]). 둘이 나눈 대화([groupChat]이 false)면 단톡방 대신 갠톡이라 쓴다. */
+    fun shareText(groupChat: Boolean? = null): String = grade().shareTextWith(scoreText(), groupChat)
 
     /** 리캡 판정 카드의 큰 글자. 선물이면 "착한 아이", 석탄이면 "나쁜 아이"다. */
     fun childLabel(): String = if (passed) GOOD_CHILD else BAD_CHILD

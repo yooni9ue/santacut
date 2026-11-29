@@ -14,7 +14,7 @@ import java.math.BigDecimal
  * @property skin 카드 스킨(GIFT, COAL)
  * @property score 총점(점, 소수 둘째 자리)
  * @property scoreText 총점 표시("73.73")
- * @property shareText 서버가 고정한 공유 문구. 등급마다 다르고 총점 표시가 들어간다.
+ * @property shareText 서버가 고정한 공유 문구. 등급마다 다르고 총점 표시가 들어간다. 둘이 나눈 대화면 단톡방 대신 갠톡이라 쓴다.
  * @property top 모든 카드 상단 바 값(순위, 상위 비율)
  * @property cards 카드 덱(순서 고정, index는 0부터)
  */
@@ -46,7 +46,7 @@ data class RecapResult(
             val rank = snapshot?.rank
             val top = RecapTopResult(rank, profile.topPercent, profile.participantCount.takeIf { rank != null }, snapshot == null)
             return RecapResult(
-                latest.id, gift.skin(), BigDecimal.valueOf(latest.scoreHundredths.toLong(), HUNDREDTHS_SCALE), gift.scoreText(), gift.shareText(),
+                latest.id, gift.skin(), BigDecimal.valueOf(latest.scoreHundredths.toLong(), HUNDREDTHS_SCALE), gift.scoreText(), gift.shareText(content.groupChat),
                 top, RecapCards.of(gift, content, profile, snapshot?.eta, "${latest.userId}$SEED_SEPARATOR${latest.scoreHundredths}".hashCode()),
             )
         }
