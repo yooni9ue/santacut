@@ -22,6 +22,7 @@ import kotlin.test.assertTrue
  * 9판은 본인 말 깎인 말(quote_cut_chip_key), 고마워 칩 순서, 살아남은 말 버릇, 라벨 꼴, 칭호 끝말·구간 이름·점수 어긋남, 인격 단정어 규칙을 더한다.
  * 10판은 대표 본인 말(hero_quote_chip_key), 한 버릇 한쪽만, 입버릇 표기 그대로, 같은 뜻 라벨 금지, 사람을 부르는 칭호, 빈칸 조사 받침, 지어낸 유행어 금지를 더한다.
  * 11판은 두 박자 근거 한 줄(관찰 + 펀치, 12~32자), 버릇을 넣은 판정 한 줄(6~24자), 산타의 한마디(santa_memo, 10~40자), 칩 아래 서버 비교 문구를 더한다.
+ * 12판은 반말 밈 말투(~함·~임·~각·~중 펀치 끝, 분석조 금지)를 좋은 예·나쁜 예와 함께 주고, 결론 조각을 따로 받는다는 것과 판정 틀 문장 수를 알린다.
  */
 class RoastPromptSeedTest {
     private val sql: String by lazy { Files.readString(Path.of("src/main/resources/prompts.sql")) }
@@ -36,6 +37,7 @@ class RoastPromptSeedTest {
     private val ninth: String by lazy { contentOf(NINTH_HEAD) }
     private val tenth: String by lazy { contentOf(TENTH_HEAD) }
     private val eleventh: String by lazy { contentOf(ELEVENTH_HEAD) }
+    private val twelfth: String by lazy { contentOf(TWELFTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -315,7 +317,27 @@ class RoastPromptSeedTest {
         assertTrue(tenth.contains("10자 이상 20자 이하"), "10판은 고치지 않는다")
     }
 
+    @Test
+    fun `12판은 반말 밈 말투와 좋은 예·나쁜 예, 결론 조각 따로 받기, 판정 틀 문장 수를 알리고 11판의 필드 규칙을 지닌다`() {
+        listOf(RoastTextKind.EVIDENCE_LINE, RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
+            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .forEach { range -> assertTrue(twelfth.contains(range), range) }
+        listOf(
+            "line은 두 박자다", "한 박자 문장은 떨어진다", "반말 밈 말투", "'~함', '~임', '~각', '~중'", "관찰 뒤 펀치 박자에서만 쓴다", "'책임감이다', '건넨다', '훈훈해진다'",
+            "근거 한 줄 좋은 예", "근거 한 줄 나쁜 예", "conclusion.title, conclusion.hero, conclusion.final_line", "따로 검사하고 따로 받는다", "틀의 문장 수를 넘기지 않는다",
+            "'ㅋㅋ' 없이", "hero_quote_chip_key", "banned_marks", "santa_memo",
+        ).forEach { rule -> assertTrue(twelfth.contains(rule), rule) }
+        assertFalse(twelfth.contains("'~함', '~음', '~봄' 같은 요약이나 명사로 끝내지 않는다"))
+        val examples = TestRoasts.catalog.rules.promptExamples
+        Regex("'([^']{6,})'").findAll(twelfth.substringAfter("근거 한 줄 좋은 예").substringBefore("# 반드시 지킬 것"))
+            .map { match -> match.groupValues[1] }.filter { quoted -> quoted.endsWith(".") }
+            .forEach { example -> assertTrue(example in examples, "예문은 베끼기 검사 목록에 있어야 한다: $example") }
+        assertTrue(sql.indexOf(TWELFTH_HEAD) > sql.indexOf(ELEVENTH_HEAD))
+        assertTrue(eleventh.contains("'~함', '~음', '~봄' 같은 요약이나 명사로 끝내지 않는다"), "11판은 고치지 않는다")
+    }
+
     companion object {
+        private const val TWELFTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0012','roast',12,'"
         private const val ELEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0011','roast',11,'"
         private const val TENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0010','roast',10,'"
 
