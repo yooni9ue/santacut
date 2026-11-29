@@ -84,14 +84,15 @@ object DossierFormat {
     }
 
     /**
-     * 선물 도착 표시(한국 시각). 날짜와 때(0~5시 새벽, 6~11시 아침, 12~17시 오후, 18~23시 밤), 12시간제 시:분이다.
-     * 리캡 판정 카드가 날짜와 시각을 따로 다듬지 않고 그대로 찍는다. 예: 12월 25일 새벽 2:24, 12월 25일 오후 12:05
+     * 선물 도착 표시(한국 시각). 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분이다.
+     * 리캡 판정 카드가 날짜와 시각을 따로 다듬지 않고 그대로 찍는다. 예: 12월 25일 새벽 2:24, 12월 25일 밤 12:05, 12월 25일 오후 12:30
      */
     fun deliveryLabel(eta: Instant): String {
         val local = eta.atZone(SeoulTime.ZONE)
         val period = when {
+            local.hour == 0 -> "밤"
             local.hour <= DAWN_END -> "새벽"
-            local.hour < NOON -> "아침"
+            local.hour < NOON -> "오전"
             local.hour < EVENING_START -> "오후"
             else -> "밤"
         }

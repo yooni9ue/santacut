@@ -305,7 +305,7 @@ class RoastPromptSeedTest {
             .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
             .forEach { range -> assertTrue(eleventh.contains(range), range) }
         listOf(
-            "line은 두 박자다", "한 박자 문장은 떨어진다", "뒤 박자에 칩이나 말풍선 낱말만 다시 쓰면 떨어진다", "앞 박자도 완결된 문장 끝으로 맺는다",
+            "line은 두 박자다", "한 박자 문장은 떨어진다", "뒤 박자에 칩이나 말풍선 낱말만 다시 쓰면 떨어진다", "앞 박자를 마침표로 맺으면 완결된 문장 끝으로 맺는다", "명사구로 깔려면 쉼표로 이어",
             "구간이나 판정(통과, 탈락, 선물, 석탄 같은 말)만 다시 말하고", "santa_memo", "칩 아래 서버 비교 문구", "hero_quote_chip_key", "banned_marks",
         ).forEach { rule -> assertTrue(eleventh.contains(rule), rule) }
         assertTrue(RoastResponseSchema.JSON.contains("\"santa_memo\""))

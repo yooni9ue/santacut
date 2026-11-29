@@ -39,7 +39,15 @@ class RecapTwoBeatTest {
     }
 
     @Test
-    fun `첫 박자가 명사로 끝나거나 펀치 박자가 칩 낱말만 되읽으면 떨어진다`() {
+    fun `회귀 - 쉼표로 잇는 명사구 첫 박자는 끝을 보지 않아 통과하고 한 박자 묘사는 여전히 떨어진다`() {
+        assertEquals(emptyList(), lineProblems("물음표 폭격, 방이 얼었다.", question.key))
+        assertEquals(2, TextProblems.beatsOf("물음표 폭격, 방이 얼었다.", rules).size)
+        listOf("약속날 물음표를 연발했네." to question.key, "가능 여부를 쿨하게 밝혔다." to ganeung.key, "날짜를 물어보며 ㄱ?를 붙였다." to geu.key)
+            .forEach { (line, key) -> assertTrue(lineProblems(line, key).contains("line: $ONE_BEAT"), line) }
+    }
+
+    @Test
+    fun `마침표로 맺은 첫 박자가 명사로 끝나거나 펀치 박자가 칩 낱말만 되읽으면 떨어진다`() {
         assertTrue(lineProblems("약속날마다 물음표 폭격. 산타 답장도 밀렸다.", question.key).any { reason -> reason.contains("첫 박자 끝이 밋밋하다") })
         assertTrue(lineProblems("약속마다 물음표를 쏟는다. 질문 물음표 살포다.", question.key).any { reason -> reason.contains("두 번째 박자가 칩·말풍선을 되읽는다") })
     }

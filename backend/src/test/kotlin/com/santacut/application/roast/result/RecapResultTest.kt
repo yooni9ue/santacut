@@ -126,9 +126,10 @@ class RecapResultTest {
 
         assertEquals(GiftVerdict(GIFT).stamp(), verdict.stamp)
         assertEquals(AT, verdict.deliveryEta)
-        assertEquals("11월 1일 아침 9:00", verdict.deliveryLabel)
+        assertEquals("11월 1일 오전 9:00", verdict.deliveryLabel)
         assertEquals("전국 3등", result.top.rankLabel())
         assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).rankLabel())
+        assertEquals("전국 48,213등 · 상위 38%", RecapTopResult(48_213, 38, 126_000L, false).rankLabel())
         assertNull(RecapTopResult(null, null, null, true).rankLabel())
     }
 
@@ -143,13 +144,13 @@ class RecapResultTest {
 
     @Test
     fun `근거 카드는 칩 비교 문구를 싣고 결론 카드는 산타의 한마디를 늘 싣는다`() {
-        val noted = cards(EvidenceKind.REASON, 3).mapIndexed { index, card -> if (index == 0) card.copy(chip = RoastChip("칩", "1번", "전국 상위 8%")) else card }
+        val noted = cards(EvidenceKind.REASON, 3).mapIndexed { index, card -> if (index == 0) card.copy(chip = RoastChip("칩", "1번", "상위 8%급")) else card }
         val result = resultOf(GIFT, "[90,80,70,50]", noted)
         val evidence = result.cards.values.filterIsInstance<RecapEvidenceCard>()
 
-        assertEquals("전국 상위 8%", evidence.first().chipNote)
+        assertEquals("상위 8%급", evidence.first().chipNote)
         assertNull(evidence[1].chipNote)
-        assertEquals(listOf("전국 상위 8%"), result.toDeck().cards.convertEach { card -> card.chipNote }.filterNotNull())
+        assertEquals(listOf("상위 8%급"), result.toDeck().cards.convertEach { card -> card.chipNote }.filterNotNull())
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
         assertTrue(conclusion.santaMemo.isNotBlank())
     }

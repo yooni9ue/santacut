@@ -43,10 +43,12 @@ class DossierFormatTest {
     }
 
     @Test
-    fun `선물 도착 표시는 서울 시각의 날짜와 새벽·아침·오후·밤, 12시간제 시분이다`() {
+    fun `선물 도착 표시는 서울 시각의 날짜와 새벽·오전·오후·밤, 12시간제 시분이다`() {
         assertEquals("12월 25일 새벽 2:24", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T17:24:00Z")))
-        assertEquals("12월 25일 새벽 12:05", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T15:05:00Z")))
-        assertEquals("12월 25일 아침 6:00", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T21:00:00Z")))
+        assertEquals("12월 25일 새벽 1:00", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T16:00:00Z")))
+        assertEquals("12월 25일 밤 12:05", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T15:05:00Z")))
+        assertEquals("12월 25일 오전 6:00", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T21:00:00Z")))
+        assertEquals("12월 25일 오전 11:59", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T02:59:00Z")))
         assertEquals("12월 25일 오후 12:30", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T03:30:00Z")))
         assertEquals("12월 25일 밤 11:59", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T14:59:00Z")))
     }

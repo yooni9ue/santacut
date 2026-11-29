@@ -33,12 +33,15 @@ class TextProblems(private val values: List<String>) {
         private const val EMPTY_VERDICT_SLOT = "판정 자리가 비었거나 입버릇만 넣었다(판정을 말하는 낱말로 채운다)"
         private const val RESTATED_CHIP = "칩 이름을 그대로 옮겼다(칩이 센 버릇의 뜻을 말한다)"
         private const val ONE_BEAT = "한 박자 묘사다(관찰 한 마디 뒤에 펀치나 결과를 한 마디 더 붙인 두 박자로 쓴다)"
-        private const val FLAT_FIRST_BEAT = "첫 박자 끝이 밋밋하다(관찰도 ~함·~음 같은 요약이나 명사로 끝내지 말고 완결된 문장으로 맺는다)"
+        private const val FLAT_FIRST_BEAT = "첫 박자 끝이 밋밋하다(마침표로 맺는 관찰은 ~함·~음 같은 요약이나 명사로 끝내지 말고 완결된 문장으로 맺는다. 명사구로 깔려면 쉼표로 잇는다)"
         private const val ECHOED_PUNCH = "두 번째 박자가 칩·말풍선을 되읽는다(칩 낱말 말고 그 버릇이 낳은 결과나 펀치를 말한다)"
         private const val HABITLESS_VERDICT = "판정 한 줄이 구간·판정만 되읽는다(이 사람 버릇이나 입버릇을 한 낱말 넣어 찌른다)"
 
         /** 박자를 가르는 자리: 문장 끝 표시(마침표, 물음표, 느낌표, 말줄임표, 물결표, 쉼표) 뒤의 공백. */
         private val BEAT_BREAK = Regex("[.?!…~,]+\\s+")
+
+        /** 문장 끝 부호로 맺은 박자. 쉼표로 이어 받는 박자는 명사구 깔기라 끝이 밋밋한지 보지 않는다. */
+        private val SENTENCE_CLOSE = Regex("[.?!…~]['\"’”]*$")
 
         /** 근거 한 줄이 가져야 하는 박자 수(관찰, 펀치). */
         private const val MIN_BEATS = 2
@@ -252,13 +255,16 @@ class TextProblems(private val values: List<String>) {
 
         /**
          * 근거 한 줄 [text]의 박자 검사. 박자가 둘보다 적으면 칩을 묘사만 한 한 박자 문장이고('약속날 물음표를 연발했네.'),
-         * 첫 박자(관찰)도 끝이 밋밋하면([isFlatEnding]) 떨어진다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
+         * 첫 박자(관찰)가 문장 끝 부호(마침표·물음표·느낌표·말줄임표·물결표)로 맺었는데 끝이 밋밋하면([isFlatEnding]) 떨어진다('물음표 폭격. 방이 얼었다.').
+         * 쉼표로 이어 받는 첫 박자는 명사구 깔기('물음표 폭격, 방이 얼었다.')라 끝을 보지 않는다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
          */
         private fun beatProblems(text: String, rules: RoastRules): List<String> {
             val beats = beatsOf(text, rules)
+            val first = beats.firstOrNull().orEmpty()
+            val closed = SENTENCE_CLOSE.containsMatchIn(first)
             return listOfNotNull(
                 ONE_BEAT.takeIf { beats.size < MIN_BEATS },
-                FLAT_FIRST_BEAT.takeIf { beats.size >= MIN_BEATS && isFlatEnding(beats.first(), rules) },
+                FLAT_FIRST_BEAT.takeIf { beats.size >= MIN_BEATS && closed && isFlatEnding(first, rules) },
             )
         }
 

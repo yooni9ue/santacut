@@ -51,7 +51,7 @@ data class VerdictCardResponse(
     val deliveryEta: String?,
     @field:JsonProperty("delivery_label")
     @field:Schema(
-        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 날짜와 때(0~5시 새벽, 6~11시 아침, 12~17시 오후, 18~23시 밤), 12시간제 시:분입니다. " +
+        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분입니다. " +
             "그대로 찍습니다. delivery_eta가 null이면 null입니다.",
         nullable = true,
         example = "12월 25일 새벽 2:24",

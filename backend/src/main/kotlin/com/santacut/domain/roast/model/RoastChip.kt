@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 /**
  * 근거 카드에 찍는 서버 숫자 칩. 숫자는 늘 서버가 센 값이다. 예: "'고마워'" / "0번".
  *
- * @property note 칩 아래에 붙는 남들과의 비교 문구([ChipNote], 예: "전국 상위 8%"). 견줄 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
+ * @property note 칩 아래에 붙는 남들과의 비교 문구([ChipNote], 예: "상위 8%급"). 견줄 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
  */
 data class RoastChip(
     val label: String,

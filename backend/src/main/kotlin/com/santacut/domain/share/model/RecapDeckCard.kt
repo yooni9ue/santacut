@@ -22,7 +22,7 @@ import java.time.format.DateTimeFormatter
  * @property ordinal 근거 카드의 같은 종류 안 순번(1부터)
  * @property quote 근거 카드의 본인 말풍선(이름 가림). 통계 카드면 null이다.
  * @property chipText 근거 카드의 서버 칩 글자
- * @property chipNote 근거 카드의 칩 아래 비교 문구("전국 상위 8%"). 견줄 근거가 없거나 이 필드 전에 공유했으면 null이다.
+ * @property chipNote 근거 카드의 칩 아래 비교 문구("상위 8%급"). 견줄 근거가 없거나 이 필드 전에 공유했으면 null이다.
  * @property label 근거 카드의 상 이름 라벨
  * @property line 근거 카드의 한 줄
  * @property dimTag 근거 카드의 영역 태그("협력 +")
