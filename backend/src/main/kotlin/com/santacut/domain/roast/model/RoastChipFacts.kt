@@ -13,6 +13,7 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
      * 고마워 칩은 다른 사실 뒤에 있어 나쁜 쪽 칩이 모자랄 때만 깎인 말 한 장을 채운다. 맞는 칩이 모자라면 있는 만큼만 만든다
      * (빈 종류는 덱에 실을 때 항목 점수 카드로 채운다, [RoastEvidences.completedFor]).
      * 이미 덱에 있는 근거 [taken]의 칩은 쓰지 않고, 대체 문구는 [taken]의 같은 종류 카드 다음 순번에 시드 [seed]를 더한 자리부터 돌려 쓴다.
+     * 덱에 이미 나온 펀치(받아 둔 카드와 앞서 만든 통계 카드의 둘째 박자)는 다시 쓰지 않는다.
      * 다른 카드가 이미 말한 버릇(같은 [RoastChipFact.topic])은 어느 종류로도 다시 쓰지 않는다. 본인 말풍선을 붙일 수 있는 칩([quotable])이 있으면
      * 그 칩을 통계 칩보다 먼저 쓴다. [sameHabit]은 반대편 카드와 버릇이 겹치는지 더 보는 검사다(입버릇이 반대편 말풍선에 든 경우 등).
      */
@@ -31,7 +32,7 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
                 val open = values.filter { fact -> fact.key !in used && fact.fallsBackAs(kind) && !clashes(fact, kind, taken.toList() + cards, sameHabit) }
                 (open.firstOrNull { fact -> fact.key in quotable } ?: open.firstOrNull())?.let { fact ->
                     used += fact.key
-                    cards += fallback.evidenceOf(kind, taken.countOf(kind) + index, fact, seed = seed)
+                    cards += fallback.evidenceOf(kind, taken.countOf(kind) + index, fact, seed = seed, deckLines = (taken.toList() + cards).map(RoastEvidence::line))
                 }
             }
         }

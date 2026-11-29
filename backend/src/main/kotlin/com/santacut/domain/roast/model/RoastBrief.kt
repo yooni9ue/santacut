@@ -297,7 +297,8 @@ class RoastBrief(
         val key = quoteCutKey()?.takeIf { key -> key !in kept.chipKeys() } ?: return null
         val fact = facts.chipFacts().find(key) ?: return null
         val lineId = freeLineFor(key, kept.toList(), EvidenceKind.CUT) ?: return null
-        return fallback.evidenceOf(EvidenceKind.CUT, kept.countOf(EvidenceKind.CUT), fact, seed = seed).copy(lineId = lineId, quote = quoteOf(lineId))
+        return fallback.evidenceOf(EvidenceKind.CUT, kept.countOf(EvidenceKind.CUT), fact, seed = seed, deckLines = kept.toList().map(RoastEvidence::line))
+            .copy(lineId = lineId, quote = quoteOf(lineId))
     }
 
     /**

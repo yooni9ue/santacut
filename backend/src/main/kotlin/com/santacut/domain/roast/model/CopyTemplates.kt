@@ -29,12 +29,17 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
      * 틀은 입버릇을 작은따옴표로 감싸 든다. 칩에 찍힌 표기를 그대로 옮긴 것이라 말투·인용 검사에서 문장 낱말로 치지 않는다.
      */
     fun pick(index: Int, phrase: String?, maxLength: Int): String {
+        val pool = candidates(phrase, maxLength)
+        return pool[index.mod(pool.size)]
+    }
+
+    /** [pick]이 고르는 후보: 입버릇 [phrase]로 채운 틀 가운데 [maxLength]자 안인 것, 없으면 고정 문장 전부. */
+    fun candidates(phrase: String?, maxLength: Int): List<String> {
         val filled = phrase?.let { value ->
             values.filter { template -> PHRASE in template }.map { template -> template.replace(PHRASE, value) }
                 .filter { text -> text.codePointCount(0, text.length) <= maxLength }
         }.orEmpty()
-        val pool = filled.ifEmpty { values.filterNot { template -> PHRASE in template } }
-        return pool[index.mod(pool.size)]
+        return filled.ifEmpty { values.filterNot { template -> PHRASE in template } }
     }
 
     /** 입버릇 [phrase]로 채운 틀 전부(입버릇이 없으면 틀은 빼고)와 고정 문장 전부. 버릇 이름 후보를 모두 펼칠 때 쓴다. */
