@@ -72,7 +72,7 @@ data class ConclusionCardResponse(
     @field:Schema(description = "컷 거리 칩 표시", example = "+8.73")
     val cutDistance: String,
     @field:JsonProperty("friend_call")
-    @field:Schema(description = "친구 소환 고정문(서버 상수). 선물이면 '우리 방에서 나보다 착한 애 나와', 석탄이면 '우리 방 석탄 동기 구함'입니다.")
+    @field:Schema(description = "친구 소환 문구(서버 문구). 판정(선물·석탄)과 대화 종류(여럿·둘)마다 후보를 두고 참가자마다 하나를 고릅니다. 예: '우리 방에서 나보다 착한 애 나와', 둘이 나눈 대화면 '너도 해 봐, 누가 더 착한지 보자'.")
     val friendCall: String,
 ) : RecapCardResponse {
     companion object {

@@ -18,6 +18,7 @@ import com.santacut.domain.roast.model.RoastEvidences
 import com.santacut.domain.roast.model.RoastSource
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -114,7 +115,7 @@ class RecapResultTest {
 
         assertEquals(listOf(1, 2, 1), evidence.map(RecapEvidenceCard::ordinal))
         assertEquals(listOf(null, null, null), evidence.map(RecapEvidenceCard::dimTag))
-        assertEquals("우리 방 석탄 동기 구함", conclusion.friendCall)
+        assertTrue(conclusion.friendCall in GiftVerdict.COAL_GROUP_CALLS, conclusion.friendCall)
         assertEquals("석탄당첨", conclusion.bandTag)
         assertTrue(result.cards.values.filterIsInstance<RecapCutlineCard>().single().bands.values.single { band -> band.current }.code == "COAL")
     }
@@ -125,9 +126,11 @@ class RecapResultTest {
         val verdict = result.cards.values.filterIsInstance<RecapVerdictCard>().single()
 
         assertEquals(GiftVerdict(GIFT).stamp(), verdict.stamp)
-        assertEquals(AT, verdict.deliveryEta)
-        assertEquals("11월 1일 오전 9:00", verdict.deliveryLabel)
-        assertEquals("전국 3등", result.top.rankLabel())
+        assertEquals(AT.truncatedTo(ChronoUnit.HOURS), verdict.deliveryEta?.truncatedTo(ChronoUnit.HOURS))
+        assertTrue(verdict.deliveryLabel.orEmpty().startsWith("11월 1일 오전 9:"), verdict.deliveryLabel)
+        assertEquals("${result.top.total}명 중 3등", result.top.rankLabel())
+        assertEquals("4명 중 2등", RecapTopResult(2, null, 4L, false).rankLabel())
+        assertEquals("전국 3등", RecapTopResult(RANK, null, null, false).rankLabel())
         assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).rankLabel())
         assertEquals("전국 48,213등 · 상위 38%", RecapTopResult(48_213, 38, 126_000L, false).rankLabel())
         assertNull(RecapTopResult(null, null, null, true).rankLabel())

@@ -12,6 +12,7 @@ import com.santacut.domain.analysis.model.AnalysisPayload
 import com.santacut.domain.analysis.model.AnalysisSubmission
 import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.EarnedBadges
+import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.analysis.model.IdempotencyKey
 import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.Score
@@ -26,6 +27,7 @@ import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.everyItem
 import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.hamcrest.Matchers.`in`
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.lessThanOrEqualTo
 import org.hamcrest.Matchers.not
@@ -83,7 +85,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[1].band_position").value(0))
             .andExpect(jsonPath("$.cards[2].chip_text").isString)
             .andExpect(jsonPath("$.cards[2].label").value(endsWith("상")))
-            .andExpect(jsonPath("$.cards[-1:].friend_call", contains("우리 방에서 나보다 착한 애 나와")))
+            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.GIFT_GROUP_CALLS))))
             .andExpect(jsonPath("$.cards[-1:].band_tag", contains("굴뚝프리패스")))
     }
 
@@ -127,7 +129,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[2].kind").value("CUT"))
             .andExpect(jsonPath("$.cards[-2:].kind", contains("KEEP", "CONCLUSION")))
             .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("REASON")))))
-            .andExpect(jsonPath("$.cards[-1:].friend_call", contains("우리 방 석탄 동기 구함")))
+            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.COAL_GROUP_CALLS))))
     }
 
     @Test
