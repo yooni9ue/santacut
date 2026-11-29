@@ -39,7 +39,13 @@
 
 ## 에이전트 사용법
 
-`.claude/agents/`에 다섯 에이전트가 있다. Claude Code 세션에서 이름을 불러 맡긴다. 서브에이전트는 다른 에이전트를 직접 부르지 못하므로, `marketing-lead`는 **인계 지시서**를 내고 메인 세션이 해당 에이전트를 부른다.
+에이전트 정의 다섯 개는 `marketing/agents/`에 있다. 저장소는 `.claude/`를 버전 관리하지 않으므로(커밋 89f8da0), 쓰기 전에 각자 로컬로 복사한다.
+
+```bash
+mkdir -p .claude/agents && cp marketing/agents/marketing-*.md .claude/agents/
+```
+
+복사한 뒤 Claude Code 세션에서 이름을 불러 맡긴다. 서브에이전트는 다른 에이전트를 직접 부르지 못하므로, `marketing-lead`는 **인계 지시서**를 내고 메인 세션이 해당 에이전트를 부른다.
 
 | 에이전트 | 모델 | 역할 | 이렇게 부른다 |
 | --- | --- | --- | --- |
