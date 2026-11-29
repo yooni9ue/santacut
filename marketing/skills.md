@@ -4,7 +4,7 @@
 
 ## 1. 이미 설치된 스킬(사용자 전역 `~/.claude/skills/`)
 
-출처는 모두 coreyhaines31/marketingskills(MIT)다. 산타컷 에이전트가 쓰는 곳:
+`humanize-korean`을 뺀 나머지의 출처는 coreyhaines31/marketingskills(MIT)다. `humanize-korean`은 별도로 설치한 한국어 윤문 스킬이며 marketingskills에 속하지 않는다. 산타컷 에이전트가 쓰는 곳:
 
 | 스킬 | 쓰는 에이전트 | 쓰는 일 |
 | --- | --- | --- |
