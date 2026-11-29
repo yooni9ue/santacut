@@ -1,4 +1,6 @@
-# 산타컷 마케팅 패키지(인스타그램 우선)
+# 산타컷 GTM(인스타그램 우선)
+
+`gtm/`은 Go-To-Market의 줄임말이다. 구글·스트라이프·메타 같은 회사에서 출시와 성장 전략을 맡는 조직을 부르는 이름이고, 이 폴더는 산타컷의 시즌 출시·성장 계획과 전담 에이전트를 담는다.
 
 기준일 2026-11-29. 시즌 마감 2026-12-25 0시(KST)까지 약 4주가 남았다. 이 폴더는 마케팅 계획 문서이며 `backend/`, `frontend/` 코드는 바꾸지 않는다. 제품 사실은 저장소 문서·코드와 대조했고, 확인하지 못한 항목은 문서 안에 "확인 필요"나 "필요"로 표시했다.
 
@@ -62,10 +64,10 @@ AI 비용은 업로드 수에 비례하므로 광고를 쓰지 않아도 생긴�
 
 ## 에이전트 사용법
 
-에이전트 정의 다섯 개는 `marketing/agents/`에 있다. `.claude/`는 커밋 89f8da0에서 버전 관리에서 빠졌고, 로컬 체크아웃은 `.gitignore`가 아니라 `.git/info/exclude`로 이 폴더를 제외한다. 그래서 정의는 `marketing/agents/`에 두고, 쓰기 전에 각자 로컬로 복사한다.
+에이전트 정의 다섯 개는 `gtm/agents/`에 있다. `.claude/`는 커밋 89f8da0에서 버전 관리에서 빠졌고, 로컬 체크아웃은 `.gitignore`가 아니라 `.git/info/exclude`로 이 폴더를 제외한다. 그래서 정의는 `gtm/agents/`에 두고, 쓰기 전에 각자 로컬로 복사한다.
 
 ```bash
-mkdir -p .claude/agents && cp marketing/agents/marketing-*.md .claude/agents/
+mkdir -p .claude/agents && cp gtm/agents/marketing-*.md .claude/agents/
 ```
 
 복사한 뒤 Claude Code 세션에서 이름을 불러 맡긴다. 서브에이전트는 다른 에이전트를 직접 부르지 못하므로, `marketing-lead`는 **인계 지시서**를 내고 메인 세션이 해당 에이전트를 부른다.

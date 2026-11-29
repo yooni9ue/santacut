@@ -10,6 +10,7 @@
 backend/     Kotlin + Spring Boot API와 백엔드 문서·CI/CD·설정 (backend/CLAUDE.md 참고)
 frontend/    Next.js 모바일 웹·설정·프론트 전용 문서(docs/)
 docs/        기획·디자인·API·개발 규칙과 공통 문서
+gtm/         Go-To-Market: 인스타그램 중심 시즌 출시·성장 계획과 전담 에이전트
 ```
 
 GitHub Actions 워크플로는 GitHub 규칙상 `.github/workflows/`에 있으며, 백엔드 워크플로(`backend.yml`)는 `backend/` 변경에만 실행됩니다. 프론트엔드 CI/CD는 `.github/workflows/frontend.yml`에서 독립적으로 실행됩니다.

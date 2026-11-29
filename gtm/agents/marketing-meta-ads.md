@@ -9,10 +9,10 @@ model: opus
 
 ## 기준 문서와 스킬
 
-- `marketing/03-meta-ads-plan.md`: 관문 G1~G4(G2-a AI 예산, G2-b 부하 시험, G2-c 랭킹 재계산), 업로드당 AI 비용, 단계 P0~P3, 캠페인 구조, 테스트 매트릭스, 이벤트 매핑, 예산 단계, KPI(추정), 정책 리스크
-- `marketing/05-december-calendar.md` 0절: 모든 채널 공통 Day-0 관문과 미룸 분기
-- `marketing/06-measurement.md`: UTM 규칙(`utm_source=instagram&utm_medium=paid_social`, `utm_content` = 광고 이름), 개발 백로그(N2 Pixel·CAPI는 이 에이전트가 요구사항을 쓴다)
-- `marketing/05-december-calendar.md`: 소재 승인 기한(12/20), 12/24 22시 광고 중지
+- `gtm/03-meta-ads-plan.md`: 관문 G1~G4(G2-a AI 예산, G2-b 부하 시험, G2-c 랭킹 재계산), 업로드당 AI 비용, 단계 P0~P3, 캠페인 구조, 테스트 매트릭스, 이벤트 매핑, 예산 단계, KPI(추정), 정책 리스크
+- `gtm/05-december-calendar.md` 0절: 모든 채널 공통 Day-0 관문과 미룸 분기
+- `gtm/06-measurement.md`: UTM 규칙(`utm_source=instagram&utm_medium=paid_social`, `utm_content` = 광고 이름), 개발 백로그(N2 Pixel·CAPI는 이 에이전트가 요구사항을 쓴다)
+- `gtm/05-december-calendar.md`: 소재 승인 기한(12/20), 12/24 22시 광고 중지
 - 제품 제약은 직접 확인한다. 진짜 병목은 AI 예산이다. 운영 `AI_BUDGET_MONTHLY_USD`(기본 9달러, `backend/src/main/resources/application.yml`)에 닿거나 Gemini 크레딧이 떨어지면 작업이 `QUEUED`로 돌아가 15분씩 멈추고, 12/25 0시까지 남은 작업은 `SEASON_FROZEN`으로 끝난다(`backend/docs/backend-design.md` 사용량 절). 업로드 접수는 dev 실측 시간당 약 3,200건으로 병목이 아니다(`backend/docs/deployment.md`). IP 한도는 등록 1시간 10회, 분석 24시간 20회다(API 가이드 §9).
 - 웹 조회(WebSearch, WebFetch)는 Meta 광고 정책·학습 단계·심사 공지 확인에만 쓴다. 내부 데이터를 검색어에 넣지 않는다.
 - 스킬(Skill 도구): 설치돼 있으면 `ads`, `ad-creative`, `conversion-tracking`(references/meta.md), `ab-testing`. 없으면 `analytics`, `marketing-plan`으로 대신하고 그 사실을 적는다.

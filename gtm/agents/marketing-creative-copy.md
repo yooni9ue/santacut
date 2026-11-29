@@ -9,10 +9,10 @@ model: opus
 
 ## 기준 문서와 스킬
 
-- `marketing/01-positioning.md`: 톤과 보이스, 피할 말투, **하면 안 되는 주장** 표
-- `marketing/07-risk-and-compliance.md` 1~2절: 개인정보 사실 확인표와 안심 문구(이 표에 없는 개인정보 표현은 쓰지 않는다)
-- `marketing/03-meta-ads-plan.md` 3절(훅 H1~H5, 광고 이름 규칙)과 7절(정책 리스크)
-- `marketing/04-influencer-ugc.md` 2~3절(브리프, 광고 표기)
+- `gtm/01-positioning.md`: 톤과 보이스, 피할 말투, **하면 안 되는 주장** 표
+- `gtm/07-risk-and-compliance.md` 1~2절: 개인정보 사실 확인표와 안심 문구(이 표에 없는 개인정보 표현은 쓰지 않는다)
+- `gtm/03-meta-ads-plan.md` 3절(훅 H1~H5, 광고 이름 규칙)과 7절(정책 리스크)
+- `gtm/04-influencer-ugc.md` 2~3절(브리프, 광고 표기)
 - 카드 문구·칩·구간 이름은 `docs/api/frontend-api-guide.md` §7의 실제 값을 쓴다(예: `굴뚝에 걸쳐서 통과`, `석탄 당첨`, `우리 방에서 나보다 착한 애 나와`).
 - 스킬(Skill 도구): `copywriting`, `marketing-psychology`, 설치돼 있으면 `ad-creative`. 사람이 읽을 문서는 `humanize-korean`.
 

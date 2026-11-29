@@ -2,7 +2,7 @@
 
 문서 버전: 1.1 / 작성일: 2026-11-29
 
-marketingskills 스킬(`product-marketing`, `social`, `copywriting` 등)이 읽는 요약본이다. **원본은 [`marketing/01-positioning.md`](../marketing/01-positioning.md)**이고, 내용이 다르면 원본을 따른다. 개인정보 문구는 [`marketing/07-risk-and-compliance.md`](../marketing/07-risk-and-compliance.md)의 사실 확인표만 쓴다.
+marketingskills 스킬(`product-marketing`, `social`, `copywriting` 등)이 읽는 요약본이다. **원본은 [`gtm/01-positioning.md`](../gtm/01-positioning.md)**이고, 내용이 다르면 원본을 따른다. 개인정보 문구는 [`gtm/07-risk-and-compliance.md`](../gtm/07-risk-and-compliance.md)의 사실 확인표만 쓴다.
 
 ## Product Overview
 
@@ -60,7 +60,7 @@ Spotify Wrapped(연말 리캡), 카톡 대화 분석기류(통계형), MBTI·테
 
 ## Paid Ads
 
-Meta(인스타 릴스·스토리) 브로드 18~34(최소 연령 18), `analysis_requested` 전환 최적화. Day-0 관문과 AI 예산·Pixel 관문 통과 뒤 소형 예산(광고세트 1개, 소재 4~5개)부터. 업로드당 AI 비용 약 4센트(추정). 상세: `marketing/03-meta-ads-plan.md`.
+Meta(인스타 릴스·스토리) 브로드 18~34(최소 연령 18), `analysis_requested` 전환 최적화. Day-0 관문과 AI 예산·Pixel 관문 통과 뒤 소형 예산(광고세트 1개, 소재 4~5개)부터. 업로드당 AI 비용 약 4센트(추정). 상세: `gtm/03-meta-ads-plan.md`.
 
 ## Learnings
 
