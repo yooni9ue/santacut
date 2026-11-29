@@ -1,5 +1,6 @@
 package com.santacut.domain.roast.model
 
+import com.santacut.TestDossiers
 import com.santacut.TestRecapFacts.briefOf
 import com.santacut.TestRecapFacts.metric
 import com.santacut.TestRecapFacts.phrase
@@ -59,12 +60,39 @@ class RecapRound8Test {
         val full = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅 뒤에 점심 꼭 챙기라는 말까지 붙였음. 응원에 식단 관리 옵션 추가됨.")
         val comma = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅을 점심 메뉴랑 같이 챙겨 보냈음, 응원에 식단 관리 옵션 추가됨.")
         val short = lineProblems(sweet, 2, "phrase_hwaiting", "점심까지 챙김. 응원 풀코스임.")
-        val lazy = lineProblems(sweet, 2, "phrase_hwaiting", "점심 얘기 끝에 화이팅을 크게 외침. 하루 응원 충전이 끝까지 가는 중.")
+        val lazy = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅을 크게 외침. 하루 응원 충전이 끝까지 가는 중이라 산타도 놀람.")
 
         assertEquals(emptyList(), full)
         assertTrue(comma.any { reason -> "쉼표로 이었다" in reason }, comma.toString())
         assertTrue(short.any { reason -> "한 줄이 짧다" in reason }, short.toString())
         assertTrue(lazy.any { reason -> "입버릇 +" in reason }, lazy.toString())
+        assertNull(rules.lazyBeatEndingIn("새벽에 프레임 고치자고 먼저 외침."))
+        assertEquals("연발함", rules.lazyBeatEndingIn("'고마워' 연발함."))
+    }
+
+    @Test
+    fun `게으른 첫 박자의 연발·남발은 잦음 낱말로 한 번 더 떨어뜨리지 않는다`() {
+        val reasons = lineProblems(sweet, 4, "phrase_chukhahae", "'축하' 남발함. 박수가 말보다 먼저 도착하는 바람에 산타가 놀람.")
+
+        assertTrue(reasons.any { reason -> "입버릇 +" in reason }, reasons.toString())
+        assertFalse(reasons.any { reason -> "잦음 낱말" in reason }, reasons.toString())
+    }
+
+    @Test
+    fun `잦음 낱말 기준은 횟수·N번에 1번·비율 꼴에만 쓰고 한 번에 N개와 다른 단위는 막지 않는다`() {
+        val claim = "주말마다 보냄. 산타가 다 셌음."
+        val rejected = { value: String -> TextProblems.frequencyClaims(claim, rules, RoastChip("칩", value)).toList().isNotEmpty() }
+
+        assertTrue(rejected("3번"))
+        assertFalse(rejected("12번"))
+        assertFalse(rejected("1,250번"))
+        assertFalse(rejected("4번에 1번"))
+        assertTrue(rejected("1,250번에 1번"))
+        assertTrue(rejected("15%"))
+        assertFalse(rejected("21%"))
+        assertFalse(rejected("한 번에 0.7개"))
+        assertFalse(rejected("6.9자"))
+        assertFalse(rejected("3분"))
     }
 
     @Test
@@ -84,6 +112,24 @@ class RecapRound8Test {
         assertEquals(emptyList(), pair)
         assertEquals("1:1", sweet.input().chatType)
         assertEquals(2, sweet.input().participantCount)
+        assertNull(rules.groupWordIn("한 방에 정리했음."))
+        assertNotNull(rules.groupWordIn("방에 들어오자마자 말함."))
+        val alone = briefOf(GIFT, emptyList(), partners = 0)
+        assertNull(alone.input().chatType)
+        assertNull(alone.isGroupChat())
+        assertFalse(alone.isOneOnOne())
+    }
+
+    @Test
+    fun `구체 낱말은 대화에 낱말째로 있는 명사꼴이어야 하고 동사꼴·흔한 말은 치지 않는다`() {
+        val chat = briefOf(GIFT, emptyList(), listOf("그 사람 언제 볼까", "회비는 내일까지 보내"), transcript = true)
+
+        assertNull(chat.concreteWordIn("볼까 소리에 출발, 딸깍.", rules))
+        assertNull(chat.concreteWordIn("사람 챙기다 출발, 딸깍.", rules))
+        assertEquals("회비", chat.concreteWordIn("회비까지 챙기고 출발, 딸깍.", rules))
+        assertNull(chat.concreteWordIn("회비왕 등극, 딸깍.", rules))
+        val weak = TextProblems.of("사람 챙기다 출발 완료.", RoastTextKind.FINAL_LINE, chat, rules).toList()
+        assertTrue(weak.any { reason -> "밈 펀치가 아니다" in reason }, weak.toString())
     }
 
     @Test
@@ -108,8 +154,9 @@ class RecapRound8Test {
     @Test
     fun `어색한 말 짝은 바른 꼴과 함께 떨어진다`() {
         assertEquals("보초 들 → 보초 서", rules.badCollocationIn("밤새 보초 들고 대기함."))
-        assertEquals("덥혀 → 데워", rules.badCollocationIn("분위기 덥혀짐."))
+        assertNull(rules.badCollocationIn("분위기 덥혀짐."))
         assertNull(rules.badCollocationIn("보초 서고 대기함."))
+        assertNull(rules.badCollocationIn("'보초 들' 소리만 남김."))
     }
 
     @Test
@@ -197,6 +244,28 @@ class RecapRound8Test {
         assertEquals(RoastSlots(1, 1, 0), RoastSlots(3, 1, 0).cappedAt(2))
         assertEquals(RoastSlots(0, 2, 1), RoastSlots(0, 3, 1).cappedAt(3))
         assertEquals(RoastSlots(2, 1, 0), RoastSlots(2, 1, 0).cappedAt(5))
+        assertEquals(RoastSlots(0, 1, 0), RoastSlots(0, 1, 1).cappedAt(1))
+    }
+
+    @Test
+    fun `깎인 말 칩도 같은 버릇 묶음이면 깎인 말 자리 수로 한 번만 센다`() {
+        val night = RoastFact("night_ratio", "새벽 비율", "높음", "time", RoastChip("새벽 출몰률", "41%"), direction = ChipDirection.BAD)
+        val morning = RoastFact("morning_ratio", "아침 비율", "높음", "time", RoastChip("아침 출몰률", "30%"), direction = ChipDirection.BAD)
+        val coal = briefOf(COAL, listOf(night, morning), listOf("오늘도 새벽까지 깨어 있음"), RoastSlots(0, 3, 1))
+
+        assertEquals(1, coal.placeableSupply().bad)
+    }
+
+    @Test
+    fun `깎인 말 칩이 없는 말수 적은 선물 사용자도 저장한 근거 카드가 세 장을 넘지 않는다`() {
+        val quiet = TestRoasts.brief(TestDossiers.selves(List(QUIET_MESSAGES) { "고마워 오늘도 화이팅 진짜 최고야" }))
+
+        val stored = RoastSheet.EMPTY.toContent(quiet, fallback, rules)
+        val served = stored.forDeck(quiet.verdict, TestRoasts.MIXED, fallback)
+
+        assertTrue(quiet.slots.total() <= QUIET_CARDS, quiet.slots.toString())
+        assertTrue(stored.evidence.size() <= QUIET_CARDS, stored.evidence.toList().toString())
+        assertEquals(stored.evidence.toList(), served.evidence.toList())
     }
 
     @Test
@@ -211,6 +280,9 @@ class RecapRound8Test {
 
     companion object {
         private const val GIFT = 8500
+        private const val COAL = 4000
+        private const val QUIET_MESSAGES = 30
+        private const val QUIET_CARDS = 3
         private const val KIND = "kind_words_density"
         private const val QUESTION = "question_ratio"
         private const val SEEDS = 12

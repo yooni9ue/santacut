@@ -54,15 +54,16 @@ class TextProblems(private val values: List<String>) {
         private val SENTENCE_CLOSE = Regex("[.?!…~]['\"’”]*$")
 
         /** 칩 횟수가 이 이상이면 '마다·매일·남발'처럼 잦다고 말해도 된다. */
-        private const val FREQUENT_COUNT = 10
+        private const val FREQUENT_COUNT = 10.0
 
         /** 'N번에 1번' 칩에서 N이 이 이하면 잦다. */
-        private const val FREQUENT_EVERY = 5
+        private const val FREQUENT_EVERY = 5.0
 
         /** 비율 칩이 이 이상(%)이면 잦다. */
         private const val FREQUENT_PERCENT = 20.0
-        private val EVERY = Regex("^([0-9]+)번에 ")
-        private val PERCENT_VALUE = Regex("^([0-9]+(?:\\.[0-9]+)?)%")
+        private val PLAIN_COUNT = Regex("([0-9][0-9,]*)번")
+        private val EVERY = Regex("([0-9][0-9,]*)번에 1번")
+        private val PERCENT_VALUE = Regex("([0-9]+(?:\\.[0-9]+)?)%")
 
         /** 근거 한 줄이 가져야 하는 박자 수(관찰, 펀치). */
         private const val MIN_BEATS = 2
@@ -137,8 +138,8 @@ class TextProblems(private val values: List<String>) {
         /** 명사형 끝으로 보는 받침: ㅁ(~함·~감·~남), ㄻ(~앎·~듦·~만듦). 음슴체로 맺은 동사·형용사의 끝 음절이다. */
         private val NOMINAL_JONGSEONG = setOf(16, 10)
 
-        /** 받침 ㅁ으로 끝나지만 명사인 낱말 끝(~심: 관심·점심·조심, ~람: 사람·바람, ~험: 시험·경험). */
-        private val MIEUM_NOUN_TAILS = listOf("심", "사람", "바람", "시험", "경험", "보험", "마감", "게임", "크림", "장점", "단점", "기념", "고집")
+        /** 받침 ㅁ으로 끝나지만 명사·부사인 낱말 끝(~심: 관심·점심, 사람·바람, ~험: 시험, ~금: 지금·소금·조금, ~점: 장점, ~즘: 요즘, ~끔: 가끔). */
+        private val MIEUM_NOUN_TAILS = listOf("심", "사람", "바람", "험", "금", "점", "즘", "끔", "마감", "게임", "크림", "기념", "고집")
 
         private fun isNominalized(syllable: Char): Boolean =
             syllable in MEME_SYLLABLES || (syllable.code in HANGUL_FIRST..HANGUL_LAST && (syllable.code - HANGUL_FIRST) % JONGSEONG_COUNT in NOMINAL_JONGSEONG)
@@ -241,19 +242,33 @@ class TextProblems(private val values: List<String>) {
         /**
          * 근거 한 줄 [text]가 칩 [chip]이 받쳐 주지 않는 잦음 낱말([RoastRules.frequencyWords]: 마다, 매일, 남발, 늘)을 쓰는지. 칩 횟수가 [FREQUENT_COUNT]번 이상이거나
          * 'N번에 1번'에서 N이 [FREQUENT_EVERY] 이하이거나 비율이 [FREQUENT_PERCENT]% 이상일 때만 잦다고 말할 수 있다. '축하' 4번에 '기쁜 일마다 축하'라 쓰지 않게 한다.
-         * 칩이 없으면 보지 않는다.
+         * 칩이 없으면 보지 않는다. 게으른 첫 박자('고마워 연발함.')는 박자 검사가 떨어뜨리므로 여기서 다시 세지 않는다.
          */
         fun frequencyClaims(text: String, rules: RoastRules, chip: RoastChip?): TextProblems {
             if (chip == null || isFrequent(chip)) return TextProblems(emptyList())
-            return TextProblems(listOfNotNull(rules.frequencyWordIn(text)?.let { word -> "칩 횟수가 받쳐 주지 않는 잦음 낱말($word)" }))
+            val beats = beatsOf(text, rules)
+            val checked = if (beats.size >= MIN_BEATS && rules.lazyBeatEndingIn(beats.first()) != null) beats.drop(1).joinToString(SPACE) else text
+            return TextProblems(listOfNotNull(rules.frequencyWordIn(checked)?.let { word -> "칩 횟수가 받쳐 주지 않는 잦음 낱말($word)" }))
         }
 
+        /**
+         * 칩 값이 잦음을 받쳐 주는지. 횟수('53번', '1,250번'), 'N번에 1번'(쉼표 허용), 비율('21%') 꼴만 기준으로 재고, '한 번에 0.7개'는 말풍선마다 나오는 꼴이라 늘 잦다.
+         * 글자 수·분('6.9자', '3분') 같은 다른 단위 칩은 잦음을 셀 수 없어 막지 않는다.
+         */
         private fun isFrequent(chip: RoastChip): Boolean {
-            val every = EVERY.find(chip.value)?.groupValues?.get(1)?.toIntOrNull()
-            val percent = PERCENT_VALUE.find(chip.value)?.groupValues?.get(1)?.toDoubleOrNull()
-            val count = chip.count().takeIf { every == null && percent == null }
-            return (count != null && count >= FREQUENT_COUNT) || (every != null && every <= FREQUENT_EVERY) || (percent != null && percent >= FREQUENT_PERCENT)
+            val value = chip.value.trim()
+            val count = PLAIN_COUNT.matchEntire(value)?.let { match -> numberOf(match.groupValues[1]) }
+            val every = EVERY.matchEntire(value)?.let { match -> numberOf(match.groupValues[1]) }
+            val percent = PERCENT_VALUE.matchEntire(value)?.let { match -> numberOf(match.groupValues[1]) }
+            return when {
+                count != null -> count >= FREQUENT_COUNT
+                every != null -> every <= FREQUENT_EVERY
+                percent != null -> percent >= FREQUENT_PERCENT
+                else -> true
+            }
         }
+
+        private fun numberOf(text: String): Double? = text.replace(",", "").toDoubleOrNull()
 
         /**
          * 문장 [text]가 지표 칩 이름 [chipLabel]을 띄어쓰기만 바꿔 그대로 옮겼는지. '평균 길이 6.9자' 칩에 '평균 길이 짧게 툭 던진다'처럼

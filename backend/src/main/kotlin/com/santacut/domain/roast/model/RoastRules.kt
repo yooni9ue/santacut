@@ -235,15 +235,22 @@ data class RoastRules(
     }
 
     /** [text]에 든 어색한 말 짝([badCollocations])의 '틀린 꼴 → 바른 꼴'. 없으면 null이다. */
-    fun badCollocationIn(text: String): String? =
-        badCollocations.entries.firstOrNull { (wrong, _) -> wrong in text }?.let { (wrong, right) -> "$wrong → $right" }
+    fun badCollocationIn(text: String): String? {
+        val bare = TextProblems.QUOTE.replace(text, SPACE)
+        return badCollocations.entries.firstOrNull { (wrong, _) -> wrong in bare }?.let { (wrong, right) -> "$wrong → $right" }
+    }
 
     /** 따옴표 인용 밖에 처음 나온 자주 그랬다는 말([frequencyWords]). 없으면 null이다. */
     fun frequencyWordIn(text: String): String? = frequencies.find(TextProblems.QUOTE.replace(text, ""))?.value
 
-    /** 박자 [beat]의 끝 낱말이 '입버릇 + 연발함' 꼴의 끝([lazyBeatEndings])이면 그 낱말. 끝 부호는 떼고 본다. 아니면 null이다. */
+    /**
+     * 박자 [beat]가 '입버릇 + 연발함' 꼴(끝 낱말이 [lazyBeatEndings]이고 낱말이 [MAX_LAZY_WORDS]개 이하)이면 그 끝 낱말. 끝 부호는 떼고 본다. 아니면 null이다.
+     * '고마워를 매번 덧붙임.'은 걸리고, '새벽에 프레임 고치자고 먼저 외침.'처럼 무엇을 했는지 짚은 관찰은 끝이 같아도 걸리지 않는다.
+     */
     fun lazyBeatEndingIn(beat: String): String? {
-        val last = TRAILING_MARKS.replace(beat.trim(), "").substringAfterLast(SPACE)
+        val core = TRAILING_MARKS.replace(beat.trim(), "")
+        if (core.split(WHITESPACE).size > MAX_LAZY_WORDS) return null
+        val last = core.substringAfterLast(SPACE)
         return lazyBeatEndings.firstOrNull { ending -> last == ending || (last.length > ending.length && last.endsWith(ending) && ending.length >= MIN_LAZY_SUFFIX) }
     }
 
@@ -390,6 +397,9 @@ data class RoastRules(
 
         /** 방 낱말 뒤에 붙어도 주어로 보는 조사·꼬리. */
         private const val ROOM_PARTICLES = "이|가|은|는|도|의|에|에서|까지| 공기| 분위기| 온도| 볼륨"
+
+        /** 게으른 첫 박자로 보는 박자의 낱말 수 상한(입버릇·부사 하나 + 끝말). */
+        private const val MAX_LAZY_WORDS = 3
 
         /** 낱말 끝에 붙어도 게으른 첫 박자로 보는 끝말의 최소 길이('연발함'은 '고마워연발함'에도 맞춘다). */
         private const val MIN_LAZY_SUFFIX = 3

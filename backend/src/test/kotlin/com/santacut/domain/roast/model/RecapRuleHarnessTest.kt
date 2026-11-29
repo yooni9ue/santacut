@@ -471,7 +471,7 @@ class RecapRuleHarnessTest {
             LooseLine(ROASTER, REASON, 6, "phrase_mwoim", "옷평가상", "옷 하나에도 뭐임 소리 냄. 패션 심사가 바로 시작된 각.", "숫자 표현"),
             LooseLine(SWEET, REASON, 2, "phrase_hwaiting", "응원충전상", "화이팅을 습관처럼 외침, 점심까지 챙기는 응원 풀코스 완성됨.", "쉼표로 이었다"),
             LooseLine(SWEET, REASON, 2, "phrase_hwaiting", "응원충전상", "화이팅 외침. 점심 챙김.", "한 줄이 짧다"),
-            LooseLine(SWEET, REASON, 5, "phrase_gomawo", "감사연발상", "'고마워'를 대화 끝에 덧붙임. 감동 배달이 하루도 안 쉬고 오는 중.", "입버릇 +"),
+            LooseLine(SWEET, REASON, 5, "phrase_gomawo", "감사연발상", "'고마워'를 매번 덧붙임. 감동 배달이 하루도 안 쉬고 오는 중.", "입버릇 +"),
             LooseLine(SWEET, REASON, 2, "phrase_hwaiting", "점심응원상", "화이팅 뒤에 점심 꼭 챙기라고 붙였음. 단톡 공기가 아침부터 훈훈해짐.", "단톡·방·다들"),
             LooseLine(QUIETISH, REASON, 1, "phrase_chukhahae", "축하선착상", "기쁜 일마다 '축하'부터 던졌음. 박수 소리가 말보다 먼저 도착하는 중.", "잦음 낱말"),
             LooseLine(ORGANIZER, REASON, 4, KIND, "회비공지상", "회비 정리하느라 밤새 보초 들고 고마워까지 얹었음. 총무 일에 감사 인사 겸업 중.", "어색한 말 짝"),

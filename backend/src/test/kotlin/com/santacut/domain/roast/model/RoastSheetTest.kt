@@ -112,7 +112,8 @@ class RoastSheetTest {
         val content = RoastSheet.EMPTY.toContent(brief, fallback, rules)
         val band = fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE))
 
-        assertTrue(content.evidence.size() in RoastEvidences.MIN_CARDS..brief.slots.total(), content.evidence.toList().toString())
+        assertEquals(FULL_SLOTS, brief.slots.total())
+        assertEquals(FULL_SLOTS, content.evidence.size(), content.evidence.toList().toString())
         assertTrue(content.evidence.toList().all { card -> card.chip != null && card.source == RoastSource.FALLBACK })
         assertTrue(content.evidence.toList().none { card -> card.chipKey.startsWith("phrase_") && card.quote == null }, "입버릇 통계 카드는 말풍선 없이 싣지 않는다")
         val quoted = content.evidence.toList().filter { card -> card.quote != null }
@@ -138,8 +139,8 @@ class RoastSheetTest {
 
         val content = sheet.toContent(brief, fallback, rules)
 
-        val hero = assertNotNull(content.evidence.hero(brief.heroKey()))
-        val habit = fallback.habitOf(hero.chipKey, assertNotNull(hero.chip), brief.seed)
+        val heroKey = assertNotNull(content.conclusion?.heroChipKey)
+        val habit = fallback.habitOf(heroKey, assertNotNull(brief.chipOf(heroKey)), brief.seed)
         assertEquals(fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE)).plainVerdictLine(habit), content.verdictLine.text)
         assertEquals(0, rules.slangCountIn(content.verdictLine.text))
     }
@@ -157,5 +158,8 @@ class RoastSheetTest {
     companion object {
         /** 덱 상한(세 개)을 채우는 유행어 든 근거 카드 수. */
         private const val SLANG_CARDS = 3
+
+        /** [habitMessages] 선물 덱의 근거 카드 슬롯 수(이유 둘, 깎인 말 둘). */
+        private const val FULL_SLOTS = 4
     }
 }

@@ -97,7 +97,7 @@ class PunchTemplatesTest {
     @Test
     fun `다른 응답에서 온 결론도 이미 받은 판정 한 줄과 펀치가 겹치면 받지 않는다`() {
         val brief = TestRoasts.briefWithoutPunches(habitMessages())
-        val verdict = "볼까 ${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
+        val verdict = "영상 ${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
         val first = review(brief, validJson(brief, verdictLine = verdict, finalLine = ""))
         val sheet = RoastSheet.EMPTY.absorb(first, brief, rules)
         assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), sheet.missingFields())

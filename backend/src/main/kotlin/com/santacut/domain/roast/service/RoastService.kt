@@ -72,7 +72,8 @@ class RoastService(
         val submission = objectMapper.readValue(job.requirePayload(), AnalysisSubmission::class.java)
         val messages = submission.events.toScoringSequence(SeoulTime.ZONE).toList()
         val participants = catalog.rules.participantNames(submission.speakerNames)
-        return RoastBrief.compose(messages, statsOf(dossier), GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed)
+        val speakers = submission.speakerNames.distinct().size.takeIf { count -> count > 0 }
+        return RoastBrief.compose(messages, statsOf(dossier), GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed, speakers)
     }
 
     /** 호출 전 비용 확인에 쓰는 어림 사용량. 다시 쓰기까지 최대 호출 수만큼이다. */

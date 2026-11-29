@@ -16,8 +16,8 @@ object TestRoastAnswers {
     private const val WORD = "{word}"
     private val SLANGS = listOf("요이~", "티~원", "엄…", "예?")
 
-    /** 판정 한 줄·마지막 한 줄이 틀 끝말 앞에 짚는 대화의 구체 낱말 후보([habitMessages]의 '언제 볼까?', 고마워 없는 대화의 '놀러 가자'). */
-    private val CONCRETE_WORDS = listOf("볼까", "놀러")
+    /** 판정 한 줄·마지막 한 줄이 틀 끝말 앞에 짚는 대화의 구체 낱말 후보([habitMessages]의 '영상', 고마워 없는 대화의 '캠핑'). */
+    private val CONCRETE_WORDS = listOf("영상", "캠핑")
 
     /** [brief] 대화에 있는 구체 낱말([RoastBrief.concreteWordIn]). 틀 끝말로 맺는 판정 한 줄·마지막 한 줄이 품는다. 없으면 첫 후보다. */
     private fun concreteOf(brief: RoastBrief): String =
@@ -159,7 +159,7 @@ object TestRoastAnswers {
 
     /** 습관이 드러나는 본인 말풍선 150개(다섯 가지 말을 돌려 씀). 입버릇이 든 말은 근거로 쓸 만한 길이(한글 네 음절 이상)다. */
     fun habitMessages() = TestDossiers.selves(
-        List(150) { index -> listOf("내일 저녁 ㄱ?", "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ 이거 웃기다", "언제 볼까?", "ㄱㄱ 바로 출발", "넹")[index % 5] },
+        List(150) { index -> listOf("내일 저녁 ㄱ?", "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ 이 영상 웃기다", "언제 볼까?", "ㄱㄱ 바로 출발", "넹")[index % 5] },
         minutesApart = 3,
     )
 }

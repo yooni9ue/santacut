@@ -27,7 +27,7 @@ class RoastReviewTest {
     private val plainCoal = TestRoasts.briefWithoutPunches(habitMessages(), TestRoasts.COAL_SCORE)
 
     /** 깎인 말에 쓸 나쁜 쪽 칩이 없어 고마워 칩이 남는 입력(같은 말만 되풀이한 본인 말풍선). */
-    private val thankless = TestRoasts.brief(TestDossiers.selves(List(THANKLESS_MESSAGES) { "다음 주말에 같이 놀러 가자" }))
+    private val thankless = TestRoasts.brief(TestDossiers.selves(List(THANKLESS_MESSAGES) { "다음 주말에 같이 캠핑 가자" }))
 
     @Test
     fun `규칙을 지킨 응답은 선물·석탄 모두 모든 필드가 통과한다`() {
