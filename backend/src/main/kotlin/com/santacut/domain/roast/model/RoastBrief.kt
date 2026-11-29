@@ -306,6 +306,11 @@ class RoastBrief(
     /** [text]가 본인 말풍선(가린 뒤)에서 [COPIED_LENGTH]자 이상 그대로 베낀 첫 구간. 따옴표 없이 옮겨 쓴 인용을 막는다. 없으면 null이다. */
     fun copiedIn(text: String): String? = lines.sharedRun(text, COPIED_LENGTH)
 
+    /**
+     * [text]가 본인 말(보낸 줄, 말풍선 표시)에 그대로 있거나 차단 낱말을 품는지. 로그에 남길 검증 사유에서 대화 원문을 가릴 때 쓴다.
+     */
+    fun echoesChat(text: String): Boolean = lines.containsText(text) || lineQuotes.containsText(text) || blocked.foundIn(text) != null
+
     /** [text]에 나온 차단 낱말(입력에서 가린 사람 이름·사는 곳 이름·영문). 없으면 null이다. */
     fun blockedIn(text: String): String? = blocked.foundIn(text)
 

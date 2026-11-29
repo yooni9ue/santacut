@@ -5,7 +5,7 @@ import com.santacut.domain.dossier.model.Josa
 
 /**
  * 작가 문장 하나가 검증에 떨어진 사유 목록. 비어 있으면 통과다.
- * 사유는 다시 쓰기 요청과 검증 결과에만 쓰고 로그에는 남기지 않는다(로그에는 필드 이름과 수만 남긴다).
+ * 사유는 다시 쓰기 요청과 검증 결과에 쓰고, 로그에는 본인 말을 가리고 길이를 자른 꼴로만 남긴다([RoastChecks.loggedReasons]).
  */
 class TextProblems(private val values: List<String>) {
     fun toList(): List<String> = values.toList()

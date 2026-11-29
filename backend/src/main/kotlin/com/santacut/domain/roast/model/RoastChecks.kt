@@ -6,10 +6,17 @@ package com.santacut.domain.roast.model
 class RoastChecks(private val values: List<RoastCheck>) {
     fun toList(): List<RoastCheck> = values.toList()
 
-    /** [field]의 검증이 있고 통과했는지. */
-    fun passed(field: String): Boolean = values.any { check -> check.field == field && check.passed }
+    /**
+     * [field]의 검증이 있고 통과했는지. 나눈 필드의 묶음 이름(conclusion)이면 그 아래 필드(conclusion.title 등)가 모두 통과했는지 본다.
+     */
+    fun passed(field: String): Boolean {
+        val exact = values.filter { check -> check.field == field }
+        if (exact.isNotEmpty()) return exact.any(RoastCheck::passed)
+        val parts = values.filter { check -> check.field.startsWith("$field$PART_SEPARATOR") }
+        return parts.isNotEmpty() && parts.all(RoastCheck::passed)
+    }
 
-    /** 떨어진 필드 이름. 로그에는 이 이름과 수만 남긴다. */
+    /** 떨어진 필드 이름. 로그에 이 이름과 수를 남긴다. */
     fun failedFields(): List<String> = values.filterNot(RoastCheck::passed).map(RoastCheck::field)
 
     /** [fields](verdict_line, evidence 같은 묶음 이름) 가운데 떨어진 필드의 사유. `evidence[2] line: 숫자 표현(세 번)`처럼 필드 이름을 앞에 붙인다. */
@@ -17,13 +24,42 @@ class RoastChecks(private val values: List<RoastCheck>) {
         .filter { check -> !check.passed && fields.any { field -> isIn(check, field) } }
         .flatMap { check -> check.reasons.map { reason -> "${check.field} $reason" } }
 
-    private fun isIn(check: RoastCheck, field: String): Boolean = check.field == field || check.field.startsWith("$field[")
+    /**
+     * 로그에 남길 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이지만, 괄호·따옴표 안에 본인 말이나 차단 낱말([RoastBrief.echoesChat])이
+     * 든 조각은 [MASK]로 가리고, 사유 하나는 [MAX_LOGGED_REASON]자에서 자른다. 대화 원문이 로그에 남지 않게 한다.
+     */
+    fun loggedReasons(brief: RoastBrief): List<String> = reasonsFor(failedFields()).map { reason -> maskedReason(reason, brief) }
+
+    private fun isIn(check: RoastCheck, field: String): Boolean =
+        check.field == field || check.field.startsWith("$field[") || check.field.startsWith("$field$PART_SEPARATOR")
 
     companion object {
         const val JSON_FIELD = "json"
         const val DECK_FIELD = "deck"
         const val VERDICT_LINE_FIELD = "verdict_line"
         private const val UNREADABLE = "JSON으로 읽을 수 없다"
+
+        /** 묶음 이름과 나눈 필드 이름 사이 표시(conclusion.title). */
+        private const val PART_SEPARATOR = "."
+
+        /** 로그에 남기는 사유 하나의 글자 수 상한. */
+        const val MAX_LOGGED_REASON = 160
+        private const val MASK = "○○"
+        private const val ELLIPSIS = "…"
+
+        /** 사유 안에서 값을 감싸는 괄호·따옴표 조각. 이 안의 글이 본인 말이면 가린다. */
+        private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'")
+        private val WRAPPING = Regex("^['\"‘’“”]+|['\"‘’“”]+$")
+
+        /** [reason]의 괄호·따옴표 조각 가운데 본인 말을 옮긴 것을 가리고 [MAX_LOGGED_REASON]자에서 자른다. */
+        private fun maskedReason(reason: String, brief: RoastBrief): String {
+            val masked = EMBEDDED.replace(reason) { match ->
+                val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
+                val inner = WRAPPING.replace(raw, "")
+                if (inner.isNotBlank() && brief.echoesChat(inner)) match.value.replace(raw, MASK) else match.value
+            }
+            return if (masked.length <= MAX_LOGGED_REASON) masked else masked.take(MAX_LOGGED_REASON) + ELLIPSIS
+        }
 
         /** JSON으로 읽을 수 없는 응답의 검증 결과. */
         fun unreadable(): RoastChecks = RoastChecks(listOf(RoastCheck(JSON_FIELD, listOf(UNREADABLE))))
