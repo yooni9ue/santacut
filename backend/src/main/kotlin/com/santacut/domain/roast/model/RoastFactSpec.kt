@@ -50,12 +50,12 @@ data class RoastFactSpec(
     /**
      * [reading]을 사실로 바꾼다. 백분위가 가운데([BLAND_LOW]~[BLAND_HIGH])라 밋밋하거나 값이 [minValue]보다 작으면 null이다.
      * 점수는 튀는 정도 × [weight]이고, 방향은 그 수준의 [directions]다. 나쁜 쪽인데 값이 [cutMaxValue]보다 크면 중립이다.
-     * 칩 값은 읽기 쉬운 꼴([MetricReading.chipValue])로 찍는다.
+     * 칩 값은 읽기 쉬운 꼴([MetricReading.chipValue])로 찍고, 칩 아래에는 백분위와 중앙값 대비 배수로 낸 비교 문구([ChipNote.ofPercentile])를 단다.
      */
     fun factOf(reading: MetricReading): RoastFact? {
         if (minValue != null && reading.rawValue() < minValue) return null
         val index = levelIndexOf(reading.percentileRank()) ?: return null
-        val chip = RoastChip(chipLabel, reading.chipValue())
+        val chip = RoastChip(chipLabel, reading.chipValue(), ChipNote.ofPercentile(reading.percentileRank(), reading.medianMultiple()))
         return RoastFact(
             key, meaning, levels[index], group, chip, extremenessOf(reading.percentileRank()) * weight, quoteRuleAt(reading.percentileRank()),
             directionAt(index, reading.rawValue()), dimension, topics,

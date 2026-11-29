@@ -30,10 +30,10 @@ data class ThanksFactSpec(
         "facts.thanks: 모르는 dimension $dimension".takeIf { dimension != null && ScoreDimension.ofKey(dimension) == null },
     )
 
-    /** [stats]의 고맙다는 말이 한 번도 없으면 그 사실. 횟수가 없는 옛 집계이거나 한 번이라도 있거나 말풍선이 적으면 null이다. */
+    /** [stats]의 고맙다는 말이 한 번도 없으면 그 사실. 칩 아래에는 본인 글 메시지 수 동안 한 번도 없었다는 비교 문구를 단다. 횟수가 없는 옛 집계이거나 한 번이라도 있거나 말풍선이 적으면 null이다. */
     fun factOf(stats: DossierStats): RoastFact? {
         if (stats.words.thanksCount != NONE || stats.textCount() < minMessages) return null
-        return RoastFact(KEY, meaning, level, group, RoastChip(chipLabel, DossierFormat.times(NONE)), direction = ChipDirection.BAD, dimension = dimension)
+        return RoastFact(KEY, meaning, level, group, RoastChip(chipLabel, DossierFormat.times(NONE), ChipNote.ofThanks(stats.textCount())), direction = ChipDirection.BAD, dimension = dimension)
     }
 
     companion object {

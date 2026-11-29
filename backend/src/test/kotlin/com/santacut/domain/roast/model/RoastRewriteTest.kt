@@ -45,9 +45,10 @@ class RoastRewriteTest {
     @Test
     fun `받아 둔 판정 한 줄과 펀치가 겹쳐 버린 결론은 사유를 다시 쓰기 요청에 싣는다`() {
         val loose = TestRoasts.briefWithoutPunches(habitMessages())
-        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "올해 장부 결산, 딸깍.", title = "두 배 장인")), loose, rules)
+        val word = chipWordOf(loose, heroOf(loose).second)
+        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "$word 결산, 딸깍.", title = "두 배 장인")), loose, rules)
         val clashing = finalLineFor(loose, heroOf(loose).second, "").replace("요이~", "딸깍.")
-        val second = review(loose, validJson(loose, verdictLine = "다른 판정 한 줄이다.", finalLine = clashing))
+        val second = review(loose, validJson(loose, verdictLine = "$word 판정 한 줄이다.", finalLine = clashing))
 
         val after = sheet.absorb(second, loose, rules)
 
@@ -61,7 +62,7 @@ class RoastRewriteTest {
         val cards = evidenceOf(brief)
         val broken = cards.mapIndexed { index, card -> if (index == 1) card + ("line" to "물음표를 세 번 보냈다.") else card }
         val sheet = RoastSheet.EMPTY.absorb(review(brief, validJson(brief, evidence = broken)), brief, rules)
-        val repeating = cards[1] + ("line" to "${chipWordOf(brief, cards[1]["chip_key"] as String)} 발사로 판을 깔았다.")
+        val repeating = cards[1] + ("line" to "${chipWordOf(brief, cards[1]["chip_key"] as String)} 발사로 판을 깔았다. 리본이 풀렸다.")
         val second = review(brief, validJson(brief, evidence = listOf(repeating)))
 
         val after = sheet.absorb(second, brief, rules)
@@ -88,7 +89,7 @@ class RoastRewriteTest {
         val cards = evidenceOf(brief)
         val word = chipWordOf(brief, cards[1]["chip_key"] as String)
         val failing = cards[0] + ("line" to "발사로 세 번 터졌다.")
-        val echoing = cards[1] + ("line" to "$word 발사로 판을 깔았다.")
+        val echoing = cards[1] + ("line" to "$word 발사로 판을 깔았다. 리본이 풀렸다.")
         val checks = review(brief, validJson(brief, evidence = listOf(failing, echoing) + cards.drop(2))).checks
 
         assertTrue(!checks.passed(EvidenceDrafts.fieldOf(0)))

@@ -12,16 +12,26 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
      * 깎인 말과 같은 버릇([RoastChipFact.topic])은 이유·살아남은 말로, 이유·살아남은 말과 같은 버릇은 깎인 말로 쓰지 않는다.
      * 고마워 칩은 다른 사실 뒤에 있어 나쁜 쪽 칩이 모자랄 때만 깎인 말 한 장을 채운다. 맞는 칩이 모자라면 있는 만큼만 만든다
      * (빈 종류는 덱에 실을 때 항목 점수 카드로 채운다, [RoastEvidences.completedFor]).
-     * 이미 덱에 있는 근거 [taken]의 칩은 쓰지 않고, 대체 문구는 [taken]의 같은 종류 카드 다음 순번부터 돌려 쓴다.
+     * 이미 덱에 있는 근거 [taken]의 칩은 쓰지 않고, 대체 문구는 [taken]의 같은 종류 카드 다음 순번에 시드 [seed]를 더한 자리부터 돌려 쓴다.
+     * 다른 카드가 이미 말한 버릇(같은 [RoastChipFact.topic])은 어느 종류로도 다시 쓰지 않는다. 본인 말풍선을 붙일 수 있는 칩([quotable])이 있으면
+     * 그 칩을 통계 칩보다 먼저 쓴다. [sameHabit]은 반대편 카드와 버릇이 겹치는지 더 보는 검사다(입버릇이 반대편 말풍선에 든 경우 등).
      */
-    fun fallbackEvidence(slots: RoastSlots, fallback: RoastFallback, taken: RoastEvidences = RoastEvidences.EMPTY): RoastEvidences {
+    fun fallbackEvidence(
+        slots: RoastSlots,
+        fallback: RoastFallback,
+        taken: RoastEvidences = RoastEvidences.EMPTY,
+        seed: Int = 0,
+        quotable: Set<String> = emptySet(),
+        sameHabit: (RoastChipFact, RoastEvidence) -> Boolean = { _, _ -> false },
+    ): RoastEvidences {
         val used = taken.chipKeys().toMutableSet()
         val cards = mutableListOf<RoastEvidence>()
         EvidenceKind.entries.forEach { kind ->
             (0 until slots.countOf(kind)).forEach { index ->
-                values.firstOrNull { fact -> fact.key !in used && fact.fallsBackAs(kind) && !clashes(fact, kind, taken.toList() + cards) }?.let { fact ->
+                val open = values.filter { fact -> fact.key !in used && fact.fallsBackAs(kind) && !clashes(fact, kind, taken.toList() + cards, sameHabit) }
+                (open.firstOrNull { fact -> fact.key in quotable } ?: open.firstOrNull())?.let { fact ->
                     used += fact.key
-                    cards += fallback.evidenceOf(kind, taken.countOf(kind) + index, fact)
+                    cards += fallback.evidenceOf(kind, taken.countOf(kind) + index, fact, seed = seed)
                 }
             }
         }
@@ -31,10 +41,15 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
     /** [key] 칩 후보. 없으면 null이다. */
     fun find(key: String): RoastChipFact? = values.find { fact -> fact.key == key }
 
-    /** [fact]를 [kind] 자리에 쓰면 덱 [cards]의 반대편 카드(깎인 말 ↔ 이유·살아남은 말)와 같은 버릇을 말하는지. */
-    private fun clashes(fact: RoastChipFact, kind: EvidenceKind, cards: List<RoastEvidence>): Boolean = cards.any { card ->
-        (card.kind == EvidenceKind.CUT) != (kind == EvidenceKind.CUT) && (find(card.chipKey)?.topic ?: card.chipKey) == fact.topic
-    }
+    /**
+     * [fact]를 [kind] 자리에 쓰면 덱 [cards]의 다른 카드와 같은 버릇을 말하는지. 같은 버릇 묶음은 어느 종류든 겹친 것이고,
+     * 반대편 카드(깎인 말 ↔ 이유·살아남은 말)와는 [sameHabit]으로도 본다.
+     */
+    private fun clashes(fact: RoastChipFact, kind: EvidenceKind, cards: List<RoastEvidence>, sameHabit: (RoastChipFact, RoastEvidence) -> Boolean): Boolean =
+        cards.any { card ->
+            val opposite = (card.kind == EvidenceKind.CUT) != (kind == EvidenceKind.CUT)
+            (find(card.chipKey)?.topic ?: card.chipKey) == fact.topic || (opposite && sameHabit(fact, card))
+        }
 
     companion object {
         val EMPTY = RoastChipFacts(emptyList())

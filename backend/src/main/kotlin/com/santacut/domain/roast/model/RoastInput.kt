@@ -24,6 +24,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property signatureChipKey 이 사람을 가장 잘 말하는 대표 사실 칩. 근거 카드나 hero_chip_key 가운데 한 곳에 꼭 쓴다. 작가가 놓을 수 없는 칩이면 싣지 않는다.
  * @property bannedMarks 이 사람의 구간이 쓸 수 없는 다른 구간의 이름·밈. 판정 한 줄, title, final_line에 쓰면 떨어진다.
  * @property quoteCutChipKey 본인 말풍선을 붙여 깎인 말 한 장에 꼭 쓸 입버릇 칩([RoastBrief.quoteCutKey]). 없으면 싣지 않는다.
+ * @property heroQuoteChipKey 결론 대표로 고를 본인 말 칩([RoastBrief.heroKey]). 있으면 대표는 이 칩(또는 다른 입버릇 칩)과 그 입버릇이 든 본인 말풍선이어야 하고
+ * 통계 칩만 대표로 띄우면 떨어진다. 본인 말풍선을 붙일 칩이 없으면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -44,4 +46,5 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("signature_chip_key") val signatureChipKey: String? = null,
     @JsonProperty("banned_marks") val bannedMarks: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("quote_cut_chip_key") val quoteCutChipKey: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("hero_quote_chip_key") val heroQuoteChipKey: String? = null,
 )

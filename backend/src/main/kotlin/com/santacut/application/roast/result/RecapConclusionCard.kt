@@ -23,6 +23,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property heroQuote 대표 본인 말풍선. 없으면 null이다.
  * @property heroChipText 대표 칩 글자. 없으면 null이다.
  * @property finalLine 마지막 한 줄
+ * @property santaMemo 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 맺음말이다. 옛 결과도 대체 문장으로 채워 늘 있다.
  * @property cutDistance 컷 거리 표시
  * @property friendCall 친구 소환 고정문(서버 상수)
  */
@@ -41,6 +42,7 @@ data class RecapConclusionCard(
     val heroQuote: String?,
     val heroChipText: String?,
     val finalLine: String,
+    val santaMemo: String,
     val cutDistance: String,
     val friendCall: String,
 ) : RecapCard {
@@ -51,22 +53,22 @@ data class RecapConclusionCard(
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.CONCLUSION, scoreText, top.rank, top.topPercent, verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
-        heroChipText = heroChipText, finalLine = finalLine, friendCall = friendCall,
+        heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
     )
 
     companion object {
         /**
          * 판정 [gift]와 꾸밈 값 [profile](산타 유형), 저장한 결론 문장 [conclusion]으로 만든다. 석탄 덱은 유형을 석탄 덱용([Archetype.forCoal])으로 바꾸고,
-         * 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
+         * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거 [shortReplier]가 있을 때만 싣는다([Archetype.gatedBy]). 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
          */
-        fun of(gift: GiftVerdict, profile: ResultProfile, conclusion: RoastConclusion): RecapConclusionCard {
+        fun of(gift: GiftVerdict, profile: ResultProfile, conclusion: RoastConclusion, shortReplier: Boolean = false): RecapConclusionCard {
             val grade = gift.grade()
-            val archetype = if (gift.passed) profile.archetype else profile.archetype.forCoal()
+            val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores)
             val sharePercent = profile.archetypeSharePercent.takeIf { archetype == profile.archetype }
             return RecapConclusionCard(
                 0, gift.childLabel(), gift.passed, grade.label, grade.name, grade.tag, grade.ordinal, conclusion.title.text,
                 archetype.name, archetype.koreanName, sharePercent, conclusion.heroQuote,
-                conclusion.heroChip?.text(), conclusion.finalLine.text, gift.cutDistanceText(), gift.friendCall(),
+                conclusion.heroChip?.text(), conclusion.finalLine.text, conclusion.santaMemo?.text.orEmpty(), gift.cutDistanceText(), gift.friendCall(),
             )
         }
     }

@@ -18,6 +18,8 @@ import com.santacut.domain.analysis.model.ScoreComponents
  * @property evidence 근거 카드. 옛 결과면 비어 있다.
  * @property conclusion 결론 카드 문장. 옛 결과면 null이다.
  * @property legacyPairs 옛 결과의 짝. 새 결과는 null이라 저장하지 않는다.
+ * @property shortReplier 짧은 답이나 'ㅇㅇ'이 넉넉히 많다는 근거가 있으면 true다([RoastBrief.shortReplier]). 'ㅇㅇ만 치는 애' 유형은 이 근거가 있을 때만 붙인다.
+ * 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastContent(
@@ -27,23 +29,35 @@ data class RoastContent(
     val conclusion: RoastConclusion? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("pairs") val legacyPairs: RoastPairs? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("short_replier") val shortReplier: Boolean? = null,
 ) {
+    /** 'ㅇㅇ만 치는 애' 유형의 근거가 있는지. */
+    fun isShortReplier(): Boolean = shortReplier == true
+
     /** 지금 덱 형식(작가 프롬프트 5판 이후)으로 쓴 결과인지. */
     fun isCurrent(): Boolean = conclusion != null
 
     /** 지금 형식이고 작가가 쓴 문장이 하나라도 있는지. 모두 대체 문장이거나 옛 결과면 거짓이다. */
-    fun hasAiText(): Boolean = isCurrent() && fallbackCount() < 1 + evidence.size() + RoastConclusion.TEXTS
+    fun hasAiText(): Boolean = isCurrent() && fallbackCount() < 1 + evidence.size() + (conclusion?.textCount() ?: 0)
 
     /** 대체 문장으로 채운 문장 수. 로그에는 이 수와 필드 이름만 남긴다. */
     fun fallbackCount(): Int = verdictLine.fallbackCount() + evidence.fallbackCount() + (conclusion?.fallbackCount() ?: 0)
 
+    /** 근거 카드 칩에 비교 문구가 없으면 사실 후보 [facts]로 채운 내용([RoastEvidences.withChipNotes]). */
+    fun withChipNotes(facts: RoastFacts): RoastContent = copy(evidence = evidence.withChipNotes(facts))
+
     /**
      * 덱에 실을 내용. 옛 결과면 짝의 칩으로 통계 카드를 만들고 구간별 대체 결론을 붙인다.
      * 어느 쪽이든 판정 [gift]의 종류별 상한으로 자르고 항목 점수 [dimensions] 통계 카드로 최소 장수를 채운다.
+     * 산타의 한마디가 없는 결론(이 필드 전에 저장한 결과)은 대표 칩의 버릇으로 만든 대체 한마디([RoastFallback.memoOf])로 채운다.
      */
     fun forDeck(gift: GiftVerdict, dimensions: ScoreComponents, fallback: RoastFallback): RoastContent {
         val current = if (isCurrent()) this else upgraded(gift, fallback)
-        return current.copy(evidence = current.evidence.completedFor(gift.passed, dimensions, fallback), legacyPairs = null)
+        val conclusion = current.conclusion?.let { found ->
+            found.withMemo { RoastText(fallback.memoOf(found.heroChipKey, found.heroChip, MEMO_SEED, listOfNotNull(found.heroChip?.label)), RoastSource.FALLBACK) }
+        }
+        return current.copy(evidence = current.evidence.completedFor(gift.passed, dimensions, fallback), conclusion = conclusion, legacyPairs = null)
     }
 
     private fun upgraded(gift: GiftVerdict, fallback: RoastFallback): RoastContent {
@@ -53,6 +67,8 @@ data class RoastContent(
     }
 
     companion object {
+        /** 저장한 결과에 산타의 한마디를 채울 때 쓰는 시드. 조회마다 같은 문장이 나오게 고정한다. */
+        private const val MEMO_SEED = 0
         private val LEGACY_GIFT_SLOTS = RoastSlots(3, 0, 0)
         private val LEGACY_COAL_SLOTS = RoastSlots(0, 3, 1)
 

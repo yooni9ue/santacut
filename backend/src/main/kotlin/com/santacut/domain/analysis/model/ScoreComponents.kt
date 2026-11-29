@@ -45,6 +45,12 @@ class ScoreComponents(private val values: List<BigDecimal>) {
         return scoreOf(top) - scoreOf(runnerUp)
     }
 
+    /** 가장 높은 항목과 가장 낮은 항목의 점수 차이. 네 항목이 모두 비슷한지(균형형) 볼 때 쓴다. */
+    fun spread(): BigDecimal {
+        val ranked = rankedDimensions()
+        return scoreOf(ranked.first()) - scoreOf(ranked.last())
+    }
+
     /** `공감 72 · 응원 65 · 존중 70 · 협력 58`처럼 항목 이름과 반올림한 정수 점수를 잇는다. */
     fun toBarText(): String = ScoreDimension.entries.joinToString(BAR_SEPARATOR) { dimension ->
         "${dimension.label} ${scoreOf(dimension).setScale(0, RoundingMode.HALF_UP).toPlainString()}"

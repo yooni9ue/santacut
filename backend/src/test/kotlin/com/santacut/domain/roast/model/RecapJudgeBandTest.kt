@@ -186,7 +186,7 @@ class RecapJudgeBandTest {
         assertEquals(listOf("덱 안에서 같은 줄기를 되풀이했다(품절)"), TextProblems.repeatedStem("감사품절왕", listOf("물음표품절상"), rules).toList())
         assertEquals(emptyList(), TextProblems.repeatedStem("물음표총대상", listOf("감사발사상"), rules).toList())
         val conclusion = ConclusionDraft("뭐임발사대", null, null, "뭐임 살포 혐의로 체포하겠어.")
-        val evidence = EvidenceDrafts(listOf(EvidenceDraft("cut", null, "x", "뭐임발사상", "뭐임으로 방을 얼렸다.")))
+        val evidence = EvidenceDrafts(listOf(EvidenceDraft("cut", null, "x", "뭐임발사상", "뭐임으로 방을 얼렸다. 포장지가 모자라다.")))
         assertTrue(conclusion.check(briefOf(COAL), rules, evidence = evidence).reasons.contains("title: 덱 안에서 같은 줄기를 되풀이했다(발사)"))
     }
 

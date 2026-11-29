@@ -119,6 +119,42 @@ class RecapResultTest {
         assertTrue(result.cards.values.filterIsInstance<RecapCutlineCard>().single().bands.values.single { band -> band.current }.code == "COAL")
     }
 
+    @Test
+    fun `판정 카드는 도장 문구와 서울 시각 도착 표시를 싣고 순위 표시는 상위 비율이 있을 때만 붙인다`() {
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3))
+        val verdict = result.cards.values.filterIsInstance<RecapVerdictCard>().single()
+
+        assertEquals(GiftVerdict(GIFT).stamp(), verdict.stamp)
+        assertEquals(AT, verdict.deliveryEta)
+        assertEquals("11월 1일 오전 9:00", verdict.deliveryLabel)
+        assertEquals("전국 3등", result.top.rankLabel())
+        assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).rankLabel())
+        assertEquals("전국 48,213등 · 상위 38%", RecapTopResult(48_213, 38, 126_000L, false).rankLabel())
+        assertNull(RecapTopResult(null, null, null, true).rankLabel())
+    }
+
+    @Test
+    fun `석탄 판정 카드는 도착 시각과 표시가 없어도 도장 문구는 있다`() {
+        val verdict = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 3)).cards.values.filterIsInstance<RecapVerdictCard>().single()
+
+        assertNull(verdict.deliveryEta)
+        assertNull(verdict.deliveryLabel)
+        assertEquals(GiftVerdict(COAL).stamp(), verdict.stamp)
+    }
+
+    @Test
+    fun `근거 카드는 칩 비교 문구를 싣고 결론 카드는 산타의 한마디를 늘 싣는다`() {
+        val noted = cards(EvidenceKind.REASON, 3).mapIndexed { index, card -> if (index == 0) card.copy(chip = RoastChip("칩", "1번", "상위 8%급")) else card }
+        val result = resultOf(GIFT, "[90,80,70,50]", noted)
+        val evidence = result.cards.values.filterIsInstance<RecapEvidenceCard>()
+
+        assertEquals("상위 8%급", evidence.first().chipNote)
+        assertNull(evidence[1].chipNote)
+        assertEquals(listOf("상위 8%급"), result.toDeck().cards.convertEach { card -> card.chipNote }.filterNotNull())
+        val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
+        assertTrue(conclusion.santaMemo.isNotBlank())
+    }
+
     private fun resultOf(
         hundredths: Int,
         components: String,

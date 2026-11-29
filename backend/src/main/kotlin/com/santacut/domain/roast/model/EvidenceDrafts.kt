@@ -52,6 +52,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     fun absorbed(response: EvidenceDrafts, checks: RoastChecks, brief: RoastBrief, rules: RoastRules): EvidenceIntake =
         response.values.withIndex()
             .filter { (index, _) -> checks.passed(fieldOf(index)) }
+            .sortedBy { (_, draft) -> draft.chipKey == ThanksFactSpec.KEY }
             .fold(EvidenceIntake(this, emptyList())) { intake, (index, draft) ->
                 val reasons = intake.kept.rejectionsOf(draft, brief, rules)
                 when {
@@ -73,9 +74,8 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     /** 문장에 쓴 허용 유행어 수. */
     fun slangCount(rules: RoastRules): Int = values.sumOf { draft -> rules.slangCountIn(draft.label) + rules.slangCountIn(draft.line) }
 
-    /** 검증을 통과한 카드를 저장할 근거로 바꾼다. 덱 순서(이유, 깎인 말, 살아남은 말)로 줄 세운다. */
-    fun toEvidences(brief: RoastBrief): RoastEvidences =
-        RoastEvidences(values.mapNotNull { draft -> draft.toEvidence(brief) }.sortedBy { evidence -> evidence.kind.ordinal })
+    /** 검증을 통과한 카드를 저장할 근거로 바꾼다. 덱 순서(이유, 깎인 말, 살아남은 말, 같은 종류 안에서는 고마워 칩을 맨 뒤)로 줄 세운다. */
+    fun toEvidences(brief: RoastBrief): RoastEvidences = RoastEvidences(values.mapNotNull { draft -> draft.toEvidence(brief) }).inDeckOrder()
 
     /**
      * [draft]를 받지 않는 사유. 슬롯이 찼거나, 이미 받은 카드와 line_id·chip_key·문장이 겹치거나, 본인 말 입버릇 카드 몫으로 남긴 마지막 깎인 말 자리를
@@ -113,12 +113,18 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
 
     private fun countOf(kind: EvidenceKind): Int = values.count { draft -> draft.kind() == kind }
 
-    /** [draft]가 반대편 카드(깎인 말 ↔ 이유·살아남은 말)와 같은 버릇([RoastBrief.topicOf])을 말하는 사유. 깎은 버릇을 살아남은 말로 다시 띄우지 않게 한다. */
+    /**
+     * [draft]가 반대편 카드(깎인 말 ↔ 이유·살아남은 말)와 같은 버릇을 말하는 사유([RoastBrief.sharesHabit]). 같은 버릇 묶음이거나,
+     * 한쪽 입버릇 칩의 입버릇이 다른 쪽 말풍선에 든 경우다. 깎은 버릇을 살아남은 말로 다시 띄우거나, '언제 가능?'을 칭찬하고 '가능'을 깎지 않게 한다.
+     */
     private fun oppositeTopicProblem(draft: EvidenceDraft, brief: RoastBrief): String? {
         val cut = draft.isCut() ?: return null
-        val topic = brief.topicOf(draft.chipKey)
-        val clash = values.any { kept -> kept.isCut()?.let { keptCut -> keptCut != cut } == true && brief.topicOf(kept.chipKey) == topic }
-        return "깎인 말과 이유·살아남은 말이 같은 버릇($topic)을 쓴다".takeIf { clash }
+        val quote = draft.lineId?.let(brief::quoteOf)
+        val clash = values.firstOrNull { kept ->
+            kept.isCut()?.let { keptCut -> keptCut != cut } == true &&
+                brief.sharesHabit(draft.chipKey, quote, kept.chipKey, kept.lineId?.let(brief::quoteOf))
+        } ?: return null
+        return "깎인 말과 이유·살아남은 말이 같은 버릇(${brief.topicOf(draft.chipKey).takeUnless { clash.chipKey == draft.chipKey } ?: draft.chipKey})을 쓴다"
     }
 
     companion object {

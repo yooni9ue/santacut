@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter
  * @property ordinal 근거 카드의 같은 종류 안 순번(1부터)
  * @property quote 근거 카드의 본인 말풍선(이름 가림). 통계 카드면 null이다.
  * @property chipText 근거 카드의 서버 칩 글자
+ * @property chipNote 근거 카드의 칩 아래 비교 문구("상위 8%급"). 견줄 근거가 없거나 이 필드 전에 공유했으면 null이다.
  * @property label 근거 카드의 상 이름 라벨
  * @property line 근거 카드의 한 줄
  * @property dimTag 근거 카드의 영역 태그("협력 +")
@@ -31,6 +32,7 @@ import java.time.format.DateTimeFormatter
  * @property heroQuote 결론 카드의 대표 말풍선
  * @property heroChipText 결론 카드의 대표 칩 글자
  * @property finalLine 결론 카드의 마지막 한 줄
+ * @property santaMemo 결론 카드의 산타의 한마디. 이 필드 전에 공유했으면 null이다.
  * @property friendCall 결론 카드의 친구 소환 고정문
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -52,6 +54,7 @@ data class RecapDeckCard(
     val ordinal: Int? = null,
     val quote: String? = null,
     val chipText: String? = null,
+    val chipNote: String? = null,
     val label: String? = null,
     val line: String? = null,
     val dimTag: String? = null,
@@ -61,6 +64,7 @@ data class RecapDeckCard(
     val heroQuote: String? = null,
     val heroChipText: String? = null,
     val finalLine: String? = null,
+    val santaMemo: String? = null,
     val friendCall: String? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */

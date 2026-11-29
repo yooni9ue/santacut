@@ -66,6 +66,12 @@ data class MetricSpec(
         return raw.coerceIn(0.0, MAX_PERCENTILE)
     }
 
+    /**
+     * [value]가 중앙값([p50])의 몇 배인지. 양을 세는 단위(100개당, 비율, 개수, 글자, 분, 일)일 때만 뜻이 있어, 시각(hour)·배수(times) 단위이거나
+     * 중앙값이 0 이하면 null이다. 칩 아래 비교 문구('남들의 2.4배')에 쓴다.
+     */
+    fun multipleOf(value: Double): Double? = (value / p50).takeIf { unit in PROPORTIONAL_UNITS && p50 > 0.0 }
+
     /** [stats]에서 이 지표를 읽는다. 엔진이 모르는 지표이거나 메시지가 모자라거나 값이 없으면 null이다. */
     fun readingOf(stats: DossierStats): MetricReading? {
         val metric = DossierMetric.ofKey(key) ?: return null
@@ -89,6 +95,9 @@ data class MetricSpec(
         private const val DAYS = "days"
         private const val TIMES = "times"
         private val UNITS = setOf(PER_HUNDRED, RATIO, COUNT, CHARACTERS, MINUTES, HOUR, DAYS, TIMES)
+
+        /** 중앙값 대비 배수를 말할 수 있는 단위. 시각(hour)과 이미 배수인 times는 뺀다. */
+        private val PROPORTIONAL_UNITS = setOf(PER_HUNDRED, RATIO, COUNT, CHARACTERS, MINUTES, DAYS)
         private const val PER_HUNDRED_PREFIX = "100개당 "
         private const val PER_HUNDRED_BASE = 100.0
 

@@ -35,6 +35,10 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property nearMissWords 컷에 바짝 붙었다는 말(턱걸이, 간신히 등). 컷과 붙지 않은 사람의 칭호에 쓰면 점수와 어긋난다([RoastBrief.farNearMissIn]).
  * @property personalityWords 인격을 단정하는 말(냉정함, 인성 등). 놀림은 행동에만 한다(명세 검증 규칙 8).
  * @property stockPhrases 명세·프롬프트 예시에 실려 덱마다 그대로 찍혀 나오던 문구('산타도 인정'). 판정 한 줄·근거·결론 어디에도 쓰지 않는다.
+ * @property cutFillerWords 점수 깎인 말 칩으로 쓰지 않는 채움말·기능어 입버릇 표기(오늘, 가능, 진짜, 그냥, 나, 너, 우리 등). 이런 말을 많이 쳤다는 건 버릇이 아니라
+ * '가능' 84번 같은 깎인 말이 아무것도 말하지 못한다.
+ * @property labelSynonyms 한 라벨에 함께 쓰면 같은 말을 두 번 한 것이 되는 비슷한 말 짝(재촉·독촉, 새벽·심야 등). '재촉독촉상'을 막는다.
+ * @property titlePlaceEndings 칭호 끝에 쓰지 못하는 곳·추상 명사(왕국, 일상, 나라 등). 칭호는 사람을 부르는 말이어야 한다('다정왕국', '다정한 일상' 금지).
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -66,6 +70,9 @@ data class RoastRules(
     @JsonProperty("near_miss_words") val nearMissWords: List<String> = emptyList(),
     @JsonProperty("personality_words") val personalityWords: List<String> = emptyList(),
     @JsonProperty("stock_phrases") val stockPhrases: List<String> = emptyList(),
+    @JsonProperty("cut_filler_words") val cutFillerWords: List<String> = emptyList(),
+    @JsonProperty("label_synonyms") val labelSynonyms: List<List<String>> = emptyList(),
+    @JsonProperty("title_place_endings") val titlePlaceEndings: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -88,6 +95,7 @@ data class RoastRules(
     private val nearMisses = Regex(alternation(nearMissWords))
     private val personalities = Regex(alternation(personalityWords))
     private val stocks = Regex(alternation(stockPhrases))
+    private val invented = Regex(alternationOfPatterns(listOf(alternation(slang.invented)) + slang.inventedPatterns))
 
     /**
      * 작가 입력용으로 가린 본문. 호칭·부르는 말에서 떼어 낸 이름 줄기('현규형'의 '현규')는
@@ -144,6 +152,13 @@ data class RoastRules(
     /** 처음 나온 금지어(대화 상대를 사람으로 가리키는 말, 지어낸 추억, 재심, 금지 유행어). 없으면 null이다. */
     fun bannedIn(text: String): String? = banned.find(text)?.value
 
+    /**
+     * 따옴표 인용 밖에 처음 나온 지어낸 유행어([RoastSlang.invented], [RoastSlang.inventedPatterns]). 허용 유행어 줄기는 빼고 본다.
+     * '따뜻한 말에 산타도 라우럴.'처럼 slang 목록 밖 밈 낱말이 덱에 새지 않게 한다. 실제로 쓰는 외래어([RoastSlang.inventedExceptions])는 빼고 본다. 없으면 null이다.
+     */
+    fun inventedIn(text: String): String? = invented.findAll(slangStems.replace(TextProblems.QUOTE.replace(text, ""), SPACE))
+        .map { match -> match.value }.firstOrNull { word -> word !in slang.inventedExceptions }
+
     /** 판정과 어긋난 말. 석탄인데 선물을 받는다거나, 선물인데 석탄이라는 말이다. 없으면 null이다. */
     fun wrongDirectionIn(text: String, passed: Boolean): String? = (if (passed) giftWrong else coalWrong).find(text)?.value
 
@@ -152,6 +167,16 @@ data class RoastRules(
 
     /** 칭호에 처음 나온 칭호 금지어([titleBannedWords]). 없으면 null이다. */
     fun titleBannedIn(text: String): String? = titleBanned.find(text)?.value
+
+    /** 칭호 [text] 끝의 곳·추상 명사([titlePlaceEndings]). 띄어쓰기는 무시한다. 없으면 null이다. */
+    fun titlePlaceIn(text: String): String? = titlePlaceEndings.firstOrNull { ending -> text.replace(WHITESPACE, "").endsWith(ending) }
+
+    /** 라벨 [text]에 함께 든 비슷한 말 짝([labelSynonyms]). '재촉·독촉'처럼 가운뎃점으로 이어 돌려준다. 없으면 null이다. */
+    fun synonymPairIn(text: String): String? =
+        labelSynonyms.firstOrNull { pair -> pair.size == SYNONYM_PAIR && pair.all { word -> word in text } }?.joinToString(MIDDLE_DOT)
+
+    /** 입버릇 표기 [display]가 깎인 말 칩으로 쓰지 않는 채움말([cutFillerWords])인지. */
+    fun isCutFiller(display: String): Boolean = display.trim() in cutFillerWords
 
     /** 칭호 [text] 끝의 금지 끝말([titleBannedEndings]). 없으면 null이다. */
     fun titleEndingIn(text: String): String? = titleBannedEndings.firstOrNull { ending -> text.trim().endsWith(ending) }
@@ -228,10 +253,11 @@ data class RoastRules(
     }
 
     /**
-     * 유행어 표기 흔들림을 맞춘 글. 마침표 셋('엄...')은 말줄임표('엄…')로, 물결표를 빼거나 다른 물결표로 쓴 '티원'·'티～원'은 '티~원'으로 본다.
-     * 세기·펀치 검사에만 쓰고 저장 문장은 바꾸지 않는다.
+     * 유행어 표기 흔들림을 맞춘 글. 마침표 셋('엄...')은 말줄임표('엄…')로, 물결표를 빼거나 다른 물결표로 쓴 '티원'·'티～원'은 '티~원'으로,
+     * 받침 있는 칭호 뒤의 '은 너야'는 '는 너야' 틀 표지로 본다. 세기·펀치 검사에만 쓰고 저장 문장은 바꾸지 않는다.
      */
-    private fun normalized(text: String): String = TEE_WON.replace(THREE_DOTS.replace(text, ELLIPSIS), TEE_WON_CANONICAL)
+    private fun normalized(text: String): String =
+        YOU_ARE_AFTER_FINAL.replace(TEE_WON.replace(THREE_DOTS.replace(text, ELLIPSIS), TEE_WON_CANONICAL), YOU_ARE_CANONICAL)
 
     /** [first]와 [second]가 함께 쓴 펀치 표지(같은 유행어나 같은 펀치 틀). 없으면 null이다. */
     fun punchClashIn(first: String, second: String): String? = punchMarksIn(first).intersect(punchMarksIn(second)).firstOrNull()
@@ -277,6 +303,9 @@ data class RoastRules(
         Regex("(($stem)(?:${alternation(suffixes)}))((?:$particleGroup)?)")
 
     companion object {
+        private const val SYNONYM_PAIR = 2
+        private const val MIDDLE_DOT = "·"
+
         /** 상 이름 라벨의 최소 글자 수. */
         const val MIN_AWARD_LABEL = 3
 
@@ -310,6 +339,8 @@ data class RoastRules(
         private const val TEE_WON_CANONICAL = "티~원"
         private val THREE_DOTS = Regex("\\.{3}|‥")
         private val TEE_WON = Regex("(?<![가-힣])티[~～〜]?원")
+        private val YOU_ARE_AFTER_FINAL = Regex("(?<=[가-힣'’])은 너야")
+        private const val YOU_ARE_CANONICAL = "는 너야"
 
         /** 문장 끝 뒤에 남아도 되는 꼬리(공백, 마침표, 물결표, 말줄임표). */
         private val SENTENCE_TAIL = Regex("[\\s.~…]*")

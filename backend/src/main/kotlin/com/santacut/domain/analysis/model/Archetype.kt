@@ -3,8 +3,9 @@ package com.santacut.domain.analysis.model
 import java.math.BigDecimal
 
 /**
- * 재미용 산타 유형 10가지. 가장 높은 항목 × 장난기(높음·낮음)로 8가지, 위 두 항목 차이가 작으면 균형형 2가지다.
- * 위 두 항목 차이가 경계 근처면 수축 전 평균으로 가른다([of]).
+ * 재미용 산타 유형 10가지. 가장 높은 항목 × 장난기(높음·낮음)로 8가지, 네 항목이 거의 같으면 균형형 2가지다.
+ * 균형형(육각형 인간)은 가장 높은 항목과 가장 낮은 항목의 차이가 아주 작을 때만이라 드물다. 위 두 항목 차이가 경계 근처면 수축 전 평균으로 가장 높은 항목을 고른다([of]).
+ * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거가 있을 때만 화면에 싣는다([gatedBy]).
  * 순위에는 쓰지 않는다.
  *
  * 화면 이름([koreanName])은 2026-11-27에 단톡 말투 이름으로 바꿨다(오너: 옛 이름이 낡게 들린다). 항목은 공감=맞장구, 응원=기 살려주기, 존중=선 지키기,
@@ -59,45 +60,34 @@ enum class Archetype(val koreanName: String) {
         else -> this
     }
 
+    /**
+     * 짧은 답·ㅇㅇ 근거 [shortReplier]로 거른 화면 유형. 'ㅇㅇ만 치는 애'는 근거가 있을 때만 그대로 두고, 근거가 없으면 항목 점수 [dimensions]에서
+     * 가장 높은 항목의 차분한(장난기 낮은) 유형으로 바꾼다. ㅇㅇ을 친 적 없는 사람에게 'ㅇㅇ만 치는 애'가 붙지 않게 한다. 그 밖의 유형은 그대로다.
+     */
+    fun gatedBy(shortReplier: Boolean, dimensions: ScoreComponents): Archetype =
+        if (this == GRINCH_APPRENTICE && !shortReplier) byDimension(dimensions.rankedDimensions().first(), playful = false) else this
+
     companion object {
-        /** 위 두 항목 점수 차이가 이보다 작으면 수축 노이즈와 상관없이 균형형이다. */
-        val CLEAR_BALANCED_GAP = BigDecimal(3)
+        /** 가장 높은 항목과 가장 낮은 항목의 차이가 이보다 작아야 균형형이다. 네 항목이 사실상 같을 때만이다. */
+        val BALANCED_SPREAD = BigDecimal(3)
 
         /** 위 두 항목 점수 차이가 이 이상이면 수축 노이즈와 상관없이 가장 높은 항목의 유형이다. */
         val CLEAR_LEAD_GAP = BigDecimal(7)
-
-        /** 수축 전 평균이 없는 예전 평가는 띠 안에서 저장한 항목 점수의 차이가 이보다 작으면 균형형이다. */
-        val BALANCED_GAP = BigDecimal(5)
-
-        /**
-         * 띠 안에서 수축 전 평균의 위 두 항목 차이가 이보다 작으면 균형형이다.
-         * 모델 점수는 5점 단위에 몰려 차이도 5·7·10점이 잦다. 5점에 경계를 두면 흔한 값이 경계에 걸리므로 5와 7 사이에 둔다.
-         * 수축 전 차이 5점은 수축 뒤 약 4.4점이라 예전 규칙(5점 미만 균형형)에서도 균형형이었다.
-         */
-        val RAW_BALANCED_GAP = BigDecimal(6)
 
         /** 균형형에서 항목 평균이 이 이상이면 육각형 인간, 아래면 ㅇㅇ만 치는 애다. */
         val BALANCED_HIGH_AVERAGE = BigDecimal(60)
 
         /**
-         * 항목 점수 [components]와 장난기 [playfulness]로 유형을 고른다.
-         * 위 두 항목 차이가 애매한 띠([CLEAR_BALANCED_GAP] 이상 [CLEAR_LEAD_GAP] 미만)면 수축 전 평균 [rawMeans]의 차이와 순서로 가른다.
+         * 항목 점수 [components]와 장난기 [playfulness]로 유형을 고른다. 가장 높은 항목과 가장 낮은 항목의 차이가 [BALANCED_SPREAD]보다 작을 때만 균형형이고,
+         * 아니면 가장 높은 항목의 유형이다. 위 두 항목 차이가 [CLEAR_LEAD_GAP]보다 작으면 수축 전 평균 [rawMeans]의 순서로 가장 높은 항목을 고른다.
          * 수축 무게는 모델이 답한 기회 수에 따라 흔들리므로, 같은 대화가 기회 수 차이만으로 유형이 바뀌지 않게 하려는 것이다.
          * [rawMeans]가 없는 예전 평가는 [components]로 가른다.
          * 장난기가 [playfulnessSplit](참가자 중앙값)보다 크면 장난기 높음이다. 장난기를 모르는 예전 평가는 낮음으로 본다.
          */
         fun of(components: ScoreComponents, playfulness: Int?, playfulnessSplit: Int, rawMeans: ScoreComponents? = null): Archetype {
-            val gap = components.leadGap()
-            val average = components.average()
             val playful = (playfulness ?: playfulnessSplit) > playfulnessSplit
-            if (gap < CLEAR_BALANCED_GAP) return balanced(average)
-            if (gap >= CLEAR_LEAD_GAP || rawMeans == null) return byLead(components, BALANCED_GAP, average, playful)
-            return byLead(rawMeans, RAW_BALANCED_GAP, average, playful)
-        }
-
-        /** [basis]의 위 두 항목 차이가 [balancedGap]보다 작으면 평균 [average]에 따른 균형형, 아니면 [basis]에서 가장 높은 항목의 유형이다. */
-        private fun byLead(basis: ScoreComponents, balancedGap: BigDecimal, average: BigDecimal, playful: Boolean): Archetype {
-            if (basis.leadGap() < balancedGap) return balanced(average)
+            if (components.spread() < BALANCED_SPREAD) return balanced(components.average())
+            val basis = if (components.leadGap() >= CLEAR_LEAD_GAP || rawMeans == null) components else rawMeans
             return byDimension(basis.rankedDimensions().first(), playful)
         }
 

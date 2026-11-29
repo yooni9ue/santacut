@@ -56,17 +56,17 @@ class RecapQuoteCutTest {
     fun `첫 응답의 근거 개수 검사가 본인 말 입버릇 깎인 말이 없으면 그 사유를 알린다`() {
         val quoteless = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다."),
-                EvidenceDraft("cut", null, PhraseFactSpec.KEY_PREFIX + "haeteo_q", "숙제검사상", "'했어?'로 숙제 검사를 한다."),
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다."),
-                EvidenceDraft("keep", null, "message_count", "출석생존상", "말수 출석은 봐준다."),
+                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다. 포장지가 모자라다."),
+                EvidenceDraft("cut", null, PhraseFactSpec.KEY_PREFIX + "haeteo_q", "숙제검사상", "'했어?'로 숙제 검사를 한다. 리본이 풀렸다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다. 루돌프가 놀랐다."),
+                EvidenceDraft("keep", null, "message_count", "출석생존상", "말수 출석은 봐준다. 양말이 흔들린다."),
             ),
         )
         val quoted = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "'빨리' 소리로 방을 몬다."),
-                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다."),
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다."),
+                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "'빨리' 소리로 방을 몬다. 썰매 종이 울린다."),
+                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다. 트리 전구가 깜빡인다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다. 포장지가 모자라다."),
             ),
         )
 
@@ -75,10 +75,32 @@ class RecapQuoteCutTest {
     }
 
     @Test
+    fun `첫 응답 검증과 첫 다시 쓰기 요청이 본인 말 입버릇 깎인 말이 없다는 사유를 싣는다`() {
+        val json = TestRoasts.mapper.writeValueAsString(
+            mapOf(
+                "verdict_line" to "재촉 과다 혐의로 체포하겠어.",
+                "evidence" to listOf(
+                    mapOf("kind" to "cut", "line_id" to null, "chip_key" to "night_ratio", "label" to "새벽재촉상", "line" to "새벽마다 방을 찌른다. 양말이 흔들린다."),
+                    mapOf("kind" to "cut", "line_id" to null, "chip_key" to PhraseFactSpec.KEY_PREFIX + "haeteo_q", "label" to "숙제검사상", "line" to "숙제 검사를 또 한다. 썰매 종이 울린다."),
+                    mapOf("kind" to "cut", "line_id" to null, "chip_key" to "message_count", "label" to "말수미달상", "line" to "말수가 바닥을 쳤다. 트리 전구가 깜빡인다."),
+                ),
+                "conclusion" to mapOf("title" to "", "hero_line_id" to null, "hero_chip_key" to "", "final_line" to ""),
+            ),
+        )
+
+        val review = RoastReview.of(json, pusher, rules, TestRoasts.mapper)
+        val rewrite = RoastSheet.EMPTY.absorb(review, pusher, rules).rewriteFor(review)
+
+        assertTrue(EvidenceDrafts.FIELD in review.checks.failedFields())
+        assertTrue(review.checks.reasonsFor(listOf(EvidenceDrafts.FIELD)).any { reason -> reason.contains(QUOTE_CUT_REASON) }, review.checks.toList().toString())
+        assertTrue(rewrite.reasons.any { reason -> reason.contains(QUOTE_CUT_REASON) }, rewrite.reasons.toString())
+    }
+
+    @Test
     fun `어느 쪽으로도 읽히는 입버릇 뭐임은 깎인 말에 쓸 수 있다`() {
         assertEquals(ChipDirection.EITHER, catalog.phrase.directionOf("mwoim"))
         assertTrue(ChipDirection.EITHER.allows(EvidenceKind.CUT))
-        val card = EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷평가상", "옷 보자마자 뭐임부터 날린다.")
+        val card = EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "mwoim", "옷평가상", "옷 보자마자 뭐임부터 날린다. 리본이 풀렸다.")
 
         assertEquals(emptyList(), card.problems(roaster, rules))
     }
@@ -87,9 +109,9 @@ class RecapQuoteCutTest {
     fun `회귀 - 석탄 덱 깎인 말 셋이 모두 말풍선 없는 칩이면 마지막 자리는 받지 않고 다시 쓰기 사유를 남긴다`() {
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다."),
-                EvidenceDraft("cut", null, PhraseFactSpec.KEY_PREFIX + "haeteo_q", "숙제검사상", "'했어?'로 숙제 검사를 한다."),
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다."),
+                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다. 루돌프가 놀랐다."),
+                EvidenceDraft("cut", null, PhraseFactSpec.KEY_PREFIX + "haeteo_q", "숙제검사상", "'했어?'로 숙제 검사를 한다. 양말이 흔들린다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다. 썰매 종이 울린다."),
             ),
         )
 
@@ -97,7 +119,7 @@ class RecapQuoteCutTest {
 
         assertEquals(2, intake.kept.size())
         assertTrue(intake.reasons.single().contains("본인 말풍선을 붙인 입버릇 칩(phrase_ppalri"), intake.reasons.toString())
-        val quoted = EvidenceDrafts(listOf(EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "'빨리' 소리로 방을 몬다.")))
+        val quoted = EvidenceDrafts(listOf(EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "'빨리' 소리로 방을 몬다. 트리 전구가 깜빡인다.")))
         assertEquals(3, intake.kept.absorbed(quoted, passedChecks(1), pusher, rules).kept.size())
     }
 
@@ -105,9 +127,9 @@ class RecapQuoteCutTest {
     fun `본인 말 입버릇 깎인 말이 먼저 들어오면 나머지 깎인 말은 말풍선 없이도 받는다`() {
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "'빨리' 소리로 방을 몬다."),
-                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다."),
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다."),
+                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "'빨리' 소리로 방을 몬다. 포장지가 모자라다."),
+                EvidenceDraft("cut", null, "night_ratio", "새벽재촉상", "새벽마다 방을 찌른다. 리본이 풀렸다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다. 루돌프가 놀랐다."),
             ),
         )
 
@@ -122,10 +144,10 @@ class RecapQuoteCutTest {
         val cards = pusher.fallbackEvidence(catalog.fallback).toList()
         val quoted = cards.filter(RoastEvidence::isQuotedPhraseCut)
 
-        assertEquals(listOf(PhraseFactSpec.KEY_PREFIX + "ppalri"), quoted.map(RoastEvidence::chipKey))
-        assertEquals("빨리 대답좀", quoted.single().quote)
+        assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", quoted.first().chipKey)
+        assertEquals("빨리 대답좀", quoted.first().quote)
         assertEquals(TestRecapFacts.COAL_SLOTS.cut, cards.count { card -> card.kind == EvidenceKind.CUT })
-        assertEquals("그 옷 뭐임 ㅋㅋㅋ", roaster.fallbackEvidence(catalog.fallback).toList().single(RoastEvidence::isQuotedPhraseCut).quote)
+        assertEquals("그 옷 뭐임 ㅋㅋㅋ", roaster.fallbackEvidence(catalog.fallback).toList().first(RoastEvidence::isQuotedPhraseCut).quote)
     }
 
     @Test
@@ -175,6 +197,7 @@ class RecapQuoteCutTest {
     private fun passedChecks(count: Int): RoastChecks = RoastChecks((0 until count).map { index -> RoastCheck(EvidenceDrafts.fieldOf(index), emptyList()) })
 
     companion object {
+        private const val QUOTE_CUT_REASON = "cut 한 장은 본인 말풍선을 붙인 입버릇 칩(phrase_ppalri, line_id 필수)으로 쓴다"
         private const val LINES = 5
         private const val GIFT = 7373
         private const val SEEDS = 6

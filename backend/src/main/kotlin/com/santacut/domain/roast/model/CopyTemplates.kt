@@ -13,6 +13,11 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
     @JsonValue
     fun toList(): List<String> = values.toList()
 
+    fun isEmpty(): Boolean = values.isEmpty()
+
+    /** 후보 수. */
+    fun size(): Int = values.size
+
     /** 고정 문장이 하나도 없는지. 틀을 채우지 못할 때 쓸 문장이 있어야 한다. */
     fun lacksPlain(): Boolean = values.none { template -> PHRASE !in template }
 
@@ -32,7 +37,32 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
         return pool[index.mod(pool.size)]
     }
 
+    /** 입버릇 [phrase]로 채운 틀 전부(입버릇이 없으면 틀은 빼고)와 고정 문장 전부. 버릇 이름 후보를 모두 펼칠 때 쓴다. */
+    fun allFilled(phrase: String?): List<String> =
+        values.mapNotNull { template -> if (PHRASE in template) phrase?.let { value -> template.replace(PHRASE, value) } else template }
+
+    /**
+     * 틀의 [PHRASE] 자리를 채움말 [fillers]로 채워 [maxLength]자 안이고 [grounded]를 통과하는 첫 문장. 채움말은 앞에서부터, 틀은 [index] 자리부터 돌려 본다.
+     * 근거와 겹치는 문장이 없으면 [maxLength]자 안에 드는 첫 채움말 문장이고, 그것도 없으면(채움말이 없으면) 고정 문장 가운데 [index]번째다.
+     * 산타의 한마디를 대표 버릇 이름으로 채울 때 쓴다.
+     */
+    fun pickGrounded(index: Int, fillers: List<String>, maxLength: Int, grounded: (String) -> Boolean): String {
+        val templates = rotated(values.filter { template -> PHRASE in template }, index)
+        val filled = fillers.flatMap { filler -> templates.map { template -> template.replace(PHRASE, filler) } }
+            .filter { text -> text.codePointCount(0, text.length) <= maxLength }
+        val plain = plainTexts()
+        return filled.firstOrNull(grounded) ?: filled.firstOrNull() ?: plain[index.mod(plain.size)]
+    }
+
+    private fun rotated(list: List<String>, index: Int): List<String> {
+        if (list.isEmpty()) return list
+        val start = index.mod(list.size)
+        return list.drop(start) + list.take(start)
+    }
+
     companion object {
+        val EMPTY = CopyTemplates(emptyList())
+
         /** 입버릇 표기를 넣을 자리. */
         const val PHRASE = "{phrase}"
     }

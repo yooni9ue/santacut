@@ -31,8 +31,10 @@ class RoastReviewTest {
 
     @Test
     fun `규칙을 지킨 응답은 선물·석탄 모두 모든 필드가 통과한다`() {
-        assertEquals(emptyList(), review(gift, validJson(gift)).checks.failedFields())
-        assertEquals(emptyList(), review(coal, validJson(coal)).checks.failedFields())
+        listOf(gift, coal).forEach { brief ->
+            val checks = review(brief, validJson(brief)).checks
+            assertEquals(emptyList(), checks.failedFields(), checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
+        }
     }
 
     @Test
@@ -58,7 +60,7 @@ class RoastReviewTest {
         assertFalse(brief.inputText(TestRoasts.mapper).contains("비밀 이야기"))
         assertEquals("내일 몇 시에 볼까", brief.quoteOf(1))
         assertNull(brief.quoteOf(PARTNER_POSITION))
-        val draft = EvidenceDraft("reason", PARTNER_POSITION, "", "약속발사상", "판은 늘 여기서 열렸다.")
+        val draft = EvidenceDraft("reason", PARTNER_POSITION, "", "약속발사상", "판은 늘 여기서 열렸다. 포장지가 모자라다.")
         assertTrue(draft.problems(brief, TestRoasts.catalog.rules).any { reason -> reason.contains("보낸 본인 줄이 아닌 line_id($PARTNER_POSITION)") })
     }
 
@@ -126,15 +128,16 @@ class RoastReviewTest {
 
     @Test
     fun `결론의 대표 말과 칩은 근거 카드와 같아도 된다`() {
-        val first = evidenceOf(gift)[0]
+        val first = evidenceOf(gift).first { card -> card["line_id"] != null && (card["chip_key"] as String).startsWith(PhraseFactSpec.KEY_PREFIX) }
         val json = validJson(gift, heroLineId = first["line_id"] as Int, heroChipKey = first["chip_key"] as String)
 
-        assertEquals(emptyList(), review(gift, json).checks.failedFields())
+        val checks = review(gift, json).checks
+        assertEquals(emptyList(), checks.failedFields(), checks.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
     }
 
     @Test
     fun `새 필드의 숫자와 한글 셈말은 숫자 검사에서 떨어진다`() {
-        val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "물음표를 세 번 보냈다.") else card }
+        val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "물음표를 세 번 보냈다. 리본이 풀렸다.") else card }
         val json = validJson(gift, verdictLine = "올해 7점 더 받았다.", evidence = cards, title = "두 배 장인", finalLine = "올해 두 배로 바빴다.")
 
         val checks = review(gift, json).checks
@@ -150,12 +153,12 @@ class RoastReviewTest {
     fun `칭찬 뒤집기 말, 영포티 말투, 상 이름이 아닌 라벨, 글자 수 초과는 떨어진다`() {
         val cards = evidenceOf(gift).mapIndexed { index, card ->
             when (index) {
-                0 -> card + ("line" to "근데 그 물음표가 방을 살렸다.")
+                0 -> card + ("line" to "근데 그 물음표가 방을 살렸다. 루돌프가 놀랐다.")
                 1 -> card + ("label" to "약속 발사대")
-                else -> card + ("line" to "이 방 약속의 달인이다.")
+                else -> card + ("line" to "이 방 약속의 달인이다. 양말이 흔들린다.")
             }
         }
-        val json = validJson(gift, verdictLine = "물음표로 판을 깔던 손이 올해 제일 바빴다.", evidence = cards)
+        val json = validJson(gift, verdictLine = "물음표로 판을 깔던 손이 올해 제일 바빴고 쉬지도 않았다.", evidence = cards)
 
         val checks = review(gift, json).checks
         val reasons = checks.reasonsFor(listOf("verdict_line", "evidence"))
@@ -180,7 +183,7 @@ class RoastReviewTest {
 
     @Test
     fun `근거 한 줄과 마지막 한 줄이 말풍선·칩과 낱말을 나누지 않으면 일반론으로 떨어진다`() {
-        val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "이건 산타도 인정한다.") else card }
+        val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "이건 산타도 인정한다. 썰매 종이 울린다.") else card }
         val json = validJson(gift, evidence = cards, finalLine = "이건 산타도 인정한다.")
 
         val checks = review(gift, json).checks
@@ -203,9 +206,15 @@ class RoastReviewTest {
         val rules = TestRoasts.catalog.rules
         val fallback = TestRoasts.catalog.fallback
         GiftGrade.entries.forEach { grade ->
-            val brief = if (grade.ordinal <= GiftGrade.SCRAPED_THROUGH.ordinal) plainGift else plainCoal
+            val passed = grade.ordinal <= GiftGrade.SCRAPED_THROUGH.ordinal
+            val brief = if (passed) plainGift else plainCoal
+            val factless = TestRoasts.briefWithoutFacts(if (passed) TestRoasts.GIFT_SCORE else TestRoasts.COAL_SCORE)
             val band = fallback.bandOf(grade)
-            listOf(band.verdictLine, band.plainVerdictLine).forEach { line -> assertNoProblems(line, RoastTextKind.VERDICT_LINE, brief) }
+            val key = checkNotNull(brief.signatureKey())
+            val habit = checkNotNull(fallback.habitOf(key, checkNotNull(brief.chipOf(key)), 0))
+            listOf(band.verdictLine, band.plainVerdictLine).forEach { line -> assertNoProblems(line, RoastTextKind.VERDICT_LINE, factless) }
+            assertNoProblems(band.plainVerdictLine(habit), RoastTextKind.VERDICT_LINE, brief)
+            assertTrue(habit in band.plainVerdictLine(habit), grade.name)
             listOf(band.finalLine, band.plainFinalLine).forEach { line -> assertNoProblems(line, RoastTextKind.FINAL_LINE, brief) }
             assertNoProblems(band.title, RoastTextKind.TITLE, brief)
             assertEquals(0, rules.slangCountIn(band.plainVerdictLine) + rules.slangCountIn(band.plainFinalLine), grade.name)

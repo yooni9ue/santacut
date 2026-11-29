@@ -2,6 +2,8 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.analysis.model.ScoringMessage
 import com.santacut.domain.dossier.model.DossierAct
+import com.santacut.domain.dossier.model.PhraseEntry
+import com.santacut.domain.dossier.model.TextForms
 import java.time.Duration
 
 /**
@@ -24,6 +26,14 @@ class RoastLines(private val values: List<RoastLine>) {
 
     /** 이름 패턴 [names]로 가린 줄마다의 말풍선 표시. */
     fun quotes(names: MaskPattern?): LineQuotes = LineQuotes(values.map { line -> line.quoteBy(names) })
+
+    /**
+     * 입버릇 [entry]의 표면형 가운데 본인 말풍선에 가장 많이 나온 꼴. 횟수가 같으면 사전 대표 표기, 그다음 사전 순서다. 한 번도 나오지 않았으면 null이다.
+     */
+    fun mostFrequentForm(entry: PhraseEntry): String? = entry.forms.toList().sortedBy { form -> form != entry.display }
+        .map { form -> form to values.sumOf { line -> TextForms(listOf(form)).countIn(line.text, entry.wholeWord) } }
+        .filter { (_, count) -> count > 0 }
+        .maxByOrNull { (_, count) -> count }?.first
 
     /** 어느 줄 본문에 [text]가 글자 그대로 있는지. */
     fun containsText(text: String): Boolean = values.any { line -> text in line.text }

@@ -30,9 +30,17 @@ data class KeepCardResponse(
     @field:JsonProperty("chip_text")
     @field:Schema(description = "서버 칩 글자. 숫자는 서버가 센 값입니다.", example = "물음표 살포율 34%")
     val chipText: String,
+    @field:JsonProperty("chip_note")
+    @field:Schema(
+        description = "칩 아래에 붙는 남들과의 비교 문구(서버가 기준 분포의 백분위·중앙값으로 낸 것). 예: '상위 8%급', '남들의 2.4배', '하위 5%급', " +
+            "'내 최다 입버릇', '말풍선 10개 중 1개꼴'. 견줄 근거가 없으면 null이고, 그때는 칩만 그립니다.",
+        nullable = true,
+        example = "남들의 2.4배",
+    )
+    val chipNote: String?,
     @field:Schema(description = "상 이름 꼴 라벨(8자 이하)", example = "판깔기상")
     val label: String,
-    @field:Schema(description = "한 줄(20자 이하, 숫자 없음)")
+    @field:Schema(description = "한 줄(32자 이하, 숫자 없음). 관찰 한 마디 뒤에 펀치·결과 한 마디가 붙는 두 박자 문장입니다. 옛 결과는 한 박자일 수 있습니다.")
     val line: String,
     @field:JsonProperty("dim_tag")
     @field:Schema(description = "영역 태그. 칩이 가리키는 항목에 '+'를 붙여 싣고, 이어 둔 항목이 없는 칩은 null입니다.", nullable = true, example = "공감 +")
@@ -43,7 +51,7 @@ data class KeepCardResponse(
 
         fun from(card: RecapEvidenceCard, top: RecapTopResult, scoreText: String): KeepCardResponse = KeepCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.ordinal,
-            card.quote, card.chipText, card.label, card.line, card.dimTag,
+            card.quote, card.chipText, card.chipNote, card.label, card.line, card.dimTag,
         )
     }
 }

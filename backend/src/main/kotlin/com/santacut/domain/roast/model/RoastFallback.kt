@@ -10,11 +10,13 @@ import com.santacut.domain.analysis.model.GiftGrade
  * @property bands 등급 이름([GiftGrade.name])별 고정 문장
  * @property evidence 근거 카드 종류 key([EvidenceKind.key])별 기본 대체 라벨과 한 줄
  * @property chips 칩 key(또는 머리말)별·근거 종류별 대체 라벨과 한 줄
+ * @property memos 대체 산타의 한마디 후보. [CopyTemplates.PHRASE] 자리에 대표 버릇 이름을 넣는 틀과, 버릇을 모를 때 쓰는 고정 문장이다.
  */
 data class RoastFallback(
     val bands: Map<String, RoastBandCopy>,
     val evidence: Map<String, EvidenceCopy>,
     val chips: ChipCopies = ChipCopies.EMPTY,
+    val memos: CopyTemplates = CopyTemplates.EMPTY,
 ) {
     /** 문구 위반. 칩 후보가 될 수 있는 칩 key [chipKeys]마다 칩별 문구가 있어야 한다. */
     fun violations(chipKeys: List<String> = emptyList()): List<String> = listOfNotNull(
@@ -24,6 +26,7 @@ data class RoastFallback(
         },
         "fallback.chips: 칩별 문구마다 key나 머리말, 종류별 고정 라벨·한 줄이 있어야 한다".takeIf { chips.hasMalformed() },
         chips.missing(chipKeys).takeIf(List<String>::isNotEmpty)?.let { keys -> "fallback.chips: 문구가 없는 칩 $keys" },
+        "fallback.memos: 버릇 틀과 고정 문장이 함께 있어야 한다".takeIf { memos.lacksPlain() || memos.allFilled(null).size == memos.size() },
     )
 
     fun bandOf(grade: GiftGrade): RoastBandCopy = bands.getValue(grade.name)
@@ -32,13 +35,15 @@ data class RoastFallback(
      * [kind] 근거 카드 가운데 [index]번째(0부터) 통계 카드. 칩은 [fact]이고 말풍선은 없다.
      * 영역 태그용 항목 점수 key는 칩의 것이다. 문구는 그 칩의 칩별 문구를 쓰고, 입버릇 칩이면 칩 이름의 입버릇 표기를 틀에 넣는다. 칩별 문구가 없으면 종류별 기본 문구다.
      * [mild]면 깎인 말에 순한 문구([ChipCopy.mildCut])를 쓴다. 높은 점수 가운데 가장 낮아 억지로 깎인 말이 된 칩이 그렇다.
+     * 문구 후보는 순번에 시드 [seed]를 더한 자리부터 고른다. 사람마다 같은 칩이 같은 꼴('{phrase}' 소리는 봐준다)로 찍히지 않게 한다.
      */
-    fun evidenceOf(kind: EvidenceKind, index: Int, fact: RoastChipFact, mild: Boolean = false): RoastEvidence {
+    fun evidenceOf(kind: EvidenceKind, index: Int, fact: RoastChipFact, mild: Boolean = false, seed: Int = 0): RoastEvidence {
         val copy = chips.find(fact.key)?.copyOf(kind, mild) ?: evidence.getValue(kind.key)
         val phrase = fact.chip.quotedPhrase()
+        val at = index + seed.mod(SEED_SPREAD)
         return RoastEvidence(
-            kind, null, fact.key, fact.chip, null, RoastEvidence.labelOf(copy.labelAt(index, phrase)), copy.lineAt(index, phrase), RoastSource.FALLBACK,
-            fact.dimension,
+            kind, null, fact.key, fact.chip, null, RoastEvidence.labelOf(copy.labelAt(at, phrase)), copy.lineAt(at, phrase), RoastSource.FALLBACK,
+            fact.dimensionFor(kind),
         )
     }
 
@@ -49,18 +54,55 @@ data class RoastFallback(
     fun conclusionOf(grade: GiftGrade, hero: RoastEvidence?, plain: Boolean): RoastConclusion =
         conclusionOf(grade, hero, bandOf(grade).finalLine(plain))
 
-    /** [grade] 구간의 대체 결론에 마지막 한 줄 [finalLine](이 사람의 펀치 틀 대체 문장)을 붙인다. 칭호와 대표 말·칩은 위와 같다. */
-    fun conclusionOf(grade: GiftGrade, hero: RoastEvidence?, finalLine: String): RoastConclusion {
+    /**
+     * [grade] 구간의 대체 결론에 마지막 한 줄 [finalLine](이 사람의 펀치 틀 대체 문장)과 칭호 [title]을 붙인다. 칭호를 주지 않으면 구간 고정 칭호다.
+     * 대표 말·칩은 위와 같다.
+     */
+    fun conclusionOf(grade: GiftGrade, hero: RoastEvidence?, finalLine: String, title: String = bandOf(grade).title): RoastConclusion {
         val chip = hero?.takeUnless { evidence -> evidence.chipKey == ThanksFactSpec.KEY }
         return RoastConclusion(
-            RoastText(bandOf(grade).title, RoastSource.FALLBACK), hero?.lineId, chip?.chipKey, hero?.quote, chip?.chip,
+            RoastText(title, RoastSource.FALLBACK), hero?.lineId, chip?.chipKey, hero?.quote, chip?.chip,
             RoastText(finalLine, RoastSource.FALLBACK),
         )
+    }
+
+    /**
+     * 칩 [chipKey]([chip])의 버릇으로 만든 대체 칭호(사람을 부르는 말, 8자 이하). 칩별 칭호 후보([ChipCopy.titles])에서 시드 [seed] 자리를 고르고,
+     * 입버릇 칩이면 그 입버릇 표기를 넣는다. 문구가 없는 칩이면 null이다(이때는 구간 고정 칭호를 쓴다).
+     */
+    fun titleOf(chipKey: String, chip: RoastChip, seed: Int): String? =
+        chips.find(chipKey)?.titles?.takeUnless(CopyTemplates::isEmpty)?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), RoastTextKind.TITLE.maxLength)
+
+    /**
+     * 칩 [chipKey]([chip])의 버릇 이름(펀치 틀 빈칸에 넣는 명사구: '새벽 출몰', ''노답' 소리'). 대체 마지막 한 줄을 이 사람 버릇으로 채울 때 쓴다.
+     * 문구가 없는 칩이면 null이다.
+     */
+    fun habitOf(chipKey: String, chip: RoastChip, seed: Int): String? =
+        chips.find(chipKey)?.habits?.takeUnless(CopyTemplates::isEmpty)?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), HABIT_MAX_LENGTH)
+
+    /**
+     * 대표 칩 [chipKey]([chip])의 버릇으로 만든 대체 산타의 한마디(40자 이하). 그 칩의 버릇 이름 후보([ChipCopy.habits])를 틀에 넣어
+     * 근거 글 [chipTexts](칩 이름, 뜻 풀이, 버릇 낱말)와 낱말이 겹치는([TextProblems.grounding]) 첫 문장을 고르고, 없으면 첫 버릇 이름 문장이다(틀은 시드 [seed] 자리부터).
+     * 버릇 이름이 없는 칩은 칩 이름을 넣고, 대표 칩이 없으면 고정 문장이다. 칩 이름은 숫자를 품을 수 있어('ㅋ 한 번에 최대') 버릇 이름이 있으면 쓰지 않는다.
+     */
+    fun memoOf(chipKey: String?, chip: RoastChip?, seed: Int, chipTexts: List<String>): String {
+        val habits = chipKey?.let(chips::find)?.habits?.allFilled(chip?.quotedPhrase()).orEmpty().ifEmpty { listOfNotNull(chip?.label) }
+        return memos.pickGrounded(seed.mod(SEED_SPREAD), habits, RoastTextKind.SANTA_MEMO.maxLength) { text ->
+            TextProblems.grounding(text, null, chipTexts).toList().isEmpty()
+        }
     }
 
     /** 모든 대체 문장. 배포 전에 검증 규칙을 통과하는지 테스트가 확인한다. */
     fun allBandTexts(): List<String> = bands.values.flatMap(RoastBandCopy::all)
 
     /** 구간 문장과 근거 카드 고정 문구 전부. 작가가 베끼면 안 되는 예시 문장([ExampleLines])에 넣는다. */
-    fun allTexts(): List<String> = allBandTexts() + evidence.values.flatMap(EvidenceCopy::plainTexts) + chips.plainTexts()
+    fun allTexts(): List<String> = allBandTexts() + evidence.values.flatMap(EvidenceCopy::plainTexts) + chips.plainTexts() + memos.plainTexts()
+
+    companion object {
+        /** 시드를 문구 순번에 더하기 전에 줄이는 폭. 순번과 더해도 넘치지 않게 한다. */
+        private const val SEED_SPREAD = 1_000_003
+
+        /** 버릇 이름의 글자 수 상한. 펀치 틀에 넣어도 마지막 한 줄 상한 안에 들게 짧게 둔다. */
+        private const val HABIT_MAX_LENGTH = 10
+    }
 }

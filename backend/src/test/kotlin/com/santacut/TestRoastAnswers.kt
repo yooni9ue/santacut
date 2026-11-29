@@ -16,9 +16,10 @@ object TestRoastAnswers {
     private const val WORD = "{word}"
     private val SLANGS = listOf("요이~", "티~원", "엄…", "예?")
 
-    /** 카드마다 낱말이 겹치지 않는 근거 한 줄 틀. 모두 완결된 문장 끝으로 맺는다. */
+    /** 카드마다 낱말이 겹치지 않는 두 박자 근거 한 줄 틀(관찰, 펀치). 모두 완결된 문장 끝으로 맺는다. */
     private val LINE_TEMPLATES = listOf(
-        "{word} 발사로 방이 굴러갔다.", "{word} 들고 판을 깔았다.", "{word} 장전 소리가 요란하다.", "{word} 기록은 산타도 본다.", "{word} 습관이 또 터졌다.",
+        "{word} 발사로 방이 굴러갔다. 썰매가 들썩인다.", "{word} 들고 판을 깔았다. 다들 따라온다.", "{word} 장전 소리가 요란하다. 귀가 얼얼하다.",
+        "{word} 기록은 산타도 본다. 수첩이 꽉 찼다.", "{word} 습관이 또 터졌다. 알림이 비명이다.",
     )
 
     /** 펀치 틀 표지를 문장에 쓸 꼴. 줄기가 활용형 앞부분인 유행어만 적는다. */
@@ -59,14 +60,15 @@ object TestRoastAnswers {
     /**
      * [brief] 슬롯 수만큼 서로 다른 본인 줄과 칩으로 채운 근거 카드. 한 줄은 칩 낱말을 받아 쓴다.
      * 본인 줄은 근거로 쓸 만한 줄 가운데 아직 쓰지 않았고 그 칩의 말풍선 조건([RoastBrief.quoteFits])에 맞는 줄이다.
-     * 칩은 그 종류에 방향이 맞는 것만 쓰고, 말풍선을 붙일 수 있는 칩을 먼저 쓴다. 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])은 줄 없이 쓴다. 맞는 줄이 없는 칩은 건너뛴다.
+     * 칩은 그 종류에 방향이 맞는 것만 쓰고, 대표 사실 칩([RoastBrief.signatureKey])을 맨 먼저, 그다음 말풍선을 붙일 수 있는 칩을 쓴다. 말풍선으로 보여 줄 수 없는 칩([QuoteRule.NONE])은 줄 없이 쓴다. 맞는 줄이 없는 칩은 건너뛴다.
      */
     fun evidenceOf(brief: RoastBrief): List<Map<String, Any?>> {
         val lineIds = substantialLineIds(brief)
         val kinds = List(brief.slots.reason) { EvidenceKind.REASON } + List(brief.slots.cut) { EvidenceKind.CUT } +
             List(brief.slots.keep) { EvidenceKind.KEEP }
         val used = mutableSetOf<Int>()
-        val chips = brief.facts.keys().filterNot { key -> key == ThanksFactSpec.KEY }.sortedBy { key -> brief.quoteRuleOf(key) == QuoteRule.NONE }.toMutableList()
+        val chips = brief.facts.keys().filterNot { key -> key == ThanksFactSpec.KEY }.sortedBy { key -> brief.quoteRuleOf(key) == QuoteRule.NONE }
+            .sortedBy { key -> key != brief.signatureKey() }.toMutableList()
         return kinds.mapIndexed { index, kind ->
             val (chipKey, lineId) = chips.filter { key -> brief.directionOf(key)?.allows(kind) == true }.firstNotNullOf { key ->
                 if (brief.quoteRuleOf(key) == QuoteRule.NONE) key to null
@@ -79,11 +81,14 @@ object TestRoastAnswers {
     }
 
     /**
-     * 대표 말과 대표 칩. 대표 사실 칩([RoastBrief.signatureKey])을 대표 칩으로 쓰고(그래야 결론 검사를 통과한다), 대표 말은 그 칩의 말풍선 조건에 맞는
-     * 본인 줄(뒤의 줄부터 찾는다)이다. 말풍선 없이 쓰는 칩이면 대표 말은 null이다. 대표 사실이 없으면 맞는 줄이 있는 첫 칩이다.
+     * 대표 말과 대표 칩. 본인 말 대표 칩([RoastBrief.heroKey])이 있으면 그 칩과 그 칩의 말풍선 조건에 맞는 본인 줄(뒤의 줄부터 찾는다)이다.
+     * 없으면 대표 사실 칩([RoastBrief.signatureKey])을 대표 칩으로 쓰고(그래야 결론 검사를 통과한다), 말풍선 없이 쓰는 칩이면 대표 말은 null이다.
+     * 대표 사실이 없으면 맞는 줄이 있는 첫 칩이다.
      */
     fun heroOf(brief: RoastBrief): Pair<Int?, String> {
         val lineIds = substantialLineIds(brief).reversed()
+        val quoted = brief.heroKey()
+        if (quoted != null) return lineIds.first { id -> brief.quoteFits(quoted, id) } to quoted
         val signature = brief.signatureKey()
         if (signature != null) {
             val lineId = if (brief.quoteRuleOf(signature) == QuoteRule.NONE) null else lineIds.firstOrNull { id -> brief.quoteFits(signature, id) }
@@ -94,11 +99,19 @@ object TestRoastAnswers {
         }
     }
 
-    /** 정해 준 판정 틀([RoastBrief.verdictPunch])의 펀치 말로 맺은 판정 한 줄. 정해 준 틀이 없으면 딸깍으로 맺는다. */
+    /**
+     * 정해 준 판정 틀([RoastBrief.verdictPunch])의 펀치 말로 맺은 판정 한 줄. 정해 준 틀이 없으면 딸깍으로 맺는다.
+     * 판정 자리는 대표 사실 칩(없으면 첫 칩) 낱말로 채워 이 사람 버릇을 말한다([com.santacut.domain.roast.model.TextProblems.mentionsHabit]).
+     */
     fun verdictLineFor(brief: RoastBrief): String {
         val marker = brief.verdictPunch?.marker ?: "딸깍"
-        return "장부 결산, ${PUNCH_WORDS[marker] ?: marker}"
+        val key = brief.signatureKey() ?: brief.facts.keys().firstOrNull()
+        val habit = key?.let { chipKey -> chipWordOf(brief, chipKey) } ?: "장부"
+        return "$habit 결산, ${PUNCH_WORDS[marker] ?: marker}"
     }
+
+    /** 대표 칩 [heroChipKey] 낱말을 받아 쓴 산타의 한마디. */
+    fun memoFor(brief: RoastBrief, heroChipKey: String): String = "내년에도 ${chipWordOf(brief, heroChipKey)} 보이면 산타가 먼저 알아본다."
 
     /**
      * 추천 펀치 틀 가운데 판정 한 줄 [verdictLine]과 겹치지 않는 첫 틀로 쓴 마지막 한 줄. 대표 칩 [heroChipKey] 낱말을 받아 쓴다.
@@ -116,17 +129,23 @@ object TestRoastAnswers {
         brief: RoastBrief,
         verdictLine: String = verdictLineFor(brief),
         evidence: List<Map<String, Any?>> = evidenceOf(brief),
-        title: String = "물음표 총대",
         heroLineId: Int? = heroOf(brief).first,
         heroChipKey: String = heroOf(brief).second,
+        title: String = titleFor(brief, heroChipKey),
         finalLine: String = finalLineFor(brief, heroChipKey, verdictLine),
+        santaMemo: String = memoFor(brief, heroChipKey),
     ): String = TestRoasts.mapper.writeValueAsString(
         mapOf(
             "verdict_line" to verdictLine,
             "evidence" to evidence,
-            "conclusion" to mapOf("title" to title, "hero_line_id" to heroLineId, "hero_chip_key" to heroChipKey, "final_line" to finalLine),
+            "conclusion" to mapOf(
+                "title" to title, "hero_line_id" to heroLineId, "hero_chip_key" to heroChipKey, "final_line" to finalLine, "santa_memo" to santaMemo,
+            ),
         ),
     )
+
+    /** 대표 칩 [heroChipKey] 낱말로 부르는 칭호. 칭호가 이 사람의 대표 버릇과 낱말을 나누게 한다. */
+    fun titleFor(brief: RoastBrief, heroChipKey: String): String = "${chipWordOf(brief, heroChipKey)} 총대"
 
     fun review(brief: RoastBrief, json: String): RoastReview = RoastReview.of(json, brief, TestRoasts.catalog.rules, TestRoasts.mapper)
 
