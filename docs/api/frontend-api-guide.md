@@ -38,6 +38,10 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **리캡 문구 v3**(2026-11-20 바뀜): 등급 이름·공유 문구가 등급별 6종으로 바뀌었다. 유형 이름 두 개(`WORKSHOP_ELF`, `RUDOLPH_DRIVER`)도 바뀌었다. 덱 구성은 2026-11-27 v9 덱 항목을 따른다.
 - [ ] **순위 반영 대기와 리캡 먼저 보여 주기**(2026-11-20 바뀜): 서버가 작업 성공 직후 순위를 다시 계산하므로 `RANKING_PENDING`은 보통 1~2초, 작업이 몰리면 최대 약 6초 만에 `SUCCEEDED`로 바뀐다. `RANKING_PENDING`을 받으면 대기 화면에 머물지 말고 바로 `GET /v1/me/recap`으로 덱을 그리고, 순위는 위 "순위 대기 중 리캡 다시 부르기" 항목대로 채운다(6.0절, 7절 리캡 카드 덱의 전체 흐름).
 - [ ] **근거 칩 글자**(2026-11-27 바뀜): 근거 카드 칩은 서버가 이름과 값을 이어 만든 `chip_text` 하나로 온다(예: `'고마워' 0번`). 그대로 찍는다. AI 글에 "티~원", "엄…" 같은 유행어가 덱 전체에서 세 개까지 들어올 수 있다.
+- [ ] **리캡 판정 카드 순위·도착 크게 보이기**(2026-11-29 추가, 프론트 작업) `GET /v1/me/recap`의 `VERDICT`: 새 필드 `rank_label`(예: `"전국 3등 · 상위 12%"`)을 큰 도장처럼 크게 찍고, 새 필드 `delivery_label`(예: `"12월 25일 새벽 2:24"`)로 날짜와 시각을 함께 `"12월 25일 새벽 2:24 굴뚝 도착"`처럼 찍는다. 지금 화면은 `formatKoreanDay`로 날짜만, 순위는 작은 상단 바에만 보여 준다. 운영자는 둘 다 크게 보이길 원한다. 석탄 덱은 `delivery_label`이 `null`이라 "석탄은 택배로 감" 같은 대체 문구를 찍는다. `stamp`(도장 문구)도 새로 온다(7절 [리캡 v11 새 필드 그리기](#리캡-v11-새-필드-그리기)).
+- [ ] **산타컷 표 아래 순위 칩**(2026-11-29 추가, 프론트 작업): `CUTLINE` 카드 표 아래에 `전국 {rank}등 · 상위 {top_percent}%` 큰 칩을 둔다. 판정 카드의 `rank_label`과 같은 값이다.
+- [ ] **근거 카드 칩 아래 비교 문구 `chip_note`**(2026-11-29 추가, 프론트 작업): `REASON`, `CUT`, `KEEP` 카드의 칩 바로 아래에 `chip_note`(예: `"전국 상위 8%"`, `"남들의 2.4배"`, `"단톡방 1위 입버릇"`)를 작게 찍는다. `null`이면 그 줄을 비운다. 근거 `line`은 이제 32자까지 오는 두 박자 문장(관찰. 펀치.)이라 폭 320px 안에서 두 줄로 들어가게 글자 크기를 맞춘다.
+- [ ] **결론 카드 산타의 한마디 `santa_memo`**(2026-11-29 추가, 프론트 작업): `CONCLUSION` 카드에 `santa_memo`(40자 이하, 늘 있음)를 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위(`전국 {rank}등 · 상위 {top_percent}%`)를 크게 보인다.
 - [ ] **지역 변경**: 24시간 2번, 시즌 5번까지. 넘으면 `429 REGION_CHANGE_LIMITED`(`retry_at` 있음) 또는 `REGION_CHANGE_SEASON_LIMIT`(없음)(5절).
 - [ ] **공유 링크**(지금 동작함): `POST /v1/shares` 본문 `include_quote`(기본 false)로 본인 한마디를 카드에 넣을지 고른다. 이미 만든 링크가 있으면 같은 링크에 바뀐 값이 반영되니 켜기·끄기 토글로 만든다. 공유 카드에는 날짜만 보이고 상대 대화는 절대 나오지 않는다(7절 공유 카드 구성).
 - [ ] **참가 등록 한도**: 같은 IP에서 1시간에 10번 넘게 등록하면 `429 CLIENT_RATE_LIMITED`다. `retry_at`으로 다시 시도할 시각을 보여 준다(9절).
@@ -371,8 +375,9 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
   "cards": [
     {"index": 0, "kind": "VERDICT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "verdict": "착한 아이", "passed": true, "score": 72.40, "cut": 65, "cut_distance": "+7.40", "cut_distance_value": 7.40,
-     "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH", "verdict_line": "나쁜 아이냐고? 아뇨아뇨아뇨.",
-     "delivery_eta": "2026-12-24T15:30:00Z"},
+     "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH", "verdict_line": "물음표 살포 들고 겨우 통과야~",
+     "delivery_eta": "2026-12-24T17:24:00Z", "delivery_label": "12월 25일 새벽 2:24", "rank_label": "전국 48,213등 · 상위 38%",
+     "stamp": "겨우 실었다"},
     {"index": 1, "kind": "CUTLINE", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "total": 126000, "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH", "band_detail": "바지 걸렸는데 통과",
      "band_position": 2,
@@ -383,16 +388,17 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
                {"code": "OFF_LIST", "label": "명단에 없음", "range": "50~54", "current": false},
                {"code": "COAL", "label": "석탄 당첨", "range": "≤49", "current": false}]},
     {"index": 2, "kind": "REASON", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
-     "ordinal": 1, "quote": "○○이는 언제 가능?", "chip_text": "'ㄱ?' 19번", "label": "약속발사상",
-     "line": "판은 늘 여기서 열렸다.", "dim_tag": null},
+     "ordinal": 1, "quote": "○○이는 언제 가능?", "chip_text": "'ㄱ?' 19번", "chip_note": "단톡방 1위 입버릇", "label": "약속발사상",
+     "line": "판은 늘 여기서 열렸다. 거절은 받아 본 적 없다.", "dim_tag": null},
     {"index": 3, "kind": "CUT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
-     "ordinal": 1, "quote": null, "chip_text": "'고마워' 0번", "label": "감사품절상",
-     "line": "고맙다는 말이 품절됐다.", "dim_tag": null},
+     "ordinal": 1, "quote": null, "chip_text": "'고마워' 0번", "chip_note": "말풍선 1,204개 중 0번", "label": "감사품절상",
+     "line": "고맙다는 말이 품절됐다. 산타가 서운하다.", "dim_tag": null},
     {"index": 4, "kind": "CONCLUSION", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "verdict": "착한 아이", "passed": true, "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH",
      "band_tag": "걸쳐서통과", "band_position": 2, "title": "약속 발사대", "archetype_code": "CAROL_LEADER",
      "archetype_name": "호들갑 원탑", "type_percent": 12, "hero_quote": "○○이는 언제 가능?",
-     "hero_chip_text": "'ㄱ?' 19번", "final_line": "약속은 네가 쏘고 선물은 산타가.", "cut_distance": "+7.40",
+     "hero_chip_text": "'ㄱ?' 19번", "final_line": "약속은 네가 쏘고 선물은 산타가.",
+     "santa_memo": "내년에도 'ㄱ?' 소리 보이면 산타가 제일 먼저 알아본다.", "cut_distance": "+7.40",
      "friend_call": "우리 방에서 나보다 착한 애 나와"}
   ]
 }
@@ -430,8 +436,11 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `passed` | boolean | 선물이면 `true`. GIFT/COAL 배지는 작게 단다 |
 | `score`, `cut`, `cut_distance`, `cut_distance_value` | | 칩 `{score_text}점`, `컷 {cut_distance}`에 쓴다 |
 | `grade`, `grade_code` | string | 구간 이름과 코드 |
-| `verdict_line` | string | AI 한 줄(18자 이하). 옛 결과는 더 길 수 있다 |
-| `delivery_eta` | string 또는 null | 선물 도착 예정 시각(UTC). 선물이고 순위가 있을 때만 있다. 칩 `선물 도착 {KST 날짜}`에 쓴다 |
+| `verdict_line` | string | AI 한 줄(24자 이하). 이 사람 버릇을 찌르는 펀치다. 옛 결과는 더 길 수 있다 |
+| `delivery_eta` | string 또는 null | 선물 도착 예정 시각(UTC). 선물이고 순위가 있을 때만 있다 |
+| `delivery_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 서울 시각 도착 표시. 날짜와 때(0~5시 새벽, 6~11시 아침, 12~17시 오후, 18~23시 밤), 12시간제 시:분이다(예: `"12월 25일 새벽 2:24"`). 그대로 찍는다. `delivery_eta`가 `null`이면 `null` |
+| `rank_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 순위 표시. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 없으면 `"전국 3등"`이다. 순위 반영 전(`ranking_pending`)이면 `null` |
+| `stamp` | string | (2026-11-29 추가) 도장 문구. 구간마다 다른 서버 상수다(예: `"겨우 실었다"`) |
 
 #### `CUTLINE` 산타컷 표 카드
 
@@ -453,7 +462,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `quote` | string 또는 null | 본인 말풍선(이름 가림, 20자 이하). `null`이면 말풍선을 그리지 않고 `chip_text`를 크게 찍는 통계 카드다 |
 | `chip_text` | string | 서버 칩 글자(예: `'고마워' 0번`, `물음표 살포율 34%`, `공감 점수 82점`) |
 | `label` | string | 상 이름 꼴 라벨(8자 이하, 예: 답장독촉상). 상장 테두리나 양식은 그리지 않고 글자로만 둔다 |
-| `line` | string | 한 줄(20자 이하) |
+| `chip_note` | string 또는 null | (2026-11-29 추가) 칩 아래 비교 문구. 서버가 기준 분포의 백분위·중앙값으로 낸다(예: `"전국 상위 8%"`, `"남들의 2.4배"`, `"하위 5%"`, `"단톡방 1위 입버릇"`, `"말풍선 10개 중 1개꼴"`). 견줄 근거가 없으면(항목 점수 칩 등) `null` |
+| `line` | string | 한 줄(32자 이하). 관찰 한 마디 뒤에 펀치 한 마디가 붙는 두 박자 문장이다. 옛 결과는 20자 이하 한 박자일 수 있다 |
 | `dim_tag` | string 또는 null | 영역 태그. 칩이 가리키는 항목에 부호를 붙인다. 선물 받는 이유·살아남은 말은 `"공감 +"`, 점수 깎인 말은 `"존중 −"` 꼴이다. 항목 점수 칩은 그 항목, 지표·고마워·칭찬 입버릇 칩은 서버가 이어 둔 항목(물음표는 협력, 고마워는 존중 등)이다. 이어 둔 항목이 없는 칩은 `null`이라 태그 자리를 비운다 |
 
 #### `CONCLUSION` 결론 카드
@@ -470,6 +480,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `hero_quote` | string 또는 null | 대표 본인 말풍선. 근거 카드와 같을 수 있다 |
 | `hero_chip_text` | string 또는 null | 대표 칩 |
 | `final_line` | string | 마지막 한 줄(22자 이하) |
+| `santa_memo` | string | (2026-11-29 추가) 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 맺음말이다. AI 문장이거나 서버 대체 문장이고, 옛 결과도 서버가 채워 늘 있다 |
 | `cut_distance` | string | 칩 `컷 {cut_distance}`. 점수 칩은 `score_text`, 상위 비율 칩은 `top_percent`로 찍는다 |
 | `band_position` | number | 6칸 미니 컷 표 띠에서 내 칸의 자리 |
 | `friend_call` | string | 친구 소환 고정문. 선물 "우리 방에서 나보다 착한 애 나와", 석탄 "우리 방 석탄 동기 구함" |
@@ -485,6 +496,7 @@ type VerdictCard = RecapCardBase & {
   kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number;
   cut_distance: string; cut_distance_value: number; grade: string; grade_code: string;
   verdict_line: string; delivery_eta: string | null;
+  delivery_label: string | null; rank_label: string | null; stamp: string;
 };
 type CutlineCard = RecapCardBase & {
   kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string;
@@ -492,13 +504,13 @@ type CutlineCard = RecapCardBase & {
 };
 type EvidenceCard = RecapCardBase & {
   kind: "REASON" | "CUT" | "KEEP"; ordinal: number; quote: string | null; chip_text: string;
-  label: string; line: string; dim_tag: string | null;
+  chip_note: string | null; label: string; line: string; dim_tag: string | null;
 };
 type ConclusionCard = RecapCardBase & {
   kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string;
   band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string;
   type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null;
-  final_line: string; cut_distance: string; friend_call: string;
+  final_line: string; santa_memo: string; cut_distance: string; friend_call: string;
 };
 type RecapCard = VerdictCard | CutlineCard | EvidenceCard | ConclusionCard;
 
@@ -507,6 +519,24 @@ type RecapResponse = {
   rank: number | null; top_percent: number | null; ranking_pending: boolean; cards: RecapCard[];
 };
 ```
+
+#### 리캡 v11 새 필드 그리기
+
+2026-11-29에 더한 필드다. 모두 **더하기만 한 필드**라 옛 클라이언트는 그대로 동작한다(모르는 필드를 무시하면 된다). 이름을 바꾸거나 뺀 필드는 없다.
+
+| 카드 | 필드 | null | 예시 | 그리는 법 |
+| --- | --- | --- | --- | --- |
+| `VERDICT` | `rank_label` | 가능(순위 반영 전) | `"전국 3등 · 상위 12%"`, `"전국 3등"` | 큰 도장처럼 크게 찍는다. 작은 상단 바에만 두지 않는다. `null`이면 스켈레톤으로 두고 순위가 들어오면 채운다 |
+| `VERDICT` | `delivery_label` | 가능(석탄, 순위 반영 전) | `"12월 25일 새벽 2:24"` | 날짜와 시각을 함께 `"12월 25일 새벽 2:24 굴뚝 도착"`처럼 찍고 아래에 재미있는 한 줄(예: "산타 썰매 배차 완료")을 둔다. 석탄 덱은 `null`이라 "석탄은 택배로 감" 같은 대체 문구를 찍는다 |
+| `VERDICT` | `stamp` | 아님 | `"겨우 실었다"` | 도장 문구. 판정 큰 글자 옆 도장에 쓴다 |
+| `CUTLINE` | (기존 `rank`, `top_percent`) | 가능 | `전국 3등 · 상위 12%` | 표 아래에 큰 순위 칩을 둔다. 판정 카드 `rank_label`과 같은 값이다 |
+| `REASON`, `CUT`, `KEEP` | `chip_note` | 가능 | `"전국 상위 8%"`, `"남들의 2.4배"`, `"단톡방 1위 입버릇"` | 칩 바로 아래에 작게 찍는다. `null`이면 그 줄을 비운다 |
+| `REASON`, `CUT`, `KEEP` | `line`(바뀜) | 아님 | `"약속마다 물음표를 쏟는다. 산타 답장도 밀렸다."` | 32자까지 오는 두 박자 문장이다. 폭 320px 안에서 두 줄로 들어가게 글자 크기를 맞추고 말줄임하지 않는다 |
+| `CONCLUSION` | `santa_memo` | 아님 | `"내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다."` | 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다 |
+
+- 지금 프론트는 `delivery_eta`를 `formatKoreanDay`로 날짜만 보이고, 순위는 작은 상단 바에만 보인다. 운영자는 판정 카드의 순위와 도착 시각이 사라졌다고 느꼈다. `rank_label`과 `delivery_label`을 그대로 크게 찍으면 화면에서 날짜·시각을 따로 다듬지 않아도 된다.
+- 숫자가 든 글(`rank_label`, `delivery_label`, `chip_note`)은 모두 서버가 만든다. 화면에서 숫자를 새로 셈하거나 문구를 덧붙이지 않는다.
+- 공유 링크 카드(2판)에도 `chip_note`, `santa_memo`가 실린다. 이 필드 전에 만든 링크에는 없다.
 
 #### 그리는 규칙
 
