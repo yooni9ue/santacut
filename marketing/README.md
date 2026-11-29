@@ -75,8 +75,8 @@ mkdir -p .claude/agents && cp marketing/agents/marketing-*.md .claude/agents/
 | `marketing-lead` | fable | 전략·주간 우선순위·Go/No-Go·인플루언서 시딩 소유 | "marketing-lead로 이번 주 우선순위와 광고 Go/No-Go 판단해 줘" |
 | `marketing-instagram-content` | opus | 릴스·캐러셀·스토리 기획, 촬영 목록, 캘린더 | "marketing-instagram-content로 12/8 캐러셀 촬영 목록 만들어 줘" |
 | `marketing-creative-copy` | opus | 훅·캡션·광고 문구·화면 자막, 금지 주장 점검 | "marketing-creative-copy로 H2 훅 변형 10개, 금지 주장 점검 포함" |
-| `marketing-meta-ads` | opus | 캠페인 구조·예산·테스트·Pixel/CAPI 요구사항 | "marketing-meta-ads로 중형 예산 배분안 갱신" |
-| `marketing-growth-analyst` | fable | UTM, 퍼널·공유 루프 지표, 일일 판독, 인플루언서 ROI | "marketing-growth-analyst로 어제 일일 판독 써 줘" |
+| `marketing-meta-ads` | opus | 캠페인 구조·예산·테스트, Pixel·CAPI 요구사항의 단일 소유자 | "marketing-meta-ads로 중형 예산 배분안 갱신" |
+| `marketing-growth-analyst` | fable | UTM, 퍼널·단톡방 루프 지표, AI 사용량, 일일 판독, 개발 백로그 추적, 인플루언서 ROI, Pixel·CAPI 데이터 검증 | "marketing-growth-analyst로 어제 일일 판독 써 줘" |
 
 일반 흐름: growth-analyst 판독 → lead 우선순위·인계 → content/copy/ads 실행 → growth-analyst 측정.
 
