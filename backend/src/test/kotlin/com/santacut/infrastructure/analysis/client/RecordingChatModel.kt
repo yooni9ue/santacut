@@ -11,6 +11,7 @@ import org.springframework.ai.chat.model.Generation
 import org.springframework.ai.chat.prompt.ChatOptions
 import org.springframework.ai.chat.prompt.Prompt
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Gemini 대신 정해 둔 답과 토큰 사용량을 돌려주고, 마지막으로 받은 프롬프트를 기억하는 테스트용 채팅 모델.
@@ -27,8 +28,8 @@ class RecordingChatModel(var reply: String) : ChatModel {
     var lastPrompt: Prompt? = null
         private set
 
-    /** 받은 모든 프롬프트. 긴 대화는 구간마다 한 번씩 부른다. */
-    val prompts = mutableListOf<Prompt>()
+    /** 받은 모든 프롬프트. 긴 대화는 구간마다 한 번씩, 여러 스레드에서 함께 부르므로 스레드 안전한 목록에 모은다(동시에 더하다 하나를 잃거나 읽는 중에 깨지지 않게). */
+    val prompts: MutableList<Prompt> = CopyOnWriteArrayList()
 
     override fun call(prompt: Prompt): ChatResponse {
         lastPrompt = prompt
