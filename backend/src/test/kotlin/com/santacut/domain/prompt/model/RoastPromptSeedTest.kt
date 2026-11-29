@@ -323,11 +323,13 @@ class RoastPromptSeedTest {
             .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
             .forEach { range -> assertTrue(twelfth.contains(range), range) }
         listOf(
-            "line은 두 박자다", "한 박자 문장은 떨어진다", "반말 밈 말투", "'~함', '~임', '~각', '~중'", "관찰 뒤 펀치 박자에서만 쓴다", "'책임감이다', '건넨다', '훈훈해진다'",
+            "line은 두 박자다", "한 박자 문장은 떨어진다", "반말 밈 말투", "'~함', '~임', '~각', '~중'", "'책임감이다', '건넨다', '훈훈해진다'",
             "근거 한 줄 좋은 예", "근거 한 줄 나쁜 예", "conclusion.title, conclusion.hero, conclusion.final_line", "따로 검사하고 따로 받는다", "틀의 문장 수를 넘기지 않는다",
             "'ㅋㅋ' 없이", "hero_quote_chip_key", "banned_marks", "santa_memo",
         ).forEach { rule -> assertTrue(twelfth.contains(rule), rule) }
         assertFalse(twelfth.contains("'~함', '~음', '~봄' 같은 요약이나 명사로 끝내지 않는다"))
+        assertFalse(twelfth.contains("펀치 박자에서만 쓴다"))
+        assertFalse(twelfth.contains("판정을 말하는 낱말"))
         val examples = TestRoasts.catalog.rules.promptExamples
         Regex("'([^']{6,})'").findAll(twelfth.substringAfter("근거 한 줄 좋은 예").substringBefore("# 반드시 지킬 것"))
             .map { match -> match.groupValues[1] }.filter { quoted -> quoted.endsWith(".") }
