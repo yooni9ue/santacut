@@ -21,7 +21,16 @@ data class RoastChip(
     /** 칩 값 앞의 횟수('84번'의 84, 쉼표는 뗀다). 숫자로 시작하지 않으면 null이다. 입버릇 칩 가운데 가장 많이 친 것을 고를 때 쓴다. */
     fun count(): Int? = LEADING_NUMBER.find(value)?.value?.replace(COMMA, "")?.toIntOrNull()
 
+    /**
+     * 횟수 칩인데 횟수가 [LOW_COUNT]번보다 적은지('헐' 3번). 이런 칩의 대체 문구는 방을 움직였다·귀가 닳았다처럼 잦음을 말하지 않는다([ChipCopy.lowReason]).
+     * 'N번에 1번'이나 비율 칩, 숫자로 시작하지 않는 칩은 거짓이다.
+     */
+    fun isLowCount(): Boolean = !value.contains(EVERY) && count()?.let { found -> found < LOW_COUNT } == true
+
     companion object {
+        /** 횟수 칩이 이보다 적으면 적은 횟수 문구를 쓴다. */
+        const val LOW_COUNT = 5
+        private const val EVERY = "번에"
         private val LEADING_NUMBER = Regex("^[0-9][0-9,]*")
         private const val COMMA = ","
         private val QUOTED = Regex("'([^']+)'")

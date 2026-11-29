@@ -80,6 +80,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             titleTemplateProblem(brief, rules, shippedTitle),
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
+            TextProblems.templateTail(finalLine, brief, rules).labeled(FINAL_LINE) +
             TextProblems.timeClaims(finalLine, rules, timeSources(brief, context, hero), quote).labeled(FINAL_LINE) +
             TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules).labeled(FINAL_LINE) +
             TextProblems.particles(finalLine, listOfNotNull(title, context.keptConclusion.title)).labeled(FINAL_LINE) +
@@ -115,7 +116,8 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     private fun fallbackHeroKey(brief: RoastBrief): String? = brief.heroKey() ?: brief.signatureKey()
 
     /**
-     * 짧은 덱에서 대표 말이 근거 카드 말과 같거나 대표 말풍선이 대표 칩과 맞지 않을 때, 대표 칩의 말풍선 조건에 맞는 다른 본인 줄로 바꿔 끼운 결론.
+     * 대표 말이 근거 카드 말과 같거나(덱 길이와 상관없이, 대표 칩에 맞는 남은 줄이 있을 때) 대표 말풍선이 대표 칩과 맞지 않을 때, 대표 칩의 말풍선 조건에 맞는 다른 본인 줄로 바꿔 끼운 결론.
+     * 결론 카드가 근거 카드 말풍선을 그대로 다시 띄우지 않게 한다.
      * 근거 카드([evidence]와 받아 둔 [kept])가 쓰지 않은 줄을 먼저 고르고, 맞는 줄이 없으면 그대로 둔다(검증이 대표만 떨어뜨린다).
      * 모델은 대표 칩에 가장 센 말을 붙이느라 근거 카드 말을 다시 고르기 쉽다. 그 하나 때문에 대표를 대체 문장으로 바꾸지 않으려는 것이다.
      */
@@ -123,6 +125,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         val chip = heroChipKey?.takeIf { key -> brief.hasFact(key) && brief.quoteRuleOf(key) != QuoteRule.NONE } ?: return this
         val line = heroLineId?.takeIf { id -> brief.quoteOf(id) != null } ?: return this
         val taken = evidence.lineIds() + kept.lineIds()
+        brief.freshHeroLine(chip, taken)?.takeIf { line in taken }?.let { fresh -> return copy(heroLineId = fresh) }
         val repeated = brief.slots.total() <= RoastEvidences.MIN_CARDS && line in taken && brief.hasFreeHeroLine(taken)
         if (!repeated && brief.quoteFits(chip, line)) return this
         val fitting = brief.fittingLines(chip)

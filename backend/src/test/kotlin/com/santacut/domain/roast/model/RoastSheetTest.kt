@@ -112,8 +112,9 @@ class RoastSheetTest {
         val content = RoastSheet.EMPTY.toContent(brief, fallback, rules)
         val band = fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE))
 
-        assertEquals(brief.slots.total(), content.evidence.size())
+        assertTrue(content.evidence.size() in RoastEvidences.MIN_CARDS..brief.slots.total(), content.evidence.toList().toString())
         assertTrue(content.evidence.toList().all { card -> card.chip != null && card.source == RoastSource.FALLBACK })
+        assertTrue(content.evidence.toList().none { card -> card.chipKey.startsWith("phrase_") && card.quote == null }, "입버릇 통계 카드는 말풍선 없이 싣지 않는다")
         val quoted = content.evidence.toList().filter { card -> card.quote != null }
         assertTrue(quoted.map(RoastEvidence::chipKey).containsAll(listOfNotNull(brief.quoteCutKey())), quoted.toString())
         assertTrue(quoted.all { card -> brief.quoteFits(card.chipKey, assertNotNull(card.lineId)) }, quoted.toString())
@@ -144,13 +145,13 @@ class RoastSheetTest {
     }
 
     @Test
-    fun `본인 줄과 칩이 없으면 슬롯이 없고 근거 카드 없이 채운다`() {
+    fun `본인 줄과 칩이 없으면 슬롯이 없고 저장할 때 덱에 실을 항목 점수 카드로 최소 장수를 채운다`() {
         val empty = TestRoasts.brief(emptyList())
 
         assertEquals(RoastSlots.NONE, empty.slots)
         val content = RoastSheet.EMPTY.toContent(empty, fallback, rules)
-        assertEquals(0, content.evidence.size())
-        assertNull(content.conclusion?.heroChip)
+        assertEquals(RoastEvidences.MIN_CARDS, content.evidence.size())
+        assertTrue(content.evidence.toList().all { card -> card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) })
     }
 
     companion object {

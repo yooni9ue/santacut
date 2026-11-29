@@ -92,7 +92,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
                     RoastCheck(
                         VERDICT_LINE_FIELD,
                         TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                            TextProblems.copiedExample(output.verdictLine, brief).toList(),
+                            TextProblems.copiedExample(output.verdictLine, brief).toList() + TextProblems.templateTail(output.verdictLine, brief, rules).toList(),
                     ),
                     output.evidence.countCheck(brief),
                     output.conclusion.memoCheck(brief, rules, context),

@@ -304,7 +304,7 @@ class RoastPromptSeedTest {
     @Test
     fun `11판은 지금 서버 검증의 글자 수 범위와 두 박자 한 줄, 버릇을 넣은 판정 한 줄, 산타의 한마디 규칙을 알린다`() {
         listOf(RoastTextKind.EVIDENCE_LINE, RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::v11RangeOf)
             .forEach { range -> assertTrue(eleventh.contains(range), range) }
         listOf(
             "line은 두 박자다", "한 박자 문장은 떨어진다", "뒤 박자에 칩이나 말풍선 낱말만 다시 쓰면 떨어진다", "앞 박자를 마침표로 맺으면 완결된 문장 끝으로 맺는다", "명사구로 깔려면 쉼표로 이어",
@@ -320,7 +320,7 @@ class RoastPromptSeedTest {
     @Test
     fun `12판은 반말 밈 말투와 좋은 예·나쁜 예, 결론 조각 따로 받기, 판정 틀 문장 수를 알리고 11판의 필드 규칙을 지닌다`() {
         listOf(RoastTextKind.EVIDENCE_LINE, RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::v11RangeOf)
             .forEach { range -> assertTrue(twelfth.contains(range), range) }
         listOf(
             "line은 두 박자다", "한 박자 문장은 떨어진다", "반말 밈 말투", "'~함', '~임', '~각', '~중'", "'책임감이다', '건넨다', '훈훈해진다'",
@@ -339,6 +339,9 @@ class RoastPromptSeedTest {
     }
 
     companion object {
+        /** 11·12판이 준 글자 수 범위. 근거 한 줄만 그때 서버 검증(12~32자)이고 나머지는 지금과 같다. 그 뒤 서버 검증의 근거 한 줄 상한이 45자로 늘었다. */
+        private fun v11RangeOf(kind: RoastTextKind): String =
+            if (kind == RoastTextKind.EVIDENCE_LINE) "12자 이상 32자 이하" else "${kind.minLength}자 이상 ${kind.maxLength}자 이하"
         private const val TWELFTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0012','roast',12,'"
         private const val ELEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0011','roast',11,'"
         private const val TENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0010','roast',10,'"

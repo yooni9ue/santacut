@@ -20,6 +20,7 @@ import com.santacut.domain.analysis.model.ScoreComponents
  * @property legacyPairs 옛 결과의 짝. 새 결과는 null이라 저장하지 않는다.
  * @property shortReplier 짧은 답이나 'ㅇㅇ'이 넉넉히 많다는 근거가 있으면 true다([RoastBrief.shortReplier]). 'ㅇㅇ만 치는 애' 유형은 이 근거가 있을 때만 붙인다.
  * 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
+ * @property groupChat 여럿이 나눈 대화면 true, 둘이 나눈 대화(1:1)면 false다. 결론 카드 친구 소환 문구를 대화 종류에 맞춘다. 모르거나 이 필드 전에 저장한 결과면 null이다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastContent(
@@ -31,6 +32,8 @@ data class RoastContent(
     @JsonProperty("pairs") val legacyPairs: RoastPairs? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("short_replier") val shortReplier: Boolean? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("group_chat") val groupChat: Boolean? = null,
 ) {
     /** 'ㅇㅇ만 치는 애' 유형의 근거가 있는지. */
     fun isShortReplier(): Boolean = shortReplier == true

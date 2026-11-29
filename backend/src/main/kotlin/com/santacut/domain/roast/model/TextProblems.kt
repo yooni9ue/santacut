@@ -36,7 +36,10 @@ class TextProblems(private val values: List<String>) {
         private const val EMPTY_VERDICT_SLOT = "판정 자리가 비었거나 입버릇만 넣었다(버릇을 말하는 낱말로 채운다)"
         private const val RESTATED_CHIP = "칩 이름을 그대로 옮겼다(칩이 센 버릇의 뜻을 말한다)"
         private const val ONE_BEAT = "한 박자 묘사다(관찰 한 마디 뒤에 펀치나 결과를 한 마디 더 붙인 두 박자로 쓴다)"
-        private const val FLAT_FIRST_BEAT = "첫 박자 끝이 밋밋하다(마침표로 맺는 관찰은 명사로 끝내지 말고 ~다·~함·~임처럼 맺는다. 명사구로 깔려면 쉼표로 잇는다)"
+        private const val FLAT_FIRST_BEAT = "첫 박자 끝이 밋밋하다(관찰은 명사로 끝내지 말고 ~함·~임·~음·~다처럼 맺은 온전한 문장으로 쓴다)"
+        private const val COMMA_JOINED = "두 박자를 쉼표로 이었다(관찰과 펀치를 마침표로 끊은 두 문장으로 쓴다)"
+        private const val TEMPLATE_TAIL = "틀 끝말만 붙였다(이 사람 대화에 나온 구체 낱말(물건·일·장소)을 하나 넣어 그것으로 찌른다)"
+        private const val GROUP_WORD = "둘이 나눈 대화라 단톡·방·다들을 쓰지 않는다(둘이서, 둘 사이처럼 쓴다)"
         private const val VERDICT_OVERFLOW = "판정 한 줄이 판정 틀보다 박자가 많다(정해 준 틀의 문장 수로 끝내고 문장을 덧붙이지 않는다)"
         private const val ECHOED_PUNCH = "두 번째 박자가 칩·말풍선을 되읽는다(칩 낱말 말고 그 버릇이 낳은 결과나 펀치를 말한다)"
         private const val HABITLESS_VERDICT = "판정 한 줄이 구간·판정만 되읽는다(이 사람 버릇이나 입버릇을 한 낱말 넣어 찌른다)"
@@ -49,6 +52,17 @@ class TextProblems(private val values: List<String>) {
 
         /** 문장 끝 부호로 맺은 박자. 쉼표로 이어 받는 박자는 명사구 깔기라 끝이 밋밋한지 보지 않는다. */
         private val SENTENCE_CLOSE = Regex("[.?!…~]['\"’”]*$")
+
+        /** 칩 횟수가 이 이상이면 '마다·매일·남발'처럼 잦다고 말해도 된다. */
+        private const val FREQUENT_COUNT = 10
+
+        /** 'N번에 1번' 칩에서 N이 이 이하면 잦다. */
+        private const val FREQUENT_EVERY = 5
+
+        /** 비율 칩이 이 이상(%)이면 잦다. */
+        private const val FREQUENT_PERCENT = 20.0
+        private val EVERY = Regex("^([0-9]+)번에 ")
+        private val PERCENT_VALUE = Regex("^([0-9]+(?:\\.[0-9]+)?)%")
 
         /** 근거 한 줄이 가져야 하는 박자 수(관찰, 펀치). */
         private const val MIN_BEATS = 2
@@ -120,8 +134,20 @@ class TextProblems(private val values: List<String>) {
          */
         private val MEME_SYLLABLES = setOf('함', '임', '됨', '짐', '김', '림', '름', '음', '침', '냄', '줌', '춤', '봄', '씀', '둠', '옴')
 
+        /** 명사형 끝으로 보는 받침: ㅁ(~함·~감·~남), ㄻ(~앎·~듦·~만듦). 음슴체로 맺은 동사·형용사의 끝 음절이다. */
+        private val NOMINAL_JONGSEONG = setOf(16, 10)
+
+        /** 받침 ㅁ으로 끝나지만 명사인 낱말 끝(~심: 관심·점심·조심, ~람: 사람·바람, ~험: 시험·경험). */
+        private val MIEUM_NOUN_TAILS = listOf("심", "사람", "바람", "시험", "경험", "보험", "마감", "게임", "크림", "장점", "단점", "기념", "고집")
+
+        private fun isNominalized(syllable: Char): Boolean =
+            syllable in MEME_SYLLABLES || (syllable.code in HANGUL_FIRST..HANGUL_LAST && (syllable.code - HANGUL_FIRST) % JONGSEONG_COUNT in NOMINAL_JONGSEONG)
+
         /** 한 음절 낱말로도 밈 끝이 되는 꼴('전해 줌', '다 함'). 짐·봄·춤처럼 한 음절 명사가 흔한 음절은 뺀다. */
-        private val SINGLE_MEME_SYLLABLES = setOf('함', '됨', '줌', '씀', '둠', '옴', '냄')
+        private val SINGLE_MEME_SYLLABLES = setOf('함', '됨', '줌', '씀', '둠', '옴', '냄', '켬', '앎', '듦')
+
+        /** 문장 끝에 와도 맺은 끝으로 보는 의존 명사·명사 끝말('할 듯', '인 셈', '대화 끝', '예약 각' 꼴). 두 박자 한 줄의 박자에서만 본다. */
+        private val CLOSING_NOUNS = setOf("듯", "셈", "끝", "예정", "판", "뿐", "모양", "마련", "상태", "수준", "직전", "필수")
 
         /** 밈 끝 음절로 끝나지만 동사에서 온 꼴이 아닌 흔한 명사. 끝말로 치지 않는다. */
         private val MIEUM_NOUNS = setOf(
@@ -195,13 +221,38 @@ class TextProblems(private val values: List<String>) {
         fun copiedExample(text: String, brief: RoastBrief): TextProblems = TextProblems(listOfNotNull(COPIED_EXAMPLE.takeIf { brief.isExample(text) }))
 
         /**
-         * 문장 [text]가 칩이 말하지 않는 시간대·요일을 말하는지. 시간대 낱말([RoastRules.timeWords])은 칩 글([sources]: 칩 이름, 칩 값, 버릇 낱말)이나
-         * 고른 말풍선 [quote]에 있을 때만 쓴다. 공유 말풍선에 피크타임 칩을 붙이고 '점심마다 공유 폭격'이라 쓰는 것처럼 칩에 없는 시간 버릇을 지어내지 않게 한다.
+         * 작가가 쓴 판정 한 줄·마지막 한 줄 [text]가 틀 끝말([RoastRules.templateTails]: 겨우 통과야~, 티~원, 딸깍, 아뇨아뇨아뇨)로 맺으면서 이 사람 대화의 구체 낱말
+         * ([RoastBrief.concreteWordIn])이 없는지. 'X 들고 겨우 통과야~'처럼 덱마다 같은 농담이 찍히지 않게 한다. 서버 대체 문장은 사람마다 다른 대화를 모르므로 보지 않고 작가 응답 필드에만 쓴다.
          */
-        fun timeClaims(text: String, rules: RoastRules, sources: List<String>, quote: String?): TextProblems {
-            val stated = sources + listOfNotNull(quote)
+        fun templateTail(text: String, brief: RoastBrief, rules: RoastRules): TextProblems =
+            TextProblems(listOfNotNull(TEMPLATE_TAIL.takeIf { rules.templateTailIn(text) != null && brief.concreteWordIn(text, rules) == null }))
+
+        /**
+         * 문장 [text]가 칩이 말하지 않는 시간대·요일을 말하는지. 시간대 낱말([RoastRules.timeWords])은 칩 글([sources]: 칩 이름, 칩 값, 버릇 낱말)이나
+         * 고른 말풍선 [quote]에 있을 때, 또는 그 말풍선을 보낸 때의 시간대 낱말 [sentAt]([RoastBrief.timeWordsOfLine])일 때만 쓴다.
+         * 공유 말풍선에 피크타임 칩을 붙이고 '점심마다 공유 폭격'이라 쓰는 것처럼 칩에 없는 시간 버릇을 지어내지 않게 한다.
+         */
+        fun timeClaims(text: String, rules: RoastRules, sources: List<String>, quote: String?, sentAt: List<String> = emptyList()): TextProblems {
+            val stated = sources + listOfNotNull(quote) + sentAt
             val claimed = rules.timeWordsIn(text).firstOrNull { word -> stated.none { source -> word in source } }
             return TextProblems(listOfNotNull(claimed?.let { word -> "칩이 말하지 않는 시간대($word)" }))
+        }
+
+        /**
+         * 근거 한 줄 [text]가 칩 [chip]이 받쳐 주지 않는 잦음 낱말([RoastRules.frequencyWords]: 마다, 매일, 남발, 늘)을 쓰는지. 칩 횟수가 [FREQUENT_COUNT]번 이상이거나
+         * 'N번에 1번'에서 N이 [FREQUENT_EVERY] 이하이거나 비율이 [FREQUENT_PERCENT]% 이상일 때만 잦다고 말할 수 있다. '축하' 4번에 '기쁜 일마다 축하'라 쓰지 않게 한다.
+         * 칩이 없으면 보지 않는다.
+         */
+        fun frequencyClaims(text: String, rules: RoastRules, chip: RoastChip?): TextProblems {
+            if (chip == null || isFrequent(chip)) return TextProblems(emptyList())
+            return TextProblems(listOfNotNull(rules.frequencyWordIn(text)?.let { word -> "칩 횟수가 받쳐 주지 않는 잦음 낱말($word)" }))
+        }
+
+        private fun isFrequent(chip: RoastChip): Boolean {
+            val every = EVERY.find(chip.value)?.groupValues?.get(1)?.toIntOrNull()
+            val percent = PERCENT_VALUE.find(chip.value)?.groupValues?.get(1)?.toDoubleOrNull()
+            val count = chip.count().takeIf { every == null && percent == null }
+            return (count != null && count >= FREQUENT_COUNT) || (every != null && every <= FREQUENT_EVERY) || (percent != null && percent >= FREQUENT_PERCENT)
         }
 
         /**
@@ -305,8 +356,8 @@ class TextProblems(private val values: List<String>) {
         private fun isMemeEnding(core: String): Boolean {
             val word = core.substringAfterLast(SPACE)
             val last = word.lastOrNull() ?: return false
-            val nominal = if (word.length >= MIN_PARTICLE_WORD) last in MEME_SYLLABLES && word !in MIEUM_NOUNS else last in SINGLE_MEME_SYLLABLES
-            return nominal || word in MEME_WORDS || MEME_TAILS.any(word::endsWith)
+            val nominal = if (word.length >= MIN_PARTICLE_WORD) isNominalized(last) && word !in MIEUM_NOUNS && MIEUM_NOUN_TAILS.none(word::endsWith) else last in SINGLE_MEME_SYLLABLES
+            return nominal || word in MEME_WORDS || word in CLOSING_NOUNS || MEME_TAILS.any(word::endsWith)
         }
 
         /**
@@ -324,15 +375,21 @@ class TextProblems(private val values: List<String>) {
         /**
          * 근거 한 줄 [text]의 박자 검사. 박자가 둘보다 적으면 칩을 묘사만 한 한 박자 문장이고('약속날 물음표를 연발했네.'),
          * 첫 박자(관찰)가 문장 끝 부호(마침표·물음표·느낌표·말줄임표·물결표)로 맺었는데 끝이 밋밋하면([isFlatEnding]) 떨어진다('물음표 폭격. 방이 얼었다.').
-         * 쉼표로 이어 받는 첫 박자는 명사구 깔기('물음표 폭격, 방이 얼었다.')라 끝을 보지 않는다. 첫 박자는 반말 밈 끝('고마워 붙임.')으로 맺어도 된다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
+         * 두 박자는 마침표 같은 문장 끝 부호로 끊은 두 문장이어야 하고 쉼표로 이으면('화이팅 외침, 활기 충전됨.') 떨어진다. 첫 박자는 반말 밈 끝('고마워 붙임.')이나 '~할 듯', '~인 셈'으로 맺어도 된다.
+         * 첫 박자를 '입버릇 + 연발함·외침·덧붙임'으로 맺으면([RoastRules.lazyBeatEndings]) 관찰이 아니라 칩 되읽기라 떨어진다. 칩 이름 되읽기([restated])는 한 줄 전체를 보므로 첫 박자에도 그대로 걸린다.
          */
         private fun beatProblems(text: String, rules: RoastRules): List<String> {
             val beats = beatsOf(text, rules)
             val first = beats.firstOrNull().orEmpty()
             val closed = SENTENCE_CLOSE.containsMatchIn(first)
+            val twoBeats = beats.size >= MIN_BEATS
             return listOfNotNull(
-                ONE_BEAT.takeIf { beats.size < MIN_BEATS },
-                FLAT_FIRST_BEAT.takeIf { beats.size >= MIN_BEATS && closed && !first.endsWith(QUESTION_MARK) && isFlatEnding(first, rules, meme = true) },
+                ONE_BEAT.takeIf { !twoBeats },
+                COMMA_JOINED.takeIf { twoBeats && sentenceCount(text) < MIN_BEATS },
+                FLAT_FIRST_BEAT.takeIf { twoBeats && closed && !first.endsWith(QUESTION_MARK) && isFlatEnding(first, rules, meme = true) },
+                rules.lazyBeatEndingIn(first)?.takeIf { twoBeats }?.let { ending ->
+                    "첫 박자가 '입버릇 + $ending' 꼴이다(말풍선의 누가·무엇·언제·어떤 물건을 짚은 관찰로 쓴다)"
+                },
             )
         }
 
@@ -385,8 +442,9 @@ class TextProblems(private val values: List<String>) {
 
         /**
          * [kind] 문장 [text]를 검사한다. 글자 수, 숫자·셈말 표현, 금지 말투(옛말투·유행어·이모지·느낌표·ㅋㅋ, 따옴표 인용 밖만), 칭호 금지어,
-         * 필드마다 하나를 넘은 유행어, 판정 방향, 칭찬 뒤집기 말(근데·덕분에·그래도, 따옴표로 든 본인 입버릇 '근데'는 제외), 상 이름 꼴이 아닌 라벨, 밈 펀치가 아닌 결론 한 줄([RoastRules.isPunch]),
-         * 추천 펀치 틀을 쓰지 않은 결론 한 줄, 끝이 밋밋한 근거 한 줄([isFlatEnding]), 서술형 칭호([isDescriptiveTitle]),
+         * 필드마다 하나를 넘은 유행어, 판정 방향, 칭찬 뒤집기 말(근데·덕분에·그래도, 따옴표로 든 본인 입버릇 '근데'는 제외), 상 이름 꼴이 아닌 라벨,
+         * 밈 펀치(유행어·펀치 틀 표지)도 이 사람 대화의 구체 낱말([RoastBrief.concreteWordIn])도 없는 결론 한 줄,
+         * 둘이 나눈 대화에 쓴 단톡·방·다들([RoastRules.groupWords]), 어색한 말 짝([RoastRules.badCollocations]), 끝이 밋밋한 근거 한 줄([isFlatEnding]), 서술형 칭호([isDescriptiveTitle]),
          * 금지어(영포티 말투 포함), 지어낸 유행어([RoastRules.inventedIn]), 가린 낱말(이름 등), 알파벳(허용 유행어 안 제외), 괄호 표기, 이름·사는 곳 의심, 목록 밖 인용,
          * 본인 말풍선을 길게 베낀 말, 입버릇 뒤 받침과 어긋난 조사([particles])를 본다. 라벨은 같은 뜻 말 짝([RoastRules.synonymPairIn]), 칭호는 곳·추상 명사 끝([RoastRules.titlePlaceIn])도 본다.
          * 다른 구간의 표현([RoastBrief.foreignMarkIn])은 판정 한 줄·칭호·마지막 한 줄에서 떨어진다. 예시 베끼기는 작가 문장에만 [copiedExample]로 본다.
@@ -406,8 +464,9 @@ class TextProblems(private val values: List<String>) {
             rules.slangOverflowIn(text)?.let { found -> "유행어는 필드마다 하나까지($found)" },
             rules.wrongDirectionIn(text, brief.verdict.passed)?.let { found -> "판정과 어긋남($found)" },
             rules.flipIn(QUOTE.replace(text, ""))?.let { found -> "칭찬 뒤집기 말($found)" },
-            NOT_PUNCH.takeIf { kind == RoastTextKind.FINAL_LINE && !rules.isPunch(text) },
-            punchTemplateProblem(text, kind, brief, rules),
+            NOT_PUNCH.takeIf { kind == RoastTextKind.FINAL_LINE && !rules.isPunch(text) && brief.concreteWordIn(text, rules) == null },
+            GROUP_WORD.takeIf { brief.isOneOnOne() && rules.groupWordIn(text) != null },
+            rules.badCollocationIn(text)?.let { pair -> "어색한 말 짝($pair)" },
             FLAT_ENDING.takeIf { kind == RoastTextKind.EVIDENCE_LINE && isFlatEnding(text, rules, meme = beatsOf(text, rules).size >= MIN_BEATS) },
             DESCRIPTIVE_TITLE.takeIf { kind == RoastTextKind.TITLE && isDescriptiveTitle(text) },
             brief.foreignMarkIn(text)?.takeIf { kind in BAND_KINDS }?.let { mark -> "다른 구간의 표현($mark)" },
@@ -433,15 +492,14 @@ class TextProblems(private val values: List<String>) {
         }
 
         /**
-         * 판정 한 줄만의 검사. 정해 준 판정 틀([RoastBrief.verdictPunch])의 표지를 써야 하고, 판정 자리를 입버릇 하나로 채우거나('출발 줴줴이야~') 비우면 안 되며,
+         * 판정 한 줄만의 검사. 정해 준 판정 틀([RoastBrief.verdictPunch])은 구간 말투 힌트라 꼭 쓰지 않아도 되지만, 쓰면 틀보다 박자를 덧붙이지 않는다. 판정 자리를 입버릇 하나로 채우거나('출발 줴줴이야~') 비우면 안 되며,
          * 고마워 칩이 있을 때 고맙다는 말로 판정을 이끌지 않는다('감사 품절. L을 가져가.'). 틀보다 박자를 덧붙여도('선물? 아뇨아뇨아뇨. 축하해 덕분이다.') 떨어진다.
          */
         private fun verdictProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): List<String> {
             if (kind != RoastTextKind.VERDICT_LINE) return emptyList()
             val punch = brief.verdictPunch
             return listOfNotNull(
-                punch?.takeUnless { template -> template.isUsedIn(text, rules) }?.let { template -> "정해 준 판정 틀(verdict_template)을 쓰지 않았다(표지 ${template.marker})" },
-                VERDICT_OVERFLOW.takeIf { punch != null && overflows(text, punch.template, rules) },
+                VERDICT_OVERFLOW.takeIf { punch != null && punch.isUsedIn(text, rules) && overflows(text, punch.template, rules) },
                 EMPTY_VERDICT_SLOT.takeIf { hasEmptySlot(text, brief, rules) },
                 brief.thanksWordIn(text)?.let { word -> "판정 한 줄은 고마워 칩으로 이끌지 않는다($word)" },
                 HABITLESS_VERDICT.takeUnless { mentionsHabit(bareVerdict(text, rules), brief.facts.habitTexts(), brief.phraseTokens()) },
@@ -458,12 +516,6 @@ class TextProblems(private val values: List<String>) {
             return HANGUL_RUN.findAll(bare).map { match -> match.value }.none { word ->
                 tokens.none { token -> word.startsWith(token) && word.length - token.length <= PARTICLE_LENGTH }
             }
-        }
-
-        /** 마지막 한 줄이 이 사람에게 추천한 펀치 틀([RoastBrief.suggestedPunches]) 가운데 하나를 썼는지. 추천이 없으면 보지 않는다. */
-        private fun punchTemplateProblem(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): String? {
-            if (kind != RoastTextKind.FINAL_LINE || !rules.isPunch(text) || brief.suggestedPunches.anyUsedIn(text, rules)) return null
-            return "추천 펀치 틀(punch_templates)을 쓰지 않았다(표지 ${brief.suggestedPunches.markers().joinToString(", ")} 가운데 하나)"
         }
 
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(

@@ -64,8 +64,8 @@ class RecapChipDirectionTest {
         val roaster = briefOf(COAL, roasterFacts(), ROASTER_LINES)
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 실종됐다. 리본이 풀렸다."),
-                EvidenceDraft("keep", 4, "kind_words_density", "칭찬투척상", "잘했다는 칭찬은 툭 던진다. 루돌프가 놀랐다."),
+                EvidenceDraft("cut", null, ThanksFactSpec.KEY, "감사실종상", "고맙다는 말이 올해 통째로 실종됐음. 선물 리본이 저절로 풀렸음."),
+                EvidenceDraft("keep", 4, "kind_words_density", "칭찬투척상", "잘했다는 칭찬은 가끔 툭 던져 줌. 루돌프가 깜짝 놀라 넘어짐."),
             ),
         )
 

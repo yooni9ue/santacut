@@ -109,14 +109,14 @@ class RecapJudgeBandTest {
     }
 
     @Test
-    fun `판정 한 줄은 정해 준 판정 틀의 펀치 말을 써야 한다`() {
+    fun `13판부터 정해 준 판정 틀은 힌트라 다른 틀의 펀치 말을 써도 그 이유로 떨어지지 않는다`() {
         val brief = briefOf(COAL, seed = 0)
         val assigned = assertNotNull(brief.verdictPunch)
         val other = punch.verdicts.of(GiftGrade.COAL.name).toList().first { template -> template.marker != assigned.marker }
 
         val reasons = TextProblems.of(other.fallback, RoastTextKind.VERDICT_LINE, brief, rules).toList()
 
-        assertTrue(reasons.any { reason -> reason.startsWith("정해 준 판정 틀(verdict_template)을 쓰지 않았다") }, reasons.toString())
+        assertFalse(reasons.any { reason -> reason.startsWith("정해 준 판정 틀") }, reasons.toString())
         assertFalse(TextProblems.of("뭐임 남발 결산, ${wordOf(assigned)}", RoastTextKind.VERDICT_LINE, brief, rules).toList().any { reason ->
             reason.startsWith("정해 준 판정 틀")
         })

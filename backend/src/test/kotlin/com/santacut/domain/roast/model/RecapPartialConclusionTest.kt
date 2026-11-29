@@ -22,12 +22,12 @@ class RecapPartialConclusionTest {
     private val brief = briefOf(
         GIFT, listOf(gogo, ppalri, metric("night_ratio", 0.41, 99.0)),
         listOf("저녁에 다 같이 ㄱㄱ 치킨 내가 쏜다", "빨리 와 몸풀어야 됨", "빨리빨리 다들 어디임", "오늘 피시방 ㄱㄱ 하실 분"),
-        RoastSlots(1, 1, 0), quotes = listOf("ㄱㄱ", "빨리"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+        RoastSlots(1, 1, 0), quotes = listOf("ㄱㄱ", "빨리"), suggested = 1, kinds = TestRoasts.dossier.kinds, transcript = true,
     )
     private val cards = EvidenceDrafts(
         listOf(
-            EvidenceDraft("reason", 1, gogo.key, "치킨소집상", "치킨 들고 'ㄱㄱ' 외침. 저녁 판 바로 열림."),
-            EvidenceDraft("cut", 2, ppalri.key, "재촉마왕상", "'빨리'로 출석 체크함. 느긋한 애들 다 쫄림."),
+            EvidenceDraft("reason", 1, gogo.key, "치킨소집상", "치킨 쏜다며 'ㄱㄱ'로 저녁 모임 잡았음. 지갑이 제일 먼저 출석함."),
+            EvidenceDraft("cut", 2, ppalri.key, "재촉마왕상", "몸풀어야 된다며 '빨리'로 출석 부름. 느긋하던 애들 전부 뛰는 중."),
         ),
     )
 
@@ -194,13 +194,13 @@ class RecapPartialConclusionTest {
     private val premium = briefOf(
         PREMIUM, listOf(gogo, ppalri, metric("night_ratio", 0.41, 99.0)),
         listOf("저녁에 다 같이 ㄱㄱ 치킨 내가 쏜다", "빨리 와 몸풀어야 됨", "빨리빨리 다들 어디임", "오늘 피시방 ㄱㄱ 하실 분"),
-        RoastSlots(1, 1, 0), seed = 3, quotes = listOf("ㄱㄱ", "빨리"), suggested = 1, kinds = TestRoasts.dossier.kinds,
+        RoastSlots(1, 1, 0), seed = 3, quotes = listOf("ㄱㄱ", "빨리"), suggested = 1, kinds = TestRoasts.dossier.kinds, transcript = true,
     )
 
     companion object {
         private const val PREMIUM = 9300
         private const val PREMIUM_VERDICT = "ㄱㄱ으로 굴뚝 프리패스."
         private const val GIFT = 8000
-        private const val VERDICT = "ㄱㄱ 싣고 출발, 티~원."
+        private const val VERDICT = "치킨 걸고 ㄱㄱ 싣고 출발, 티~원."
     }
 }

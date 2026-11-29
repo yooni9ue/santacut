@@ -73,7 +73,10 @@ class RoastSheet(
      * 빈 조각만 대체한다. 대체 대표는 본인 말풍선 카드를 먼저 고르고([RoastEvidences.hero]), 대체 칭호는 대표 칩의 칭호 후보([RoastFallback.titleOf]),
      * 대체 마지막 한 줄은 이 사람의 펀치 틀 후보(시드 순서)에서 판정 한 줄과 펀치가 겹치지 않는 첫 틀의 빈칸을 그 버릇 이름으로 채운 문장이다([RoastBrief.punchFallback]).
      * 채울 수 없으면 그 틀의 고정 문장, 후보가 없으면 구간 고정 문장이다. 받아 둔 산타의 한마디가 실릴 마지막 한 줄(대체 문장 포함)과 펀치가 겹치면 대체 한마디를 쓴다.
-     * 받아 둔 대표 말 줄은 대체 근거 카드 말풍선으로 다시 쓰지 않는다. 저장할 내용에는 'ㅇㅇ만 치는 애' 유형의 근거([RoastBrief.shortReplier])를 싣는다.
+     * 받아 둔 대표 말 줄은 대체 근거 카드 말풍선으로 다시 쓰지 않고, 대체 대표는 근거 카드에 쓰지 않은 같은 칩의 본인 줄이 있으면 그 줄을 띄운다([RoastBrief.freshHeroLine]).
+     * 항목 점수를 알면 근거 카드를 덱에 실을 꼴([RoastEvidences.completedFor])로 미리 채워 저장한다. 저장한 내용과 리캡이 보여 주는 내용이 어긋나지 않게 한다
+     * (예전에는 선물 덱의 빈 깎인 말 자리를 조회 때만 항목 점수 카드로 채워 저장본에는 없는 카드가 떴다).
+     * 저장할 내용에는 'ㅇㅇ만 치는 애' 유형의 근거([RoastBrief.shortReplier])와 대화 종류([RoastBrief.isGroupChat])를 싣는다.
      */
     fun toContent(brief: RoastBrief, fallback: RoastFallback, rules: RoastRules): RoastContent {
         val grade = brief.verdict.grade()
@@ -81,8 +84,11 @@ class RoastSheet(
         val kept = evidence.toEvidences(brief)
         val written = conclusion.hero
         val stats = brief.fallbackEvidence(fallback, kept, setOfNotNull(written?.heroLineId))
-        val cards = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
-        val hero = cards.hero(brief.heroKey())
+        val joined = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
+        val cards = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom()) } ?: joined
+        val hero = cards.hero(brief.heroKey())?.let { card ->
+            brief.freshHeroLine(card.chipKey, cards.lineIds())?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
+        }
         val habit = if (written == null) signatureHabit(brief, fallback, hero?.chipKey, hero?.chip) else signatureHabit(brief, fallback, written.heroChipKey, null)
         val plain = isPlain(brief, band, rules, habit)
         val verdictText = verdictLine ?: fallbackVerdict(brief, band, plain, rules, habit)
@@ -101,6 +107,7 @@ class RoastSheet(
                 santaMemo = RoastText.of(memo, habit?.memo ?: fallback.memoOf(null, null, brief.seed, emptyList())),
             ),
             shortReplier = brief.shortReplier.takeIf { replier -> replier },
+            groupChat = brief.isGroupChat(),
         )
     }
 

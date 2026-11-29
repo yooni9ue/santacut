@@ -58,26 +58,26 @@ class PunchTemplatesTest {
     }
 
     @Test
-    fun `마지막 한 줄은 추천 틀 가운데 하나를 써야 하고 추천 밖의 펀치는 떨어진다`() {
+    fun `13판부터 추천 펀치 틀은 힌트라 추천 밖의 펀치 표지를 써도 그 이유로 떨어지지 않는다`() {
         val brief = TestRoasts.brief(habitMessages())
         val outside = (punch.poolOf(brief.verdict).markers() - brief.suggestedPunches.markers().toSet()).first()
         val used = finalLineFor(brief, heroOf(brief).second, "")
 
         val passed = review(brief, validJson(brief, verdictLine = PLAIN_VERDICT, finalLine = used)).checks
         assertTrue(passed.passed(ConclusionDraft.FIELD), passed.reasonsFor(listOf(ConclusionDraft.FIELD)).toString())
-        val wrong = TextProblems.of("발사 장부 결산. $outside", RoastTextKind.FINAL_LINE, brief, rules).toList()
-        assertTrue(wrong.any { reason -> reason.startsWith("추천 펀치 틀(punch_templates)을 쓰지 않았다") }, wrong.toString())
+        val outsideLine = TextProblems.of("발사 장부 결산. $outside", RoastTextKind.FINAL_LINE, brief, rules).toList()
+        assertFalse(outsideLine.any { reason -> reason.startsWith("추천 펀치 틀") }, outsideLine.toString())
     }
 
     @Test
-    fun `회귀 - 세 사람 모두 올해 너는 OO야 틀을 쓰면 추천이 다른 사람에게서 떨어진다`() {
-        val finals = mapOf("organizer" to "올해 너는 '출발'이야~", "pusher" to "올해 너는 '빨리'야~", "sweet" to "올해 너는 '고마워'야~")
-        val rejected = SEEDS.zip(finals.values).count { (seed, line) ->
+    fun `회귀 - 세 사람 모두 틀 끝말에 버릇 이름만 넣으면 구체 낱말이 없어 떨어진다`() {
+        val finals = listOf("고마워 들고 등극, 티~원.", "축하 남발이 나쁘냐고? 아뇨아뇨아뇨.", "따뜻한 말 투척, 딸깍.")
+        val rejected = SEEDS.zip(finals).count { (seed, line) ->
             val brief = TestRoasts.brief(habitMessages(), seed = seed)
-            TextProblems.of(line, RoastTextKind.FINAL_LINE, brief, rules).toList().any { reason -> reason.startsWith("추천 펀치 틀") }
+            TextProblems.templateTail(line, brief, rules).toList().isNotEmpty()
         }
 
-        assertTrue(rejected >= 1, "세 시드 가운데 적어도 한 사람은 '야~' 틀을 추천받지 않는다")
+        assertEquals(finals.size, rejected)
     }
 
     @Test
@@ -97,7 +97,7 @@ class PunchTemplatesTest {
     @Test
     fun `다른 응답에서 온 결론도 이미 받은 판정 한 줄과 펀치가 겹치면 받지 않는다`() {
         val brief = TestRoasts.briefWithoutPunches(habitMessages())
-        val verdict = "${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
+        val verdict = "볼까 ${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
         val first = review(brief, validJson(brief, verdictLine = verdict, finalLine = ""))
         val sheet = RoastSheet.EMPTY.absorb(first, brief, rules)
         assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), sheet.missingFields())

@@ -13,11 +13,13 @@ import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastChip
 import com.santacut.domain.roast.model.RoastFact
 import com.santacut.domain.roast.model.RoastFacts
+import com.santacut.domain.roast.model.RoastLine
 import com.santacut.domain.roast.model.RoastLines
 import com.santacut.domain.roast.model.RoastQuotes
 import com.santacut.domain.roast.model.RoastSlots
 import com.santacut.domain.roast.model.RoastTopics
 import com.santacut.domain.roast.model.ThanksFactSpec
+import java.time.LocalDateTime
 
 /**
  * 리캡 5차 심사 회귀 테스트가 함께 쓰는 사실·입력 조립 도구. 사실은 실제 리소스(roast/facts.json, 조서 사전)의 규칙으로 만들고,
@@ -72,17 +74,25 @@ object TestRecapFacts {
         quotes: List<String> = emptyList(),
         suggested: Int = 0,
         kinds: KindWords? = null,
+        transcript: Boolean = false,
+        partners: Int? = null,
+        times: List<LocalDateTime> = emptyList(),
     ): RoastBrief {
         val verdict = GiftVerdict(hundredths)
         val punches = catalog.punch.candidatesFor(verdict, seed)
+        val sent = if (transcript) RoastLines(lines.mapIndexed { index, text -> RoastLine(index + 1, times.getOrElse(index) { NOON }, text, emptyList()) }) else RoastLines.EMPTY
         return RoastBrief(
-            verdict, RoastFacts(facts), RoastQuotes(quotes), RoastTopics.EMPTY, RoastLines.EMPTY, BlockedWords.EMPTY,
-            slang = catalog.rules.slang.allowed, slots = slots, lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text) }),
+            verdict, RoastFacts(facts), RoastQuotes(quotes), RoastTopics.EMPTY, sent, BlockedWords.EMPTY,
+            slang = catalog.rules.slang.allowed, slots = slots,
+            lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text, times.getOrNull(index)) }),
             statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = punches, suggestedPunches = punches.take(suggested), verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules),
             foreignMarks = catalog.punch.foreignMarksFor(verdict.grade()), examples = catalog.examples, thanksWords = catalog.thanks.words,
-            seed = seed, kinds = kinds,
+            seed = seed, kinds = kinds, partners = partners,
         )
     }
+
+    /** 보낸 시각을 주지 않은 합성 줄의 시각(평일 정오). */
+    private val NOON: LocalDateTime = LocalDateTime.of(2026, 3, 4, 12, 0)
 
     /** 합성 pusher의 석탄 덱 사실(4차 실측 덱): 새벽 출몰률, '했어?', 말풍선 수, '빨리', '고마워' 0번. */
     fun pusherFacts(): List<RoastFact> = listOf(

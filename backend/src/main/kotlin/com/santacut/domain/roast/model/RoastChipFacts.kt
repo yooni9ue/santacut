@@ -16,6 +16,7 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
      * 덱에 이미 나온 펀치(받아 둔 카드와 앞서 만든 통계 카드의 둘째 박자)는 다시 쓰지 않는다.
      * 다른 카드가 이미 말한 버릇(같은 [RoastChipFact.topic])은 어느 종류로도 다시 쓰지 않는다. 본인 말풍선을 붙일 수 있는 칩([quotable])이 있으면
      * 그 칩을 통계 칩보다 먼저 쓴다. [sameHabit]은 반대편 카드와 버릇이 겹치는지 더 보는 검사다(입버릇이 반대편 말풍선에 든 경우 등).
+     * [avoidRoom]이면 방 효과를 말하는 대체 문구를 빼고 고른다([RoastFallback.evidenceOf]).
      */
     fun fallbackEvidence(
         slots: RoastSlots,
@@ -23,6 +24,7 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
         taken: RoastEvidences = RoastEvidences.EMPTY,
         seed: Int = 0,
         quotable: Set<String> = emptySet(),
+        avoidRoom: Boolean = false,
         sameHabit: (RoastChipFact, RoastEvidence) -> Boolean = { _, _ -> false },
     ): RoastEvidences {
         val used = taken.chipKeys().toMutableSet()
@@ -32,7 +34,9 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
                 val open = values.filter { fact -> fact.key !in used && fact.fallsBackAs(kind) && !clashes(fact, kind, taken.toList() + cards, sameHabit) }
                 (open.firstOrNull { fact -> fact.key in quotable } ?: open.firstOrNull())?.let { fact ->
                     used += fact.key
-                    cards += fallback.evidenceOf(kind, taken.countOf(kind) + index, fact, seed = seed, deckLines = (taken.toList() + cards).map(RoastEvidence::line))
+                    cards += fallback.evidenceOf(
+                        kind, taken.countOf(kind) + index, fact, seed = seed, deckLines = (taken.toList() + cards).map(RoastEvidence::line), avoidRoom = avoidRoom,
+                    )
                 }
             }
         }

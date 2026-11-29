@@ -106,8 +106,8 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     }
 
     /**
-     * [draft]가 이 카드들과 겹치는 사유(같은 line_id·chip_key, 깎인 말과 이유·살아남은 말이 같은 버릇, 낱말 되풀이, 라벨 첫머리, 라벨 되풀이 줄기,
-     * 판정 한 줄을 옮긴 라벨). 없으면 빈 목록이다.
+     * [draft]가 이 카드들과 겹치는 사유(같은 line_id·chip_key, 깎인 말과 이유·살아남은 말이 같은 버릇, 같은 편 카드와 같은 이야기, 방 낱말로 연 둘째 박자 되풀이,
+     * 낱말 되풀이, 라벨 첫머리, 라벨 되풀이 줄기, 판정 한 줄을 옮긴 라벨). 없으면 빈 목록이다.
      */
     private fun duplicatesOf(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules, verdictLine: String, heroLineId: Int?): List<String> =
         listOfNotNull(
@@ -117,11 +117,34 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             },
             "앞 근거와 같은 chip_key(${draft.chipKey})".takeIf { values.any { kept -> kept.chipKey == draft.chipKey } },
             oppositeTopicProblem(draft, brief),
+            sameThemeProblem(draft, brief),
+            roomPunchProblem(draft, rules),
         ) + TextProblems.repeated(draft.line, values.map(EvidenceDraft::line), brief.chipTextsOf(draft.chipKey)).labeled(LINE) +
             TextProblems.sharedLabel(draft.label, values.map(EvidenceDraft::label), verdictLine, rules.labelSuffix).labeled(LABEL) +
             TextProblems.repeatedStem(draft.label, values.map(EvidenceDraft::label), rules).labeled(LABEL)
 
     private fun countOf(kind: EvidenceKind): Int = values.count { draft -> draft.kind() == kind }
+
+    /**
+     * [draft]가 같은 편 카드(이유끼리, 깎인 말끼리)와 같은 이야기를 하는 사유([RoastBrief.sharesHabit]). 같은 버릇 묶음('고마워' 칩과 따뜻한 말 칩)이거나
+     * 한쪽 입버릇이 다른 쪽 말풍선에 든 경우('확인' 칩과 '입금 확인했어 고마워')다. 고맙다는 카드 세 장처럼 한 덱이 한 이야기만 되풀이하지 않게 한다.
+     */
+    private fun sameThemeProblem(draft: EvidenceDraft, brief: RoastBrief): String? {
+        val cut = draft.isCut() ?: return null
+        val quote = draft.lineId?.let(brief::quoteOf)
+        val twin = values.firstOrNull { kept ->
+            kept.chipKey != draft.chipKey && kept.isCut() == cut && brief.sharesHabit(draft.chipKey, quote, kept.chipKey, kept.lineId?.let(brief::quoteOf))
+        } ?: return null
+        return "앞 카드와 같은 이야기(${twin.chipKey})를 되풀이한다(다른 버릇을 고른다)"
+    }
+
+    /** [draft]의 둘째 박자가 앞 카드처럼 방 낱말(방, 단톡, 분위기, 공기)로 열리는 사유([RoastRules.opensWithRoom]). 한 덱에서 '방 공기 ~해짐' 꼴은 한 장까지다. */
+    private fun roomPunchProblem(draft: EvidenceDraft, rules: RoastRules): String? {
+        val punch = TextProblems.beatsOf(draft.line, rules).drop(1).lastOrNull() ?: return null
+        if (!rules.opensWithRoom(punch)) return null
+        val earlier = values.any { kept -> TextProblems.beatsOf(kept.line, rules).drop(1).lastOrNull()?.let(rules::opensWithRoom) == true }
+        return "둘째 박자를 또 방·단톡·분위기·공기로 열었다(덱에서 한 장만, 나머지는 사람이나 물건이 주어인 펀치로 쓴다)".takeIf { earlier }
+    }
 
     /**
      * [draft]가 반대편 카드(깎인 말 ↔ 이유·살아남은 말)와 같은 버릇을 말하는 사유([RoastBrief.sharesHabit]). 같은 버릇 묶음이거나,

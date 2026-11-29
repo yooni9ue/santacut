@@ -39,6 +39,13 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * '가능' 84번 같은 깎인 말이 아무것도 말하지 못한다.
  * @property labelSynonyms 한 라벨에 함께 쓰면 같은 말을 두 번 한 것이 되는 비슷한 말 짝(재촉·독촉, 새벽·심야 등). '재촉독촉상'을 막는다.
  * @property titlePlaceEndings 칭호 끝에 쓰지 못하는 곳·추상 명사(왕국, 일상, 나라 등). 칭호는 사람을 부르는 말이어야 한다('다정왕국', '다정한 일상' 금지).
+ * @property templateTails 판정 한 줄·마지막 한 줄 끝에 붙던 틀 끝말(겨우 통과야~, 티~원, 딸깍, 아뇨아뇨아뇨). 이 끝말로 맺으면 이 사람 대화의 구체 낱말을 함께 써야 한다([RoastBrief.concreteWordIn]).
+ * 덱마다 'X 들고 겨우 통과야~'처럼 같은 농담이 찍히지 않게 한다.
+ * @property badCollocations 어색한 말 짝(틀린 꼴 → 바른 꼴, '보초 들' → '보초 서'). 음슴체로 줄이다 깨진 꼴을 싸게 막는다.
+ * @property frequencyWords 자주 그랬다고 말하는 낱말 정규식(마다, 매일, 남발, 늘 등). 칩 횟수·비율이 받쳐 줄 때만 근거 한 줄에 쓴다([TextProblems.frequencyClaims]).
+ * @property lazyBeatEndings 첫 박자를 '입버릇 + 연발함'처럼 맺는 끝 낱말(연발함, 남발함, 외침, 덧붙임). 관찰 대신 칩을 되읽는 꼴이라 떨어진다.
+ * @property groupWords 단톡방을 가리키는 말 정규식(단톡, 방, 다들). 둘이 나눈 대화(1:1)에는 쓰지 않는다([RoastBrief.isOneOnOne]).
+ * @property roomSubjects 둘째 박자 주어로 자주 찍히던 방 낱말(방, 단톡, 분위기, 공기). 한 덱에서 한 장만 이 낱말로 둘째 박자를 연다.
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -73,6 +80,12 @@ data class RoastRules(
     @JsonProperty("cut_filler_words") val cutFillerWords: List<String> = emptyList(),
     @JsonProperty("label_synonyms") val labelSynonyms: List<List<String>> = emptyList(),
     @JsonProperty("title_place_endings") val titlePlaceEndings: List<String> = emptyList(),
+    @JsonProperty("template_tails") val templateTails: List<String> = emptyList(),
+    @JsonProperty("bad_collocations") val badCollocations: Map<String, String> = emptyMap(),
+    @JsonProperty("frequency_words") val frequencyWords: List<String> = emptyList(),
+    @JsonProperty("lazy_beat_endings") val lazyBeatEndings: List<String> = emptyList(),
+    @JsonProperty("group_words") val groupWords: List<String> = emptyList(),
+    @JsonProperty("room_subjects") val roomSubjects: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -95,6 +108,9 @@ data class RoastRules(
     private val nearMisses = Regex(alternation(nearMissWords))
     private val personalities = Regex(alternation(personalityWords))
     private val stocks = Regex(alternation(stockPhrases))
+    private val frequencies = Regex(alternationOfPatterns(frequencyWords))
+    private val groups = Regex(alternationOfPatterns(groupWords))
+    private val roomOpening = Regex("^(?:${alternation(roomSubjects.sortedByDescending(String::length))})(?:$ROOM_PARTICLES)?(?![가-힣])")
     private val invented = Regex(alternationOfPatterns(listOf(alternation(slang.invented)) + slang.inventedPatterns))
 
     /**
@@ -209,6 +225,33 @@ data class RoastRules(
 
     /** [text]에 나온 시간대·요일 낱말([timeWords]). 따옴표 인용 안은 보지 않는다. */
     fun timeWordsIn(text: String): List<String> = times.findAll(TextProblems.QUOTE.replace(text, "")).map { match -> match.value }.distinct().toList()
+
+    /**
+     * [text]가 끝에 단 틀 끝말([templateTails]). 끝 마침표·공백은 떼고 보고, 표기 흔들림('티원', '엄...')은 맞춰 본다. 없으면 null이다.
+     */
+    fun templateTailIn(text: String): String? {
+        val bare = TRAILING_PERIOD.replace(normalized(text.trim()), "")
+        return templateTails.firstOrNull { tail -> bare.endsWith(TRAILING_PERIOD.replace(tail, "")) }
+    }
+
+    /** [text]에 든 어색한 말 짝([badCollocations])의 '틀린 꼴 → 바른 꼴'. 없으면 null이다. */
+    fun badCollocationIn(text: String): String? =
+        badCollocations.entries.firstOrNull { (wrong, _) -> wrong in text }?.let { (wrong, right) -> "$wrong → $right" }
+
+    /** 따옴표 인용 밖에 처음 나온 자주 그랬다는 말([frequencyWords]). 없으면 null이다. */
+    fun frequencyWordIn(text: String): String? = frequencies.find(TextProblems.QUOTE.replace(text, ""))?.value
+
+    /** 박자 [beat]의 끝 낱말이 '입버릇 + 연발함' 꼴의 끝([lazyBeatEndings])이면 그 낱말. 끝 부호는 떼고 본다. 아니면 null이다. */
+    fun lazyBeatEndingIn(beat: String): String? {
+        val last = TRAILING_MARKS.replace(beat.trim(), "").substringAfterLast(SPACE)
+        return lazyBeatEndings.firstOrNull { ending -> last == ending || (last.length > ending.length && last.endsWith(ending) && ending.length >= MIN_LAZY_SUFFIX) }
+    }
+
+    /** 따옴표 인용 밖에 처음 나온 단톡방을 가리키는 말([groupWords]). 없으면 null이다. */
+    fun groupWordIn(text: String): String? = groups.find(TextProblems.QUOTE.replace(text, ""))?.value?.trim()
+
+    /** 박자 [beat]가 방 낱말([roomSubjects])을 주어로 여는지. '방 공기 말랑해짐', '단톡이 조용해짐'. */
+    fun opensWithRoom(beat: String): Boolean = roomSubjects.isNotEmpty() && roomOpening.containsMatchIn(beat.trim())
 
     /** [text]에 든 덱 되풀이 금지 줄기([repeatStems]). */
     fun repeatStemsIn(text: String): Set<String> = repeatStems.filter { stem -> stem in text }.toSet()
@@ -341,6 +384,15 @@ data class RoastRules(
         private val TEE_WON = Regex("(?<![가-힣])티[~～〜]?원")
         private val YOU_ARE_AFTER_FINAL = Regex("(?<=[가-힣'’])은 너야")
         private const val YOU_ARE_CANONICAL = "는 너야"
+
+        private val TRAILING_PERIOD = Regex("[\\s.]+$")
+        private val TRAILING_MARKS = Regex("[\\s.,~…?!'\"‘’“”]+$")
+
+        /** 방 낱말 뒤에 붙어도 주어로 보는 조사·꼬리. */
+        private const val ROOM_PARTICLES = "이|가|은|는|도|의|에|에서|까지| 공기| 분위기| 온도| 볼륨"
+
+        /** 낱말 끝에 붙어도 게으른 첫 박자로 보는 끝말의 최소 길이('연발함'은 '고마워연발함'에도 맞춘다). */
+        private const val MIN_LAZY_SUFFIX = 3
 
         /** 문장 끝 뒤에 남아도 되는 꼬리(공백, 마침표, 물결표, 말줄임표). */
         private val SENTENCE_TAIL = Regex("[\\s.~…]*")
