@@ -106,7 +106,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     }
 
     /**
-     * [draft]가 이 카드들과 겹치는 사유(같은 line_id·chip_key, 깎인 말과 이유·살아남은 말이 같은 버릇, 같은 편 카드와 같은 이야기, 방 낱말로 연 둘째 박자 되풀이,
+     * [draft]가 이 카드들과 겹치는 사유(같은 line_id·chip_key, 깎인 말과 이유·살아남은 말이 같은 버릇, 같은 편 카드와 같은 이야기, 방 낱말로 연 둘째 박자 되풀이, 칭찬만 한 칭찬 카드,
      * 낱말 되풀이, 라벨 첫머리, 라벨 되풀이 줄기, 판정 한 줄을 옮긴 라벨). 없으면 빈 목록이다.
      */
     private fun duplicatesOf(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules, verdictLine: String, heroLineId: Int?): List<String> =
@@ -119,6 +119,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             oppositeTopicProblem(draft, brief),
             sameThemeProblem(draft, brief),
             roomPunchProblem(draft, rules),
+            undercutProblem(draft, brief, rules),
         ) + TextProblems.repeated(draft.line, values.map(EvidenceDraft::line), brief.chipTextsOf(draft.chipKey)).labeled(LINE) +
             TextProblems.sharedLabel(draft.label, values.map(EvidenceDraft::label), verdictLine, rules.labelSuffix).labeled(LABEL) +
             TextProblems.repeatedStem(draft.label, values.map(EvidenceDraft::label), rules).labeled(LABEL)
@@ -136,6 +137,18 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             kept.chipKey != draft.chipKey && kept.isCut() == cut && brief.sharesHabit(draft.chipKey, quote, kept.chipKey, kept.lineId?.let(brief::quoteOf))
         } ?: return null
         return "앞 카드와 같은 이야기(${twin.chipKey})를 되풀이한다(다른 버릇을 고른다)"
+    }
+
+    /**
+     * [draft]가 덱의 마지막 칭찬 카드(이유·살아남은 말 자리를 다 채우는 카드)인데 이 카드와 앞 칭찬 카드의 펀치 박자가 모두 칭찬 평가 낱말([RoastRules.praiseIn])을 쓰는 사유.
+     * 덱마다 칭찬 카드 한 장은 칭찬을 놀림으로 비틀어야 한다('고마워 적립 중. 이 정도면 고마움 연체료 받아야 함.'). 칭찬 자리가 없거나 깎인 말이면 보지 않는다.
+     */
+    private fun undercutProblem(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules): String? {
+        if (draft.isCut() != false) return null
+        val praised = values.filter { kept -> kept.isCut() == false }
+        if (praised.size + 1 != brief.slots.reason + brief.slots.keep) return null
+        val allPraise = (praised + draft).all { card -> TextProblems.beatsOf(card.line, rules).lastOrNull()?.let(rules::praiseIn) != null }
+        return "칭찬 카드가 모두 칭찬으로 끝난다(한 장은 둘째 박자에서 칭찬을 놀림·반전으로 비튼다)".takeIf { allPraise }
     }
 
     /** [draft]의 둘째 박자가 앞 카드처럼 방 낱말(방, 단톡, 분위기, 공기)로 열리는 사유([RoastRules.opensWithRoom]). 한 덱에서 '방 공기 ~해짐' 꼴은 한 장까지다. */

@@ -31,6 +31,10 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     /** 본인 말풍선을 붙인 입버릇 깎인 말 카드가 있는지([RoastEvidence.isQuotedPhraseCut]). */
     fun hasQuotedPhraseCut(): Boolean = values.any(RoastEvidence::isQuotedPhraseCut)
 
+    /** [old] 카드를 [new]로 바꿔 덱 순서로 줄 세운 목록. [old]가 없으면 그대로다. */
+    fun replaced(old: RoastEvidence, new: RoastEvidence): RoastEvidences =
+        RoastEvidences(values.map { card -> if (card == old) new else card }).inDeckOrder()
+
     /** 이 카드들 앞에 [first]를 더한다. */
     fun withFirst(first: RoastEvidence): RoastEvidences = RoastEvidences(listOf(first) + values)
 
@@ -66,33 +70,34 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
      * 선물 덱은 이유와 깎인 말이 적어도 한 장씩(모든 항목이 컷 이상이어도 가장 낮은 항목으로 깎인 말을 채운다),
      * 석탄 덱은 깎인 말과 살아남은 말이 적어도 한 장씩이고, 근거 카드는 모두 [MIN_CARDS]장 이상이다.
      * 항목 점수 칩은 이유·살아남은 말이면 높은 항목부터, 깎인 말이면 낮은 항목부터 쓴다. 문구는 대체 문장([fallback])이고, [avoidRoom]이면 방 효과 문구를 빼고 고른다.
+     * 문구 후보는 시드 [seed] 자리부터 골라 덱마다 같은 항목 문구('존중 점수가 꼴찌 자리임')가 찍히지 않게 한다.
      */
-    fun completedFor(passed: Boolean, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean = false): RoastEvidences {
+    fun completedFor(passed: Boolean, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean = false, seed: Int = 0): RoastEvidences {
         val capped = RoastEvidences(EvidenceKind.entries.flatMap { kind -> values.filter { it.kind == kind }.take(limitOf(kind, passed)) })
         val required = if (passed) listOf(EvidenceKind.REASON, EvidenceKind.CUT) else listOf(EvidenceKind.CUT, EvidenceKind.KEEP)
         val withRequired = required.fold(capped) { cards, kind ->
-            if (cards.countOf(kind) == 0) cards.withDimension(kind, dimensions, fallback, avoidRoom) else cards
+            if (cards.countOf(kind) == 0) cards.withDimension(kind, dimensions, fallback, avoidRoom, seed) else cards
         }
-        return withRequired.filledTo(if (passed) EvidenceKind.REASON else EvidenceKind.CUT, dimensions, fallback, avoidRoom).inDeckOrder()
+        return withRequired.filledTo(if (passed) EvidenceKind.REASON else EvidenceKind.CUT, dimensions, fallback, avoidRoom, seed).inDeckOrder()
     }
 
-    private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean): RoastEvidences {
+    private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean, seed: Int): RoastEvidences {
         if (values.size >= MIN_CARDS) return this
-        val next = withDimension(kind, dimensions, fallback, avoidRoom)
+        val next = withDimension(kind, dimensions, fallback, avoidRoom, seed)
         if (next.size() == values.size) return this
-        return next.filledTo(kind, dimensions, fallback, avoidRoom)
+        return next.filledTo(kind, dimensions, fallback, avoidRoom, seed)
     }
 
     /**
      * [kind] 통계 카드 한 장을 더한다. 쓸 항목이 남지 않았으면 그대로다.
      * 깎인 말인데 그 항목이 컷 이상이면(모든 항목이 컷 이상인 선물 덱) 순한 깎인 말 문구를 쓴다.
      */
-    private fun withDimension(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean): RoastEvidences {
+    private fun withDimension(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean, seed: Int): RoastEvidences {
         val index = countOf(kind)
         val ranked = dimensions.rankedDimensions().let { order -> if (kind == EvidenceKind.CUT) order.reversed() else order }
         val dimension = ranked.getOrNull(index) ?: return this
         val mild = kind == EvidenceKind.CUT && dimensions.scoreOf(dimension) >= CUT_POINTS
-        val card = fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild, deckLines = values.map(RoastEvidence::line), avoidRoom = avoidRoom)
+        val card = fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild, seed, values.map(RoastEvidence::line), avoidRoom)
         return RoastEvidences(values + card)
     }
 

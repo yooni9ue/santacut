@@ -46,6 +46,13 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property lazyBeatEndings 첫 박자를 '입버릇 + 연발함'처럼 맺는 끝 낱말(연발함, 남발함, 외침, 덧붙임). 관찰 대신 칩을 되읽는 꼴이라 떨어진다.
  * @property groupWords 단톡방을 가리키는 말 정규식(단톡, 방, 다들). 둘이 나눈 대화(1:1)에는 쓰지 않는다([RoastBrief.isOneOnOne]).
  * @property roomSubjects 둘째 박자 주어로 자주 찍히던 방 낱말(방, 단톡, 분위기, 공기). 한 덱에서 한 장만 이 낱말로 둘째 박자를 연다.
+ * @property evaluativeClosers 근거 한 줄 펀치·마지막 한 줄·산타의 한마디를 칭찬 평가로 맺는 끝말(대단함, 매끄러움, 에너지가 됨 등). 놀림·반전·결과 대신 평가로 닫으면 떨어진다.
+ * @property praiseWords 칭찬 평가 낱말 줄기(다정, 훈훈, 대단 등). 덱의 이유·살아남은 말 펀치가 모두 이 낱말로 칭찬만 하면 한 장은 놀림으로 비틀게 한다.
+ * @property firstPersonPatterns 판정 한 줄·마지막 한 줄이 본인 말투(1인칭, '~줘서 고마워')로 쓰였는지 보는 정규식. 그 두 줄은 산타가 하는 말이다.
+ * @property rankClaimWords 순위를 자랑하는 말(등극, 우승, 앞자리 등). 작가는 순위를 모르고 덱 순위가 꼴찌일 수도 있어 쓰지 않는다.
+ * @property appearanceWords 외모·성별을 단정하는 말(훈남, 미녀 등). 본인 말풍선에 그 말이 있을 때만 쓴다.
+ * @property inventedCompounds 지어낸 합성어 꼴(선제시, 의사물음 등). 칭호·라벨·판정 한 줄이 말이 안 되는 합성어를 만들지 않게 한다.
+ * @property toneExemptPatterns 금지 말투 검사에서 빼는 밈 틀 정규식(후기 말투 '~지만 또 ~입니다'). 그 틀 안의 합쇼체만 허용한다.
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -86,6 +93,13 @@ data class RoastRules(
     @JsonProperty("lazy_beat_endings") val lazyBeatEndings: List<String> = emptyList(),
     @JsonProperty("group_words") val groupWords: List<String> = emptyList(),
     @JsonProperty("room_subjects") val roomSubjects: List<String> = emptyList(),
+    @JsonProperty("evaluative_closers") val evaluativeClosers: List<String> = emptyList(),
+    @JsonProperty("praise_words") val praiseWords: List<String> = emptyList(),
+    @JsonProperty("first_person_patterns") val firstPersonPatterns: List<String> = emptyList(),
+    @JsonProperty("rank_claim_words") val rankClaimWords: List<String> = emptyList(),
+    @JsonProperty("appearance_words") val appearanceWords: List<String> = emptyList(),
+    @JsonProperty("invented_compounds") val inventedCompounds: List<String> = emptyList(),
+    @JsonProperty("tone_exempt_patterns") val toneExemptPatterns: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -112,6 +126,12 @@ data class RoastRules(
     private val groups = Regex(alternationOfPatterns(groupWords))
     private val roomOpening = Regex("^(?:${alternation(roomSubjects.sortedByDescending(String::length))})(?:$ROOM_PARTICLES)?(?![가-힣])")
     private val invented = Regex(alternationOfPatterns(listOf(alternation(slang.invented)) + slang.inventedPatterns))
+    private val praises = Regex(alternation(praiseWords))
+    private val firstPersons = Regex(alternationOfPatterns(firstPersonPatterns))
+    private val rankClaims = Regex(alternation(rankClaimWords))
+    private val appearances = Regex(alternation(appearanceWords))
+    private val compounds = Regex(alternation(inventedCompounds))
+    private val toneExempt = Regex(alternationOfPatterns(toneExemptPatterns))
 
     /**
      * 작가 입력용으로 가린 본문. 호칭·부르는 말에서 떼어 낸 이름 줄기('현규형'의 '현규')는
@@ -178,8 +198,8 @@ data class RoastRules(
     /** 판정과 어긋난 말. 석탄인데 선물을 받는다거나, 선물인데 석탄이라는 말이다. 없으면 null이다. */
     fun wrongDirectionIn(text: String, passed: Boolean): String? = (if (passed) giftWrong else coalWrong).find(text)?.value
 
-    /** 처음 나온 금지 말투(옛말투 어미, 훈화 낱말, 유행어, 이모지, 느낌표, ㅋㅋ). 없으면 null이다. */
-    fun toneIn(text: String): String? = tone.find(text)?.value
+    /** 처음 나온 금지 말투(옛말투 어미, 훈화 낱말, 유행어, 이모지, 느낌표, ㅋㅋ). 허용한 밈 틀([toneExemptPatterns]) 안은 보지 않는다. 없으면 null이다. */
+    fun toneIn(text: String): String? = tone.find(toneExempt.replace(text, SPACE))?.value
 
     /** 칭호에 처음 나온 칭호 금지어([titleBannedWords]). 없으면 null이다. */
     fun titleBannedIn(text: String): String? = titleBanned.find(text)?.value
@@ -254,6 +274,29 @@ data class RoastRules(
         return lazyBeatEndings.firstOrNull { ending -> last == ending || (last.length > ending.length && last.endsWith(ending) && ending.length >= MIN_LAZY_SUFFIX) }
     }
 
+    /**
+     * 박자 [beat]를 맺은 칭찬 평가 끝말([evaluativeClosers]). 끝 부호를 떼고 끝이 그 말과 같을 때만 본다('솜씨가 대단함.'). 평가로 닫지 않은 박자는 null이다.
+     */
+    fun evaluativeCloserIn(beat: String): String? {
+        val core = TRAILING_MARKS.replace(TextProblems.QUOTE.replace(beat.trim(), ""), "")
+        return evaluativeClosers.firstOrNull { closer -> core.endsWith(closer) }
+    }
+
+    /** 따옴표 인용 밖에 처음 나온 칭찬 평가 낱말([praiseWords]). 없으면 null이다. */
+    fun praiseIn(text: String): String? = praises.find(TextProblems.QUOTE.replace(text, ""))?.value
+
+    /** 따옴표 인용과 허용 밈 틀('이것은 내가') 밖에 처음 나온 본인 말투 표지([firstPersonPatterns]: 끝의 고마워, '~줘서 고마', 내가·나는). 없으면 null이다. */
+    fun firstPersonIn(text: String): String? = firstPersons.find(slangStems.replace(TextProblems.QUOTE.replace(text, ""), SPACE))?.value?.trim()
+
+    /** 따옴표 인용 밖에 처음 나온 순위 자랑 말([rankClaimWords]). 없으면 null이다. */
+    fun rankClaimIn(text: String): String? = rankClaims.find(TextProblems.QUOTE.replace(text, ""))?.value
+
+    /** 따옴표 인용 밖에 처음 나온 외모·성별 단정어([appearanceWords]). 없으면 null이다. */
+    fun appearanceWordIn(text: String): String? = appearances.find(TextProblems.QUOTE.replace(text, ""))?.value
+
+    /** 따옴표 인용 밖에 처음 나온 지어낸 합성어 꼴([inventedCompounds]). 없으면 null이다. */
+    fun inventedCompoundIn(text: String): String? = compounds.find(TextProblems.QUOTE.replace(text, ""))?.value
+
     /** 따옴표 인용 밖에 처음 나온 단톡방을 가리키는 말([groupWords]). 없으면 null이다. */
     fun groupWordIn(text: String): String? = groups.find(TextProblems.QUOTE.replace(text, ""))?.value?.trim()
 
@@ -308,6 +351,9 @@ data class RoastRules(
      */
     private fun normalized(text: String): String =
         YOU_ARE_AFTER_FINAL.replace(TEE_WON.replace(THREE_DOTS.replace(text, ELLIPSIS), TEE_WON_CANONICAL), YOU_ARE_CANONICAL)
+
+    /** [text]에 쓴 허용 유행어·밈 틀 줄기. 따옴표로 든 본인 말은 보지 않는다. 한 덱에서 같은 틀을 두 번 쓰는지 볼 때 쓴다. */
+    fun slangStemsIn(text: String): Set<String> = slangStems.findAll(normalized(TextProblems.QUOTE.replace(text, ""))).map { match -> match.value }.toSet()
 
     /** [first]와 [second]가 함께 쓴 펀치 표지(같은 유행어나 같은 펀치 틀). 없으면 null이다. */
     fun punchClashIn(first: String, second: String): String? = punchMarksIn(first).intersect(punchMarksIn(second)).firstOrNull()

@@ -9,6 +9,7 @@ import com.santacut.domain.dossier.model.KindWords
 import com.santacut.domain.dossier.model.PhraseEntries
 import tools.jackson.databind.ObjectMapper
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /**
  * 팩폭 작가 호출 하나의 서버 조립 입력. 판정, 사실(칩 후보), 인용 후보, 화제 후보, 가린 본인 말풍선, 근거 카드 슬롯 수와 그 요청의 차단 목록,
@@ -185,17 +186,22 @@ class RoastBrief(
     }
 
     /**
-     * 대표 사실 칩 key. 근거 카드나 결론 대표 칩 가운데 한 곳에 써야 한다. 가장 튀는 근거용 사실([RoastFacts.signature])이 작가가 실제로 놓을 수 있는
-     * 칩일 때만 대표로 정한다: 말풍선 없이 쓰는 칩이거나, 그 칩의 말풍선 조건에 맞는 본인 줄이 있거나, 깎인 말에 쓸 수 있고 쓸 수 있는 깎인 말 자리가 남는 칩이다.
-     * 본인 말 입버릇 칩([quoteCutKey])이 있으면 마지막 깎인 말 자리는 그 칩 몫이라, 깎인 말이 두 장 이상이거나 대표 사실이 바로 그 칩일 때만 깎인 말로 놓을 수 있다.
-     * 놓을 수 없으면 작가가 통과할 길이 없어 null이다.
+     * 대표 사실 칩 key. 근거 카드나 결론 대표 칩 가운데 한 곳에 써야 한다. 남들보다 가장 크게 튀는 입버릇([RoastFacts.topPhrase], '노답' 남들의 34배)을 먼저,
+     * 놓을 수 없으면 가장 튀는 근거용 사실([RoastFacts.signature])을 대표로 정한다. 선물·석탄 덱 모두 이 사람을 가장 잘 말하는 본인 말을 잃지 않게 한다.
+     * 작가가 실제로 놓을 수 있는 칩일 때만 대표다([isPlaceable]). 놓을 수 없으면 작가가 통과할 길이 없어 null이다.
      */
-    fun signatureKey(): String? {
-        val fact = facts.signature() ?: return null
+    fun signatureKey(): String? =
+        (listOfNotNull(facts.topPhrase(), facts.signature())).firstOrNull(::isPlaceable)?.key
+
+    /**
+     * [fact]를 작가가 근거 카드나 대표로 놓을 수 있는지: 말풍선 없이 쓰는 칩이거나, 그 칩의 말풍선 조건에 맞는 본인 줄이 있거나, 깎인 말에 쓸 수 있고 쓸 수 있는 깎인 말 자리가 남는 칩이다.
+     * 본인 말 입버릇 칩([quoteCutKey])이 있으면 마지막 깎인 말 자리는 그 칩 몫이라, 깎인 말이 두 장 이상이거나 바로 그 칩일 때만 깎인 말로 놓을 수 있다.
+     */
+    private fun isPlaceable(fact: RoastFact): Boolean {
         val quoteless = quoteRuleOf(fact.key) == QuoteRule.NONE
         val fitting = lineQuotes.usableIds().any { lineId -> quoteFits(fact.key, lineId) }
         val cuttable = fact.direction.allows(EvidenceKind.CUT) && hasCutSlotFor(fact.key)
-        return fact.key.takeIf { quoteless || fitting || cuttable }
+        return quoteless || fitting || cuttable
     }
 
     /** [key] 칩을 근거 카드로 놓을 자리가 있는지. 칩 방향이 허용하는 종류의 슬롯이 하나라도 있어야 한다. */
@@ -289,10 +295,12 @@ class RoastBrief(
     /**
      * [key] 칩 후보의 말풍선 조건. 칩 후보가 아니면 말풍선 없이 쓰는 [QuoteRule.NONE]이다.
      * 피크타임 조건인데 가장 바쁜 시를 모르면(조서 집계 없음) 맞는 말풍선을 가릴 수 없어 [QuoteRule.NONE]으로 본다.
+     * 새벽·짧은 말풍선 칩([OPTIONAL_QUOTE_RULES])은 조건에 맞는 본인 줄이 하나도 없으면 예전처럼 말풍선 없이 칩만 쓴다([QuoteRule.NONE]).
      */
     fun quoteRuleOf(key: String): QuoteRule {
         val rule = facts.find(key)?.quoteRule ?: return QuoteRule.NONE
-        return if (rule == QuoteRule.PEAK_HOUR && peakHour == null) QuoteRule.NONE else rule
+        val unfit = rule in OPTIONAL_QUOTE_RULES && lineQuotes.usableIds().none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> rule.accepts(line, peakHour, kinds) } == true }
+        return if ((rule == QuoteRule.PEAK_HOUR && peakHour == null) || unfit) QuoteRule.NONE else rule
     }
 
     /**
@@ -352,6 +360,86 @@ class RoastBrief(
     }
 
     /**
+     * 덱에 실을 근거 카드 [cards]를 마무리한다. 선물 덱의 깎인 말이 항목 점수 카드뿐이면 입버릇 칩 카드로 바꾸고([withPhraseCut]),
+     * 대표 입버릇([signatureKey])이 근거 카드에도 작가 대표 칩 [heroChip]에도 없으면 대체 카드 한 장을 그 칩 카드로 바꾸며([withSignature]),
+     * 말풍선 없는 카드에 칩 조건에 맞는 아직 안 쓴 본인 줄을 붙인다([withQuotes]). 작가 대표 말 줄 [heroLine]은 되도록 쓰지 않는다.
+     * 8차 실측에서 '노답'(남들의 34배)이 덱에서 빠지고, 두 덱에 같은 항목 점수 깎인 말이 찍히고, 근거 카드 넷이 말풍선 없이 나간 것을 고친다.
+     */
+    fun finishedDeck(cards: RoastEvidences, fallback: RoastFallback, heroLine: Int? = null, heroChip: String? = null): RoastEvidences {
+        val reserved = setOfNotNull(heroLine)
+        return withQuotes(withSignature(withPhraseCut(cards, fallback, reserved), fallback, reserved, heroChip), reserved)
+    }
+
+    /** 선물 덱의 깎인 말이 항목 점수 카드뿐일 때 그 카드를 깎인 말에 쓸 수 있는 입버릇 칩 카드로 바꾼 덱. 바꿀 칩이 없으면 그대로다. */
+    private fun withPhraseCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
+        val cuts = cards.toList().filter { card -> card.kind == EvidenceKind.CUT }
+        val dimensionCut = cuts.singleOrNull()?.takeIf { card -> verdict.passed && card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) } ?: return cards
+        val fact = phraseFactsFor(EvidenceKind.CUT).firstOrNull { candidate ->
+            candidate.key !in cards.chipKeys() && !clashes(candidate.key, cards, dimensionCut)
+        } ?: return cards
+        return cards.replaced(dimensionCut, phraseCard(EvidenceKind.CUT, fact.key, cards, dimensionCut, fallback, reserved))
+    }
+
+    /** 대표 입버릇이 덱에 없으면 그 칩 방향이 허용하는 대체 카드(항목 점수 카드 먼저) 한 장을 그 칩 카드로 바꾼 덱. 바꿀 카드가 없으면 그대로다. */
+    private fun withSignature(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>, heroChip: String?): RoastEvidences {
+        val key = signatureKey()?.takeIf { key -> key.startsWith(PhraseFactSpec.KEY_PREFIX) && key !in cards.chipKeys() && key != heroChip } ?: return cards
+        val fact = facts.chipFacts().find(key) ?: return cards
+        val target = cards.toList()
+            .filter { card -> card.source == RoastSource.FALLBACK && fact.fallsBackAs(card.kind) }
+            .sortedBy { card -> !card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) }
+            .firstOrNull { card -> !clashes(key, cards, card) } ?: return cards
+        return cards.replaced(target, phraseCard(target.kind, key, cards, target, fallback, reserved))
+    }
+
+    /** [kind] 자리에 쓸 수 있는 입버릇 칩(고마워 칩 제외). 대표 입버릇, 나쁜 쪽, 횟수 많은 순이다. */
+    private fun phraseFactsFor(kind: EvidenceKind): List<RoastFact> {
+        val signature = signatureKey()
+        return facts.toList()
+            .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && fact.key != ThanksFactSpec.KEY && fact.direction.allows(kind) }
+            .sortedWith(compareBy({ fact -> fact.key != signature }, { fact -> fact.direction != ChipDirection.BAD }, { fact -> -(fact.chip.count() ?: 0) }))
+    }
+
+    /** [key] 칩이 덱 [cards]에서 [replacing]을 뺀 다른 카드와 같은 버릇을 말하는지([sharesHabit]). */
+    private fun clashes(key: String, cards: RoastEvidences, replacing: RoastEvidence): Boolean =
+        cards.toList().filter { card -> card != replacing }.any { card -> sharesHabit(key, null, card.chipKey, card.quote) }
+
+    /**
+     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드. 아직 쓰지 않은 그 칩 조건의 본인 줄을 붙이고, 대표 말 줄 [reserved]밖에 없으면 그 줄이라도 붙인다.
+     * 붙일 줄이 없으면 말풍선 없이 싣는다(대표 입버릇·입버릇 깎인 말은 칩만이라도 덱에 남긴다).
+     */
+    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence {
+        val fact = facts.chipFacts().find(key) ?: return replacing
+        val others = cards.toList().filter { card -> card != replacing }
+        val index = others.count { other -> other.kind == kind }
+        val card = fallback.evidenceOf(kind, index, fact, seed = seed, deckLines = others.map(RoastEvidence::line), avoidRoom = avoidsRoom())
+        val lineId = freeLineFor(key, others, kind, reserved) ?: freeLineFor(key, others, kind)
+        return if (lineId == null) card else card.copy(lineId = lineId, quote = quoteOf(lineId))
+    }
+
+    /**
+     * 말풍선 없는 카드마다 붙일 수 있는 아직 안 쓴 본인 줄을 붙인 덱. 칩에 말풍선 조건이 있으면(새벽 출몰률은 새벽에 보낸 줄, 짧은 말풍선은 짧게 끊은 줄) 그 조건에 맞는 줄이고,
+     * 항목 점수 카드면 같은 항목을 가리키는 칩의 조건에 맞는 줄이다. 대표 말 줄 [reserved]는 쓰지 않는다. 맞는 줄이 없으면 그대로 둔다.
+     */
+    private fun withQuotes(cards: RoastEvidences, reserved: Set<Int>): RoastEvidences {
+        val all = cards.toList()
+        return RoastEvidences(
+            all.foldIndexed(emptyList()) { index, done, card ->
+                val lineId = if (card.lineId == null) lineForBare(card, done + all.drop(index + 1), reserved) else null
+                done + (if (lineId == null) card else card.copy(lineId = lineId, quote = quoteOf(lineId)))
+            },
+        )
+    }
+
+    /** 말풍선 없는 카드 [card]에 붙일 본인 줄. 칩 자체의 조건, 항목 점수 카드면 같은 항목 칩의 조건으로 찾는다. 없으면 null이다. */
+    private fun lineForBare(card: RoastEvidence, others: List<RoastEvidence>, reserved: Set<Int>): Int? {
+        if (quoteRuleOf(card.chipKey) != QuoteRule.NONE) return freeLineFor(card.chipKey, others, card.kind, reserved)
+        if (!card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) || card.dimension == null) return null
+        return facts.toList().asSequence()
+            .filter { fact -> fact.dimensionFor(card.kind) == card.dimension && fact.key != ThanksFactSpec.KEY }
+            .firstNotNullOfOrNull { fact -> freeLineFor(fact.key, others, card.kind, reserved) }
+    }
+
+    /**
      * [key] 칩에 붙일 수 있는 아직 쓰지 않은 본인 줄 번호. 칩의 말풍선 조건에 맞고, 덱 [cards]가 이미 쓴 줄이 아니며,
      * [kind] 쪽의 반대편 카드와 버릇이 겹치지 않는 첫 줄이다([kind]가 null이면 반대편은 보지 않는다). 대표 말로 잡아 둔 줄 [reserved]도 쓰지 않는다. 말풍선 없이 쓰는 칩이거나 맞는 줄이 없으면 null이다.
      */
@@ -403,6 +491,19 @@ class RoastBrief(
     fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || blocked.foundIn(text) != null ||
         blocked.foundIn(text.replace(WHITESPACE, "")) != null
 
+    /** [word]를 본인이 말풍선에서 실제로 쓴 적이 있는지. 외모 단정어처럼 본인 말에 있을 때만 쓰는 낱말을 볼 때 쓴다. */
+    fun saidInChat(word: String): Boolean = lines.containsText(word)
+
+    /**
+     * 판정 한 줄·마지막 한 줄 [text]가 본인 말풍선을 거의 그대로 옮긴 구간. 따옴표 인용을 빼고 한글·자모만 남긴 글의 [NEAR_COPY_SHARE] 이상(적어도 [NEAR_COPY_MIN]자)이
+     * 한 줄에 이어져 있으면 그 구간이다. 산타의 말이어야 할 자리에 본인 말을 옮기지 않게 한다. 없으면 null이다.
+     */
+    fun nearCopyIn(text: String): String? {
+        val bare = NOT_HANGUL.replace(TextProblems.QUOTE.replace(text, ""), "")
+        if (bare.length < NEAR_COPY_MIN) return null
+        return lines.sharedBareRun(bare, maxOf(NEAR_COPY_MIN, ceil(bare.length * NEAR_COPY_SHARE).toInt()))
+    }
+
     /** [text]에 나온 차단 낱말(입력에서 가린 사람 이름·사는 곳 이름·영문). 없으면 null이다. */
     fun blockedIn(text: String): String? = blocked.foundIn(text)
 
@@ -444,6 +545,14 @@ class RoastBrief(
         private const val WEEKEND_WORD = "주말"
         private const val WEEKDAY_WORD = "평일"
         private val HANGUL_RUN = Regex("[가-힣]{2,}")
+        private val NOT_HANGUL = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ]")
+
+        /** 맞는 본인 줄이 없으면 말풍선 없이 쓰는 지표 칩 조건(새벽에 보낸 줄, 짧게 끊은 줄). */
+        private val OPTIONAL_QUOTE_RULES = setOf(QuoteRule.NIGHT, QuoteRule.SHORT)
+
+        /** 판정 한 줄·마지막 한 줄이 본인 말풍선과 이만큼(한글 글자 비율) 이어서 같으면 거의 옮긴 것으로 본다. */
+        private const val NEAR_COPY_SHARE = 0.7
+        private const val NEAR_COPY_MIN = 6
 
         /** 시간대 낱말과 그 시간대의 시(0~23). */
         private val TIME_BUCKETS = listOf(

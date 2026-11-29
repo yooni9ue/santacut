@@ -85,7 +85,8 @@ class RoastSheet(
         val written = conclusion.hero
         val stats = brief.fallbackEvidence(fallback, kept, setOfNotNull(written?.heroLineId))
         val joined = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
-        val cards = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom()) } ?: joined
+        val completed = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom(), brief.seed) } ?: joined
+        val cards = brief.finishedDeck(completed, fallback, written?.heroLineId, written?.heroChipKey)
         val hero = cards.hero(brief.heroKey())?.let { card ->
             brief.freshHeroLine(card.chipKey, cards.lineIds())?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
         }
@@ -179,13 +180,21 @@ class RoastSheet(
         val clash = if (verdictLine != null && conclusion.finalLine != null) rules.punchClashIn(verdictLine, conclusion.finalLine) else null
         val count = slangCount(rules)
         val pair = brief?.let { input -> conclusion.pairProblem(input, rules) }
+        val frame = repeatedFrame(rules)
         val reason = when {
             clash != null -> "$field $CLASH_PREFIX($clash)"
             pair != null -> "$field $pair"
+            frame != null -> "$field 받아 둔 문장과 같은 밈 틀($frame)을 덱에서 두 번 써 받지 않았다(틀마다 덱에 한 번만 쓴다)"
             count > rules.slang.maxPerDeck -> "$field 받아 둔 문장과 합쳐 덱 전체 유행어가 ${rules.slang.maxPerDeck}개를 넘어(${count}개) 받지 않았다"
             else -> null
         }
         return if (reason == null) this else previous.copy(rejections = rejections + reason)
+    }
+
+    /** 덱의 두 문장(판정 한 줄, 근거 라벨·한 줄, 칭호·마지막 한 줄·산타의 한마디)이 함께 쓴 허용 유행어·밈 틀 줄기. 없으면 null이다. */
+    private fun repeatedFrame(rules: RoastRules): String? {
+        val texts = listOfNotNull(verdictLine) + evidence.labels() + evidence.lines() + conclusion.texts()
+        return texts.flatMap(rules::slangStemsIn).groupingBy { stem -> stem }.eachCount().entries.firstOrNull { (_, count) -> count > 1 }?.key
     }
 
     companion object {

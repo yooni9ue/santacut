@@ -62,7 +62,7 @@ class RoastRewriteTest {
         val cards = evidenceOf(brief)
         val broken = cards.mapIndexed { index, card -> if (index == 1) card + ("line" to "물음표를 세 번 보냈다.") else card }
         val sheet = RoastSheet.EMPTY.absorb(review(brief, validJson(brief, evidence = broken)), brief, rules)
-        val repeating = cards[1] + ("line" to "${chipWordOf(brief, cards[1]["chip_key"] as String)} 발사로 판을 깔았다. 리본이 풀렸다.")
+        val repeating = cards[1] + ("line" to "${chipWordOf(brief, cards[1]["chip_key"] as String)} 발사로 큰 판을 깔았다. 리본이 줄줄이 풀렸다.")
         val second = review(brief, validJson(brief, evidence = listOf(repeating)))
 
         val after = sheet.absorb(second, brief, rules)
@@ -89,7 +89,7 @@ class RoastRewriteTest {
         val cards = evidenceOf(brief)
         val word = chipWordOf(brief, cards[1]["chip_key"] as String)
         val failing = cards[0] + ("line" to "발사로 세 번 터졌다.")
-        val echoing = cards[1] + ("line" to "$word 발사로 판을 깔았다. 리본이 풀렸다.")
+        val echoing = cards[1] + ("line" to "$word 발사로 큰 판을 깔았다. 리본이 줄줄이 풀렸다.")
         val checks = review(brief, validJson(brief, evidence = listOf(failing, echoing) + cards.drop(2))).checks
 
         assertTrue(!checks.passed(EvidenceDrafts.fieldOf(0)))

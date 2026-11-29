@@ -20,7 +20,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 낱말이 겹치는지([titleGroundingProblem]) 본다.
      *
      * 마지막 한 줄: 공통 문장 검사, 예시 베끼기, 판정 한 줄 [verdictLine]과 같은 펀치, 대표 칩·대표 말풍선에 없는 시간대, 칭호·입버릇 뒤 조사([TextProblems.particles]),
-     * 근거 겹침을 본다. 근거는 대표 말풍선·대표 칩과 근거 카드 칩·말풍선(이 응답 [evidence]와 받아 둔 [kept])이다. 대표만 떨어져 대체 대표가 들어와도
+     * 근거 겹침([finalGrounding])을 본다. 근거는 대표 말풍선·대표 칩과 근거 카드 칩·말풍선(이 응답 [evidence]와 받아 둔 [kept])이다. 대표만 떨어져 대체 대표가 들어와도
      * 마지막 한 줄이 덱의 버릇을 말하면 받는다.
      */
     fun checks(brief: RoastBrief, rules: RoastRules, context: ConclusionContext = ConclusionContext()): List<RoastCheck> {
@@ -84,8 +84,15 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             TextProblems.timeClaims(finalLine, rules, timeSources(brief, context, hero), quote).labeled(FINAL_LINE) +
             TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules).labeled(FINAL_LINE) +
             TextProblems.particles(finalLine, listOfNotNull(title, context.keptConclusion.title)).labeled(FINAL_LINE) +
-            TextProblems.grounding(finalLine, quote, deckTexts(brief, context, hero)).labeled(FINAL_LINE)
+            finalGrounding(brief, rules, context, hero, quote).labeled(FINAL_LINE)
     }
+
+    /**
+     * 마지막 한 줄의 근거 겹침. 이 사람 대화의 구체 낱말([RoastBrief.concreteWordIn]: 약봉투, 고기국수, 파티룸)을 짚었으면 덱 칩·말풍선과 낱말이 겹치지 않아도 받는다.
+     * 마지막 한 줄은 덱에 안 뜬 대화 속 물건으로 찌르라고 시키는데, 덱 칩·말풍선 낱말만 근거로 쳐 구체적인 마지막 한 줄이 일반론으로 떨어지던 것을 고친다(8차 실측 1위 사유).
+     */
+    private fun finalGrounding(brief: RoastBrief, rules: RoastRules, context: ConclusionContext, hero: ConclusionDraft?, quote: String?): TextProblems =
+        if (brief.concreteWordIn(finalLine, rules) != null) TextProblems(emptyList()) else TextProblems.grounding(finalLine, quote, deckTexts(brief, context, hero))
 
     /**
      * 칭호 틀((칭호))로 쓴 마지막 한 줄이 실릴 칭호([shippedTitle]: 받아 둔 칭호, 아니면 이 응답에서 통과한 칭호)를 그대로 품지 않은 사유.

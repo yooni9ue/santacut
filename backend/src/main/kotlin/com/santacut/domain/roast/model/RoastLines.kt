@@ -56,6 +56,16 @@ class RoastLines(private val values: List<RoastLine>) {
         return text.windowed(length).firstOrNull { window -> window.isNotBlank() && window in joined }
     }
 
+    /**
+     * 한글·자모만 남긴 [bare]에서 [length]자 이상 이어져 어느 줄 본문(한글·자모만 남긴 꼴)에 그대로 있는 첫 구간. 띄어쓰기·부호를 바꿔 옮긴 말풍선도 찾는다.
+     * 없으면 null이다.
+     */
+    fun sharedBareRun(bare: String, length: Int): String? {
+        if (bare.length < length) return null
+        val joined = values.joinToString(LINE_BREAK) { line -> NOT_HANGUL.replace(line.text, "") }
+        return bare.windowed(length).firstOrNull { window -> window in joined }
+    }
+
     /** 막마다 나눈 작가 입력. 줄이 없는 막도 빈 목록으로 넣는다. */
     fun toActs(): List<RoastTranscriptAct> = DossierAct.entries.mapIndexed { index, act ->
         RoastTranscriptAct(index + 1, act.monthsText(), values.filter { line -> line.act() == act }.map(RoastLine::toInputLine))
@@ -72,6 +82,7 @@ class RoastLines(private val values: List<RoastLine>) {
         private val HANGUL_WORD = Regex("[가-힣]+")
         val EMPTY = RoastLines(emptyList())
         private const val LINE_BREAK = "\n"
+        private val NOT_HANGUL = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ]")
 
         /** 본인 말풍선끼리 이 간격 안이면 연달아 보낸 묶음이다. 조서 집계(연달아 보내기)와 같은 기준이다. */
         private val BURST_GAP: Duration = Duration.ofMinutes(3)

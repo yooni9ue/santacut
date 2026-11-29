@@ -89,7 +89,7 @@
     "남들보다 많음",
     "남들보다 훨씬 많음"
    ],
-   "quote_rule": "none",
+   "quote_rule": "night",
    "directions": [
     "0",
     "0",
@@ -234,7 +234,7 @@
     "남들보다 많음",
     "남들보다 훨씬 많음"
    ],
-   "quote_rule": "none",
+   "quote_rule": "short",
    "directions": [
     "0",
     "0",

@@ -79,11 +79,12 @@ class RecapConclusionPathTest {
     }
 
     @Test
-    fun `회귀 - slang 목록 밖 밈 낱말(라우럴)은 지어낸 유행어로 떨어지고 흔한 말은 걸리지 않는다`() {
-        val problems = TextProblems.of("따뜻한 말에 산타도 라우럴.", RoastTextKind.FINAL_LINE, sweet, rules).toList()
+    fun `회귀 - slang 목록 밖 밈 낱말(럭키비키)은 지어낸 유행어로 떨어지고 11월 유행어가 된 라우럴과 흔한 말은 걸리지 않는다`() {
+        val problems = TextProblems.of("따뜻한 말에 산타도 쿠키럴.", RoastTextKind.FINAL_LINE, sweet, rules).toList()
 
-        assertTrue(problems.any { reason -> reason.startsWith("지어낸 유행어(라우럴") }, problems.toString())
-        assertFalse(rules.slang.allowed.toList().any { word -> word.word == INVENTED })
+        assertTrue(problems.any { reason -> reason.startsWith("지어낸 유행어(쿠키럴") }, problems.toString())
+        assertTrue(rules.slang.allowed.toList().any { word -> word.word == LOUDER })
+        assertNull(rules.inventedIn("따뜻한 말에 산타도 라우럴."))
         assertNull(rules.inventedIn("그럴 거면 넌 나가라."))
         assertNull(rules.inventedIn("이럴 줄 알았다."))
         assertNull(rules.inventedIn("올해 너는 '라우럴'이야~"))
@@ -189,7 +190,7 @@ class RecapConclusionPathTest {
         private const val STEP = 100
         private const val MESSAGES = 120
         private const val YOU_ARE = "는 너야"
-        private const val INVENTED = "라우럴"
+        private const val LOUDER = "라우럴"
         private const val STAT_HERO = "본인 말풍선이 있는 덱이라 대표는 본인 말과 그 칩으로 고른다"
         private const val STOCK_TITLE = "석탄 수집가"
         private const val STOCK_FINAL = "착한 척할 거면 넌 나가라."
