@@ -19,7 +19,8 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     /**
      * 문장 검증과 본인 줄·칩 후보 확인. 칩은 방향이 맞는 종류에만 쓴다([ChipDirection.allows]): 이유·살아남은 말은 좋은 쪽, 깎인 말은 나쁜 쪽(고마워 칩 포함),
      * 중립 칩(달별 기복, 근무시간 비율 등)은 어느 근거에도 못 쓴다. 한 줄은 고른 말풍선이나 칩(이름, 뜻 풀이, 버릇 낱말)과 낱말이 겹쳐야 하고([TextProblems.grounding]),
-     * 지표 칩 이름을 그대로 옮기거나([TextProblems.restated]) 칩·말풍선에 없는 시간대를 말하면([TextProblems.timeClaims]) 떨어진다.
+     * 지표 칩 이름을 그대로 옮기거나([TextProblems.restated]) 칩·말풍선(보낸 때 포함)에 없는 시간대를 말하거나([TextProblems.timeClaims]),
+     * 칩 횟수가 받쳐 주지 않는 잦음 낱말(마다, 매일, 남발)을 쓰면([TextProblems.frequencyClaims]) 떨어진다.
      * 한 줄은 관찰과 펀치의 두 박자여야 하고([TextProblems.beatsOf]), 펀치 박자가 칩·말풍선 낱말만 되읽어도([TextProblems.echoedPunch]) 떨어진다.
      * 말풍선으로 보여 줄 수 없는 지표 칩([QuoteRule.NONE])은 어느 종류 카드든 말풍선 없이(line_id null) 칩만 크게 띄운다.
      * 앞 카드와 겹치는지는 [EvidenceDrafts]가 본다. 말풍선 검사는 [quoteProblems]다.
@@ -35,6 +36,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             "없는 chip_key($chipKey)".takeUnless { brief.hasFact(chipKey) },
             directionProblem(brief, kind),
             "이 칩($chipKey)은 말풍선 없이 쓴다(line_id를 null로)".takeIf { quoteless && lineId != null && brief.hasFact(chipKey) },
+            shortLineProblem(),
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
@@ -42,8 +44,23 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
-            TextProblems.timeClaims(line, rules, brief.chipTimeTextsOf(chipKey), quote).labeled(LINE)
+            TextProblems.timeClaims(line, rules, brief.chipTimeTextsOf(chipKey), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
+            TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey), habitsOf(brief)).labeled(LINE) +
+            TextProblems.lazyBeat(line, rules, habitsOf(brief)).labeled(LINE)
     }
+
+    /**
+     * 작가가 쓴 한 줄이 [MIN_WRITTEN_LINE]자보다 짧은 사유. 관찰(누가·무엇·언제·어떤 물건)과 펀치를 두 문장으로 꽉 채워 30~45자로 쓰게 한다.
+     * 글자 수 상한을 넘은 줄은 공통 검사([RoastTextKind.EVIDENCE_LINE])가 따로 떨어뜨린다.
+     */
+    private fun shortLineProblem(): String? {
+        val length = line.codePointCount(0, line.length)
+        return "line: 한 줄이 짧다(${length}자, 관찰과 펀치 두 문장을 ${MIN_WRITTEN_LINE}자 이상으로 채운다)".takeIf { length in 1 until MIN_WRITTEN_LINE }
+    }
+
+    /** 이 카드 칩의 버릇 낱말(칩 이름, 버릇 낱말, 입버릇 표기). 첫 박자가 칩을 되읽는지 볼 때 쓴다. */
+    private fun habitsOf(brief: RoastBrief): List<String> =
+        listOfNotNull(brief.chipOf(chipKey)?.label, brief.phraseOf(chipKey)) + brief.facts.find(chipKey)?.topics.orEmpty()
 
     /** 칩 방향이 이 카드 종류와 맞지 않는 사유. 칩 후보가 아니거나 종류를 모르면 보지 않는다. */
     private fun directionProblem(brief: RoastBrief, kind: EvidenceKind?): String? {
@@ -86,6 +103,8 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     companion object {
+        /** 작가가 쓴 근거 한 줄의 글자 수 하한. 프롬프트는 30~45자를 바라고, 검증은 조금 짧은 줄까지 받아 대체 문장으로 너무 자주 넘어가지 않게 한다. */
+        const val MIN_WRITTEN_LINE = 24
         private const val LABEL = "label"
         private const val LINE = "line"
         private const val NO_KIND = "없음, hero_chip_key로만"

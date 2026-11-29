@@ -1,6 +1,7 @@
 package com.santacut.domain.prompt.model
 
 import com.santacut.TestRoasts
+import com.santacut.domain.roast.model.EvidenceDraft
 import com.santacut.domain.roast.model.RoastTextKind
 import com.santacut.infrastructure.roast.client.RoastResponseSchema
 import org.junit.jupiter.api.Test
@@ -23,6 +24,7 @@ import kotlin.test.assertTrue
  * 10판은 대표 본인 말(hero_quote_chip_key), 한 버릇 한쪽만, 입버릇 표기 그대로, 같은 뜻 라벨 금지, 사람을 부르는 칭호, 빈칸 조사 받침, 지어낸 유행어 금지를 더한다.
  * 11판은 두 박자 근거 한 줄(관찰 + 펀치, 12~32자), 버릇을 넣은 판정 한 줄(6~24자), 산타의 한마디(santa_memo, 10~40자), 칩 아래 서버 비교 문구를 더한다.
  * 12판은 반말 밈 말투(~함·~임·~각·~중 펀치 끝, 분석조 금지)를 좋은 예·나쁜 예와 함께 주고, 결론 조각을 따로 받는다는 것과 판정 틀 문장 수를 알린다.
+ * 13판은 판정·펀치 틀을 힌트로 낮추고 이 사람 대화의 구체 낱말로 찌르게 하며, 30~45자 두 문장 근거, 대화 종류(1:1), 잦음·시간대 근거, 음슴체 좋은 예·나쁜 예, 카드끼리 다른 이야기를 알린다.
  */
 class RoastPromptSeedTest {
     private val sql: String by lazy { Files.readString(Path.of("src/main/resources/prompts.sql")) }
@@ -38,6 +40,7 @@ class RoastPromptSeedTest {
     private val tenth: String by lazy { contentOf(TENTH_HEAD) }
     private val eleventh: String by lazy { contentOf(ELEVENTH_HEAD) }
     private val twelfth: String by lazy { contentOf(TWELFTH_HEAD) }
+    private val thirteenth: String by lazy { contentOf(THIRTEENTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -304,7 +307,7 @@ class RoastPromptSeedTest {
     @Test
     fun `11판은 지금 서버 검증의 글자 수 범위와 두 박자 한 줄, 버릇을 넣은 판정 한 줄, 산타의 한마디 규칙을 알린다`() {
         listOf(RoastTextKind.EVIDENCE_LINE, RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::v11RangeOf)
             .forEach { range -> assertTrue(eleventh.contains(range), range) }
         listOf(
             "line은 두 박자다", "한 박자 문장은 떨어진다", "뒤 박자에 칩이나 말풍선 낱말만 다시 쓰면 떨어진다", "앞 박자를 마침표로 맺으면 완결된 문장 끝으로 맺는다", "명사구로 깔려면 쉼표로 이어",
@@ -320,7 +323,7 @@ class RoastPromptSeedTest {
     @Test
     fun `12판은 반말 밈 말투와 좋은 예·나쁜 예, 결론 조각 따로 받기, 판정 틀 문장 수를 알리고 11판의 필드 규칙을 지닌다`() {
         listOf(RoastTextKind.EVIDENCE_LINE, RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::v11RangeOf)
             .forEach { range -> assertTrue(twelfth.contains(range), range) }
         listOf(
             "line은 두 박자다", "한 박자 문장은 떨어진다", "반말 밈 말투", "'~함', '~임', '~각', '~중'", "'책임감이다', '건넨다', '훈훈해진다'",
@@ -338,7 +341,33 @@ class RoastPromptSeedTest {
         assertTrue(eleventh.contains("'~함', '~음', '~봄' 같은 요약이나 명사로 끝내지 않는다"), "11판은 고치지 않는다")
     }
 
+    @Test
+    fun `13판은 구체 낱말 펀치, 꽉 찬 두 문장 근거, 대화 종류, 잦음·시간대 근거, 음슴체 예를 알리고 12판은 고치지 않는다`() {
+        listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
+            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .forEach { range -> assertTrue(thirteenth.contains(range), range) }
+        listOf(
+            "30자에서 ${RoastTextKind.EVIDENCE_LINE.maxLength}자", "${EvidenceDraft.MIN_WRITTEN_LINE}자보다 짧으면", "chat_type", "participant_count", "둘이서",
+            "쉼표로 두 박자를 잇지 않는다", "연발함·남발함·외침·덧붙임", "한 장까지다", "칭찬을 놀림으로 비튼다", "10번 이상", "보낸 시가 그 시간대",
+            "힌트", "구체 낱말", "같은 이야기", "보초는 서는 것", "음슴체 좋은 예", "음슴체 나쁜 예", "hero_quote_chip_key", "banned_marks", "santa_memo",
+        ).forEach { rule -> assertTrue(thirteenth.contains(rule), rule) }
+        assertFalse(thirteenth.contains("verdict_template을 반드시 쓰고"))
+        assertFalse(thirteenth.contains("반드시 punch_templates의 틀을 쓰고"))
+        assertFalse(thirteenth.contains("명사구로 깔려면 쉼표로"))
+        val examples = TestRoasts.catalog.rules.promptExamples
+        Regex("'([^']{6,})'").findAll(thirteenth.substringAfter("# 말투").substringBefore("# 반드시 지킬 것"))
+            .map { match -> match.groupValues[1] }.filter { quoted -> quoted.endsWith(".") }
+            .forEach { example -> assertTrue(example in examples, "예문은 베끼기 검사 목록에 있어야 한다: $example") }
+        assertTrue(sql.indexOf(THIRTEENTH_HEAD) > sql.indexOf(TWELFTH_HEAD))
+        assertTrue(twelfth.contains("명사구로 깔려면 쉼표로 이어"), "12판은 고치지 않는다")
+    }
+
     companion object {
+        private const val THIRTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0013','roast',13,'"
+
+        /** 11·12판이 준 글자 수 범위. 근거 한 줄만 그때 서버 검증(12~32자)이고 나머지는 지금과 같다. 13판에서 근거 한 줄이 45자까지 길어졌다. */
+        private fun v11RangeOf(kind: RoastTextKind): String =
+            if (kind == RoastTextKind.EVIDENCE_LINE) "12자 이상 32자 이하" else "${kind.minLength}자 이상 ${kind.maxLength}자 이하"
         private const val TWELFTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0012','roast',12,'"
         private const val ELEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0011','roast',11,'"
         private const val TENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0010','roast',10,'"

@@ -26,16 +26,21 @@ data class RecapCards(val values: List<RecapCard>) {
         private const val MINUS = " −"
 
         /**
-         * 판정 [gift], 덱에 맞춘 팩폭 내용 [content], 꾸밈 값 [profile], 선물 도착 예정 시각 [eta]로 덱을 만든다.
+         * 판정 [gift], 덱에 맞춘 팩폭 내용 [content], 꾸밈 값 [profile], 선물 도착 예정 시각 [eta]로 덱을 만든다. [seed]는 참가자마다 다른 값으로,
+         * 친구 소환 문구를 고른다([GiftVerdict.friendCall]).
          * 근거 카드의 영역 태그는 그 카드의 칩 방향이 가리키는 항목([RoastEvidence.dimension])으로 단다. 항목 점수 칩은 그 항목, 지표 칩은
          * facts.json이 이어 둔 항목(고마워 칩은 존중, 물음표는 협력, 입버릇은 칭찬이면 응원·깎인 말이면 존중 등)이다. 선물 받는 이유·살아남은 말이면 "+",
          * 점수 깎인 말이면 "−"이고, 이어 둔 항목이 없는 칩이나 옛 결과는 null이다. 카드 순서로 항목을 짐작하지 않는다.
          */
-        fun of(gift: GiftVerdict, content: RoastContent, profile: ResultProfile, eta: Instant?): RecapCards {
+        fun of(gift: GiftVerdict, content: RoastContent, profile: ResultProfile, eta: Instant?, seed: Int = 0): RecapCards {
             val evidence = content.evidence.toList()
             val cards = listOf(RecapVerdictCard.of(gift, content.verdictLine.text, eta), RecapCutlineCard.of(gift.grade())) +
                 evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
-                listOfNotNull(content.conclusion?.let { conclusion -> RecapConclusionCard.of(gift, profile, conclusion, content.isShortReplier()) })
+                listOfNotNull(
+                    content.conclusion?.let { conclusion ->
+                        RecapConclusionCard.of(gift, profile, conclusion, content.isShortReplier(), content.groupChat, seed)
+                    },
+                )
             return RecapCards(cards.mapIndexed { index, card -> card.at(index) })
         }
 

@@ -20,6 +20,24 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
 
     fun total(): Int = reason + cut + keep
 
+    /**
+     * 근거 카드를 [max]장까지로 줄인 수. 선물 덱은 이유부터 한 장까지 줄이고 그다음 깎인 말을, 석탄 덱은 깎인 말을 한 장까지 줄인다.
+     * 판정마다 꼭 있어야 하는 종류(선물 덱 이유·깎인 말, 석탄 덱 깎인 말)는 있던 것이면 한 장은 남기고, 그래도 넘으면 살아남은 말을 줄여 [max]장을 넘지 않게 한다.
+     */
+    fun cappedAt(max: Int): RoastSlots {
+        val over = total() - max
+        if (over <= 0) return this
+        if (reason > 0) {
+            val reasons = (reason - over).coerceAtLeast(1)
+            val cuts = (cut - (over - (reason - reasons))).coerceAtLeast(minOf(cut, 1))
+            return RoastSlots(reasons, cuts, keep).cappedKeep(max)
+        }
+        return RoastSlots(0, (cut - over).coerceAtLeast(minOf(cut, 1)), keep).cappedKeep(max)
+    }
+
+    /** 이유·깎인 말을 한 장까지 줄이고도 [max]장을 넘으면 살아남은 말을 줄인 수. */
+    private fun cappedKeep(max: Int): RoastSlots = copy(keep = (keep - (total() - max)).coerceAtLeast(0).coerceAtMost(keep))
+
     /** 이미 채운 근거 [taken]을 kind별로 뺀 남은 수. 0 아래로 내려가지 않는다. */
     fun remainingAfter(taken: RoastEvidences): RoastSlots = RoastSlots(
         (reason - taken.countOf(EvidenceKind.REASON)).coerceAtLeast(0),

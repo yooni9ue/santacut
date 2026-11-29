@@ -16,10 +16,18 @@ object TestRoastAnswers {
     private const val WORD = "{word}"
     private val SLANGS = listOf("요이~", "티~원", "엄…", "예?")
 
+    /** 판정 한 줄·마지막 한 줄이 틀 끝말 앞에 짚는 대화의 구체 낱말 후보([habitMessages]의 '영상', 고마워 없는 대화의 '캠핑'). */
+    private val CONCRETE_WORDS = listOf("영상", "캠핑")
+
+    /** [brief] 대화에 있는 구체 낱말([RoastBrief.concreteWordIn]). 틀 끝말로 맺는 판정 한 줄·마지막 한 줄이 품는다. 없으면 첫 후보다. */
+    private fun concreteOf(brief: RoastBrief): String =
+        CONCRETE_WORDS.firstOrNull { word -> brief.concreteWordIn(word, TestRoasts.catalog.rules) != null } ?: CONCRETE_WORDS.first()
+
     /** 카드마다 낱말이 겹치지 않는 두 박자 근거 한 줄 틀(관찰, 펀치). 모두 완결된 문장 끝으로 맺는다. */
     private val LINE_TEMPLATES = listOf(
-        "{word} 발사로 방이 굴러갔다. 썰매가 들썩인다.", "{word} 들고 판을 깔았다. 다들 따라온다.", "{word} 장전 소리가 요란하다. 귀가 얼얼하다.",
-        "{word} 기록은 산타도 본다. 수첩이 꽉 찼다.", "{word} 습관이 또 터졌다. 알림이 비명이다.",
+        "{word} 발사로 대화가 통째로 굴러갔음. 썰매가 덩달아 들썩이는 중.", "{word} 들고 약속 판을 크게 깔았음. 줄줄이 따라오는 사람만 늘어남.",
+        "{word} 장전 소리가 하루 종일 요란했음. 산타 귀가 아직도 얼얼함.", "{word} 기록은 산타도 빠짐없이 봤음. 수첩이 벌써 꽉 차 버림.",
+        "{word} 습관이 오늘도 또 터졌음. 알림창이 비명처럼 울림.",
     )
 
     /** 펀치 틀 표지를 문장에 쓸 꼴. 줄기가 활용형 앞부분인 유행어만 적는다. */
@@ -107,7 +115,7 @@ object TestRoastAnswers {
         val marker = brief.verdictPunch?.marker ?: "딸깍"
         val key = brief.signatureKey() ?: brief.facts.keys().firstOrNull()
         val habit = key?.let { chipKey -> chipWordOf(brief, chipKey) } ?: "장부"
-        return "$habit 결산, ${PUNCH_WORDS[marker] ?: marker}"
+        return "${concreteOf(brief)} $habit 결산, ${PUNCH_WORDS[marker] ?: marker}"
     }
 
     /** 대표 칩 [heroChipKey] 낱말을 받아 쓴 산타의 한마디. */
@@ -120,8 +128,8 @@ object TestRoastAnswers {
     fun finalLineFor(brief: RoastBrief, heroChipKey: String, verdictLine: String): String {
         val word = chipWordOf(brief, heroChipKey)
         val marker = brief.suggestedPunches.markers().firstOrNull { mark -> TestRoasts.catalog.rules.punchClashIn(verdictLine, mark) == null }
-            ?: return "$word 장부 결산, 요이~"
-        return if (marker == "야~") "올해 너는 $word 장부야~" else "$word 장부 결산. ${PUNCH_WORDS[marker] ?: marker}"
+            ?: return "${concreteOf(brief)} $word 결산, 요이~"
+        return if (marker == "야~") "올해 너는 $word 장부야~" else "${concreteOf(brief)} $word 결산. ${PUNCH_WORDS[marker] ?: marker}"
     }
 
     /** 규칙을 지킨 응답 JSON. 필드마다 바꿔 넣을 수 있다. */
@@ -151,7 +159,7 @@ object TestRoastAnswers {
 
     /** 습관이 드러나는 본인 말풍선 150개(다섯 가지 말을 돌려 씀). 입버릇이 든 말은 근거로 쓸 만한 길이(한글 네 음절 이상)다. */
     fun habitMessages() = TestDossiers.selves(
-        List(150) { index -> listOf("내일 저녁 ㄱ?", "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ 이거 웃기다", "언제 볼까?", "ㄱㄱ 바로 출발", "넹")[index % 5] },
+        List(150) { index -> listOf("내일 저녁 ㄱ?", "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ 이 영상 웃기다", "언제 볼까?", "ㄱㄱ 바로 출발", "넹")[index % 5] },
         minutesApart = 3,
     )
 }

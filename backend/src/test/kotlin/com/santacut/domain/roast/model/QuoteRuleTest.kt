@@ -142,7 +142,7 @@ class QuoteRuleTest {
 
         assertEquals(QuoteRule.NONE, unknownPeak.quoteRuleOf(PEAK_SHARE))
         assertEquals(QuoteRule.PEAK_HOUR, briefOf().quoteRuleOf(PEAK_SHARE))
-        assertEquals(emptyList(), EvidenceDraft("cut", null, PEAK_SHARE, "몰빵출몰상", "피크타임에만 몰빵한다. 포장지가 모자라다.").problems(unknownPeak, rules))
+        assertEquals(emptyList(), EvidenceDraft("cut", null, PEAK_SHARE, "몰빵출몰상", "피크타임에만 통째로 몰빵한다. 포장지가 모자라다.").problems(unknownPeak, rules))
     }
 
     private fun briefOf(vararg quotes: LineQuote, peakHour: Int? = PEAK_HOUR): RoastBrief = RoastBrief(

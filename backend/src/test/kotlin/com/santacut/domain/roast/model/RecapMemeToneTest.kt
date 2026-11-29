@@ -26,9 +26,9 @@ class RecapMemeToneTest {
     @Test
     fun `두 박자 한 줄은 반말 밈 끝으로 맺어도 통과한다`() {
         listOf(
-            "말끝마다 ㅋ 첨가함. 단톡 공기 말랑해짐." to laugh.key,
-            "날짜 잡을 때마다 물음표 돌림. 총무 각." to question.key,
-            "경기마다 '레전드' 도장 찍음. 하이라이트 담당 중." to legend.key,
+            "말끝에 ㅋ를 꼬박꼬박 첨가함. 단톡 공기가 덩달아 말랑해짐." to laugh.key,
+            "날짜 잡을 때 물음표부터 돌림. 이 정도면 총무 각 제대로 나옴." to question.key,
+            "경기 끝나자 '레전드' 도장 찍음. 하이라이트 담당 자리 꿰찬 중." to legend.key,
             "물음표로 동의를 꼭 확인한다. 끝까지 챙기는 책임감이다." to question.key,
         ).forEach { (line, key) -> assertEquals(emptyList(), lineProblems(line, key), line) }
     }

@@ -46,7 +46,7 @@ class RoastRewriteTest {
     fun `받아 둔 판정 한 줄과 펀치가 겹쳐 버린 결론은 사유를 다시 쓰기 요청에 싣는다`() {
         val loose = TestRoasts.briefWithoutPunches(habitMessages())
         val word = chipWordOf(loose, heroOf(loose).second)
-        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "$word 결산, 딸깍.", finalLine = "")), loose, rules)
+        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "영상 $word 결산, 딸깍.", finalLine = "")), loose, rules)
         val clashing = finalLineFor(loose, heroOf(loose).second, "").replace("요이~", "딸깍.")
         val second = review(loose, validJson(loose, verdictLine = "$word 판정 한 줄이다.", finalLine = clashing))
 

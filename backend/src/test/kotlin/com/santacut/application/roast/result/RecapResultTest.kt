@@ -114,7 +114,7 @@ class RecapResultTest {
 
         assertEquals(listOf(1, 2, 1), evidence.map(RecapEvidenceCard::ordinal))
         assertEquals(listOf(null, null, null), evidence.map(RecapEvidenceCard::dimTag))
-        assertEquals("우리 방 석탄 동기 구함", conclusion.friendCall)
+        assertTrue(conclusion.friendCall in GiftVerdict.friendCallsOf(false, null), conclusion.friendCall)
         assertEquals("석탄당첨", conclusion.bandTag)
         assertTrue(result.cards.values.filterIsInstance<RecapCutlineCard>().single().bands.values.single { band -> band.current }.code == "COAL")
     }
@@ -127,7 +127,9 @@ class RecapResultTest {
         assertEquals(GiftVerdict(GIFT).stamp(), verdict.stamp)
         assertEquals(AT, verdict.deliveryEta)
         assertEquals("11월 1일 오전 9:00", verdict.deliveryLabel)
-        assertEquals("전국 3등", result.top.rankLabel())
+        assertEquals("${result.top.total}명 중 3등", result.top.rankLabel())
+        assertEquals("4명 중 2등", RecapTopResult(2, null, 4L, false).rankLabel())
+        assertEquals("전국 3등", RecapTopResult(RANK, null, null, false).rankLabel())
         assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).rankLabel())
         assertEquals("전국 48,213등 · 상위 38%", RecapTopResult(48_213, 38, 126_000L, false).rankLabel())
         assertNull(RecapTopResult(null, null, null, true).rankLabel())

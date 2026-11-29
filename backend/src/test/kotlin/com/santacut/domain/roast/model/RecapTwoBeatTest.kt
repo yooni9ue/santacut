@@ -39,8 +39,8 @@ class RecapTwoBeatTest {
     }
 
     @Test
-    fun `회귀 - 쉼표로 잇는 명사구 첫 박자는 끝을 보지 않아 통과하고 한 박자 묘사는 여전히 떨어진다`() {
-        assertEquals(emptyList(), lineProblems("물음표 폭격, 방이 얼었다.", question.key))
+    fun `쉼표로 이은 두 박자는 13판부터 떨어지고 한 박자 묘사는 여전히 떨어진다`() {
+        assertTrue(lineProblems("물음표 폭격, 방이 얼었다.", question.key).any { reason -> reason.contains("쉼표로 이었다") })
         assertEquals(2, TextProblems.beatsOf("물음표 폭격, 방이 얼었다.", rules).size)
         listOf("약속날 물음표를 연발했네." to question.key, "가능 여부를 쿨하게 밝혔다." to ganeung.key, "날짜를 물어보며 ㄱ?를 붙였다." to geu.key)
             .forEach { (line, key) -> assertTrue(lineProblems(line, key).contains("line: $ONE_BEAT"), line) }
@@ -60,11 +60,11 @@ class RecapTwoBeatTest {
     }
 
     @Test
-    fun `근거 한 줄은 서른두 자까지 쓰고 서른세 자부터 떨어진다`() {
-        val long = "약속 잡을 때마다 물음표를 쏟아붓는다. 산타 답장 큐가 꽉 찼다."
+    fun `근거 한 줄은 마흔다섯 자까지 쓰고 마흔여섯 자부터 떨어진다`() {
+        val long = "약속 잡을 때마다 물음표를 쏟아붓는 중임. 산타 답장 큐가 꽉 차서 오늘은 마감했음."
         assertTrue(long.length > RoastTextKind.EVIDENCE_LINE.maxLength)
         assertTrue(lineProblems(long, question.key).any { reason -> reason.startsWith("line: 글자 수") })
-        assertEquals(32, RoastTextKind.EVIDENCE_LINE.maxLength)
+        assertEquals(45, RoastTextKind.EVIDENCE_LINE.maxLength)
     }
 
     @Test

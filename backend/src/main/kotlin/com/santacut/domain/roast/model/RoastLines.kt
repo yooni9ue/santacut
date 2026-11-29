@@ -38,6 +38,11 @@ class RoastLines(private val values: List<RoastLine>) {
     /** 어느 줄 본문에 [text]가 글자 그대로 있는지. */
     fun containsText(text: String): Boolean = values.any { line -> text in line.text }
 
+    /** [word]가 어느 줄에 낱말째로 있는지. 줄의 한글 낱말이 [word]와 같거나 [word] 뒤에 조사([particles] 가운데 하나)만 붙은 꼴이면 참이다. */
+    fun containsWord(word: String, particles: List<String>): Boolean = values.any { line ->
+        HANGUL_WORD.findAll(line.text).any { match -> match.value == word || (match.value.startsWith(word) && match.value.removePrefix(word) in particles) }
+    }
+
     /** [text]가 어느 줄 본문에 띄어쓰기를 빼고 그대로 있는지. 로그 사유에서 본인 말을 가릴 때 쓴다. */
     fun containsBare(text: String): Boolean {
         val bare = text.replace(WHITESPACE, "")
@@ -64,6 +69,7 @@ class RoastLines(private val values: List<RoastLine>) {
 
     companion object {
         private val WHITESPACE = Regex("\\s+")
+        private val HANGUL_WORD = Regex("[가-힣]+")
         val EMPTY = RoastLines(emptyList())
         private const val LINE_BREAK = "\n"
 

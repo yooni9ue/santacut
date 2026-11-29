@@ -26,6 +26,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property quoteCutChipKey 본인 말풍선을 붙여 깎인 말 한 장에 꼭 쓸 입버릇 칩([RoastBrief.quoteCutKey]). 없으면 싣지 않는다.
  * @property heroQuoteChipKey 결론 대표로 고를 본인 말 칩([RoastBrief.heroKey]). 있으면 대표는 이 칩(또는 다른 입버릇 칩)과 그 입버릇이 든 본인 말풍선이어야 하고
  * 통계 칩만 대표로 띄우면 떨어진다. 본인 말풍선을 붙일 칩이 없으면 싣지 않는다.
+ * @property chatType 대화 종류("1:1" 둘이 나눈 대화, "group" 여럿). 1:1이면 단톡·방·다들을 쓰지 않는다. 모르면 싣지 않는다.
+ * @property participantCount 본인을 포함한 대화 참여자 수. 모르면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -47,4 +49,6 @@ data class RoastInput(
     @JsonProperty("banned_marks") val bannedMarks: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("quote_cut_chip_key") val quoteCutChipKey: String? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("hero_quote_chip_key") val heroQuoteChipKey: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("chat_type") val chatType: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("participant_count") val participantCount: Int? = null,
 )

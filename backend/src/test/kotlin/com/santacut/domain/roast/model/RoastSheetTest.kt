@@ -112,8 +112,10 @@ class RoastSheetTest {
         val content = RoastSheet.EMPTY.toContent(brief, fallback, rules)
         val band = fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE))
 
-        assertEquals(brief.slots.total(), content.evidence.size())
+        assertEquals(FULL_SLOTS, brief.slots.total())
+        assertEquals(FULL_SLOTS, content.evidence.size(), content.evidence.toList().toString())
         assertTrue(content.evidence.toList().all { card -> card.chip != null && card.source == RoastSource.FALLBACK })
+        assertTrue(content.evidence.toList().none { card -> card.chipKey.startsWith("phrase_") && card.quote == null }, "입버릇 통계 카드는 말풍선 없이 싣지 않는다")
         val quoted = content.evidence.toList().filter { card -> card.quote != null }
         assertTrue(quoted.map(RoastEvidence::chipKey).containsAll(listOfNotNull(brief.quoteCutKey())), quoted.toString())
         assertTrue(quoted.all { card -> brief.quoteFits(card.chipKey, assertNotNull(card.lineId)) }, quoted.toString())
@@ -137,24 +139,27 @@ class RoastSheetTest {
 
         val content = sheet.toContent(brief, fallback, rules)
 
-        val hero = assertNotNull(content.evidence.hero(brief.heroKey()))
-        val habit = fallback.habitOf(hero.chipKey, assertNotNull(hero.chip), brief.seed)
+        val heroKey = assertNotNull(content.conclusion?.heroChipKey)
+        val habit = fallback.habitOf(heroKey, assertNotNull(brief.chipOf(heroKey)), brief.seed)
         assertEquals(fallback.bandOf(GiftGrade.of(TestRoasts.GIFT_SCORE)).plainVerdictLine(habit), content.verdictLine.text)
         assertEquals(0, rules.slangCountIn(content.verdictLine.text))
     }
 
     @Test
-    fun `본인 줄과 칩이 없으면 슬롯이 없고 근거 카드 없이 채운다`() {
+    fun `본인 줄과 칩이 없으면 슬롯이 없고 저장할 때 덱에 실을 항목 점수 카드로 최소 장수를 채운다`() {
         val empty = TestRoasts.brief(emptyList())
 
         assertEquals(RoastSlots.NONE, empty.slots)
         val content = RoastSheet.EMPTY.toContent(empty, fallback, rules)
-        assertEquals(0, content.evidence.size())
-        assertNull(content.conclusion?.heroChip)
+        assertEquals(RoastEvidences.MIN_CARDS, content.evidence.size())
+        assertTrue(content.evidence.toList().all { card -> card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) })
     }
 
     companion object {
         /** 덱 상한(세 개)을 채우는 유행어 든 근거 카드 수. */
         private const val SLANG_CARDS = 3
+
+        /** [habitMessages] 선물 덱의 근거 카드 슬롯 수(이유 둘, 깎인 말 둘). */
+        private const val FULL_SLOTS = 4
     }
 }

@@ -65,34 +65,35 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
      * 덱에 실을 근거 카드. 판정([passed])마다 종류별 상한으로 자르고, 덱이 다섯 장 아래로 내려가지 않게 항목 점수 통계 카드로 채운다.
      * 선물 덱은 이유와 깎인 말이 적어도 한 장씩(모든 항목이 컷 이상이어도 가장 낮은 항목으로 깎인 말을 채운다),
      * 석탄 덱은 깎인 말과 살아남은 말이 적어도 한 장씩이고, 근거 카드는 모두 [MIN_CARDS]장 이상이다.
-     * 항목 점수 칩은 이유·살아남은 말이면 높은 항목부터, 깎인 말이면 낮은 항목부터 쓴다. 문구는 대체 문장([fallback])이다.
+     * 항목 점수 칩은 이유·살아남은 말이면 높은 항목부터, 깎인 말이면 낮은 항목부터 쓴다. 문구는 대체 문장([fallback])이고, [avoidRoom]이면 방 효과 문구를 빼고 고른다.
      */
-    fun completedFor(passed: Boolean, dimensions: ScoreComponents, fallback: RoastFallback): RoastEvidences {
+    fun completedFor(passed: Boolean, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean = false): RoastEvidences {
         val capped = RoastEvidences(EvidenceKind.entries.flatMap { kind -> values.filter { it.kind == kind }.take(limitOf(kind, passed)) })
         val required = if (passed) listOf(EvidenceKind.REASON, EvidenceKind.CUT) else listOf(EvidenceKind.CUT, EvidenceKind.KEEP)
         val withRequired = required.fold(capped) { cards, kind ->
-            if (cards.countOf(kind) == 0) cards.withDimension(kind, dimensions, fallback) else cards
+            if (cards.countOf(kind) == 0) cards.withDimension(kind, dimensions, fallback, avoidRoom) else cards
         }
-        return withRequired.filledTo(if (passed) EvidenceKind.REASON else EvidenceKind.CUT, dimensions, fallback).inDeckOrder()
+        return withRequired.filledTo(if (passed) EvidenceKind.REASON else EvidenceKind.CUT, dimensions, fallback, avoidRoom).inDeckOrder()
     }
 
-    private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback): RoastEvidences {
+    private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean): RoastEvidences {
         if (values.size >= MIN_CARDS) return this
-        val next = withDimension(kind, dimensions, fallback)
+        val next = withDimension(kind, dimensions, fallback, avoidRoom)
         if (next.size() == values.size) return this
-        return next.filledTo(kind, dimensions, fallback)
+        return next.filledTo(kind, dimensions, fallback, avoidRoom)
     }
 
     /**
      * [kind] 통계 카드 한 장을 더한다. 쓸 항목이 남지 않았으면 그대로다.
      * 깎인 말인데 그 항목이 컷 이상이면(모든 항목이 컷 이상인 선물 덱) 순한 깎인 말 문구를 쓴다.
      */
-    private fun withDimension(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback): RoastEvidences {
+    private fun withDimension(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean): RoastEvidences {
         val index = countOf(kind)
         val ranked = dimensions.rankedDimensions().let { order -> if (kind == EvidenceKind.CUT) order.reversed() else order }
         val dimension = ranked.getOrNull(index) ?: return this
         val mild = kind == EvidenceKind.CUT && dimensions.scoreOf(dimension) >= CUT_POINTS
-        return RoastEvidences(values + fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild, deckLines = values.map(RoastEvidence::line)))
+        val card = fallback.evidenceOf(kind, index, dimensionFact(dimension, dimensions), mild, deckLines = values.map(RoastEvidence::line), avoidRoom = avoidRoom)
+        return RoastEvidences(values + card)
     }
 
     /** 덱 순서(이유, 깎인 말, 살아남은 말)로 줄 세운 카드. 같은 종류 안에서 고마워 칩('고마워' 0번)은 언제나 맨 뒤다. */

@@ -12,11 +12,17 @@ import com.santacut.domain.dossier.model.DossierFormat
  */
 data class RecapTopResult(val rank: Int?, val topPercent: Int?, val total: Long?, val rankingPending: Boolean) {
     /**
-     * 상단 바·판정 카드에 그대로 찍는 순위 표시. 순위는 천 단위 쉼표를 붙이고, 상위 비율이 있으면 `전국 48,213등 · 상위 38%`, 없으면 `전국 3등`이다.
+     * 상단 바·판정 카드에 그대로 찍는 순위 표시. 순위는 천 단위 쉼표를 붙이고, 상위 비율이 있으면 `전국 48,213등 · 상위 38%`다.
+     * 상위 비율이 없으면(참가자 100명 아래) 네 명 가운데 2등을 '전국 2등'이라 부르면 우스우니 참가자 수를 함께 `4명 중 2등`으로 쓰고, 참가자 수도 모르면 `전국 3등`이다.
      * 순위가 없으면 null이다.
      */
     fun rankLabel(): String? = rank?.let { value ->
-        NATIONAL + DossierFormat.amount(value.toDouble(), RANK_UNIT) + (topPercent?.let { percent -> TOP_SEPARATOR + percent + PERCENT }.orEmpty())
+        val place = DossierFormat.amount(value.toDouble(), RANK_UNIT)
+        when {
+            topPercent != null -> NATIONAL + place + TOP_SEPARATOR + topPercent + PERCENT
+            total != null -> DossierFormat.amount(total.toDouble(), PEOPLE_UNIT) + AMONG + place
+            else -> NATIONAL + place
+        }
     }
 
     companion object {
@@ -24,5 +30,7 @@ data class RecapTopResult(val rank: Int?, val topPercent: Int?, val total: Long?
         private const val RANK_UNIT = "등"
         private const val TOP_SEPARATOR = " · 상위 "
         private const val PERCENT = "%"
+        private const val PEOPLE_UNIT = "명"
+        private const val AMONG = " 중 "
     }
 }

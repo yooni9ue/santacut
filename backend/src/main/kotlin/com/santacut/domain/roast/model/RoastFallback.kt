@@ -37,6 +37,7 @@ data class RoastFallback(
      * [mild]면 깎인 말에 순한 문구([ChipCopy.mildCut])를 쓴다. 높은 점수 가운데 가장 낮아 억지로 깎인 말이 된 칩이 그렇다.
      * 문구 후보는 순번에 시드 [seed]를 더한 자리부터 고른다. 사람마다 같은 칩이 같은 꼴('{phrase}' 소리는 봐준다)로 찍히지 않게 한다.
      * 펀치는 그 칩·종류의 펀치 풀에서 시드로 고르고, 덱의 다른 카드 한 줄 [deckLines]가 이미 쓴 펀치는 쓰지 않는다([EvidenceCopy.lineAt]).
+     * 칩 횟수가 적으면([RoastChip.isLowCount]) 적은 횟수 문구를 쓰고, [avoidRoom]이면 방 효과를 말하는 문구를 빼고 고른다.
      */
     fun evidenceOf(
         kind: EvidenceKind,
@@ -45,12 +46,14 @@ data class RoastFallback(
         mild: Boolean = false,
         seed: Int = 0,
         deckLines: List<String> = emptyList(),
+        avoidRoom: Boolean = false,
     ): RoastEvidence {
-        val copy = chips.find(fact.key)?.copyOf(kind, mild) ?: evidence.getValue(kind.key)
+        val copy = chips.find(fact.key)?.copyOf(kind, mild, fact.chip.isLowCount()) ?: evidence.getValue(kind.key)
         val phrase = fact.chip.quotedPhrase()
         val at = index + seed.mod(SEED_SPREAD)
         return RoastEvidence(
-            kind, null, fact.key, fact.chip, null, RoastEvidence.labelOf(copy.labelAt(at, phrase)), copy.lineAt(at, phrase, seed, deckLines), RoastSource.FALLBACK,
+            kind, null, fact.key, fact.chip, null, RoastEvidence.labelOf(copy.labelAt(at, phrase)), copy.lineAt(at, phrase, seed, deckLines, avoidRoom),
+            RoastSource.FALLBACK,
             fact.dimensionFor(kind),
         )
     }
