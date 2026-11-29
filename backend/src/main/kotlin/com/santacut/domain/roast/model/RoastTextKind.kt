@@ -5,18 +5,23 @@ package com.santacut.domain.roast.model
  * 판정 한 줄 24자, 근거 라벨 8자, 근거 한 줄 32자, 결론 칭호 8자, 결론 한 줄 22자, 산타의 한마디 40자가 상한이다. 결론 한 줄은 펀치라 8자부터,
  * 근거 한 줄은 관찰 한 마디와 펀치 한 마디의 두 박자([TextProblems.beatsOf])라 12자부터다.
  */
-enum class RoastTextKind(val minLength: Int, val maxLength: Int) {
+enum class RoastTextKind(val minLength: Int, val maxLength: Int, private val skipsQuoteMarks: Boolean = false) {
     VERDICT_LINE(6, 24),
     LABEL(3, 8),
     EVIDENCE_LINE(12, 32),
-    TITLE(2, 8),
+    TITLE(2, 8, true),
     FINAL_LINE(8, 22),
     SANTA_MEMO(10, 40),
     ;
 
-    /** [text]의 글자 수가 범위 밖이면 그 사유, 안이면 null이다. */
+    /** [text]의 글자 수가 범위 밖이면 그 사유, 안이면 null이다. 칭호는 입버릇을 감싼 따옴표를 세지 않는다(''레전드' 감별사'는 7자). */
     fun lengthProblemOf(text: String): String? {
-        val length = text.codePointCount(0, text.length)
+        val counted = if (skipsQuoteMarks) text.replace(QUOTE_MARKS, "") else text
+        val length = counted.codePointCount(0, counted.length)
         return if (length in minLength..maxLength) null else "글자 수 ${length}자(${minLength}~${maxLength}자)"
+    }
+
+    companion object {
+        private val QUOTE_MARKS = Regex("['\"‘’“”]")
     }
 }
