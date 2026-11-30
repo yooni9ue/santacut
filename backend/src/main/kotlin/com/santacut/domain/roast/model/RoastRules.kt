@@ -226,11 +226,17 @@ data class RoastRules(
     /**
      * 상대 메시지 [text]에서 호칭 없이 쓴 성+이름 세 글자 낱말('박승우', 뒤에 조사만 붙은 꼴 포함). 첫 글자가 흔한 성([nameSurnames])이고 흔한 말([nameExceptions])이 아니며
      * 본인 말에 나온 적 없는 낱말([common]이 거짓)만 이름으로 본다. '이번주'처럼 성으로 시작하는 흔한 말은 본인도 쓰기 쉬워 거른다.
+     * 요일('금요일')과 용언 어미 '~해야'에서 '야'를 뗀 꼴('주문해야'의 주문해)은 이름이 아니다(13차: 앞뒤 창의 '오늘 주문해야 금요일 도착함'이 '(이름)야 (이름) 도착함'으로 가려졌다).
      */
     fun bareFullNamesIn(text: String, common: (String) -> Boolean): List<String> =
         HANGUL_TOKEN.findAll(text).map { match -> match.value }
             .filterNot(::isOwnedWordForm)
-            .map { token -> particles.sortedByDescending(String::length).firstOrNull { particle -> token.length > FULL_NAME && token.endsWith(particle) && token.length - particle.length == FULL_NAME }?.let { particle -> token.dropLast(particle.length) } ?: token }
+            .mapNotNull { token ->
+                val particle = particles.sortedByDescending(String::length).firstOrNull { particle -> token.length > FULL_NAME && token.endsWith(particle) && token.length - particle.length == FULL_NAME }
+                val stem = particle?.let { token.dropLast(particle.length) } ?: token
+                stem.takeUnless { particle in VOCATIVE_PARTICLES && stem.last() in VERB_BEFORE_VOCATIVE }
+            }
+            .filterNot { stem -> stem.endsWith(WEEKDAY_TAIL) }
             .filter { stem -> stem.length == FULL_NAME && stem.first() in nameSurnames && stem !in nameExceptions && !common(stem) && !isOwnedWordForm(stem) }
             .filterNot { stem -> stem.last() in NOT_NAME_ENDINGS }
             .distinct().toList()
@@ -245,7 +251,7 @@ data class RoastRules(
         return tokens.mapIndexedNotNull { index, match ->
             val edge = index == 0 || index == tokens.lastIndex
             (GIVEN_NAME_PARTICLES.matchEntire(match.value) ?: VOCATIVE.matchEntire(match.value)?.takeIf { edge })?.groupValues?.get(1)
-        }.filter { stem -> stem.length == GIVEN_NAME && stem !in nameExceptions && !isOwnedWordForm(stem) && !common(stem) }.distinct()
+        }.filter { stem -> stem.length == GIVEN_NAME && stem !in nameExceptions && !isOwnedWordForm(stem) && !common(stem) && stem.last() !in ORDINAL_ENDINGS }.distinct()
     }
 
     /**
@@ -648,6 +654,15 @@ data class RoastRules(
 
         /** 이 음절로 끝나는 세 글자 낱말은 이름이 거의 받지 않는 서술어·부사 끝이라 이름으로 치지 않는다(고마워, 조용히). 아·라·니·해로 끝나는 이름(김윤아, 박보라)은 가린다. */
         private val NOT_NAME_ENDINGS = setOf('워', '요', '다', '게', '네', '까', '함', '임', '음', '히', '어')
+
+        /** 이 음절 뒤 '야'·'아'는 부르는 말이 아니라 용언 어미('해야', '봐야', '줘야')다. 세 글자 이름 꼴로 떼지 않는다. */
+        private val VERB_BEFORE_VOCATIVE = setOf('해', '봐', '줘', '워', '어', '와', '돼', '써', '쳐')
+
+        /** 요일 낱말 끝('금요일'). 성으로 시작해도 이름이 아니다. */
+        private const val WEEKDAY_TAIL = "요일"
+
+        /** 차례 말 끝 글자('두 번째야'의 번째). 이 글자로 끝나는 두 글자 낱말은 이름이 아니다(13차, [NameStems]와 같은 기준). */
+        private val ORDINAL_ENDINGS = setOf('째')
 
         /** 두 글자 이름 바로 뒤에 붙는 조사('승우가', '승우는', '승우한테'). 부르는 말(야·아)은 메시지 맨 앞이나 맨 끝에서만 본다. */
         private val GIVEN_NAME_PARTICLES = Regex("^([가-힣]{2})(가|는|이|도|랑|한테)$")

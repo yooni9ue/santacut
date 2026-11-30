@@ -8,6 +8,8 @@ package com.santacut.domain.roast.model
  * - 받침 없는 줄기: '야'(끝 글자가 '먹어야', '할거야'처럼 용언 어미면 뺀다)
  * - 받침과 상관없이: '한테'
  * - 세 글자 줄기는 첫 글자가 흔한 성([surnames])일 때만 본다. 흔한 말([exceptions])은 줄기로 보지 않는다.
+ * - 차례 말('번째', '첫째')로 끝나는 줄기([ORDINAL_ENDINGS])는 이름으로 보지 않는다. 리캡 13차: 다른 사람의 '두 번째야'에서 '번째'를 이름으로 배워
+ *   본인 말풍선 '세 번째 아님?'이 '세 ○○ 아님?'으로 가려졌다.
  * 부르는 말('아', '야')과 '한테'로 찾은 줄기는 다른 줄과 출력 차단 목록으로 퍼뜨린다([spreads]). '이랑', '이는'으로 찾은 줄기는
  * '치킨이랑', '움직이는'처럼 흔한 말일 때가 많아 그 자리에서만 가린다.
  */
@@ -25,7 +27,7 @@ class NameStems(private val surnames: Set<Char>, private val exceptions: Set<Str
     /** 호칭 패턴('현규형', '민지님')에서 떼어 낸 줄기 [stem]을 이름으로 다시 가려도 되는지. */
     fun accepts(stem: String): Boolean =
         stem.length in STEM_LENGTHS && stem.all { character -> character in HANGUL } && stem !in exceptions &&
-            (stem.length < THREE || stem.first() in surnames)
+            stem.last() !in ORDINAL_ENDINGS && (stem.length < THREE || stem.first() in surnames)
 
     private fun fits(last: Char, suffix: String): Boolean {
         val code = last - HANGUL.first
@@ -48,6 +50,9 @@ class NameStems(private val surnames: Set<Char>, private val exceptions: Set<Str
         private const val VOCATIVE_AFTER_FINAL = "아"
         private const val VOCATIVE_AFTER_VOWEL = "야"
         private const val TO = "한테"
+
+        /** 차례·순서를 세는 말 끝 글자('번째', '첫째', '둘째'). 이 글자로 끝나는 줄기는 이름이 아니다. */
+        private val ORDINAL_ENDINGS = setOf('째')
 
         /** 긴 것부터 맞춘다('이한테'가 '한테'보다 먼저). */
         private val SUFFIXES = listOf("이한테", "이랑", "이가", "이는", TO, VOCATIVE_AFTER_FINAL, VOCATIVE_AFTER_VOWEL)
