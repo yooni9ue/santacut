@@ -42,6 +42,7 @@
 | 공유 링크 | DB `shares`(`created_at`, `stage`, `rank`, `top_percent`) | 일별 공유 링크 생성 수, 공유한 사람의 구간 분포 | **방문 수 없음.** 링크를 끄면 행이 지워져 집계에서 빠진다 |
 | 랭킹 | `GET /v1/rankings`, DB `result_populations` | 순위 계산 참가자 수, 유형 분포 | - |
 | 서버 상태 | Actuator `health`만 공개 | 살아 있는지 여부 | 대기열 지표는 DB 쿼리로 대신한다 |
+| AdSense(도입 후) | AdSense 보고서(국가·기기·페이지별) | 페이지 RPM, 노출, 예상 수익 | 아직 계정·승인 없음(08 문서). 코호트별 전환은 GA4 `ads_cohort`로 따로 본다 |
 
 ### 오늘 바로 쓸 수 있는 퍼널: GA4 경로 퍼널
 
@@ -97,6 +98,8 @@ FROM ai_usage_days WHERE usage_date >= '2026-12-01' ORDER BY usage_date;
 | N6 | 공유 링크 삭제 시 집계용 카운터 유지(행 삭제와 별개) | 생성 수 과소 집계 방지 | BE 팀 | 12/11 |
 | N9 | 릴스 댓글 키워드 → DM 링크 자동화 도구 연결 | 릴스 유입 측정 | `marketing-instagram-content` | 12/2 |
 | B3 | 이용 연령 고지 또는 연령 확인 | 07 문서 4절 | FE 팀 + 법률 검토 | 12/4 |
+| N10 | **개인정보 처리방침·이용약관 페이지 신설**(지금 프론트에 없다). 제3자 광고 쿠키(Google AdSense) 고지, 행태정보 수집 도구·사업자·항목·거부 방법 포함. N8의 고지가 실릴 자리다 | N8, AdSense 승인 전제(08 문서 7절) | 운영 책임자 + 법률 검토, FE 팀 | 12/2 |
+| N11 | `frontend/public/ads.txt`, 허용 경로 수동 광고 슬롯, `ads_on`/`ads_off` 코호트 배정과 GA4 `ads_cohort` 매개변수, 유료 유입 랜딩 슬롯 제외(G5) | 08 문서 5절 테스트, 광고 관문 G5 | FE 팀(`docs/development/adsense-guide.md`) | AdSense 승인 뒤 |
 
 ## 4. 대시보드 지표
 
@@ -115,6 +118,7 @@ FROM ai_usage_days WHERE usage_date >= '2026-12-01' ORDER BY usage_date;
 | 광고 | 지출, 훅률, CTR, CPC, 업로드당 비용 | Meta 광고 관리자 + DB | 03 문서 6절 |
 | 오가닉 | 릴스 도달·3초 시청률·저장·공유, 프로필 링크 클릭, DM 링크 발송 수 | 인스타 인사이트, DM 도구 | 3초 시청률 25% 이상 |
 | 인플루언서 | 크리에이터별 랜딩 세션, 추정 업로드당 비용 | GA4 UTM | 광고 CPA 이하 |
+| 수익화 | AdSense 페이지 RPM, 업로드당 AdSense 수익(AI 비용 4센트 대비 %), 코호트별 랜딩 → 업로드 전환율, 코호트별 LCP·CLS | AdSense 보고서 + GA4 `ads_cohort` | RPM 0.3~3달러(추정), 전환율 차이는 08 문서 중단 기준 K1~K3 안 |
 
 - 비율은 같은 기간 창으로 나눈다. 예를 들어 하루 지출을 일주일 업로드로 나누지 않는다.
 - 업로드와 결과는 DB, 랜딩은 GA4로 출처가 다르다. 합칠 때 날짜 기준(KST)을 맞춘다.
@@ -136,6 +140,7 @@ FROM ai_usage_days WHERE usage_date >= '2026-12-01' ORDER BY usage_date;
 9) 인플루언서·UGC: 신규 게시 __건, #산타컷인증 __건(수작업 집계)
 10) 개발 백로그: 완료 __ / 지연 __ (예: N3 지연 → k-factor 추정 불가)
 11) 제안(최대 3개, 담당 표기): ① __ → marketing-meta-ads ② __ → marketing-instagram-content ③ __
+12) AdSense(도입 후): 노출 __, 페이지 RPM __달러, 예상 수익 __달러, 전환율 ads_on __% / ads_off __%, LCP p75 __ / __ms, 중단 기준 K1~K7 해당 __
 ```
 
 - 측정할 수 없는 숫자는 빈칸 대신 `측정 불가(사유)`라고 쓴다. 추정치에는 `(추정)`을 붙인다.
