@@ -67,6 +67,13 @@ data class RoastPunch(
      */
     fun candidatesFor(verdict: GiftVerdict, seed: Int): PunchTemplates = poolOf(verdict).distinctMarkers().rotatedBy(seed)
 
+    /**
+     * 대체 마지막 한 줄을 고를 후보. [candidatesFor]와 같되 닳은 끝말 틀([PunchTemplate.isWorn])을 돌리기 전에 빼, 시드가 다른 사람끼리 같은 대체 문장으로 몰리지 않게 한다.
+     * 작가에게 정해 주는 추천 틀은 [candidatesFor]로 따로 고른다.
+     */
+    fun fallbackCandidatesFor(verdict: GiftVerdict, seed: Int, rules: RoastRules): PunchTemplates =
+        PunchTemplates(poolOf(verdict).distinctMarkers().toList().filterNot { punch -> punch.isWorn(rules) }).rotatedBy(seed)
+
     /** [grade] 구간이 쓸 수 없는 다른 구간의 표현. */
     fun foreignMarksFor(grade: GiftGrade): ForeignMarks = bandMarks.foreignTo(grade, bandNames[grade.name].orEmpty())
 

@@ -85,7 +85,7 @@ object TestRecapFacts {
             verdict, RoastFacts(facts), RoastQuotes(quotes), RoastTopics.EMPTY, sent, BlockedWords.EMPTY,
             slang = catalog.rules.slang.allowed, slots = slots,
             lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text, times.getOrNull(index)) }),
-            statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = punches, suggestedPunches = punches.take(suggested), verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules),
+            statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = catalog.punch.fallbackCandidatesFor(verdict, seed, catalog.rules), suggestedPunches = punches.take(suggested), verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules),
             foreignMarks = catalog.punch.foreignMarksFor(verdict.grade()), examples = catalog.examples, thanksWords = catalog.thanks.words,
             seed = seed, kinds = kinds, partners = partners,
         )

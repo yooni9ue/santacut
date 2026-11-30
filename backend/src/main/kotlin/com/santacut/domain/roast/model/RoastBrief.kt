@@ -20,7 +20,7 @@ import kotlin.math.ceil
  * @property phrases 입버릇 사전. 입버릇 칩을 고른 말풍선에 그 입버릇이 있는지 셀 때 쓴다(집계와 같은 표면형으로 센다).
  * @property kinds 따뜻한 말 사전. 따뜻한 말 칩을 고른 말풍선에 따뜻한 말이 있는지 볼 때 쓴다([QuoteRule.KIND]).
  * @property peakHour 본인 말풍선이 가장 많이 몰린 시. 피크타임 칩의 말풍선 조건([QuoteRule.PEAK_HOUR])이다. 모르면 null이다.
- * @property punches 결론 마지막 한 줄 펀치 틀 후보(시드 순서). 앞 [suggestedPunches]가 작가 추천이고, 나머지는 대체 문장 예비다.
+ * @property punches 대체 마지막 한 줄 펀치 틀 후보(시드 순서, 닳은 끝말 틀 제외, [RoastPunch.fallbackCandidatesFor]). 작가 추천은 [suggestedPunches]다.
  * @property suggestedPunches 작가에게 정해 준 펀치 틀. 마지막 한 줄은 이 가운데 하나를 써야 한다. 비었으면 따지지 않는다.
  * @property verdictPunch 작가에게 정해 준 판정 한 줄 틀(유행어 가족). 판정 한 줄은 이 틀의 표지를 써야 한다. null이면 따지지 않는다.
  * @property foreignMarks 이 사람의 구간이 쓸 수 없는 다른 구간의 표현(구간 이름, 구간 밈)
@@ -199,11 +199,12 @@ class RoastBrief(
     /**
      * 본인 말풍선을 붙여 깎인 말로 써야 하는 입버릇 칩 key. 깎인 말 자리가 있을 때, 깎인 말에 쓸 수 있는 입버릇 칩(나쁜 쪽 먼저, 다음은 어느 쪽으로도 쓰는 것) 가운데
      * 그 입버릇이 든 본인 줄이 있는 첫 칩이다. 깎인 말 가운데 한 장은 이 칩처럼 본인 말을 띄워야 한다('빨리 대답좀'에 '빨리' 칩). 없으면 null이다.
+     * 몇 번 안 친 입버릇([RoastChip.isFewTimes])은 깎으면 억울한 놀림이라 고르지 않는다(9차 실측 ''헐' 아껴 썼는데 그게 걸림').
      */
     fun quoteCutKey(): String? {
         if (slots.cut == 0) return null
         return facts.toList()
-            .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && fact.direction.allows(EvidenceKind.CUT) }
+            .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && fact.direction.allows(EvidenceKind.CUT) && !fact.chip.isFewTimes() }
             .sortedBy { fact -> fact.direction != ChipDirection.BAD }
             .firstOrNull { fact -> lineQuotes.usableIds().any { lineId -> quoteFits(fact.key, lineId) } }?.key
     }
@@ -413,6 +414,27 @@ class RoastBrief(
             }
         }
         return if (quoted == null) RoastEvidences(withQuotes) else RoastEvidences(withQuotes).withFirst(quoted)
+    }
+
+    /**
+     * 말풍선을 붙인 대체 카드의 한 줄을 그 말풍선의 구체 낱말로 쓴 덱([RoastFallback.quotedLineOf]). 구체 낱말이 없거나 맞는 틀이 없으면 그 카드는 그대로다.
+     * 작가 카드와 말풍선 없는 카드는 건드리지 않는다. 낱말과 틀 자리가 사람마다 달라 덱끼리 같은 대체 문장이 덜 찍힌다.
+     */
+    fun withQuoteWords(cards: RoastEvidences, fallback: RoastFallback, rules: RoastRules): RoastEvidences {
+        val all = cards.toList()
+        return RoastEvidences(
+            all.mapIndexed { index, card ->
+                val word = card.quote?.takeIf { card.source == RoastSource.FALLBACK }?.let { quote -> quoteWordOf(quote, rules) }
+                val others = all.filterIndexed { other, _ -> other != index }.map(RoastEvidence::line)
+                word?.let { found -> fallback.quotedLineOf(card.kind, found, seed + index, others) }?.let { line -> card.copy(line = line) } ?: card
+            },
+        )
+    }
+
+    /** 말풍선 표시 [quote]의 첫 구체 낱말. 말줄임표로 잘린 끝 낱말은 보지 않는다. 없으면 null이다. */
+    private fun quoteWordOf(quote: String, rules: RoastRules): String? {
+        val whole = if (quote.endsWith(ELLIPSIS)) quote.removeSuffix(ELLIPSIS).substringBeforeLast(SPACE, "") else quote
+        return concreteWordsIn(whole, rules).firstOrNull { word -> word.length <= MAX_QUOTE_WORD }
     }
 
     /**
@@ -721,7 +743,7 @@ class RoastBrief(
                 dossier.phrases,
                 dossier.kinds,
                 refreshed?.let { counted -> counted.clock.peakHour },
-                punches,
+                catalog.punch.fallbackCandidatesFor(verdict, seed, catalog.rules),
                 punches.take(catalog.punch.suggestions),
                 catalog.punch.verdictFor(verdict, seed, catalog.rules),
                 catalog.punch.foreignMarksFor(verdict.grade()),

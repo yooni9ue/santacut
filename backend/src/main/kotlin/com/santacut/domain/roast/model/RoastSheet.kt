@@ -118,7 +118,7 @@ class RoastSheet(
         val stats = brief.fallbackEvidence(fallback, kept, setOfNotNull(written?.heroLineId))
         val joined = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
         val completed = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom(), brief.seed) } ?: joined
-        val cards = brief.finishedDeck(completed, fallback, written?.heroLineId, written?.heroChipKey)
+        val cards = brief.withQuoteWords(brief.finishedDeck(completed, fallback, written?.heroLineId, written?.heroChipKey), fallback, rules)
         val hero = cards.hero(brief.heroKey())?.let { card ->
             brief.freshHeroLine(card.chipKey, cards.lineIds())?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
         }
@@ -159,7 +159,7 @@ class RoastSheet(
 
     /** 작가 문장과 대체 문장을 합쳐 덱 전체 유행어가 상한을 넘으면 유행어 없는 대체 문장을 쓴다. */
     private fun isPlain(brief: RoastBrief, band: RoastBandCopy, rules: RoastRules, habit: SignatureHabit?): Boolean {
-        val verdictText = verdictLine ?: assignedVerdict(brief, band, habit)
+        val verdictText = verdictLine ?: assignedVerdict(brief, band, rules, habit)
         val finalText = conclusion.finalLine ?: brief.punchFallback(verdictText, false, rules, habit?.habit, habit?.phrase, habit?.title) ?: band.finalLine
         val fallbackSlang = (if (verdictLine == null) rules.slangCountIn(verdictText) else 0) +
             (if (conclusion.finalLine == null) rules.slangCountIn(finalText) else 0)
@@ -168,10 +168,11 @@ class RoastSheet(
 
     /**
      * 이 사람에게 정해 준 판정 틀의 대체 문장. 틀의 빈칸을 대표 버릇 [habit]으로 채워 판정 한 줄 상한 안이면 그 문장이고('올해 너는 겨우 통과야~'처럼
-     * 구간만 되읽는 문장 대신 버릇을 찌른다), 채울 수 없으면 틀의 고정 문장, 정해 준 틀이 없으면 구간 고정 문장이다. 판정 한 줄도 사람마다 다른 유행어 가족을 쓴다.
+     * 구간만 되읽는 문장 대신 버릇을 찌른다), 채울 수 없으면 틀의 고정 문장, 정해 준 틀이 없으면 구간 고정 문장이다. 닳은 끝말 틀([PunchTemplate.isWorn])이면 유행어 없는 구간 틀에 버릇을 넣은 문장이다. 판정 한 줄도 사람마다 다른 유행어 가족을 쓴다.
      */
-    private fun assignedVerdict(brief: RoastBrief, band: RoastBandCopy, habit: SignatureHabit?): String {
+    private fun assignedVerdict(brief: RoastBrief, band: RoastBandCopy, rules: RoastRules, habit: SignatureHabit?): String {
         val punch = brief.verdictPunch ?: return band.verdictLine
+        if (punch.isWorn(rules)) return band.plainVerdictLine(habit?.habit)
         val filled = punch.filledWith(habit?.habit, habit?.phrase, habit?.title)
         return filled?.takeIf { text -> RoastTextKind.VERDICT_LINE.lengthProblemOf(text) == null } ?: punch.fallback
     }
@@ -182,7 +183,7 @@ class RoastSheet(
      */
     private fun fallbackVerdict(brief: RoastBrief, band: RoastBandCopy, plain: Boolean, rules: RoastRules, habit: SignatureHabit?): String {
         val plainLine = band.plainVerdictLine(habit?.habit)
-        val text = if (plain) plainLine else assignedVerdict(brief, band, habit)
+        val text = if (plain) plainLine else assignedVerdict(brief, band, rules, habit)
         val clashes = conclusion.finalLine?.let { written -> rules.punchClashIn(text, written) } != null
         return if (clashes) plainLine else text
     }
