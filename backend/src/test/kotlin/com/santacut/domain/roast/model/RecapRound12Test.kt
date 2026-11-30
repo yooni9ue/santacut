@@ -14,7 +14,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * 리캡 13차(작가 프롬프트 17판): 부인 꼬리표, 근거 없는 부정 판단, '상대'·갑분 금지, 구간 문구 되읽기, 마지막 한 줄 순위·도착 말과 판정 한 줄 겹침,
+ * 리캡 12차(작가 프롬프트 17판): 부인 꼬리표, 근거 없는 부정 판단, '상대'·갑분 금지, 구간 문구 되읽기, 마지막 한 줄 순위·도착 말과 판정 한 줄 겹침,
  * 라벨 첫 낱말, 짧은 답 칩 말투 이야기, 칭호 '왕', 필드별 각도와 밈 틀 배정, 편집 선호, 순위 자리, 1:1 친구 소환 문구, 앞뒤 창 끊기, 근거 카드 수.
  * 예문은 11차 실측 덱(합성 대화 sweet·organizer·pusher·quietish·roaster·nightowl)의 문장을 옮긴 것이다.
  */
@@ -70,8 +70,8 @@ class RecapRound12Test {
         assertTrue(finalReasons("'고마워' 남발로 {rank} 확정.").none { reason -> RoastSeverity.isHard(reason) }, finalReasons("'고마워' 남발로 {rank} 확정.").toString())
         assertTrue(finalReasons("출근 응원 값으로 선물 배송 출발.").any { reason -> "대표 버릇 낱말이 빠졌다" in reason && !RoastSeverity.isHard(reason) })
 
-        val context = ConclusionContext("퇴근길 마중에 고마워 폭탄 투하함.")
-        val shared = ConclusionDraft("고마워왕", 1, GOMAWO, "퇴근길 마중 고마워 폭탄으로 선물 배송.").checks(sweet, rules, context)
+        val context = ConclusionContext("출근 화이팅 보내고 바로 잠듦.")
+        val shared = ConclusionDraft("고마워왕", 1, GOMAWO, "출근 화이팅 값으로 '고마워' 선물 배송.").checks(sweet, rules, context)
             .first { check -> check.field == ConclusionDraft.FINAL_LINE_FIELD }.reasons
         assertTrue(shared.any { reason -> ConclusionDraft.SHARED_WITH_VERDICT in reason && RoastSeverity.isHard(reason) }, shared.toString())
     }
@@ -194,6 +194,57 @@ class RecapRound12Test {
         assertTrue(cut.quote != null, cut.toString())
     }
 
+    @Test
+    fun `편집 입력은 대화 전문 없이 가린 앞뒤 창만 싣고 다른 사람 이름은 싣지 않는다`() {
+        val messages = listOf(
+            message(0, "박승우 경기 곧 시작", PARTNER), message(1, "승우형 빨리 와 몸풀어야 됨"), message(2, "ㅇㅋ 간다", PARTNER),
+        ) + (1..PPALRI_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
+        val brief = TestRoasts.brief(messages)
+        val field = FieldCandidates("evidence[0]", listOf(CandidateText(0, "경기 시작 전에 빨리 오라고 재촉함. 산타가 놀란 건 아님.", emptyList())), null, 1)
+        val json = mapper.writeValueAsString(checkNotNull(brief.editRequest(listOf(field), ConclusionDraft("", null, null, ""))))
+
+        assertTrue("[다른 사람]" in json, json)
+        assertFalse("승우" in json, json)
+        assertFalse("transcript" in json, json)
+    }
+
+    @Test
+    fun `순위 자리를 두 번 쓰거나 앞에 순위 말을 붙이거나 뒤에 한글을 붙이면 떨어지고 가장 긴 순위로 채워 30자를 넘어도 떨어진다`() {
+        val hard = { text: String -> finalReasons(text).filter(RoastSeverity::isHard) }
+
+        assertTrue(hard("'고마워' 남발로 {rank} 확정.").isEmpty(), hard("'고마워' 남발로 {rank} 확정.").toString())
+        assertTrue(hard("'고마워' {rank} {rank} 확정.").any { reason -> "두 번 넘게" in reason })
+        assertTrue(hard("'고마워' 남발로 전국 {rank} 확정.").any { reason -> "앞에 순위 말" in reason })
+        assertTrue(hard("'고마워' 남발로 4명 중 {rank} 확정.").any { reason -> "앞에 순위 말" in reason })
+        assertTrue(hard("'고마워' 남발로 {rank}로 직행.").any { reason -> "뒤에 한글" in reason })
+        assertTrue(hard("'고마워' 남발로 {rank}등 확정.").any { reason -> "뒤에 한글" in reason })
+        assertTrue(hard("'고마워' 폭탄 퇴근길 마중 끝에 {rank} 확정.").any { reason -> "순위를 채우면" in reason })
+    }
+
+    @Test
+    fun `판정 한 줄과 겹친 대표 버릇 낱말과 흔한 부사는 겹침으로 세지 않는다`() {
+        val context = ConclusionContext("'고마워' 진짜 연타로 퇴근길 접수함.")
+        val reasons = ConclusionDraft("고마워왕", 1, GOMAWO, "'고마워' 진짜 남발로 선물 배송.").checks(sweet, rules, context)
+            .first { check -> check.field == ConclusionDraft.FINAL_LINE_FIELD }.reasons
+
+        assertFalse(reasons.any { reason -> ConclusionDraft.SHARED_WITH_VERDICT in reason }, reasons.toString())
+    }
+
+    @Test
+    fun `부인 꼬리표는 박자 어디의 마음 낱말이든 보고 아니었음과 것은 아님 꼴도 잡는다`() {
+        listOf("퇴근길 마중 듣고 바로 고맙다고 보냄. 감동해서 보낸 건 아니었음.", "퇴근길 마중 듣고 바로 고맙다고 보냄. 감동한 것은 아님.").forEach { line ->
+            val reasons = EvidenceDraft(REASON, 1, GOMAWO, "고마워마중상", line).problems(sweet, rules)
+            assertTrue(reasons.any { reason -> "본인이 느낀 마음을 부인했다" in reason }, "$line $reasons")
+        }
+    }
+
+    @Test
+    fun `부정 판단은 낱말 꼴로 보고 먹는 말 씹다는 막지 않는다`() {
+        assertEquals(null, rules.negativeJudgementIn("떡볶이 씹다가 답장함."))
+        assertTrue(rules.negativeJudgementIn("부탁을 또 안 들음.") != null)
+        assertTrue(rules.negativeJudgementIn("의견 무시함.") != null)
+    }
+
     private fun finalReasons(text: String): List<String> =
         ConclusionDraft("고마워왕", 1, GOMAWO, text).checks(sweet, rules).first { check -> check.field == ConclusionDraft.FINAL_LINE_FIELD }.reasons
 
@@ -208,5 +259,7 @@ class RecapRound12Test {
         private const val PARTNER = "상대"
         private const val SEED = 7
         private const val HEAVY = 5
+        private const val PPALRI_LINES = 30
+        private const val MINUTES_PER_DAY = 1_440L
     }
 }

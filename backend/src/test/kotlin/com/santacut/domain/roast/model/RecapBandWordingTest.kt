@@ -81,7 +81,7 @@ class RecapBandWordingTest {
         val coal = briefOf(COAL, roasterFacts(), ROASTER_LINES)
 
         assertTrue(titleProblems("명단 실종자", offList).contains("구간 이름을 되풀이한 칭호(명단 실종)"))
-        assertFalse(titleProblems("재촉 왕", coal).contains("칭호 끝말 금지(왕)"), "13차부터 '왕'은 띄어 쓰든 붙여 쓰든 받는다")
+        assertFalse(titleProblems("재촉 왕", coal).contains("칭호 끝말 금지(왕)"), "작가 프롬프트 17판(12차)부터 '왕'은 띄어 쓰든 붙여 쓰든 받는다")
         assertFalse(titleProblems("단답왕", coal).contains("칭호 끝말 금지(왕)"))
         assertTrue(titleProblems("뭐임 장인", coal).contains("칭호 끝말 금지(장인)"))
         assertEquals(emptyList(), titleProblems("옷 감별사", coal))

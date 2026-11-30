@@ -159,7 +159,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
                 )
 
         /**
-         * 작가가 쓴 판정 한 줄·마지막 한 줄이 구간 이름·구간 문구('썰매 탑승 완료')를 그대로 옮긴 사유(떨어진다, 13차, [RoastBrief.bandLabelIn]).
+         * 작가가 쓴 판정 한 줄·마지막 한 줄이 구간 이름·구간 문구('썰매 탑승 완료')를 그대로 옮긴 사유(떨어진다, 작가 프롬프트 17판, [RoastBrief.bandLabelIn]).
          * 판정 칸과 컷 표에 이미 크게 찍히는 말이다. 서버 대체 문장은 구간 고정 문장이라 보지 않는다. 없으면 null이다.
          */
         fun bandLabelProblem(text: String, brief: RoastBrief): String? =

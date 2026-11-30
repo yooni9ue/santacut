@@ -32,7 +32,7 @@ data class RecapCards(val values: List<RecapCard>) {
          * facts.json이 이어 둔 항목(고마워 칩은 존중, 물음표는 협력, 입버릇은 칭찬이면 응원·깎인 말이면 존중 등)이다. 선물 받는 이유·살아남은 말이면 "+",
          * 점수 깎인 말이면 "−"이고, 이어 둔 항목이 없는 칩이나 옛 결과는 null이다. 카드 순서로 항목을 짐작하지 않는다.
          */
-        fun of(gift: GiftVerdict, content: RoastContent, profile: ResultProfile, eta: Instant?, seed: Int = 0, rank: String = RecapTopResult.PENDING_RANK): RecapCards {
+        fun of(gift: GiftVerdict, content: RoastContent, profile: ResultProfile, eta: Instant?, seed: Int, rank: String): RecapCards {
             val evidence = content.evidence.toList()
             val cards = listOf(RecapVerdictCard.of(gift, content.verdictLine.text, eta), RecapCutlineCard.of(gift.grade())) +
                 evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +

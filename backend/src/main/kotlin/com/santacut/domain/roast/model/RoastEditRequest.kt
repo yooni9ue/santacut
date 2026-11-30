@@ -13,7 +13,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property chatType 대화 종류("1:1", "group"). 모르면 싣지 않는다.
  * @property heroChip 결론 대표 칩 이름. 마지막 한 줄이 이 버릇 낱말을 품어야 한다. 모르면 싣지 않는다.
  * @property heroQuote 결론 대표 말풍선(가린 뒤). 없으면 싣지 않는다.
- * @property rankSlot 마지막 한 줄의 순위 자리 표기. 서버가 조회 때 `4명 중 2등`처럼 채운다.
+ * @property rankSlot 마지막 한 줄의 순위 자리 표기. 서버가 조회 때 `참가자 4명 중 2등`처럼 채운다.
  * @property fields 고를 필드
  */
 data class RoastEditRequest(

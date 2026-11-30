@@ -79,6 +79,9 @@ class RoastService(
         return RoastBrief.compose(messages, statsOf(dossier), GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed, speakers)
     }
 
+    /** 첫 호출 뒤 편집 호출을 부르도록 켜져 있는지([RoastModelProperties.editorEnabled]). 꺼져 있으면 편집 프롬프트를 읽지 않는다. */
+    fun isEditorEnabled(): Boolean = properties.editorEnabled
+
     /** 호출 전 비용 확인에 쓰는 어림 사용량. 다시 쓰기까지 최대 호출 수만큼이다. */
     fun estimateUsage(brief: RoastBrief, prompt: Prompt): ModelUsage {
         val once = roastClient.estimateUsage(prompt.content, brief.inputText(objectMapper))
@@ -211,7 +214,8 @@ class RoastService(
     /**
      * 편집 호출([RoastClient.edit])로 첫 응답 [first]의 후보 가운데 필드마다 고른 문장과 다듬은 문장을 앞세워 다시 고른 검증 결과(17판).
      * 다듬은 문장도 모든 검증을 거치고, 떨어지면 편집이 고른 후보, 그것도 떨어지면 원래 벌점 순서다. 편집 호출이 실패하거나 응답을 읽지 못하면 [first] 그대로다.
-     * 로그에는 호출 번호 [call], 토큰 수, 고른 필드 수, 다듬은 문장 수, 실린 다듬은 문장 수만 남긴다.
+     * 편집을 따른 결과가 [first]보다 떨어진 필드가 많으면(필드끼리 걸린 검사 때문에) [first]를 쓴다.
+     * 로그에는 호출 번호 [call], 편집 프롬프트 판, 토큰 수, 고른 필드 수(0개 포함), 다듬은 문장 수, 실린 다듬은 문장 수, 되돌렸는지만 남긴다.
      */
     private fun edited(request: Call, edit: RoastEditRequest, rawText: String?, first: RoastReview, call: Int): RoastReview {
         val editor = request.editor ?: return first
@@ -222,14 +226,14 @@ class RoastService(
             return first
         }
         val preferences = RoastEdit.from(answer.text, objectMapper).toPreferences(edit)
-        if (preferences.size() == 0) return first
-        val review = RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
+        val review = if (preferences.size() == 0) first else RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
+        val worse = review.checks.failedFields().size > first.checks.failedFields().size
         logger.info(
-            "팩폭 편집 {}번째 호출: 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 맡긴 필드 {}개, 고른 필드 {}개, 다듬은 문장 {}개, 실린 다듬은 문장 {}개",
-            call, answer.usage.inputTokens, answer.usage.cachedInputTokens, answer.usage.outputTokens, answer.usage.thoughtTokens,
-            edit.fields.size, preferences.size(), preferences.rewriteCount(), review.output?.let(preferences::acceptedRewritesIn) ?: 0,
+            "팩폭 편집 {}번째 호출(편집 프롬프트 {}판): 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 맡긴 필드 {}개, 고른 필드 {}개, 다듬은 문장 {}개, 실린 다듬은 문장 {}개, 첫 응답으로 되돌림 {}",
+            call, editor.version, answer.usage.inputTokens, answer.usage.cachedInputTokens, answer.usage.outputTokens, answer.usage.thoughtTokens,
+            edit.fields.size, preferences.size(), preferences.rewriteCount(), if (worse) 0 else review.output?.let(preferences::acceptedRewritesIn) ?: 0, worse,
         )
-        return review
+        return if (worse) first else review
     }
 
     /** 다음 호출의 사용자 메시지. 직전 응답을 읽었으면 빈 필드만 맡기는 고쳐 쓰기 요청, 읽지 못했으면 다시 쓰기 사유를 실은 전체 입력이다. */

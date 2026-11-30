@@ -54,7 +54,6 @@ class RecapRound8Test {
 
         assertFalse(concrete.any { reason -> "밈 펀치가 아니다" in reason }, concrete.toString())
         assertTrue(plain.none { reason -> "밈 펀치가 아니다" in reason }, "12차부터 밈 펀치 벌점은 없고 판정 말로 잰다")
-        assertNull(sweet.verdictAnchorIn("응원을 계속 해 주면 좋겠다."))
     }
 
     @Test
@@ -147,7 +146,6 @@ class RecapRound8Test {
         assertNull(chat.concreteWordIn("회비왕 등극, 딸깍.", rules))
         val weak = TextProblems.of("사람 챙기다 출발 완료.", RoastTextKind.FINAL_LINE, chat, rules).toList()
         assertTrue(weak.none { reason -> "밈 펀치가 아니다" in reason }, weak.toString())
-        assertNull(chat.verdictAnchorIn("사람 챙기다 출발함."))
     }
 
     @Test

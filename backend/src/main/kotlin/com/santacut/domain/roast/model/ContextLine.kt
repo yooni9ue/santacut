@@ -11,7 +11,7 @@ package com.santacut.domain.roast.model
 data class ContextLine(val self: Boolean, val offset: Int, val minutes: Long, val text: String) {
     /**
      * 작가 입력 꼴 `[다른 사람] +26분|본문`. 한 시간이 넘으면 시간, 하루가 넘으면 일로 적는다.
-     * 13차에서 '상대'를 '[다른 사람]'으로 바꿨다. 작가가 '상대'를 카드 문장에 그대로 옮기고(두 덱), 남의 말을 본인 말처럼 썼다.
+     * 작가 프롬프트 17판(12차)에서 '상대'를 '[다른 사람]'으로 바꿨다. 작가가 '상대'를 카드 문장에 그대로 옮기고(두 덱), 남의 말을 본인 말처럼 썼다.
      */
     fun toInputLine(): String = "${if (self) SELF else PARTNER} ${gapText()}$SEPARATOR$text"
 

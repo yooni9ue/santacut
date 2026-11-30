@@ -27,17 +27,15 @@ data class RecapTopResult(val rank: Int?, val topPercent: Int?, val total: Long?
     }
 
     /**
-     * 결론 마지막 한 줄의 순위 자리([com.santacut.domain.roast.model.ConclusionDraft.RANK_SLOT])에 넣는 순위 말. [rankLabel]과 같은 순위를 짧게 쓴다:
-     * 상위 비율이 있거나 참가자 수를 모르면 `전국 3등`, 참가자 100명 아래면 `4명 중 2등`이다. 순위가 아직 없으면(재업로드 직후) [PENDING_RANK]다.
+     * 결론 마지막 한 줄의 순위 자리([com.santacut.domain.roast.model.ConclusionDraft.RANK_SLOT])에 넣는 순위 말. 순위 표시는 [rankLabel]이 기준이라 같은 꼴로 쓴다:
+     * 참가자 100명 아래면 `참가자 4명 중 2등`, 상위 비율이 있으면 상위 비율을 뺀 `전국 3등`, 참가자 수를 모르면 `전국 3등`이다.
+     * 순위가 아직 없으면(재업로드 직후) [PENDING_RANK]다.
      */
-    fun rankWording(): String = rank?.let { value ->
-        val place = DossierFormat.amount(value.toDouble(), RANK_UNIT)
-        if (topPercent == null && total != null) DossierFormat.amount(total.toDouble(), PEOPLE_UNIT) + AMONG + place else NATIONAL + place
-    } ?: PENDING_RANK
+    fun rankWording(): String = rankLabel()?.substringBefore(TOP_SEPARATOR) ?: PENDING_RANK
 
     companion object {
-        /** 순위가 아직 없을 때 순위 자리에 넣는 말. 순위가 들어오면 다시 조회해 채운다. */
-        const val PENDING_RANK = "등수 집계 중"
+        /** 순위가 아직 없을 때 순위 자리에 넣는 말('곧 나올 등수 확정'). 순위가 들어오면 다시 조회해 채운다. */
+        const val PENDING_RANK = "곧 나올 등수"
         private const val NATIONAL = "전국 "
         private const val RANK_UNIT = "등"
         private const val TOP_SEPARATOR = " · 상위 "

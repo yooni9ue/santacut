@@ -15,12 +15,12 @@ data class CandidateText(val position: Int, val text: String, val reasons: List<
     fun penalty(): Int = RoastSeverity.penaltyOf(reasons)
 
     /**
-     * 떨어뜨리는 사유가 대화에 없는 낱말([EvidenceDraft.INVENTED]) 하나뿐일 때 그 낱말. 이런 후보는 버리지 않고 편집에 그 낱말을 뺀 문장으로 다듬게 한다(13차).
+     * 근거 한 줄·마지막 한 줄을 떨어뜨리는 사유가 대화에 없는 낱말([EvidenceDraft.INVENTED]) 하나뿐일 때 그 낱말. 이런 후보는 버리지 않고 편집에 그 낱말을 뺀 문장으로 다듬게 한다(작가 프롬프트 17판).
      * 11차 실측 1위 탈락 사유(열 번)였고, 낱말 하나 때문에 웃긴 카드가 통째로 대체 문장이 됐다. 아니면 null이다.
      */
     fun fixWord(): String? {
         val hard = RoastSeverity.hardOf(reasons).singleOrNull() ?: return null
-        if (EvidenceDraft.INVENTED !in hard) return null
+        if (EvidenceDraft.INVENTED !in hard || FIXABLE_FIELDS.none(hard::startsWith)) return null
         return hard.substringAfter(VALUE_OPEN, "").substringBefore(VALUE_SEPARATOR).substringBefore(VALUE_CLOSE).trim().takeIf(String::isNotEmpty)
     }
 
@@ -36,5 +36,8 @@ data class CandidateText(val position: Int, val text: String, val reasons: List<
         private const val VALUE_CLOSE = ")"
         private const val VALUE_SEPARATOR = ","
         private const val MAX_SOFT = 3
+
+        /** 낱말을 빼고 다듬을 수 있는 사유의 필드 머리. 라벨은 첫 낱말이 바뀌면 상 이름이 무너져 넘기지 않는다. */
+        private val FIXABLE_FIELDS = listOf("line: ", "final_line: ")
     }
 }

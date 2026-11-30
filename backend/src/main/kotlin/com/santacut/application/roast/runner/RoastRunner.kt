@@ -54,14 +54,20 @@ class RoastRunner(
         }
     }
 
-    /** 편집 프롬프트(작가 프롬프트 17판과 함께 쓰는 roast-editor). 없으면 null이고, 작가는 편집 없이 첫 응답 후보를 서버 규칙으로만 고른다. */
-    private fun editorPrompt(job: AnalysisJob): Prompt? =
-        try {
+    /**
+     * 편집 프롬프트(작가 프롬프트 17판과 함께 쓰는 roast-editor). 편집이 꺼져 있으면 읽지 않고 null이다. 읽다 실패해도(프롬프트 없음, DB 오류) null이고,
+     * 작가는 편집 없이 첫 응답 후보를 서버 규칙으로만 고른다. 편집 프롬프트 때문에 작가 전체가 대체 문장으로 넘어가지 않게 한다.
+     */
+    private fun editorPrompt(job: AnalysisJob): Prompt? {
+        if (!roastService.isEditorEnabled()) return null
+        return try {
             promptService.latest(PromptName.ROAST_EDITOR)
-        } catch (exception: SantaCutException) {
-            logger.warn("분석 작업 {} 편집 프롬프트가 없어 편집 없이 쓴다: {}", job.id, exception.logReason())
+        } catch (exception: Exception) {
+            val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
+            logger.warn("분석 작업 {} 편집 프롬프트를 읽지 못해 편집 없이 쓴다: {}", job.id, reason)
             null
         }
+    }
 
     /** 대체 문장만으로 만든 결과. 조서 집계로 만들다 실패하면 집계 없이 다시 만들어, 채점 결과 저장을 막지 않는다. */
     private fun fallback(job: AnalysisJob, hundredths: Int, dimensions: ScoreComponents, dossier: DossierDraft?, seed: Int): RoastDraft =

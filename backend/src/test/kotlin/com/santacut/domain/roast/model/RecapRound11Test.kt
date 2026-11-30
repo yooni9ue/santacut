@@ -155,7 +155,6 @@ class RecapRound11Test {
         assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason } && worn.any { reason -> "순위 자리나 도착 말이 빠졌다" in reason }, worn.toString())
         assertTrue(RoastSeverity.penaltyOf(worn) > RoastSeverity.penaltyOf(anchored) + 3, "$worn / $anchored")
         assertTrue((worn + anchored).none { reason -> "밈 펀치가 아니다" in reason || "판정과 묶지 않은" in reason })
-        assertNotNull(nightowl.verdictAnchorIn("레전드 값으로 컷 위로 넉넉."))
     }
 
     @Test

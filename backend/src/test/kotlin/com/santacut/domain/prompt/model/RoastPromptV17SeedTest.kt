@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * 작가 프롬프트 17판과 편집 프롬프트(roast-editor) 1판 시드(리캡 13차). 17판은 필드별 각도(angles), 구간 문구 금지, 순위 자리, 부인 꼬리표·부정 판단·'상대' 규칙을 알리고,
+ * 작가 프롬프트 17판과 편집 프롬프트(roast-editor) 1판 시드(리캡 12차(작가 프롬프트 17판)). 17판은 필드별 각도(angles), 구간 문구 금지, 순위 자리, 부인 꼬리표·부정 판단·'상대' 규칙을 알리고,
  * 편집 프롬프트는 웃김 기준과 다듬은 문장의 재검증을 알린다. 1~16판은 고치지 않는다.
  */
 class RoastPromptV17SeedTest {
@@ -23,7 +23,7 @@ class RoastPromptV17SeedTest {
     }
 
     @Test
-    fun `17판은 각도와 순위 자리와 13차 규칙을 알리고 글자 수 범위가 서버 검증과 같다`() {
+    fun `17판은 각도와 순위 자리와 작가 프롬프트 17판 규칙을 알리고 글자 수 범위가 서버 검증과 같다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
             .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
             .forEach { range -> assertTrue(seventeenth.contains(range), range) }

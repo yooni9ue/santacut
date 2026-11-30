@@ -32,7 +32,6 @@ class FinalLinePunchTest {
         listOf("고마워 넘치는 따뜻한 말.", "강릉 약속 잘 잡으니 선물 챙겨 가.", "'빨리'를 적게 써라.").forEach { line ->
             assertFalse(rules.isPunch(line), line)
             assertTrue(TextProblems.of(line, RoastTextKind.FINAL_LINE, gift, rules).toList().none { reason -> reason.startsWith("밈 펀치가 아니다") }, line)
-            assertEquals(null, gift.verdictAnchorIn(line), line)
         }
     }
 

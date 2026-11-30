@@ -11,7 +11,7 @@ import com.santacut.domain.analysis.model.GiftGrade
  * @property evidence 근거 카드 종류 key([EvidenceKind.key])별 기본 대체 라벨과 한 줄
  * @property chips 칩 key(또는 머리말)별·근거 종류별 대체 라벨과 한 줄
  * @property quoted 말풍선을 붙인 대체 카드의 근거 종류 key별 한 줄 틀. [CopyTemplates.PHRASE] 자리에 그 말풍선의 구체 낱말을 넣어 말풍선을 짚고 놀린다([quotedLineOf]).
- * @property nitpick 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말 라벨과 한 줄(13차). [CopyTemplates.PHRASE] 자리에 그 칩의 입버릇 표기를 넣는다. 없으면 깎인 말을 뺀다.
+ * @property nitpick 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말 라벨과 한 줄(작가 프롬프트 17판). [CopyTemplates.PHRASE] 자리에 그 칩의 입버릇 표기를 넣는다. 없으면 깎인 말을 뺀다.
  * @property memos 대체 산타의 한마디 후보. [CopyTemplates.PHRASE] 자리에 대표 버릇 이름을 넣는 틀과, 버릇을 모를 때 쓰는 고정 문장이다.
  */
 data class RoastFallback(
@@ -26,7 +26,7 @@ data class RoastFallback(
      * 말풍선을 붙인 [kind] 대체 카드의 한 줄. 그 말풍선의 구체 낱말 [word]를 틀에 넣은 문장 가운데 [index] 자리부터 돌려 덱의 다른 한 줄 [deckLines]와 같지 않고
      * [accepts](떨어뜨리는 검증 사유가 없는지)를 통과하는 첫 문장이다. 틀은 산타 쪽 반응만 말하고 말풍선이 낳은 결과는 지어내지 않는다.
      * 9차 실측의 대체 카드는 칩만 되읽어('ㅋ 밀도가 방 공기를 살렸음') 붙인 말풍선과 따로 놀았다. 틀이 없거나 모두 걸리면 null이다.
-     * [word]가 깨끗한 명사가 아니면([isCleanSlotWord]) 틀을 채우지 않고 null이다(12차: '400장 중에'의 '중에'가 들어가 '중에 꺼낸 말풍선은'이 나갔다).
+     * [word]가 깨끗한 명사가 아니면([isCleanSlotWord]) 틀을 채우지 않고 null이다(작가 프롬프트 17판(12차)에서 고쳤다: 11차 실측에서 '400장 중에'의 '중에'가 들어가 '중에 꺼낸 말풍선은'이 나갔다).
      */
     fun quotedLineOf(kind: EvidenceKind, word: String, index: Int, deckLines: List<String>, accepts: (String) -> Boolean = { true }): String? {
         if (!isCleanSlotWord(word)) return null

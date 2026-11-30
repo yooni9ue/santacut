@@ -123,7 +123,7 @@ object TestRoastAnswers {
     fun memoFor(brief: RoastBrief, heroChipKey: String): String = "내년에도 ${chipWordOf(brief, heroChipKey)} 보이면 산타가 먼저 알아본다."
 
     /**
-     * 추천 펀치 틀 가운데 판정 한 줄 [verdictLine]과 겹치지 않는 첫 틀로 쓴 마지막 한 줄. 대표 칩 [heroChipKey] 낱말과 도착 말(배송)을 받아 쓴다(13차).
+     * 추천 펀치 틀 가운데 판정 한 줄 [verdictLine]과 겹치지 않는 첫 틀로 쓴 마지막 한 줄. 대표 칩 [heroChipKey] 낱말과 도착 말(배송)을 받아 쓴다(작가 프롬프트 17판).
      * 추천이 없으면 유행어 하나로 맺는다.
      */
     fun finalLineFor(brief: RoastBrief, heroChipKey: String, verdictLine: String): String {

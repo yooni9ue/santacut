@@ -187,7 +187,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     }
 
     /**
-     * [draft]가 부인 꼬리표('~한 건 아님')를 쓰는데 앞 카드나 덱의 다른 문장 [deckTexts]도 이미 쓴 사유(벌점, 13차). 11차 실측에서 네 덱이 일곱 번 썼다. 덱에 한 번까지다.
+     * [draft]가 부인 꼬리표('~한 건 아님')를 쓰는데 앞 카드나 덱의 다른 문장 [deckTexts]도 이미 쓴 사유(벌점, 작가 프롬프트 17판). 11차 실측에서 네 덱이 일곱 번 썼다. 덱에 한 번까지다.
      */
     private fun denialRepeatProblem(draft: EvidenceDraft, rules: RoastRules, deckTexts: List<String>): String? {
         if (!rules.hasDenialTag(draft.line)) return null

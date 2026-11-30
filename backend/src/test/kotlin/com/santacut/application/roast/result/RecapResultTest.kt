@@ -16,6 +16,7 @@ import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastEvidence
 import com.santacut.domain.roast.model.RoastEvidences
 import com.santacut.domain.roast.model.RoastSource
+import com.santacut.domain.roast.model.RoastText
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import kotlin.test.assertEquals
@@ -157,18 +158,39 @@ class RecapResultTest {
         assertTrue(conclusion.santaMemo.isNotBlank())
     }
 
+    @Test
+    fun `결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 꼴로 채우고 공유 카드에도 그대로 싣는다`() {
+        val small = resultOf(GIFT, "[90,80,70,50]", emptyList(), snapshot = snapshot(2), participants = 4, finalLine = RANKED_FINAL)
+        val large = resultOf(GIFT, "[90,80,70,50]", emptyList(), snapshot = snapshot(2), participants = 200, finalLine = RANKED_FINAL)
+        val pending = resultOf(GIFT, "[90,80,70,50]", emptyList(), snapshot = null, finalLine = RANKED_FINAL)
+
+        assertEquals("참가자 4명 중 2등", small.top.rankLabel())
+        assertEquals("'고마워' 남발로 참가자 4명 중 2등 확정.", finalLineOf(small))
+        assertEquals("'고마워' 남발로 전국 2등 확정.", finalLineOf(large))
+        assertEquals("'고마워' 남발로 곧 나올 등수 확정.", finalLineOf(pending))
+        listOf(small, large, pending).forEach { result ->
+            val shared = result.toDeck().cards.convertEach { card -> card.finalLine }.filterNotNull()
+            assertEquals(listOf(finalLineOf(result)), shared)
+            assertTrue((shared + finalLineOf(result)).none { line -> "{rank}" in line })
+        }
+    }
+
+    private fun finalLineOf(result: RecapResult): String = result.cards.values.filterIsInstance<RecapConclusionCard>().single().finalLine
+
     private fun resultOf(
         hundredths: Int,
         components: String,
         evidence: List<RoastEvidence>,
         snapshot: ResultSnapshot? = snapshot(RANK),
         participants: Long = PARTICIPANTS,
+        finalLine: String? = null,
     ): RecapResult {
         val assessment = Assessment("me", "me", DataSource.KAKAO, hundredths, "판정", "한마디", components, AT, 6, null, 50, 2, null, null)
         val gift = GiftVerdict(hundredths)
         val profile = ResultProfile.of(assessment, snapshot, ResultPopulation.of(Assessments(listOf(assessment))), participants)
-        val content = RoastContent.fallbackOf(gift, fallback).copy(evidence = RoastEvidences(evidence))
-            .forDeck(gift, assessment.dimensionScores(), fallback)
+        val base = RoastContent.fallbackOf(gift, fallback)
+        val conclusion = finalLine?.let { line -> base.conclusion?.copy(finalLine = RoastText(line, RoastSource.AI)) } ?: base.conclusion
+        val content = base.copy(evidence = RoastEvidences(evidence), conclusion = conclusion).forDeck(gift, assessment.dimensionScores(), fallback)
         return assertNotNull(RecapResult.of(assessment, snapshot, profile, content))
     }
 
@@ -180,6 +202,7 @@ class RecapResultTest {
 
     companion object {
         private const val GIFT = 7373
+        private const val RANKED_FINAL = "'고마워' 남발로 {rank} 확정."
         private const val COAL = 4200
         private const val RANK = 3
         private const val PARTICIPANTS = 10L

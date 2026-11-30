@@ -51,6 +51,9 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
 
         /** 앞뒤 창을 같은 장면으로 보는 이웃 메시지 사이 최대 간격. 이보다 벌어지면 창을 끊는다. */
         val MAX_GAP: Duration = Duration.ofMinutes(30)
+
+        /** 날짜가 바뀐 이웃 메시지를 다른 장면으로 보는 최소 간격. 자정 앞뒤로 이어진 대화는 끊지 않는다. */
+        val MIN_DATE_GAP: Duration = Duration.ofMinutes(5)
         private val WHITESPACE = Regex("\\s+")
         private const val LINE_BREAK = "\n"
 
@@ -91,7 +94,7 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
 
         /**
          * [center] 앞([step] -1)이나 뒤([step] 1)로 자리표시·빈 메시지를 건너뛴 [RADIUS]개 메시지 순번(가까운 것부터).
-         * 날짜가 바뀌거나 이웃한 메시지 사이가 [MAX_GAP]보다 벌어지면 거기서 끊는다(13차: 다음 날 다른 이야기를 같은 장면으로 엮었다).
+         * 날짜가 바뀌거나 이웃한 메시지 사이가 [MAX_GAP]보다 벌어지면 거기서 끊는다(작가 프롬프트 17판: 다음 날 다른 이야기를 같은 장면으로 엮었다).
          */
         private fun neighbors(messages: List<ScoringMessage>, center: Int, step: Int): List<Int> {
             val picked = mutableListOf<Int>()
@@ -107,9 +110,11 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
             return picked
         }
 
-        /** 두 메시지 [first], [second] 사이에서 장면이 끊기는지: 날짜가 다르거나 [MAX_GAP]보다 벌어졌다. */
-        private fun breaksScene(first: ScoringMessage, second: ScoringMessage): Boolean =
-            first.localTime.toLocalDate() != second.localTime.toLocalDate() || Duration.between(first.localTime, second.localTime).abs() > MAX_GAP
+        /** 두 메시지 [first], [second] 사이에서 장면이 끊기는지: [MAX_GAP]보다 벌어졌거나, 날짜가 바뀌었고 [MIN_DATE_GAP] 이상 벌어졌다(자정을 넘긴 한 대화는 잇는다). */
+        private fun breaksScene(first: ScoringMessage, second: ScoringMessage): Boolean {
+            val gap = Duration.between(first.localTime, second.localTime).abs()
+            return gap > MAX_GAP || (first.localTime.toLocalDate() != second.localTime.toLocalDate() && gap >= MIN_DATE_GAP)
+        }
 
         private fun lineOf(
             center: ScoringMessage,

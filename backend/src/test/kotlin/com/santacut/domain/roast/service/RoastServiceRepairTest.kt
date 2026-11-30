@@ -33,8 +33,7 @@ class RoastServiceRepairTest {
     )
     private val prompt = Prompt.initial(PromptName.ROAST, "작가 프롬프트", Instant.EPOCH)
 
-    private fun serviceOf(model: ScriptedChatModel): RoastService {
-        val properties = RoastModelProperties()
+    private fun serviceOf(model: ScriptedChatModel, properties: RoastModelProperties = RoastModelProperties()): RoastService {
         return RoastService(
             mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier,
             TestRoasts.mapper, properties, Clock.systemUTC(),
@@ -96,6 +95,31 @@ class RoastServiceRepairTest {
         assertTrue("\"task\":\"repair\"" in model.userTexts[2], model.userTexts[2])
         assertEquals(MAX_CALLS, model.userTexts.size)
         assertFalse(RoastChecks.VERDICT_LINE_FIELD in sheet.missingFields(), sheet.missingFields().toString())
+    }
+
+    @Test
+    fun `편집 호출이 실패하거나 읽을 수 없는 답이면 첫 응답 고르기를 그대로 쓰고 호출은 세 번을 넘지 않는다`() {
+        val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
+        val plain = serviceOf(ScriptedChatModel(listOf(FIRST, REPAIR)), RoastModelProperties(editorEnabled = false)).ask(brief, prompt) { }
+
+        listOf(ScriptedChatModel.FAIL, "읽을 수 없는 답").forEach { editReply ->
+            val model = ScriptedChatModel(listOf(FIRST, editReply, REPAIR))
+            val sheet = serviceOf(model).ask(brief, prompt, editor) { }
+
+            assertTrue("\"task\":\"edit\"" in model.userTexts[1], model.userTexts[1])
+            assertTrue(model.userTexts.size <= MAX_CALLS, model.userTexts.size.toString())
+            assertEquals(plain.keptEvidence().toKept(), sheet.keptEvidence().toKept(), editReply)
+            assertEquals(plain.keptConclusion().texts(), sheet.keptConclusion().texts(), editReply)
+        }
+    }
+
+    @Test
+    fun `편집이 꺼져 있으면 편집 프롬프트가 있어도 편집 호출을 하지 않는다`() {
+        val model = ScriptedChatModel(listOf(FIRST, REPAIR))
+        val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
+        serviceOf(model, RoastModelProperties(editorEnabled = false)).ask(brief, prompt, editor) { }
+
+        assertTrue(model.userTexts.none { text -> "\"task\":\"edit\"" in text }, model.userTexts.toString())
     }
 
     companion object {

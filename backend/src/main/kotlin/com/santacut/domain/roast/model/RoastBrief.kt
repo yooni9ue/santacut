@@ -165,9 +165,6 @@ class RoastBrief(
         return GiftGrade.entries.flatMap { grade -> listOf(grade.label, grade.detail) }.firstOrNull { label -> label.replace(SPACE, "") in bare }
     }
 
-    /** 마지막 한 줄 [text]에 든 판정 말([VerdictWords.anchorIn]). 없으면 null이다. */
-    fun verdictAnchorIn(text: String): String? = verdictWords().anchorIn(text)
-
     /** 대체 문구에서 방 효과(방을 굴렸다, 다들 따라왔다)를 빼야 하는지. 둘이 나눈 대화이거나 말수 적은 사람이면 참이다. */
     fun avoidsRoom(): Boolean = isOneOnOne() || quiet
 
@@ -614,7 +611,7 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(13차). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외)에 맞는 본인 말풍선을 붙이고,
+     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외)에 맞는 본인 말풍선을 붙이고,
      * 한 줄과 라벨은 트집 문구([RoastFallback.nitpick])로 쓴다. 11차 실측 sweet 덱은 깎인 말이 빠져 놀림이 하나도 없었다. 붙일 칩·줄이 없으면 null이다.
      */
     private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {

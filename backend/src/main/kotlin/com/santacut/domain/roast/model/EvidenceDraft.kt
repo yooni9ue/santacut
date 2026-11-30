@@ -72,7 +72,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     /**
-     * 부인 꼬리표가 이 사람이 실제로 느낀 마음을 부인한 사유(떨어진다, 13차). 고른 말풍선 [quote]나 그 앞뒤 본인 메시지에 마음이 드러났는데([RoastRules.hasAffect])
+     * 부인 꼬리표가 이 사람이 실제로 느낀 마음을 부인한 사유(떨어진다, 작가 프롬프트 17판). 고른 말풍선 [quote]나 그 앞뒤 본인 메시지에 마음이 드러났는데([RoastRules.hasAffect])
      * '감동받은 건 아님'처럼 본인 마음([RoastRules.deniedFeelingIn])을 부인하면 장면과 거꾸로다. 산타나 보는 사람의 태도를 부인하는 꼬리표는 받는다.
      * 11차 실측: 퇴근길 마중에 '고마워 자기 진짜 최고야'를 보낸 장면에 '감동받은 건 아님'.
      */
@@ -83,16 +83,16 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     /**
-     * '무시함', '안 들음' 같은 부정 판단([RoastRules.negativeJudgementIn])을 고른 말풍선 [quote]와 그 앞뒤 메시지에 그 낱말이 없는데 쓴 사유(떨어진다, 13차).
+     * '무시함', '말 안 들음' 같은 부정 판단([RoastRules.negativeJudgementIn])을 고른 말풍선 [quote]와 그 앞뒤 메시지에 그런 꼴이 없는데 쓴 사유(떨어진다, 작가 프롬프트 17판).
      * 11차 실측 '상대 의견 무시함', '벚꽃 얘기 들어주지도 않고'는 창 어디에도 근거가 없었다.
      */
     private fun negativeJudgementProblem(brief: RoastBrief, rules: RoastRules, quote: String?): String? {
         val judgement = rules.negativeJudgementIn(line) ?: return null
         val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId)
-        return "$LINE: 근거 없는 부정 판단($judgement, 앞뒤 메시지에 그런 일이 있을 때만 쓴다)".takeIf { scene.none { text -> judgement in text } }
+        return "$LINE: 근거 없는 부정 판단($judgement, 앞뒤 메시지에 그런 일이 있을 때만 쓴다)".takeIf { scene.none(rules::hasNegativeJudgement) }
     }
 
-    /** 짧은 답 칩([QuoteRule.SHORT]) 카드가 짧은 답 대신 말투(존댓말·반말)를 말한 사유(떨어진다, 13차 11차 실측 '갑자기존댓말상'). */
+    /** 짧은 답 칩([QuoteRule.SHORT]) 카드가 짧은 답 대신 말투(존댓말·반말)를 말한 사유(떨어진다, 작가 프롬프트 17판, 11차 실측 '갑자기존댓말상'). */
     private fun honorificTalkProblem(brief: RoastBrief, rules: RoastRules): String? {
         if (brief.quoteRuleOf(chipKey) != QuoteRule.SHORT) return null
         val word = rules.honorificTalkIn(line) ?: rules.honorificTalkIn(label) ?: return null
@@ -222,7 +222,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         const val INVENTED = "대화에 없는 낱말"
 
         /** 대화에 없는 낱말 사유의 고침 힌트. 상대 반응은 써도 되지만 짧게 산타 말로 옮긴다. */
-        private const val INVENTED_HINT = "고른 말풍선과 그 앞뒤 메시지에 나온 것만 쓴다. 상대 반응은 짧게 네 말로, 상대 말 8자 이상 그대로 옮기지 않는다"
+        private const val INVENTED_HINT = "고른 말풍선과 그 앞뒤 메시지에 나온 것만 쓴다. 다른 사람 반응은 짧게 네 말로, 다른 사람 말 8자 이상 그대로 옮기지 않는다"
 
         /** 펀치·마지막 한 줄·산타의 한마디에 대화에 없는 낱말을 쓴 사유(무거운 벌점). 비유일 수 있어 떨어뜨리지 않는다. */
         const val INVENTED_SCENE = "지어낸 장면 낱말"
