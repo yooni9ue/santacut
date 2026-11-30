@@ -10,7 +10,7 @@ import { BigCaption, clamp, Coal, EndCard, ExampleTag, fade, Highlight, HookBg, 
 // 실제 택배사 화면을 흉내 내지 않는 일반 목록형이다. 제품에 배송 조회 화면은 없다(패러디라고 화면에 적는다).
 // 도토리 82.10점(썰매 탑승 완료, 도장 '선물 실었다', 전국 12등 · 상위 3%, 12월 25일 새벽 1:07 도착)은 R2·R3와 같은 숫자다.
 // 도착 시각은 서버 delivery_label 형식이고 시뮬레이션이다. 시즌은 12/25 0시에 닫힌다.
-const D = [60, 215, 140, 110];
+const D = [60, 170, 140, 110];
 const { starts, total } = timeline(D);
 export const DELIVERY_FRAMES = total;
 
@@ -49,10 +49,10 @@ const Hook: React.FC = () => {
 
 const steps = [
   { time: "12.24 19:12", title: "접수", desc: "올해_단톡방.txt 받음", at: 8 },
-  { time: "12.24 19:13", title: "심사 완료", desc: "82.10점 · 컷 65 통과", at: 34 },
-  { time: "12.24 19:13", title: "상차 완료", desc: "도장: 선물 실었다", at: 60 },
-  { time: "12.25 00:00", title: "배송 출발", desc: "마감 0시, 썰매 이륙", at: 92 },
-  { time: "12.25 01:07", title: "굴뚝 도착 예정", desc: "산타가 밤새 도는 중", at: 128 },
+  { time: "12.24 19:13", title: "심사 완료", desc: "82.10점 · 컷 65 통과 · 전국 12등", at: 28 },
+  { time: "12.24 19:13", title: "상차 완료", desc: "도장: 선물 실었다", at: 48 },
+  { time: "12.25 00:00", title: "배송 출발", desc: "마감 0시, 썰매 이륙", at: 72 },
+  { time: "12.25 01:07", title: "굴뚝 도착 예정", desc: "루돌프 휴게소 경유 중", at: 100 },
 ];
 const Row: React.FC<{ s: (typeof steps)[number]; i: number; last: boolean }> = ({ s, i, last }) => {
   const frame = useCurrentFrame();
@@ -60,15 +60,15 @@ const Row: React.FC<{ s: (typeof steps)[number]; i: number; last: boolean }> = (
   const live = last && frame >= s.at;
   const blink = live ? 0.55 + 0.45 * Math.abs(Math.sin((frame - s.at) / 5)) : 1;
   return (
-    <div style={{ position: "relative", display: "flex", gap: 26, minHeight: 132, transform: `translateX(${(1 - p) * 300}px)`, opacity: Math.min(1, p * 2) }}>
+    <div style={{ position: "relative", display: "flex", gap: 26, minHeight: 165, transform: `translateX(${(1 - p) * 300}px)`, opacity: Math.min(1, p * 2) }}>
       <div style={{ flex: "0 0 auto", width: 54, display: "flex", flexDirection: "column", alignItems: "center" }}>
         <div style={{ width: 46, height: 46, borderRadius: "50%", background: live ? C.red : C.ink, border: `5px solid ${C.ink}`, opacity: blink, marginTop: 6 }} />
         {i < steps.length - 1 ? <div style={{ flex: 1, width: 6, background: C.line }} /> : null}
       </div>
       <div style={{ paddingBottom: 18 }}>
-        <div style={{ fontSize: 30, fontWeight: 800, color: C.muted }}>{s.time}</div>
-        <div style={{ fontSize: 50, fontWeight: 900, letterSpacing: -1.5, color: live ? C.red : C.ink, lineHeight: 1.15 }}>{s.title}</div>
-        <div style={{ fontSize: 34, fontWeight: 700, color: "#3c3c37" }}>{s.desc}</div>
+        <div style={{ fontSize: 36, fontWeight: 800, color: C.muted }}>{s.time}</div>
+        <div style={{ fontSize: 62, fontWeight: 900, letterSpacing: -2, color: live ? C.red : C.ink, lineHeight: 1.12 }}>{s.title}</div>
+        <div style={{ fontSize: 42, fontWeight: 700, color: "#3c3c37", whiteSpace: "nowrap" }}>{s.desc}</div>
       </div>
     </div>
   );
@@ -87,8 +87,8 @@ const Tracking: React.FC = () => {
           <Row key={s.title} s={s} i={i} last={i === steps.length - 1} />
         ))}
       </div>
-      <div style={{ position: "absolute", top: 640, right: SAFE.side + 20, opacity: fade(frame, 64, 70) }}>
-        <Stamp text="선물 실었다" delay={62} size={210} rotate={-12} />
+      <div style={{ position: "absolute", top: 740, right: SAFE.side + 20, opacity: fade(frame, 48, 52) }}>
+        <Stamp text="선물 실었다" delay={50} size={210} rotate={-12} />
       </div>
       <SubCaption text="배송 조회는 패러디 · 도착 시각은 시뮬레이션" top={1330} delay={20} size={34} color="#555" weight={700} />
     </AbsoluteFill>
@@ -142,8 +142,8 @@ export const SantaDelivery: React.FC<ReelProps> = ({ guides, teaser }) => {
       {steps.map((s) => (
         <Sfx key={s.title} at={starts[1] + s.at} name="blip" volume={0.6} />
       ))}
-      <Sfx at={starts[1] + 62} name="thud" volume={0.8} />
-      <Sfx at={starts[1] + 128} name="ding" volume={0.5} />
+      <Sfx at={starts[1] + 50} name="thud" volume={0.8} />
+      <Sfx at={starts[1] + 100} name="ding" volume={0.5} />
       <Sfx at={starts[2] + 30} name="thud" volume={0.95} />
       <Sfx at={starts[2] + 32} name="ding" volume={0.45} />
       <Sfx at={starts[2] + 70} name="pop" volume={0.45} />

@@ -8,7 +8,7 @@ import { BigCaption, Bubble, Chip, clamp, EndCard, ExampleTag, fade, Highlight, 
 
 // R5. 카운트다운 리스티클: "산타가 센 내 단톡 습관 TOP3"
 // 화자는 R1의 72.40점(굴뚝에 걸쳐서 통과, 전국 97등 · 상위 25%)과 같은 사람이다. R1 카드 문구도 "답장은 늘 ㅇㅇ".
-// 칩 글자는 서버 형식 그대로: 지표 칩(새벽 출몰률 N%, ㅋ 밀도 100개당 N개)과 입버릇 칩('ㅇㅇ' N번), 비교 문구(chip_note).
+// 칩 글자·비교 문구는 scripts/chips.mjs(서버 MetricSpec.chipFormat·ChipNote와 같은 규칙)가 낸 값 그대로다. 바꾸면 `node scripts/chips.mjs`로 검사한다.
 const D = [60, 105, 105, 115, 135, 110];
 const { starts, total } = timeline(D);
 export const HABIT_TOP3_FRAMES = total;
@@ -109,11 +109,11 @@ const Second: React.FC = () => {
 };
 
 // 1위: ㅋ가 화면을 채운다
-const rainK = Array.from({ length: 34 }).map((_, i) => ({ x: 70 + ((i * 337) % 790), y: 740 + ((i * 151) % 420), r: ((i * 37) % 50) - 25, s: 58 + ((i * 29) % 60), at: HIT + 2 + ((i * 7) % 30) }));
+const rainK = Array.from({ length: 50 }).map((_, i) => ({ x: 80 + (i % 7) * 104 + (((i * 37) % 41) - 20) + (Math.floor(i / 7) % 2) * 50, y: 640 + Math.floor(i / 7) * 52 + (((i * 53) % 31) - 15), r: ((i * 37) % 50) - 25, s: 110 + ((i * 29) % 110), at: HIT + 2 + ((i * 7) % 30) }));
 const First: React.FC = () => {
   const frame = useCurrentFrame();
   return (
-    <RankFrame n={1} chip="ㅋ 밀도 100개당 214개" note="상위 9%급" punch="말풍선 하나에 ㅋ 두 개꼴">
+    <RankFrame n={1} chip="ㅋ 밀도 한 번에 2.1개" note="상위 6%급" punch="말풍선 하나에 ㅋ 두 개꼴">
       {rainK.map((k, i) => {
         const t = frame - k.at;
         if (t < 0) return null;

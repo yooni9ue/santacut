@@ -4,16 +4,16 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, clamp, Coal, EndCard, fade, Gift, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
+import { BigCaption, clamp, EndCard, fade, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
 
 // R8. 컷 65점, 1점 차이. 땅콩 65.10(굴뚝에 걸쳐서 통과, 도장 '겨우 실었다') vs 나 64.10(굴뚝 앞 유턴, 도장 '아깝다 진짜').
 // 64점대는 석탄 덱(나쁜 아이, 도착 시각 없음 → "석탄은 택배로 감")이다. 도장·구간 문구는 GiftGrade.kt 값.
 // 순위는 R1~R4와 같은 순위 계산(약 400명): 65.10 → 133등(상위 34%), 64.10 → 140등(상위 35%).
-const D = [60, 170, 150, 120, 110];
+const D = [60, 136, 150, 120, 110];
 const { starts, total } = timeline(D);
 export const ONE_POINT_FRAMES = total;
-const FRIEND_STOP = 78;
-const ME_STOP = 128;
+const FRIEND_STOP = 52;
+const ME_STOP = 96;
 
 const Hook: React.FC = () => {
   const frame = useCurrentFrame();
@@ -25,17 +25,15 @@ const Hook: React.FC = () => {
       <Shake at={[14]} power={22}>
         <PunchIn>
           <Slam lines={[["컷", "65점"], ["1점", "차이로"], ["갈림"]]} red={[2]} top={320} size={150} delay={-14} gap={5} ink="#fff" accent={C.gold} />
+          {/* 점수는 숨긴다(리빌에서 공개). 누가 선물인지도 아직 안 보인다 */}
           <div style={{ position: "absolute", top: 930, left: SAFE.side, right: SAFE.rightRail + 10, display: "flex", justifyContent: "space-between", color: "#fff", opacity: fade(frame, 4, 10) }}>
-            <div style={{ textAlign: "center" }}>
-              <Gift size={190} />
-              <div style={{ fontSize: 100, fontWeight: 900, letterSpacing: -5, lineHeight: 1 }}>65.10</div>
-              <div style={{ fontSize: 40, fontWeight: 900 }}>땅콩</div>
-            </div>
-            <div style={{ textAlign: "center" }}>
-              <Coal size={190} stroke="#fff" />
-              <div style={{ fontSize: 100, fontWeight: 900, letterSpacing: -5, lineHeight: 1 }}>64.10</div>
-              <div style={{ fontSize: 40, fontWeight: 900 }}>나</div>
-            </div>
+            {["땅콩", "나"].map((name, i) => (
+              <div key={name} style={{ textAlign: "center", width: 360 }}>
+                <div style={{ margin: "0 auto", width: 200, height: 200, borderRadius: 40, border: "8px dashed #fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 170, lineHeight: 1, transform: `rotate(${i ? 6 : -6}deg)` }}>?</div>
+                <div style={{ fontSize: 96, fontWeight: 900, letterSpacing: -4, lineHeight: 1.1, marginTop: 16 }}>??.??</div>
+                <div style={{ fontSize: 40, fontWeight: 900 }}>{name}</div>
+              </div>
+            ))}
           </div>
         </PunchIn>
       </Shake>
@@ -67,7 +65,7 @@ const Reveal: React.FC = () => {
   const frame = useCurrentFrame();
   const friend = interpolate(frame, [10, FRIEND_STOP], [40, 65.1], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 2) });
   // 나는 64점대에서 한참 버티다 멈춘다
-  const me = frame < 70 ? interpolate(frame, [10, 70], [40, 63.4], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 2) }) : interpolate(frame, [70, ME_STOP], [63.4, 64.1], clamp);
+  const me = frame < 50 ? interpolate(frame, [10, 50], [40, 63.4], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 2) }) : interpolate(frame, [50, ME_STOP], [63.4, 64.1], clamp);
   return (
     <Shake at={[ME_STOP]} power={20}>
       <BigCaption lines={["두구두구…"]} top={270} size={110} />
@@ -99,7 +97,7 @@ const Meme: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill>
-      <BigCaption lines={["1점이", "모자라서"]} red={[1]} top={290} size={140} />
+      <BigCaption lines={["딱 1점", "차이인데"]} red={[1]} top={290} size={140} />
       {items.map((it, i) => {
         const p = usePop(it.at, 12);
         return (
@@ -109,8 +107,8 @@ const Meme: React.FC = () => {
         );
       })}
       <Highlight text="굴뚝 코앞에서 핸들 꺾음" top={1030} delay={76} size={70} />
-      <SubCaption text="(굴뚝 앞 유턴 구간에 실제로 찍히는 문구)" top={1150} delay={84} size={34} color="#555" weight={700} />
-      <div style={{ position: "absolute", top: 1240, width: W, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 56, color: C.coal, opacity: fade(frame, 92, 98) }}>도장: 아깝다 진짜</div>
+      <SubCaption text="(실제 카드 문구)" top={1150} delay={80} size={34} color="#555" weight={700} />
+      <div style={{ position: "absolute", top: 1240, width: W, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 64, color: C.coal, opacity: fade(frame, 84, 90) }}>도장: 아깝다 진짜</div>
     </AbsoluteFill>
   );
 };
@@ -146,11 +144,10 @@ export const OnePoint: React.FC<ReelProps> = ({ guides, teaser }) => {
       {starts.slice(1).map((s, i) => (
         <Sfx key={`w${i}`} at={s - 2} name="whoosh" volume={0.55} />
       ))}
-      <Sfx at={starts[1] + 4} name="roll" volume={0.45} />
-      <Sfx at={starts[1] + 40} name="roll" volume={0.5} />
+      <Sfx at={starts[1] + FRIEND_STOP - 38} name="roll" volume={0.45} />
       <Sfx at={starts[1] + FRIEND_STOP} name="ding" volume={0.6} />
       {Array.from({ length: 6 }).map((_, i) => (
-        <Sfx key={`t${i}`} at={starts[1] + 84 + i * 7} name="tick" volume={0.55} />
+        <Sfx key={`t${i}`} at={starts[1] + FRIEND_STOP + 8 + i * 6} name="tick" volume={0.55} />
       ))}
       <Sfx at={starts[1] + ME_STOP} name="thud" volume={0.95} />
       <Sfx at={starts[1] + ME_STOP + 3} name="fail" volume={0.6} />

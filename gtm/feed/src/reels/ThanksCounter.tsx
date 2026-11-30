@@ -18,7 +18,8 @@ const TOTAL = 2318;
 // 슬롯머신처럼 굴러가다 0에 서는 숫자
 const Reel: React.FC<{ stopAt: number }> = ({ stopAt }) => {
   const frame = useCurrentFrame();
-  const v = frame < stopAt ? (frame * 7 + 3) % 10 : 0;
+  // 0~1프레임(커버·첫 화면)에는 숫자 대신 ?를 둔다. 0이 아닌 숫자가 결과처럼 읽히지 않게.
+  const v = frame < 2 ? "?" : frame < stopAt ? (frame * 7 + 3) % 10 : 0;
   const s = frame < stopAt ? 1 : interpolate(frame - stopAt, [0, 4, 8], [1.35, 0.95, 1], clamp);
   return <span style={{ display: "inline-block", transform: `scale(${s})` }}>{v}</span>;
 };
@@ -59,7 +60,7 @@ const months = [
   "ㄴㄴ 내가 할게",
   "알아서 해",
 ];
-const MONTH_STEP = 11;
+const MONTH_STEP = 9;
 const NEAR = 10 + 10 * MONTH_STEP; // 11월: 고…
 const FULL = NEAR + 22; // 고구마 완성
 const Scan: React.FC = () => {
@@ -106,7 +107,7 @@ const Scan: React.FC = () => {
 const Result: React.FC = () => (
   <Shake at={[30]} power={18}>
     <div style={{ position: "absolute", top: 270, left: SAFE.side, right: SAFE.side }}>
-      <Chip text="'고마워' 0번" note={`말풍선 ${TOTAL.toLocaleString("en-US")}개 중 0번`} delay={0} />
+      <Chip text="'고마워' 0번" note="말풍선 2,318개 중 0번" delay={0} />
     </div>
     <div style={{ position: "absolute", top: 470, width: W, display: "flex", justifyContent: "center" }}>
       <VerdictCard kind="bad" nickname="귤" score="47.80" grade="석탄 당첨" stamp="반품 불가" rank="전국 330등 · 상위 83%" delay={4} stampDelay={30} width={760} />

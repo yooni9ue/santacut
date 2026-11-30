@@ -7,21 +7,22 @@ import { C, FONT_HEAD, SAFE, W } from "../brand";
 import { BigCaption, Bubble, Chip, clamp, EndCard, ExampleTag, fade, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, Stamp, T, timeline, usePop } from "../components";
 
 // R6. POV 몽타주: 단톡방 유형별 산타 판정.
+// 칩 글자·비교 문구는 scripts/chips.mjs(서버 규칙)가 낸 값이다.
 // 유형은 재미로 붙인 별명이다(제품의 산타 유형 10가지와 다름). 도장·구간·구간 문구·칩 형식은 서버 값(GiftGrade.kt, facts.json)을 쓴다.
 // 점수·순위는 R1~R4와 같은 순위 계산(참가자 약 400명) 안의 숫자로 맞췄다.
 type TypeCard = { type: string; bubbles: string[]; time?: string; chip: string; note: string; stamp: string; grade: string; score: string; rank: string; line: string; good: boolean };
 export const TYPES: TypeCard[] = [
-  { type: "총무형", bubbles: ["1인당 23,500원", "입금 부탁 🙏"], chip: "'부탁' 33번", note: "내 최다 입버릇", stamp: "선물 실었다", grade: "썰매 탑승 완료", score: "81.40", rank: "전국 16등 · 상위 4%", line: "단톡방 살림 혼자 다 함", good: true },
-  { type: "읽씹형", bubbles: ["ㅇ"], chip: "올해 말풍선 38개", note: "하위 2%급", stamp: "산타 읽씹", grade: "명단에 없음", score: "51.30", rank: "전국 279등 · 상위 70%", line: "읽씹하더니 산타한테 읽씹당함", good: false },
-  { type: "새벽형", bubbles: ["자?", "아 다들 자는구나"], time: "새벽 3:12", chip: "새벽 출몰률 41%", note: "남들의 6.8배", stamp: "아깝다 진짜", grade: "굴뚝 앞 유턴", score: "61.20", rank: "전국 160등 · 상위 40%", line: "새벽 3시 '자?'만 아니었어도", good: false },
+  { type: "총무형", bubbles: ["1인당 23,500원", "입금 부탁해"], chip: "'부탁' 33번", note: "내 최다 입버릇", stamp: "선물 실었다", grade: "썰매 탑승 완료", score: "81.40", rank: "전국 16등 · 상위 4%", line: "단톡방 살림 혼자 다 함", good: true },
+  { type: "읽씹형", bubbles: ["ㅇ"], chip: "올해 말풍선 38개", note: "하위 7%급", stamp: "산타 읽씹", grade: "명단에 없음", score: "51.30", rank: "전국 279등 · 상위 70%", line: "읽씹하더니 산타한테 읽씹당함", good: false },
+  { type: "새벽형", bubbles: ["자?", "아 다들 자는구나"], time: "새벽 3:12", chip: "새벽 출몰률 41%", note: "상위 1%급", stamp: "아깝다 진짜", grade: "굴뚝 앞 유턴", score: "61.20", rank: "전국 160등 · 상위 40%", line: "새벽 3시 '자?'만 아니었어도", good: false },
   { type: "리액션봇", bubbles: ["ㄹㅇㅋㅋ", "ㄹㅇㅋㅋ", "ㄹㅇㅋㅋㅋ"], chip: "'ㄹㅇㅋㅋ' 212번", note: "내 최다 입버릇", stamp: "겨우 실었다", grade: "굴뚝에 걸쳐서 통과", score: "67.80", rank: "전국 118등 · 상위 30%", line: "ㄹㅇㅋㅋ로 1년 버팀", good: true },
-  { type: "칭찬 장인", bubbles: ["와 이거 너무 잘했다", "역시 우리 ○○ 최고"], chip: "따뜻한 말 100개당 9.4개", note: "상위 2%급", stamp: "산타 최애", grade: "굴뚝 프리패스", score: "93.60", rank: "전국 3등 · 상위 1%", line: "산타가 문 열어둠", good: true },
+  { type: "칭찬 장인", bubbles: ["와 이거 너무 잘했다", "역시 우리 ○○ 최고"], chip: "따뜻한 말 11번에 1번", note: "상위 1%급", stamp: "산타 최애", grade: "굴뚝 프리패스", score: "93.60", rank: "전국 3등 · 상위 1%", line: "산타가 문 열어둠", good: true },
 ];
-const SCENE = 96;
+const SCENE = 106;
 const D = [60, ...TYPES.map(() => SCENE), 110];
 const { starts, total } = timeline(D);
 export const GROUP_TYPES_FRAMES = total;
-const STAMP_AT = 40;
+const STAMP_AT = 28;
 const GREEN = "#2f6b4f";
 
 const Hook: React.FC = () => {
@@ -80,7 +81,7 @@ const TypeScene: React.FC<{ tp: TypeCard; i: number }> = ({ tp, i }) => {
         <div style={{ display: "inline-block", background: C.ink, color: "#fff", borderRadius: 10, padding: "4px 14px", fontSize: 32, fontWeight: 900, letterSpacing: -1, whiteSpace: "nowrap" }}>{tp.rank}</div>
       </div>
       <div style={{ position: "absolute", top: 1310, left: SAFE.side, right: SAFE.side, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 54, color, letterSpacing: -1.5, opacity: fade(frame, STAMP_AT + 14, STAMP_AT + 20), whiteSpace: "nowrap" }}>
-        산타: {tp.line}
+        {tp.line.startsWith("산타") ? tp.line : `산타: ${tp.line}`}
       </div>
     </Shake>
   );
