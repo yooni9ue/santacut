@@ -170,3 +170,9 @@
 
 .flow-recap-export { position: fixed; left: -10000px; top: 0; pointer-events: none; }
 .flow-recap .flow-recap-save-all button:first-child { background: #fff; color: #242424; border-color: #deded9; }
+.flow-recap-stamp { align-self: flex-start; padding: 4px 10px; border: 2px solid #d9362b; border-radius: 5px; color: #d9362b; font-family: 'Santa Headline', sans-serif; font-size: 20px; line-height: 1.2; transform: rotate(-3deg); }
+.flow-recap-rank-chip { align-self: flex-start; padding: 7px 12px; border-radius: 999px; background: #242424; color: #fff; font-size: 14px; line-height: 1.4; font-weight: 800; }
+.flow-recap-chip-note { margin-top: -6px !important; color: #62625b; font-size: 12px !important; line-height: 1.4 !important; }
+.flow-recap-memo { padding: 8px 10px; border-left: 3px solid #d9362b; background: #fff; color: #3c3c37; font-family: 'Santa Pen', cursive; font-size: 18px !important; line-height: 1.45 !important; }
+.flow-recap-copy .flow-recap-line { overflow-wrap: anywhere; }
+.flow-recap-card.is-conclusion .flow-recap-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
