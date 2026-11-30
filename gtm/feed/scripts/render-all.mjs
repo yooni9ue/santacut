@@ -20,6 +20,7 @@ for (const r of reels) {
     codec: "h264",
     crf: 20,
     pixelFormat: "yuv420p",
+    colorSpace: "bt709",
     muted: true,
     outputLocation: mp4,
   });
