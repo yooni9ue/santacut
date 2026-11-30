@@ -12,7 +12,7 @@
 | `r4-countdown-d7` | 15초 | P5 카운트다운 · #15 | 12/17(목) D-7 | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
 | `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 아래 「그리드 커버」 |
 
-- `renders/<slug>.mp4`: 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20, **무음**. 5편 합계 약 6MB라 git에 넣는다
+- `renders/<slug>.mp4`: 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20, **무음**. 5편 합계 약 5.4MB라 git에 넣는다
 - `renders/<slug>-cover.png`: 릴스 커버(훅 자막이 다 뜬 1초 지점)
 - `renders/grid-cover-1080x1350.png`: 프로필 그리드용 4:5 정지 이미지
 
