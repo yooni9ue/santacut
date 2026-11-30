@@ -1,0 +1,27 @@
+{
+  "name": "santacut-feed",
+  "private": true,
+  "version": "0.1.0",
+  "description": "산타컷 인스타그램 피드 릴스(Remotion)",
+  "scripts": {
+    "assets": "node scripts/copy-fonts.mjs && node scripts/make-sfx.mjs",
+    "studio": "npm run assets && remotion studio src/index.ts",
+    "render": "npm run assets && node scripts/render-all.mjs",
+    "stills": "npm run assets && node scripts/qa-stills.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.547",
+    "@remotion/cli": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "@remotion/transitions": "4.0.547",
+    "pretendard": "1.3.9",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}

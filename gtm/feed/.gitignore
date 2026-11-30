@@ -1,0 +1,9 @@
+node_modules/
+public/fonts/
+out/
+.remotion/
+qa/
+*.log
+public/sfx/
+qa-old/
+*.raw.mp4
