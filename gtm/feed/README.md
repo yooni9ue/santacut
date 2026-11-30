@@ -1,6 +1,6 @@
 # 산타컷 피드 릴스(Remotion)
 
-인스타그램 브랜드 계정에 올릴 첫 릴스 4편과 각 편의 티저, 그리드 커버를 코드로 만든다. 장면, 자막, 숫자, 효과음은 모두 이 폴더에 있고, 같은 명령으로 언제든 다시 렌더할 수 있다. 기획 근거는 `gtm/02-instagram-playbook.md` 7절 아이디어 목록과 `gtm/05-december-calendar.md`다.
+인스타그램 브랜드 계정에 올릴 릴스 9편(1차 R1~R4, 2차 R5~R9)과 각 편의 티저, 그리드 커버를 코드로 만든다. 장면, 자막, 숫자, 효과음은 모두 이 폴더에 있고, 같은 명령으로 언제든 다시 렌더할 수 있다. 기획 근거는 `gtm/02-instagram-playbook.md` 7절 아이디어 목록과 `gtm/05-december-calendar.md`다.
 
 ## 결과물
 
@@ -10,11 +10,16 @@
 | `r2-coal-vs-gift` | 20초 | P1·P2 · #2 | 12/4(금) 탈락 유머 | [posts/r2-coal-vs-gift.md](posts/r2-coal-vs-gift.md) |
 | `r3-summon-friends` | 17.3초 | P2 단톡방 루프 · #5 | 12/10(목) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
 | `r4-countdown-d7` | 16.7초 | P5 카운트다운 · #15 | 12/17(목) D-7 (변형 `r4-countdown-d3` 12/21, `r4-countdown-dday` 12/24) | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
+| `r5-habit-top3` | 19.3초 | P1 리빌 · #7 응용 | 12/6(일) 12:00 | [posts/r5-habit-top3.md](posts/r5-habit-top3.md) |
+| `r6-group-types` | 19.7초 | P2 리액션 · #14 응용 | 12/8(화) 21:00 | [posts/r6-group-types.md](posts/r6-group-types.md) |
+| `r7-thanks-counter` | 18초 | P1 리빌 · #12 응용(R2의 짝) | 12/13(일) 12:00 | [posts/r7-thanks-counter.md](posts/r7-thanks-counter.md) |
+| `r8-one-point` | 19초 | P2 탈락 리액션 · #4·#8 응용 | 12/15(화) 21:00 | [posts/r8-one-point.md](posts/r8-one-point.md) |
+| `r9-santa-delivery` | 16.5초 | P5 마감 · #3 응용 | 12/24(목) 18:00(관문 통과 때만) | [posts/r9-santa-delivery.md](posts/r9-santa-delivery.md) |
 | `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 아래 「그리드 커버」 |
 
-- `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20, 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS·true peak -1.5dB)
-- `renders/<slug>-teaser.mp4`: 티저. 본편과 같고 엔드 카드와 아래쪽 띠만 다르다. DM·링크 안내 없이 "12월, 산타가 단톡방 심사하러 옴"만 나온다
-- `renders/<slug>-cover.png`, `renders/<slug>-teaser-cover.png`: 릴스 커버(훅 자막이 다 박힌 1.3초 지점)
+- `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20(R5~R9는 용량 때문에 CRF 23), 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS, 아래 「소리」 참고)
+- `renders/<slug>-teaser.mp4`: 티저. 본편과 같고 엔드 카드와 아래쪽 띠만 다르다. DM·링크 안내 없이 "12월, 산타가 단톡방 심사하러 옴"만 나온다. **git에는 넣지 않는다**(저장소 용량). 필요하면 `node scripts/render-all.mjs <slug>`로 본편과 함께 로컬에 다시 만든다
+- `renders/<slug>-cover.png`: 릴스 커버(훅 자막이 다 박힌 1.3초 지점). 티저 커버 `-teaser-cover.png`도 렌더 때 함께 나오지만 git에는 넣지 않는다
 - `renders/grid-cover-1080x1350.png`: 프로필 그리드용 4:5 정지 이미지
 
 ## 관문: D1~D5 통과 전에는 티저만, v11 화면 확인 전에는 대체 캡션
@@ -30,12 +35,13 @@ Node 20 이상이 필요하다. 처음 렌더할 때 Remotion이 Chrome Headless
 ```bash
 cd gtm/feed
 npm ci                              # 정확한 버전으로 설치(package-lock.json)
-npm run render                      # 본편 4 + 티저 4 + 커버 + 그리드 커버 → renders/
+npm run render                      # 본편 9 + 티저 9 + R4 변형 2 + 커버 + 그리드 커버 → renders/
 node scripts/render-all.mjs main    # 티저 빼고 본편만
 node scripts/render-all.mjs r3      # slug 일부로 골라 렌더
 npm run stills                      # 안전 영역 가이드를 켠 QA 스틸 → qa/
 node scripts/qa-stills.mjs r2 0,120 # 특정 릴스·프레임만
 python scripts/contact-sheet.py     # QA 스틸을 릴스별 한 장으로(qa/sheet-r1.png 등, Pillow 필요)
+node scripts/render-all.mjs teaser  # 티저만 다시 만들기(git 제외 파일)
 npm run studio                      # 브라우저 미리보기(Remotion Studio)
 npm run typecheck
 ```
@@ -46,9 +52,9 @@ npm run typecheck
 
 ## 소리
 
-- 효과음(쾅, 휙, 뽁, 넘김, 똑딱, 띵, 실패음)과 120BPM 배경 비트는 `scripts/make-sfx.mjs`가 코드로 합성한다. 외부 음원이 들어가지 않아 저작권·라이선스 문제가 없다.
+- 효과음(쾅, 휙, 뽁, 넘김, 똑딱, 띵, 실패음, 두구두구, 삑)과 120BPM 배경 비트는 `scripts/make-sfx.mjs`가 코드로 합성한다. 외부 음원이 들어가지 않아 저작권·라이선스 문제가 없다.
 - 장면 전환(휙)과 도장(쾅)은 박자에 맞췄다. 쾅과 킥에는 150~400Hz 몸통과 2~4kHz 딸깍을 넣어 폰 스피커에서도 들린다.
-- 렌더 뒤 `scripts/render-all.mjs`가 ffmpeg loudnorm 2패스로 소리를 약 -16 LUFS(true peak -1.5dB)에 맞추고, 결과 RMS·피크를 출력한다.
+- 렌더 뒤 `scripts/render-all.mjs`가 ffmpeg loudnorm 2패스로 소리를 약 -16 LUFS에 맞추고, 결과 RMS·피크를 출력한다. AAC 인코딩이 피크를 1dB쯤 올려서 2차 묶음부터 loudnorm의 true peak 목표를 -3dB로 낮췄다. 결과는 약 -16.7 LUFS, true peak -2dB 안팎이다(1차 R1~R4는 예전 설정이라 true peak가 -1.1dB 안팎이다).
 - 업로드할 때 소리를 더 얹는다면 **상업 이용이 허용된 음원(Meta 사운드 컬렉션 등)만** 쓴다. 비즈니스 계정은 인기 상업 음원을 쓸 수 없다.
 
 ## 카드 문구와 숫자
@@ -65,6 +71,20 @@ npm run typecheck
 | 민트 | 52.70 | 명단에 없음 | 전국 268등 · 상위 67% | R3 |
 | 귤 | 47.80 | 석탄 당첨 | 전국 330등 · 상위 83% | R3 |
 | 나 | 41.30 | 석탄 당첨 | 전국 352등 · 상위 88% | R2, R3 |
+| (이름 없음, R1과 같은 사람) | 72.40 | 굴뚝에 걸쳐서 통과 | 전국 97등 · 상위 25% | R5 |
+| 귤 | 47.80 | 석탄 당첨 | 전국 330등 · 상위 83% | R7 |
+| 도토리 | 82.10 | 썰매 탑승 완료 | 전국 12등 · 상위 3% | R9 |
+| 땅콩 | 65.10 | 굴뚝에 걸쳐서 통과 | 전국 133등 · 상위 34% | R8 |
+| 나(R8 화자) | 64.10 | 굴뚝 앞 유턴 | 전국 140등 · 상위 35% | R8 |
+| 총무형 | 81.40 | 썰매 탑승 완료 | 전국 16등 · 상위 4% | R6 |
+| 읽씹형 | 51.30 | 명단에 없음 | 전국 279등 · 상위 70% | R6 |
+| 새벽형 | 61.20 | 굴뚝 앞 유턴 | 전국 160등 · 상위 40% | R6 |
+| 리액션봇 | 67.80 | 굴뚝에 걸쳐서 통과 | 전국 118등 · 상위 30% | R6 |
+| 칭찬 장인 | 93.60 | 굴뚝 프리패스 | 전국 3등 · 상위 1% | R6 |
+
+- 상위 비율은 참가자 400명 기준 올림(`등수 ÷ 400`)이다. 2차 묶음도 이 계산 하나 안에서 맞췄다.
+- 2차 묶음의 칩은 서버 칩 형식만 쓴다. 입버릇 칩 `'ㅇㅇ' 61번`(phrases.json에 있는 말만), 지표 칩 `새벽 출몰률 18%`·`ㅋ 밀도 100개당 214개`·`올해 말풍선 38개`·`따뜻한 말 100개당 9.4개`(facts.json `chip_label` + metrics 단위), 고마움 칩 `'고마워' 0번`. 비교 문구는 `chip_note` 꼴(`남들의 3배`, `상위 9%급`, `내 최다 입버릇`)이고 "전국"을 붙이지 않는다.
+- 도장은 구간마다 서버 값을 쓴다. 64점대(굴뚝 앞 유턴)는 `아깝다 진짜`, 50~54(명단에 없음)는 `산타 읽씹`, 90+는 `산타 최애`다. `반품 불가`는 49점 이하에만 찍는다.
 
 ## 브랜드 소스
 
@@ -80,7 +100,7 @@ npm run typecheck
 ## 제작 규칙
 
 - **안전 영역**: 위 220px, 아래 380px, 아래쪽 오른편 버튼 줄(폭 150px)에는 글자를 두지 않는다. 로고는 그리드 4:5 미리보기 영역(y 285~1635) 안의 아래쪽 브랜드 띠(y 1432~1520)에 둔다. 기준값은 `src/brand.ts`의 `SAFE`다. `npm run stills` 스틸에는 이 영역이 파랑·분홍·초록 점선으로 칠해져 나온다.
-- **첫 1.5초**: 단어가 하나씩 박히는 키네틱 자막, 펀치 인, 흔들림으로 시작한다. 0프레임에도 첫 단어가 보인다. 첫 장면 배경과 소품은 편마다 다르다(R1 빨강·산타, R2 먹색·석탄, R3 연분홍·이름표, R4 흰색·알람 시계). 그리드에 나란히 놓여도 구분된다.
+- **첫 1.5초**: 단어가 하나씩 박히는 키네틱 자막, 펀치 인, 흔들림으로 시작한다. 0프레임에도 첫 단어가 보인다. 첫 장면 배경과 소품은 편마다 다르다(R1 빨강·산타, R2 먹색·석탄, R3 연분홍·이름표, R4 흰색·알람 시계, R5 겨자색·산타 메모, R6 초록·유형 이름표, R7 남색·숫자 0, R8 빨강·석탄색 사선, R9 연회색·배송 조회 띠). 그리드에 나란히 놓여도 구분된다.
 - **장면 전환**: `@remotion/transitions`로 10프레임씩 겹쳐 빈 프레임이 없다.
 - **대화·결과는 전부 가짜다**: 닉네임(감자, 도토리, 민트, 호두, 귤)과 메시지, 점수는 지어낸 것이다. 결과 카드와 화면에 `예시`를 붙이고, 말풍선 속 이름 자리는 `○○`로 가린다.
 - **메신저 UI를 흉내 내지 않는다**: 회색·먹색 말풍선만 쓰고, 카카오톡·인스타그램 로고나 고유 화면 요소는 넣지 않는다.
@@ -90,13 +110,17 @@ npm run typecheck
 
 `renders/grid-cover-1080x1350.png`는 프로필 첫 줄에 고정할 4:5 정지 게시물이다. 캡션은 R1 게시 시트의 캡션을 줄여 쓰고(D1~D5 전이면 티저 캡션), 이미지에 "재미용 · 12/25 0시 마감"이 들어 있다.
 
+## 저장소 용량
+
+`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. 2차 묶음(R5~R9)은 CRF 23으로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-11-30 기준 합계는 약 27.6MB다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다.
+
 ## 파일 구성
 
 ```
 src/brand.ts               색·폰트·안전 영역
 src/components.tsx         키네틱 자막, 흔들림, 브랜드 띠, 도장, 말풍선, 칩, 결과 카드, 산타, 엔드 카드, 효과음
 src/ProductScreen.tsx      실제 결과 화면 모양의 휴대폰 화면
-src/reels/*.tsx            릴스 4편(본편·티저 겸용)
+src/reels/*.tsx            릴스 9편(본편·티저 겸용)
 src/GridCover.tsx          그리드 커버
 scripts/make-sfx.mjs       효과음·배경 비트 합성
 scripts/render-all.mjs     MP4·커버 렌더
