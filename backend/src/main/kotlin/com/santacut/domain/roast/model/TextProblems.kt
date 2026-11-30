@@ -55,7 +55,7 @@ class TextProblems(private val values: List<String>) {
 
         /** 시간대에 붙인 잦음 말('아침 여덟 시마다', '새벽마다'). 시는 숫자·셈말 시각 뒤에만 본다('택시마다', '도시마다'는 아니다). */
         private val TIMED_FREQUENCY = Regex(
-            "(?:(?:[0-9]+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) ?(시)|(?<![가-힣])(새벽|아침|점심|저녁|밤|오전|오후|주말|평일|출근길|퇴근길))마다",
+            "(?:(?:[0-9]+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) ?(시)|(?<![가-힣])(?:한|매일 ?)?(새벽|아침|점심|저녁|밤|오전|오후|주말|평일|출근길|퇴근길))마다",
         )
         private const val HOUR_MARK = "시"
 
@@ -654,6 +654,7 @@ class TextProblems(private val values: List<String>) {
             "알파벳 낱말".takeIf { rules.hasLatin(text) },
             "괄호 표기".takeIf { text.any { character -> character in PARENTHESES } },
             rules.suspectsIn(text).firstOrNull()?.let { found -> "이름 의심($found)" },
+            brief.partnerNameIn(text, rules)?.let { found -> "이름 의심($found)" },
         )
 
         private fun quoteProblems(text: String, brief: RoastBrief): List<String> = quotedIn(text)

@@ -71,7 +71,11 @@ class RecapRound11Test {
         val window = LineContexts.of(messages, setOf(1), rules, null, "빨리 와 몸풀어야 됨", masked, learned).textsOf(1)
 
         assertTrue(window.none { text -> "승우" in text }, window.toString())
-        assertTrue("승우" in learned && "박승우" in learned, learned.toString())
+        assertTrue("승우" in learned && "박승우" !in learned && "박승우" !in masked, "어림 성명은 창 안에서만 가린다: $learned / $masked")
+        val common = LineContexts.of(
+            listOf(message(0, "오늘은 어차피 선물을 석탄은 고마워 이번주 진짜로 제대로", PARTNER), message(1, "빨리 와 몸풀어야 됨")), setOf(1), rules, null, "", masked, learned,
+        ).textsOf(1)
+        assertEquals(listOf("오늘은 어차피 선물을 석탄은 고마워 이번주 진짜로 제대로"), common, "흔한 말은 이름으로 가리지 않는다")
         val many = (0 until PPALRI_LINES).flatMap { day ->
             listOf(
                 ScoringMessage(LocalDateTime.of(2026, 4, 1 + day, 20, 0), "승우형 곧 온대", PARTNER),
@@ -103,6 +107,10 @@ class RecapRound11Test {
         assertTrue(logged.any { reason -> "(12~50자)" in reason }, "숫자·단위 값은 남긴다: $logged")
         assertTrue(RoastChecks(listOf(RoastCheck("evidence[0]", listOf("line: 앞 카드와 같은 낱말(화장실)")))).loggedReasons(brief).none { reason -> "화장실" in reason })
         assertNotNull(brief.copiedIn("토요일 다들 참가함? 하고 단톡 깨움."))
+        val nested = RoastChecks(listOf(RoastCheck("evidence[0]", listOf("line: 말풍선 베낌((숫자)분 만에 답 안)", "line: 앞 카드와 같은 낱말((이름)한테)"))))
+        assertEquals(listOf("evidence[0] line: 말풍선 베낌(○○)", "evidence[0] line: 앞 카드와 같은 낱말(○○)"), nested.loggedReasons(brief, null, rules))
+        assertNull(brief.inventedNounIn("또 잠이라고 놀림. 화장실 간 거였음.", rules, 1), "고른 말풍선 창의 상대 반응 낱말은 근거다")
+        assertEquals("화장실", brief.inventedNounIn("또 잠이라고 놀림. 화장실 간 거였음.", rules))
     }
 
     @Test
@@ -174,6 +182,9 @@ class RecapRound11Test {
         assertTrue(TextProblems.frequencyClaims("택시마다 화이팅 외침. 기사님도 응원받음.", rules, RoastChip("'화이팅'", "18번")).toList().isEmpty())
         val peak = TextProblems.frequencyClaims("밤 아홉 시마다 화이팅. 알림이 먼저 출근함.", rules, RoastChip("평균 답장", "3시간"), timeSources = listOf("평균 답장", "3시간"))
         assertTrue(peak.toList().any { reason -> "시간대 잦음" in reason }, "3시간은 시각이 아니다")
+        listOf("한밤마다 화이팅 보냄. 산타도 깸.", "매일밤마다 화이팅 보냄. 산타도 깸.").forEach { text ->
+            assertTrue(TextProblems.frequencyClaims(text, rules, RoastChip("'화이팅'", "18번")).toList().any { reason -> "시간대 잦음" in reason }, text)
+        }
     }
 
     @Test

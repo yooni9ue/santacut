@@ -62,9 +62,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     private fun inventedProblem(brief: RoastBrief, rules: RoastRules): String? {
         val beats = TextProblems.beatsOf(line, rules)
         val observation = beats.firstOrNull() ?: line
-        brief.inventedNounIn(observation, rules)?.let { noun -> return "$LINE: $INVENTED($noun, 고른 말풍선과 그 앞뒤 메시지에 나온 것만 쓴다)" }
+        brief.inventedNounIn(observation, rules, lineId)?.let { noun -> return "$LINE: $INVENTED($noun, $INVENTED_HINT)" }
         val punch = beats.drop(1).joinToString(SPACE)
-        return brief.inventedNounIn(punch, rules)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
+        return brief.inventedNounIn(punch, rules, lineId)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
     }
 
     /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 본인 메시지(상대 말은 근거로 치지 않는다). */
@@ -188,6 +188,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
         /** 대화·앞뒤 창·칩 어디에도 없는 낱말을 쓴 사유(떨어진다, [RoastBrief.inventedNounIn]). */
         const val INVENTED = "대화에 없는 낱말"
+
+        /** 대화에 없는 낱말 사유의 고침 힌트. 상대 반응은 써도 되지만 짧게 산타 말로 옮긴다. */
+        private const val INVENTED_HINT = "고른 말풍선과 그 앞뒤 메시지에 나온 것만 쓴다. 상대 반응은 짧게 네 말로, 상대 말 8자 이상 그대로 옮기지 않는다"
 
         /** 펀치·마지막 한 줄·산타의 한마디에 대화에 없는 낱말을 쓴 사유(무거운 벌점). 비유일 수 있어 떨어뜨리지 않는다. */
         const val INVENTED_SCENE = "지어낸 장면 낱말"

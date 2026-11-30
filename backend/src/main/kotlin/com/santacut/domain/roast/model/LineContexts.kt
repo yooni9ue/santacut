@@ -13,7 +13,13 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>) {
     fun textsOf(lineId: Int?, selfOnly: Boolean = false): List<String> =
         lineId?.let(values::get).orEmpty().filter { line -> !selfOnly || line.self }.map(ContextLine::text)
 
-    /** 모든 창의 본인 메시지 본문(겹침 없음). 지어낸 낱말을 볼 때 대화 근거로 쓴다. 상대 말은 근거로 치지 않는다(상대 낱말이 카드에 실리지 않게 한다). */
+    /** [lineId]번 줄 창의 상대 메시지 본문. 고른 말풍선 카드는 상대 반응의 낱말을 근거로 써도 된다(이름 꼴은 창에서 이미 가렸다). */
+    fun partnerTextsOf(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filterNot(ContextLine::self).map(ContextLine::text)
+
+    /** 모든 창의 상대 메시지 본문. 상대에게서만 나온 이름 꼴 낱말을 찾을 때 쓴다. */
+    fun partnerTexts(): List<String> = values.values.flatten().filterNot(ContextLine::self).map(ContextLine::text).distinct()
+
+    /** 모든 창의 본인 메시지 본문(겹침 없음). 지어낸 낱말을 볼 때 대화 근거로 쓴다. 상대 말은 고른 말풍선의 창에서만 근거로 친다([partnerTextsOf]). */
     fun selfTexts(): List<String> = values.values.flatten().filter(ContextLine::self).map(ContextLine::text).distinct()
 
     /** 작가 입력에 싣는 앞뒤 창. 줄 [lineIds] 가운데 창이 있는 것을 `줄번호 → 줄 목록`으로 싣는다. */
@@ -45,7 +51,8 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>) {
         /**
          * 메시지 [messages](시각순)에서 본인 줄 번호 [numbers]마다 앞뒤 창을 만든다. 줄 번호는 [RoastLines.of]와 같게 자리표시가 아닌 본인 메시지 순번이다.
          * 본문은 [rules]로 가리고 이름 줄기 패턴 [names]로 다시 가린다. 상대 메시지는 성으로 시작하는 세 글자 낱말 가운데 본인 말([ownText])에 없는 것도 이름으로 가린다
-         * ([RoastRules.bareFullNamesIn], '박승우 경기 곧 시작'). 가린 낱말은 [masked]에, 새로 배운 이름 줄기는 [learned]에 더한다(본인 줄도 다시 가리게 한다).
+         * ([RoastRules.bareFullNamesIn], '박승우 경기 곧 시작'). 이 어림 성명은 창 안에서만 가리고 차단 목록·배운 이름에는 넣지 않는다(흔한 말을 잘못 막지 않게 한다).
+         * 호칭으로 찾은 이름 줄기('승우형'의 승우)와 가린 낱말은 [masked]에, 새로 배운 이름 줄기는 [learned]에 더한다(본인 줄도 다시 가리게 한다).
          */
         fun of(
             messages: List<ScoringMessage>,
@@ -94,8 +101,6 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>) {
             learned += scrubbed.names
             val renamed = names?.maskIn(scrubbed.text, masked) ?: scrubbed.text
             val fullNames = if (message.isSelf()) emptyList() else rules.bareFullNamesIn(renamed) { stem -> stem in ownText }
-            masked += fullNames
-            learned += fullNames
             val text = rules.namePattern(fullNames)?.maskIn(renamed, mutableListOf()) ?: renamed
             return ContextLine(message.isSelf(), offset, Duration.between(center.localTime, message.localTime).toMinutes(), ContextLine.clipped(text))
         }

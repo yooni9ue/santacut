@@ -59,13 +59,15 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private const val ELLIPSIS = "…"
 
         /** 사유 안에서 값을 감싸는 괄호·따옴표 조각(작은·큰따옴표, 둥근 따옴표). 이 안의 글이 본인 말이면 가린다. */
-        private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
+        private val EMBEDDED = Regex("\\(((?:[^()]|\\([^()]*\\))*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
         private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
+        private const val OPEN_PAREN = '('
+        private const val CLOSE_PAREN = ')'
 
         /** 고쳐 쓰기 호출에서도 늘 로그에 남기는 필드(JSON 꼴, 덱 전체 유행어 상한). */
         private val ALWAYS_LOGGED = setOf(JSON_FIELD, DECK_FIELD)
@@ -78,11 +80,25 @@ class RoastChecks(private val values: List<RoastCheck>) {
          */
         private fun maskedReason(reason: String, brief: RoastBrief, rules: RoastRules?): String {
             val always = ALWAYS_MASKED.any(reason::contains)
+            if (always) return clipped(wholeValueMasked(reason))
             val masked = EMBEDDED.replace(reason) { match ->
                 val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
                 maskedPartOf(raw, always, brief, rules)?.let { part -> match.value.replace(part, MASK) } ?: match.value
             }
-            return if (masked.length <= MAX_LOGGED_REASON) masked else masked.take(MAX_LOGGED_REASON) + ELLIPSIS
+            return clipped(masked)
+        }
+
+        private fun clipped(text: String): String = if (text.length <= MAX_LOGGED_REASON) text else text.take(MAX_LOGGED_REASON) + ELLIPSIS
+
+        /**
+         * 늘 가리는 사유([ALWAYS_MASKED])의 값 전체를 가린 사유. 첫 여는 괄호부터 마지막 닫는 괄호까지를 '(○○)'로 바꾼다. 값 안에 가린 표기('(숫자)', '(이름)')가 겹쳐 있어도
+         * 원문 조각이 새지 않게 한다(12차 리뷰: '말풍선 베낌((숫자)분 만에 답 안)'). 괄호가 없으면 따옴표 조각을 가린다.
+         */
+        private fun wholeValueMasked(reason: String): String {
+            val open = reason.indexOf(OPEN_PAREN)
+            val close = reason.lastIndexOf(CLOSE_PAREN)
+            if (open < 0 || close <= open) return EMBEDDED.replace(reason) { match -> match.value.first() + MASK + match.value.last() }
+            return reason.substring(0, open) + OPEN_PAREN + MASK + CLOSE_PAREN + reason.substring(close + 1)
         }
 
         /**

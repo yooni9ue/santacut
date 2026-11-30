@@ -59,6 +59,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property verdictBannedMarks 판정 한 줄에 쓰지 못하는 닳은 밈(티~원, 딸깍, 통과야~, 아뇨아뇨아뇨). 10차 실측 판정 한 줄이 이 밈에 기대 같은 농담이 찍혔다.
  * @property verdictTails 마지막 한 줄 판결 끝말 가족(자루행, 자루로 등). 10차 실측 마지막 한 줄 여섯 개가 모두 이 끝말이었다. 쓰면 벌점이 크다.
  * @property deckWords 대화에 없어도 지어낸 낱말로 치지 않는 덱 공용 낱말과 흔한 말(산타, 선물, 자루, 썰매, 컷, 점수 등). [RoastBrief.inventedNounIn]이 쓴다.
+ * @property nameLikeCommonWords 성으로 시작하는 세 글자지만 이름이 아닌 흔한 말(어차피, 이번주, 제대로 등). 상대 메시지의 호칭 없는 성명 가리기([bareFullNamesIn])가 거른다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
@@ -113,6 +114,7 @@ data class RoastRules(
     @JsonProperty("verdict_tails") val verdictTails: List<String> = emptyList(),
     @JsonProperty("deck_words") val deckWords: List<String> = emptyList(),
     @JsonProperty("habit_stopwords") val habitStopwords: List<String> = emptyList(),
+    @JsonProperty("name_like_common_words") val nameLikeCommonWords: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -215,9 +217,25 @@ data class RoastRules(
      */
     fun bareFullNamesIn(text: String, common: (String) -> Boolean): List<String> =
         HANGUL_TOKEN.findAll(text).map { match -> match.value }
+            .filterNot(::isOwnedWordForm)
             .map { token -> particles.sortedByDescending(String::length).firstOrNull { particle -> token.length > FULL_NAME && token.endsWith(particle) && token.length - particle.length == FULL_NAME }?.let { particle -> token.dropLast(particle.length) } ?: token }
-            .filter { stem -> stem.length == FULL_NAME && stem.first() in nameSurnames && stem !in nameExceptions && !common(stem) }
+            .filter { stem -> stem.length == FULL_NAME && stem.first() in nameSurnames && stem !in nameExceptions && !common(stem) && !isOwnedWordForm(stem) }
+            .filterNot { stem -> stem.last() in NOT_NAME_ENDINGS }
             .distinct().toList()
+
+    /**
+     * [token]이 이름이 아닌 흔한 말 꼴인지. 흔한 말 목록([nameLikeCommonWords]: 어차피, 이번주, 제대로)이거나, 규칙이 가진 낱말(덱 공용 낱말, 유행어, 시간대, 칭찬 낱말)이거나,
+     * 뒤의 조사를 떼면 그런 낱말인 꼴('선물을', '석탄은', '오늘은', '진짜로')이다.
+     */
+    private fun isOwnedWordForm(token: String): Boolean {
+        if (token in nameLikeCommonWords || token in ownedWords) return true
+        return particles.any { particle -> token.endsWith(particle) && token.dropLast(particle.length).let { stem -> stem.length >= MIN_OWNED_STEM && stem in ownedWords } }
+    }
+
+    /** 이름 꼴 검사에서 이름으로 치지 않는 규칙 낱말. */
+    private val ownedWords: Set<String> by lazy {
+        (deckWords + timeWords + praiseWords + slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + nameLikeCommonWords).toSet()
+    }
 
     /**
      * 로그 사유의 값 [value]를 가리지 않고 남겨도 되는지. 한글이 없거나, 숫자·단위만이거나('12~45자'), 쉼표·화살표로 나눈 조각이 모두 규칙 목록의 낱말([logSafeWords]:
@@ -556,6 +574,10 @@ data class RoastRules(
         private val TRAILING_PERIOD = Regex("[\\s.]+$")
         private val DIGIT_RUN = Regex("[0-9０-９][0-9０-９,]*")
         private const val FULL_NAME = 3
+        private const val MIN_OWNED_STEM = 2
+
+        /** 이 음절로 끝나는 세 글자 낱말은 이름보다 서술어·부사 꼴이라 이름으로 치지 않는다(고마워, 최고야, 조용히). */
+        private val NOT_NAME_ENDINGS = setOf('워', '요', '다', '해', '어', '아', '고', '게', '네', '야', '라', '니', '까', '함', '임', '음', '히', '로', '도', '만')
         private val LOG_NUMERIC = Regex("[0-9０-９~.,% 자번개점분시초배]+")
         private val LOG_PART_SEPARATOR = Regex(",|→|·")
         private val TRAILING_MARKS = Regex("[\\s.,~…?!'\"‘’“”]+$")

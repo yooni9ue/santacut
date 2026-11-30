@@ -87,13 +87,25 @@ class RoastBrief(
 
     /**
      * [text](근거 한 줄, 칭호, 마지막 한 줄, 산타의 한마디)에 든, 대화 어디에도 없는 내용 명사. 10차 실측에서 작가가 말풍선 하나만 보고 '장부', '자취', '자물쇠 멘트'를 지어냈다.
-     * 따옴표 인용 밖의 두 음절 이상 명사꼴([nounsIn])이 보낸 본인 줄, 앞뒤 창, 칩(이름, 뜻 풀이, 버릇 낱말), 인용 후보, 허용 유행어, 판정 말, 덱 공용 낱말([RoastRules.deckWords])
+     * 따옴표 인용 밖의 두 음절 이상 명사꼴([nounsIn])이 보낸 본인 줄, 앞뒤 창의 본인 메시지, 고른 말풍선 [lineId] 창의 상대 메시지(상대 반응은 웃음 재료다), 칩(이름, 뜻 풀이, 버릇 낱말),
+     * 인용 후보, 허용 유행어, 판정 말, 덱 공용 낱말([RoastRules.deckWords])
      * 어디에도 없으면 그 낱말이다. 세 음절 이상이면 끝 한 음절을 뗀 꼴('풋살장'의 풋살)이 있어도 받는다. 대화가 없는 입력(대체 문장만 쓰는 덱)은 보지 않는다. 없으면 null이다.
      */
-    fun inventedNounIn(text: String, rules: RoastRules): String? {
+    fun inventedNounIn(text: String, rules: RoastRules, lineId: Int? = null): String? {
         if (lines.size() == 0) return null
-        val grounds = groundsFor(rules)
+        val grounds = groundsFor(rules) + LINE_BREAK + contexts.partnerTextsOf(lineId).joinToString(LINE_BREAK)
         return nounsIn(text).firstOrNull { noun -> !isGrounded(noun, grounds, rules) }
+    }
+
+    /**
+     * [text]에 든, 상대 메시지에서만 나온 이름 꼴 낱말(성으로 시작하는 세 글자, [RoastRules.bareFullNamesIn]). 본인 말·칩·덱 공용 낱말에 없는 이런 낱말은 상대 이름일 수 있어
+     * 근거 한 줄·칭호·마지막 한 줄·산타의 한마디 어디에도 쓰지 않는다. 없으면 null이다.
+     */
+    fun partnerNameIn(text: String, rules: RoastRules): String? {
+        val partner = contexts.partnerTexts().joinToString(LINE_BREAK)
+        if (partner.isEmpty()) return null
+        val own = groundsFor(rules)
+        return rules.bareFullNamesIn(TextProblems.QUOTE.replace(text, SPACE)) { stem -> stem in own }.firstOrNull { stem -> stem in partner }
     }
 
     /**
@@ -747,6 +759,9 @@ class RoastBrief(
          * 10차 실측 nightowl(말풍선 535개)이 근거 카드 두 장으로 끝났다. 말풍선이 적은 사람은 항목 점수로 정한 수 그대로다.
          */
         private const val MIN_WRITTEN_CARDS = 3
+
+        /** 앞뒤 창에서 배운 이름으로 다시 조립하는 횟수 상한(첫 조립 포함). */
+        private const val MAX_NAME_PASSES = 3
         private const val RICH_LINES = 60
         private const val LINE_BREAK = "\n"
 
@@ -885,11 +900,11 @@ class RoastBrief(
             participants: ParticipantNames = ParticipantNames.EMPTY,
             seed: Int = 0,
             speakerCount: Int? = null,
-        ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, relearned = false)
+        ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, pass = 1)
 
         /**
          * [compose]의 몸통. 앞뒤 창은 작가에게 보낼 줄([contextLineIds])만 가린다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
-         * 그 이름을 참여자 이름에 더해 한 번 더 조립한다([relearned]). 본인 줄·말풍선 표시·다른 창에 같은 이름이 호칭 없이 나와도 가리게 하려는 것이다(RoastLines.of의 두 번 가리기와 같은 뜻).
+         * 그 이름을 참여자 이름에 더해 다시 조립한다(새 이름이 없을 때까지, 많아야 [MAX_NAME_PASSES]번, [pass]는 몇 번째 조립인지). 본인 줄·말풍선 표시·다른 창에 같은 이름이 호칭 없이 나와도 가리게 하려는 것이다(RoastLines.of의 두 번 가리기와 같은 뜻).
          */
         private fun composeWith(
             messages: List<ScoringMessage>,
@@ -901,7 +916,7 @@ class RoastBrief(
             participants: ParticipantNames,
             seed: Int,
             speakerCount: Int?,
-            relearned: Boolean,
+            pass: Int,
         ): RoastBrief {
             val all = RoastLines.of(messages, catalog.rules, participants)
             val sent = all.trimmed(CHARS_PER_ACT)
@@ -951,8 +966,8 @@ class RoastBrief(
             val names = catalog.rules.namePattern(all.quoteWords() + participants.toList())
             val contexts = LineContexts.of(messages, draft.contextLineIds().toSet(), catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
             val fresh = learned.distinct().filterNot(participants.toList()::contains)
-            if (fresh.isNotEmpty() && !relearned) {
-                return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, relearned = true)
+            if (fresh.isNotEmpty() && pass < MAX_NAME_PASSES) {
+                return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, pass + 1)
             }
             return draft.withContexts(contexts, masked)
         }
