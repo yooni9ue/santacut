@@ -6,20 +6,22 @@
 
 | slug | 길이 | 기둥·아이디어 | 게시(캘린더) | 게시 시트 |
 | --- | --- | --- | --- | --- |
-| `r1-santa-read-groupchat` | 19.3초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
-| `r2-coal-vs-gift` | 21.3초 | P1·P2 · #2 | 12/4(금) 탈락 유머 | [posts/r2-coal-vs-gift.md](posts/r2-coal-vs-gift.md) |
-| `r3-summon-friends` | 15초 | P2 단톡방 루프 · #5 | 12/10(목) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
-| `r4-countdown-d7` | 20초 | P5 카운트다운 · #15 | 12/17(목) D-7 | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
+| `r1-santa-read-groupchat` | 18.3초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
+| `r2-coal-vs-gift` | 20초 | P1·P2 · #2 | 12/4(금) 탈락 유머 | [posts/r2-coal-vs-gift.md](posts/r2-coal-vs-gift.md) |
+| `r3-summon-friends` | 17.3초 | P2 단톡방 루프 · #5 | 12/10(목) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
+| `r4-countdown-d7` | 16.7초 | P5 카운트다운 · #15 | 12/17(목) D-7 (변형 `r4-countdown-d3` 12/21, `r4-countdown-dday` 12/24) | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
 | `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 아래 「그리드 커버」 |
 
-- `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20, 소리 AAC(직접 합성한 효과음과 배경 비트)
+- `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20, 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS·true peak -1.5dB)
 - `renders/<slug>-teaser.mp4`: 티저. 본편과 같고 엔드 카드와 아래쪽 띠만 다르다. DM·링크 안내 없이 "12월, 산타가 단톡방 심사하러 옴"만 나온다
 - `renders/<slug>-cover.png`, `renders/<slug>-teaser-cover.png`: 릴스 커버(훅 자막이 다 박힌 1.3초 지점)
 - `renders/grid-cover-1080x1350.png`: 프로필 그리드용 4:5 정지 이미지
 
-## 관문: D1~D5 통과 전에는 티저만
+## 관문: D1~D5 통과 전에는 티저만, v11 화면 확인 전에는 대체 캡션
 
-Day-0 관문 D1~D5(운영 공개, 동의 문구 수정, 실기기 검증, AI 예산, 처리방침 게시)를 **모두 통과한 뒤에만** 본편을 올리고 DM 자동 응답·링크 스티커를 연다(05 문서 0절). D5는 기한이 12/3이다. 그 전에는 `-teaser` 판과 각 게시 시트의 티저 캡션을 쓴다. 소프트 런칭도 D5 통과 뒤로 미룬다.
+Day-0 관문 D1~D5(운영 공개, 동의 문구 수정, 실기기 검증, AI 예산, 처리방침 게시)를 **모두 통과한 뒤에만** 본편을 올리고 DM 자동 응답·링크 스티커를 연다(05 문서 0절). D5는 기한이 12/3이다. 그 전에는 `-teaser` 판과 각 게시 시트의 티저 캡션을 쓴다. 소프트 런칭도 D5 통과 뒤로 미룬다. R4는 12/17까지 관문을 통과하지 못하면 올리지 않는다.
+
+결과 카드 장면은 리캡 v11 화면(도장, 큰 순위 칩, 도착 시각)을 보여 준다. 프론트는 아직 이 필드를 그리지 않는다(`docs/frontend-todo.md` P1 「리캡 v11 새 필드 그리기」, 기한 12/3). 본편을 올리기 전에 운영 화면에서 표시를 확인하고(D3 실기기 검증 때), 아직이면 시트의 「대체 캡션」("화면은 예시이고 실제 카드 모양은 다를 수 있어요")을 쓴다.
 
 ## 명령
 
@@ -40,17 +42,13 @@ npm run typecheck
 
 `render`, `stills`, `studio`는 먼저 `npm run assets`를 돈다. 폰트를 `public/fonts/`에 복사하고 효과음을 `public/sfx/`에 합성한다. 둘 다 만들어지는 파일이라 git에 넣지 않는다.
 
-카운트다운 변형은 `daysLeft`만 바꿔 렌더한다. D-숫자는 마지막 심사일 12/24까지 남은 날이다. 12/17은 D-7, 12/21은 D-3, 12/24는 0(D-DAY, "오늘 밤 0시 컷 닫힘")이다. 05 문서의 "12/21 D-4"는 12/25를 기준으로 센 값이라, 영상은 이 규칙에 맞춰 D-3으로 만든다.
-
-```bash
-npx remotion render src/index.ts r4-countdown-d7 renders/r4-countdown-d3.mp4 --props='{"daysLeft":3,"teaser":false}' --crf=20 --color-space=bt709
-npx remotion render src/index.ts r4-countdown-d7 renders/r4-countdown-dday.mp4 --props='{"daysLeft":0,"teaser":false}' --crf=20 --color-space=bt709
-```
+카운트다운 변형은 `daysLeft`만 다른 컴포지션 `r4-countdown-d3`(12/21), `r4-countdown-dday`(12/24)로 두었고 `npm run render`에 함께 들어 있다. D-숫자는 마지막 심사일 12/24까지 남은 날이다(05 문서와 같음).
 
 ## 소리
 
 - 효과음(쾅, 휙, 뽁, 넘김, 똑딱, 띵, 실패음)과 120BPM 배경 비트는 `scripts/make-sfx.mjs`가 코드로 합성한다. 외부 음원이 들어가지 않아 저작권·라이선스 문제가 없다.
-- 장면 전환(휙)과 도장(쾅)은 박자에 맞췄다.
+- 장면 전환(휙)과 도장(쾅)은 박자에 맞췄다. 쾅과 킥에는 150~400Hz 몸통과 2~4kHz 딸깍을 넣어 폰 스피커에서도 들린다.
+- 렌더 뒤 `scripts/render-all.mjs`가 ffmpeg loudnorm 2패스로 소리를 약 -16 LUFS(true peak -1.5dB)에 맞추고, 결과 RMS·피크를 출력한다.
 - 업로드할 때 소리를 더 얹는다면 **상업 이용이 허용된 음원(Meta 사운드 컬렉션 등)만** 쓴다. 비즈니스 계정은 인기 상업 음원을 쓸 수 없다.
 
 ## 카드 문구와 숫자
@@ -82,7 +80,7 @@ npx remotion render src/index.ts r4-countdown-d7 renders/r4-countdown-dday.mp4 -
 ## 제작 규칙
 
 - **안전 영역**: 위 220px, 아래 380px, 아래쪽 오른편 버튼 줄(폭 150px)에는 글자를 두지 않는다. 로고는 그리드 4:5 미리보기 영역(y 285~1635) 안의 아래쪽 브랜드 띠(y 1432~1520)에 둔다. 기준값은 `src/brand.ts`의 `SAFE`다. `npm run stills` 스틸에는 이 영역이 파랑·분홍·초록 점선으로 칠해져 나온다.
-- **첫 1.5초**: 단어가 하나씩 박히는 키네틱 자막, 펀치 인, 흔들림으로 시작한다. 0프레임에도 첫 단어가 보인다.
+- **첫 1.5초**: 단어가 하나씩 박히는 키네틱 자막, 펀치 인, 흔들림으로 시작한다. 0프레임에도 첫 단어가 보인다. 첫 장면 배경과 소품은 편마다 다르다(R1 빨강·산타, R2 먹색·석탄, R3 연분홍·이름표, R4 흰색·알람 시계). 그리드에 나란히 놓여도 구분된다.
 - **장면 전환**: `@remotion/transitions`로 10프레임씩 겹쳐 빈 프레임이 없다.
 - **대화·결과는 전부 가짜다**: 닉네임(감자, 도토리, 민트, 호두, 귤)과 메시지, 점수는 지어낸 것이다. 결과 카드와 화면에 `예시`를 붙이고, 말풍선 속 이름 자리는 `○○`로 가린다.
 - **메신저 UI를 흉내 내지 않는다**: 회색·먹색 말풍선만 쓰고, 카카오톡·인스타그램 로고나 고유 화면 요소는 넣지 않는다.
