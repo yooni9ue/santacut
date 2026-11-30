@@ -514,10 +514,10 @@ class RoastBrief(
     /** 대체 근거 한 줄 [line]에 떨어뜨리는 검증 사유([RoastSeverity.HARD], 숫자·이름·가린 낱말·말풍선 베끼기 등)가 없는지. 말풍선 낱말을 넣은 대체 문장을 싣기 전에 본다. */
     private fun isSafeLine(line: String, rules: RoastRules): Boolean = TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, this, rules).toList().none(RoastSeverity::isHard)
 
-    /** 말풍선 표시 [quote]의 첫 구체 낱말. 말줄임표로 잘린 끝 낱말은 보지 않는다. 없으면 null이다. */
+    /** 말풍선 표시 [quote]의 첫 구체 낱말 가운데 틀 빈칸에 넣을 수 있는 깨끗한 명사([RoastFallback.isCleanSlotWord]). 말줄임표로 잘린 끝 낱말은 보지 않는다. 없으면 null이다. */
     private fun quoteWordOf(quote: String, rules: RoastRules): String? {
         val whole = if (quote.endsWith(ELLIPSIS)) quote.removeSuffix(ELLIPSIS).substringBeforeLast(SPACE, "") else quote
-        return concreteWordsIn(whole, rules).firstOrNull { word -> word.length <= MAX_QUOTE_WORD }
+        return concreteWordsIn(whole, rules).firstOrNull { word -> word.length <= MAX_QUOTE_WORD && RoastFallback.isCleanSlotWord(word) }
     }
 
     /**
