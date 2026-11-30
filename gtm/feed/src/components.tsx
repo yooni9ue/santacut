@@ -1,10 +1,25 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Html5Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { C, FONT_BODY, FONT_HEAD, H, SAFE, W, ensureFonts } from "./brand";
 
 ensureFonts();
 
-export type ReelProps = { guides?: boolean };
+export type ReelProps = { guides?: boolean; teaser?: boolean };
+
+// 장면 사이 겹침(프레임). 빈 프레임 없이 다음 장면이 밀고 들어온다.
+export const T = 10;
+// 장면 길이 목록 → 각 장면의 시작 프레임과 전체 길이.
+export const timeline = (durs: number[]) => {
+  const starts: number[] = [];
+  let at = 0;
+  durs.forEach((d, i) => {
+    starts.push(at);
+    at += d - (i < durs.length - 1 ? T : 0);
+  });
+  return { starts, total: at };
+};
+
+export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 // 0→1 스프링. delay는 프레임 단위.
 export const usePop = (delay = 0, damping = 12) => {
@@ -13,12 +28,81 @@ export const usePop = (delay = 0, damping = 12) => {
   return spring({ frame: frame - delay, fps, config: { damping, stiffness: 180, mass: 0.7 } });
 };
 
-export const fade = (frame: number, from: number, to: number) =>
-  interpolate(frame, [from, to], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+export const fade = (frame: number, from: number, to: number) => interpolate(frame, [from, to], [0, 1], clamp);
 
-export const Paper: React.FC<{ children: React.ReactNode; guides?: boolean; bg?: string }> = ({ children, guides, bg = C.paper }) => (
-  <AbsoluteFill style={{ background: bg, fontFamily: FONT_BODY, color: C.ink, overflow: "hidden" }}>
+// 효과음. 소리는 scripts/make-sfx.mjs가 합성한 것만 쓴다.
+export type SfxName = "thud" | "whoosh" | "pop" | "flip" | "tick" | "ding" | "fail";
+export const Sfx: React.FC<{ at: number; name: SfxName; volume?: number }> = ({ at, name, volume = 0.8 }) => (
+  <Sequence from={Math.max(0, Math.round(at))} durationInFrames={45} layout="none">
+    <Html5Audio src={staticFile(`sfx/${name}.wav`)} volume={volume} />
+  </Sequence>
+);
+
+// 도장·착지 순간 화면 흔들림. at 배열의 각 프레임부터 10프레임 동안 감쇠.
+export const Shake: React.FC<{ at: number[]; children: React.ReactNode; power?: number }> = ({ at, children, power = 18 }) => {
+  const frame = useCurrentFrame();
+  let x = 0;
+  let y = 0;
+  for (const a of at) {
+    const t = frame - a;
+    if (t >= 0 && t < 12) {
+      const k = power * (1 - t / 12);
+      x += Math.sin(t * 2.9) * k;
+      y += Math.cos(t * 3.7) * k * 0.6;
+    }
+  }
+  return <AbsoluteFill style={{ transform: `translate(${x}px, ${y}px)` }}>{children}</AbsoluteFill>;
+};
+
+// 화면 펀치 인(첫 장면 강조).
+export const PunchIn: React.FC<{ children: React.ReactNode; from?: number; to?: number; dur?: number }> = ({ children, from = 1.12, to = 1, dur = 14 }) => {
+  const frame = useCurrentFrame();
+  const s = interpolate(frame, [0, dur], [from, to], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) });
+  return <AbsoluteFill style={{ transform: `scale(${s})` }}>{children}</AbsoluteFill>;
+};
+
+// 흩날리는 눈(결정적 위치, 프레임마다 아래로).
+const flakes = Array.from({ length: 26 }).map((_, i) => ({
+  x: (i * 397) % W,
+  y0: (i * 733) % H,
+  r: 5 + (i % 4) * 3,
+  v: 1.2 + (i % 5) * 0.5,
+  red: i % 7 === 0,
+}));
+const Snow: React.FC = () => {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {flakes.map((f, i) => (
+        <div key={i} style={{ position: "absolute", left: f.x + Math.sin((frame + i * 20) / 25) * 14, top: (f.y0 + frame * f.v) % H, width: f.r, height: f.r, borderRadius: "50%", background: f.red ? "#f3b8b2" : "#e4e4df" }} />
+      ))}
+    </AbsoluteFill>
+  );
+};
+
+// 아래쪽 브랜드 띠(y 1430~1520, 4:5 미리보기 안). 로고 + 흐르는 안내 문구.
+export const BrandBand: React.FC<{ teaser?: boolean }> = ({ teaser }) => {
+  const frame = useCurrentFrame();
+  const text = teaser ? "12월, 산타가 단톡방 심사하러 옴 · 재미로 보는 심사 · " : "12/25 0시 마감 · 재미로 보는 심사 · 팩폭 산타 심사국 · ";
+  const shift = -((frame * 3) % 900);
+  return (
+    <div style={{ position: "absolute", left: SAFE.side - 30, width: 920 - SAFE.side + 30, top: 1432, height: 88, borderRadius: 44, background: C.ink, display: "flex", alignItems: "center", overflow: "hidden" }}>
+      <div style={{ flex: "0 0 auto", height: "100%", display: "flex", alignItems: "center", padding: "0 30px 0 34px", background: C.red, borderRadius: 44, zIndex: 1 }}>
+        <Logo size={40} light />
+      </div>
+      <div style={{ whiteSpace: "nowrap", color: "#fff", fontSize: 30, fontWeight: 800, letterSpacing: -0.5, transform: `translateX(${shift}px)`, paddingLeft: 24 }}>
+        {text.repeat(6)}
+      </div>
+    </div>
+  );
+};
+
+export const Paper: React.FC<{ children: React.ReactNode; guides?: boolean; teaser?: boolean; band?: boolean }> = ({ children, guides, teaser, band = true }) => (
+  <AbsoluteFill style={{ background: C.paper, fontFamily: FONT_BODY, color: C.ink, overflow: "hidden" }}>
+    <Snow />
     {children}
+    {band ? <BrandBand teaser={teaser} /> : null}
+    <Html5Audio src={staticFile("sfx/bed.wav")} volume={0.32} />
     {guides ? <SafeGuides /> : null}
   </AbsoluteFill>
 );
@@ -30,22 +114,54 @@ export const SafeGuides: React.FC = () => (
     <div style={{ position: "absolute", left: 0, bottom: 0, width: W, height: SAFE.bottom, background: "rgba(0,120,255,.25)" }} />
     <div style={{ position: "absolute", right: 0, top: H - SAFE.bottom - 520, width: SAFE.rightRail, height: 520, background: "rgba(255,0,180,.2)" }} />
     <div style={{ position: "absolute", left: SAFE.side, right: SAFE.side, top: SAFE.top, bottom: SAFE.bottom, border: "3px dashed rgba(0,120,255,.7)" }} />
+    <div style={{ position: "absolute", left: 0, right: 0, top: 285, height: 1350, border: "3px dotted rgba(0,160,0,.7)" }} />
   </AbsoluteFill>
 );
 
-export const Logo: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 54, style }) => (
-  <div style={{ position: "relative", display: "inline-block", fontFamily: FONT_BODY, fontWeight: 900, fontSize: size, letterSpacing: -size * 0.06, color: C.ink, ...style }}>
-    산타<span style={{ color: C.red }}>컷</span>
-    <span style={{ position: "absolute", top: -size * 0.2, right: -size * 0.42, fontSize: size * 0.55, color: C.red, transform: "rotate(12deg)" }}>✳</span>
+export const Logo: React.FC<{ size?: number; light?: boolean; style?: React.CSSProperties }> = ({ size = 54, light, style }) => (
+  <div style={{ position: "relative", display: "inline-block", fontFamily: FONT_BODY, fontWeight: 900, fontSize: size, letterSpacing: -size * 0.06, color: light ? "#fff" : C.ink, lineHeight: 1, ...style }}>
+    산타<span style={{ color: light ? "#ffd9d5" : C.red }}>컷</span>
+    <span style={{ position: "absolute", top: -size * 0.25, right: -size * 0.45, fontSize: size * 0.55, color: light ? "#fff" : C.red, transform: "rotate(12deg)" }}>✳</span>
   </div>
 );
 
-export const TopBrand: React.FC = () => (
-  <div style={{ position: "absolute", top: SAFE.top + 20, left: SAFE.side, display: "flex", alignItems: "center", gap: 22 }}>
-    <Logo size={46} />
-    <span style={{ fontSize: 26, fontWeight: 700, color: C.muted, marginLeft: 18 }}>팩폭 산타 심사국</span>
-  </div>
-);
+// 단어가 하나씩 쾅쾅 박히는 키네틱 자막. words: [줄][단어], red는 빨강 줄 번호.
+export const Slam: React.FC<{ lines: string[][]; red?: number[]; top: number; size?: number; delay?: number; gap?: number }> = ({ lines, red = [], top, size = 150, delay = 0, gap = 5 }) => {
+  const frame = useCurrentFrame();
+  let k = 0;
+  return (
+    <div style={{ position: "absolute", top, left: SAFE.side - 20, right: SAFE.side - 20, textAlign: "center" }}>
+      {lines.map((words, li) => (
+        <div key={li} style={{ whiteSpace: "nowrap", lineHeight: 1.12 }}>
+          {words.map((w, wi) => {
+            const at = delay + k++ * gap;
+            const t = frame - at;
+            const s = t < 0 ? 0 : interpolate(t, [0, 4, 7, 10], [1.9, 0.92, 1.05, 1], clamp);
+            const rot = t < 0 ? 0 : interpolate(t, [0, 6], [(wi % 2 ? 1 : -1) * 12, 0], clamp);
+            return (
+              <span
+                key={wi}
+                style={{
+                  display: "inline-block",
+                  margin: `0 ${size * 0.12}px`,
+                  fontFamily: FONT_HEAD,
+                  fontWeight: 700,
+                  fontSize: size,
+                  letterSpacing: -size * 0.04,
+                  color: red.includes(li) ? C.red : C.ink,
+                  transform: `scale(${s}) rotate(${rot}deg)`,
+                  opacity: t < 0 ? 0 : 1,
+                }}
+              >
+                {w}
+              </span>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 // 큰 손글씨 자막. 한 줄씩 받는다. red 배열의 줄은 빨강.
 export const BigCaption: React.FC<{
@@ -54,13 +170,14 @@ export const BigCaption: React.FC<{
   top: number;
   size?: number;
   delay?: number;
-  align?: "center" | "left";
   stagger?: number;
-}> = ({ lines, red = [], top, size = 132, delay = 0, align = "center", stagger = 4 }) => {
+  left?: number;
+  right?: number;
+}> = ({ lines, red = [], top, size = 132, delay = 0, stagger = 4, left = SAFE.side, right = SAFE.side }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
-    <div style={{ position: "absolute", top, left: SAFE.side, right: SAFE.side, textAlign: align }}>
+    <div style={{ position: "absolute", top, left, right, textAlign: "center" }}>
       {lines.map((line, i) => {
         const p = spring({ frame: frame - delay - i * stagger, fps, config: { damping: 13, stiffness: 200, mass: 0.6 } });
         return (
@@ -70,13 +187,12 @@ export const BigCaption: React.FC<{
               fontFamily: FONT_HEAD,
               fontWeight: 700,
               fontSize: size,
-              lineHeight: 1.08,
-              letterSpacing: -size * 0.03,
+              lineHeight: 1.1,
+              letterSpacing: -size * 0.035,
               color: red.includes(i) ? C.red : C.ink,
               transform: `translateY(${(1 - p) * 60}px) scale(${0.85 + p * 0.15})`,
               opacity: Math.min(1, p * 1.4),
               whiteSpace: "nowrap",
-              wordBreak: "keep-all",
             }}
           >
             {line}
@@ -88,18 +204,33 @@ export const BigCaption: React.FC<{
 };
 
 // 작은 설명 자막(Pretendard).
-export const SubCaption: React.FC<{ text: string; top: number; delay?: number; size?: number; color?: string }> = ({ text, top, delay = 0, size = 46, color = C.ink }) => {
+export const SubCaption: React.FC<{ text: string; top: number; delay?: number; size?: number; color?: string; weight?: number }> = ({ text, top, delay = 0, size = 46, color = C.ink, weight = 800 }) => {
   const frame = useCurrentFrame();
   const o = fade(frame, delay, delay + 8);
   return (
-    <div style={{ position: "absolute", top, left: SAFE.side, right: SAFE.side, textAlign: "center", fontWeight: 800, fontSize: size, letterSpacing: -1.5, color, opacity: o, transform: `translateY(${(1 - o) * 20}px)`, whiteSpace: "pre-line", lineHeight: 1.3 }}>
+    <div style={{ position: "absolute", top, left: SAFE.side, right: SAFE.side, textAlign: "center", fontWeight: weight, fontSize: size, letterSpacing: -1.5, color, opacity: o, transform: `translateY(${(1 - o) * 20}px)`, whiteSpace: "pre-line", lineHeight: 1.3 }}>
       {text}
     </div>
   );
 };
 
-export const ExampleTag: React.FC<{ style?: React.CSSProperties }> = ({ style }) => (
-  <span style={{ display: "inline-block", border: `2px solid ${C.ink}`, borderRadius: 8, padding: "4px 14px", fontSize: 26, fontWeight: 800, letterSpacing: -0.5, background: C.paper, ...style }}>예시</span>
+// 형광펜 띠를 깐 펀치라인.
+export const Highlight: React.FC<{ text: string; top: number; delay?: number; size?: number; rotate?: number }> = ({ text, top, delay = 0, size = 64, rotate = -2 }) => {
+  const frame = useCurrentFrame();
+  const w = interpolate(frame, [delay, delay + 10], [0, 100], clamp);
+  const o = fade(frame, delay, delay + 4);
+  return (
+    <div style={{ position: "absolute", top, left: SAFE.side, right: SAFE.side, textAlign: "center", opacity: o }}>
+      <span style={{ position: "relative", display: "inline-block", transform: `rotate(${rotate}deg)`, padding: "4px 20px" }}>
+        <span style={{ position: "absolute", left: 0, bottom: 6, height: "48%", width: `${w}%`, background: "#ffd9d5", borderRadius: 8 }} />
+        <span style={{ position: "relative", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: size, color: C.red, letterSpacing: -1.5, whiteSpace: "nowrap" }}>{text}</span>
+      </span>
+    </div>
+  );
+};
+
+export const ExampleTag: React.FC<{ style?: React.CSSProperties; text?: string }> = ({ style, text = "예시" }) => (
+  <span style={{ display: "inline-block", border: `2px solid ${C.ink}`, borderRadius: 8, padding: "4px 14px", fontSize: 26, fontWeight: 800, letterSpacing: -0.5, background: C.paper, ...style }}>{text}</span>
 );
 
 // 도장. 쾅 찍히는 스케일 애니메이션.
@@ -132,29 +263,29 @@ export const Stamp: React.FC<{ text: string; sub?: string; delay: number; size?:
         alignItems: "center",
         justifyContent: "center",
         transform: `rotate(${rotate}deg) scale(${scale})`,
-        opacity: o * 0.92,
+        opacity: o * 0.94,
         textAlign: "center",
-        background: "rgba(255,255,255,.55)",
+        background: "rgba(255,255,255,.6)",
         ...style,
       }}
     >
-      <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: size * 0.24, lineHeight: 1.0, letterSpacing: -2, padding: "0 8%", wordBreak: "keep-all" }}>{text}</div>
+      <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: size * 0.25, lineHeight: 1.0, letterSpacing: -2, padding: "0 10%", wordBreak: "keep-all" }}>{text}</div>
       {sub ? <div style={{ fontSize: size * 0.075, fontWeight: 800, marginTop: size * 0.03, letterSpacing: 1 }}>{sub}</div> : null}
     </div>
   );
 };
 
 // 일반적인 말풍선(특정 메신저 UI를 흉내 내지 않는 회색/먹색 풍선).
-export const Bubble: React.FC<{ text: string; mine?: boolean; name?: string; delay: number; maxWidth?: number; size?: number }> = ({ text, mine, name, delay, maxWidth = 640, size = 44 }) => {
+export const Bubble: React.FC<{ text: string; mine?: boolean; name?: string; delay: number; maxWidth?: number; size?: number }> = ({ text, mine, name, delay, maxWidth = 680, size = 44 }) => {
   const p = usePop(delay, 14);
-  if (p <= 0.001) return <div style={{ height: 0 }} />;
+  if (p <= 0.001) return null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", transform: `scale(${0.7 + 0.3 * p})`, opacity: p, transformOrigin: mine ? "right bottom" : "left bottom", marginBottom: 18 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", transform: `scale(${0.7 + 0.3 * p})`, opacity: p, transformOrigin: mine ? "right bottom" : "left bottom", marginBottom: 16 }}>
       {name ? <div style={{ fontSize: 26, fontWeight: 700, color: C.muted, margin: "0 12px 6px" }}>{name}</div> : null}
       <div
         style={{
           maxWidth,
-          padding: "20px 30px",
+          padding: "18px 28px",
           borderRadius: 34,
           borderBottomRightRadius: mine ? 8 : 34,
           borderBottomLeftRadius: mine ? 34 : 8,
@@ -165,6 +296,7 @@ export const Bubble: React.FC<{ text: string; mine?: boolean; name?: string; del
           fontWeight: 700,
           letterSpacing: -1,
           lineHeight: 1.3,
+          wordBreak: "keep-all",
         }}
       >
         {text}
@@ -173,31 +305,35 @@ export const Bubble: React.FC<{ text: string; mine?: boolean; name?: string; del
   );
 };
 
+// 서버 칩(chip_text)과 비교 문구(chip_note).
 export const Chip: React.FC<{ text: string; note?: string; delay: number; style?: React.CSSProperties }> = ({ text, note, delay, style }) => {
   const p = usePop(delay, 11);
   return (
-    <div style={{ display: "inline-flex", alignItems: "center", gap: 16, transform: `scale(${p})`, opacity: Math.min(1, p * 1.5), ...style }}>
-      <span style={{ border: `4px solid ${C.red}`, color: C.red, borderRadius: 999, padding: "10px 30px", fontSize: 48, fontWeight: 900, letterSpacing: -1.5, background: "#fff" }}>{text}</span>
-      {note ? <span style={{ fontSize: 36, fontWeight: 800, color: C.ink }}>{note}</span> : null}
+    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 6, transform: `scale(${p})`, transformOrigin: "left center", opacity: Math.min(1, p * 1.5), ...style }}>
+      <span style={{ border: `4px solid ${C.red}`, color: C.red, borderRadius: 999, padding: "8px 28px", fontSize: 46, fontWeight: 900, letterSpacing: -1.5, background: "#fff" }}>{text}</span>
+      {note ? <span style={{ fontSize: 30, fontWeight: 800, color: "#555", marginLeft: 18 }}>{note}</span> : null}
     </div>
   );
 };
 
-// 결과 카드(예시). 제품 VERDICT 카드의 정보 구조만 따른다.
+// 결과 판정 카드(예시). 서버 VERDICT 필드 구조를 따른다:
+// verdict, stamp, grade, rank_label, delivery_label(+ "굴뚝 도착"), 석탄이면 delivery_label이 null이라 "석탄은 택배로 감".
 export const VerdictCard: React.FC<{
   kind: "good" | "bad";
   score: string;
   stamp: string;
-  rank?: string;
+  grade: string;
+  rank: string;
   delivery?: string;
   delay: number;
   stampDelay: number;
   width?: number;
   nickname?: string;
-}> = ({ kind, score, stamp, rank, delivery, delay, stampDelay, width = 760, nickname }) => {
+  fromY?: number;
+}> = ({ kind, score, stamp, grade, rank, delivery, delay, stampDelay, width = 780, nickname, fromY = 300 }) => {
   const p = usePop(delay, 14);
   const good = kind === "good";
-  const s = width / 760;
+  const s = width / 780;
   return (
     <div
       style={{
@@ -206,33 +342,31 @@ export const VerdictCard: React.FC<{
         border: `${4 * s}px solid ${C.ink}`,
         borderRadius: 28 * s,
         boxShadow: `${10 * s}px ${12 * s}px 0 ${good ? C.red : C.coal}`,
-        padding: `${36 * s}px ${44 * s}px ${34 * s}px`,
-        transform: `translateY(${(1 - p) * 300}px) rotate(${(1 - p) * -8}deg)`,
+        padding: `${30 * s}px ${40 * s}px ${30 * s}px`,
+        transform: `translateY(${(1 - p) * fromY}px) rotate(${(1 - p) * -8}deg)`,
         opacity: Math.min(1, p * 1.6),
         position: "relative",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 26 * s, fontWeight: 800, letterSpacing: 2 * s, color: C.muted }}>
-        <span>VERDICT{nickname ? ` · ${nickname}` : ""}</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 26 * s, fontWeight: 800, color: C.muted }}>
+        <span>
+          <span style={{ color: C.red }}>최종 판정</span>
+          {nickname ? ` · ${nickname}` : ""}
+        </span>
         <ExampleTag style={{ fontSize: 24 * s, padding: `${3 * s}px ${12 * s}px` }} />
       </div>
-      <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 104 * s, letterSpacing: -3 * s, marginTop: 18 * s, color: good ? C.red : C.coal, lineHeight: 1 }}>
-        {good ? "착한 아이" : "나쁜 아이"}
+      <div style={{ display: "inline-block", marginTop: 16 * s, border: `${3 * s}px solid ${C.coal}`, borderRadius: 8 * s, padding: `${2 * s}px ${12 * s}px`, fontSize: 24 * s, fontWeight: 900, letterSpacing: 2 }}>{good ? "GIFT" : "COAL"}</div>
+      <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 100 * s, letterSpacing: -3 * s, marginTop: 6 * s, color: good ? C.red : C.coal, lineHeight: 1 }}>{good ? "착한 아이" : "나쁜 아이"}</div>
+      <div style={{ fontSize: 38 * s, fontWeight: 900, marginTop: 6 * s, letterSpacing: -1 }}>{grade}</div>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 12 * s, marginTop: 4 * s }}>
+        <span style={{ fontSize: 132 * s, fontWeight: 900, letterSpacing: -7 * s, lineHeight: 1.05 }}>{score}</span>
+        <span style={{ fontSize: 36 * s, fontWeight: 800, color: C.muted }}>점</span>
       </div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 14 * s, marginTop: 10 * s }}>
-        <span style={{ fontSize: 150 * s, fontWeight: 900, letterSpacing: -8 * s, lineHeight: 1.05 }}>{score}</span>
-        <span style={{ fontSize: 38 * s, fontWeight: 800, color: C.muted }}>점</span>
+      <div style={{ display: "inline-block", fontSize: 40 * s, fontWeight: 900, marginTop: 6 * s, letterSpacing: -1, background: C.ink, color: "#fff", borderRadius: 12 * s, padding: `${6 * s}px ${18 * s}px` }}>{rank}</div>
+      <div style={{ borderTop: `${3 * s}px dashed ${C.line}`, marginTop: 22 * s, paddingTop: 18 * s, fontSize: 42 * s, fontWeight: 900, letterSpacing: -1.5 * s }}>
+        {delivery ? `${delivery} 굴뚝 도착` : "석탄은 택배로 감"}
       </div>
-      {rank ? (
-        <div style={{ fontSize: 40 * s, fontWeight: 800, marginTop: 6 * s, letterSpacing: -1 }}>{rank}</div>
-      ) : null}
-      {delivery ? (
-        <div style={{ borderTop: `${3 * s}px dashed ${C.line}`, marginTop: 24 * s, paddingTop: 20 * s }}>
-          <div style={{ fontSize: 26 * s, fontWeight: 700, color: C.muted }}>{good ? "선물 도착 예정" : "석탄 도착 예정"}</div>
-          <div style={{ fontSize: 46 * s, fontWeight: 900, letterSpacing: -1.5 * s, marginTop: 4 * s }}>{delivery}</div>
-        </div>
-      ) : null}
-      <Stamp text={stamp} delay={stampDelay} size={250 * s} color={good ? C.red : C.coal} style={{ position: "absolute", right: 26 * s, top: 92 * s }} />
+      <Stamp text={stamp} delay={stampDelay} size={260 * s} color={good ? C.red : C.coal} style={{ position: "absolute", right: 22 * s, top: 110 * s }} />
     </div>
   );
 };
@@ -295,23 +429,29 @@ export const Santa: React.FC<{ width?: number; freed?: number; style?: React.CSS
   );
 };
 
-// 마지막 장면: 행동 유도 + 안심 문구 + 재미용 고지.
-export const EndCard: React.FC<{ delay: number; headline: string[]; cta?: string; size?: number }> = ({ delay, headline, size = 124, cta = "댓글에 '산타' 남기면\n링크 DM으로 보내 줌" }) => {
+// 마지막 장면: 행동 유도 + 안심 문구 + 재미용 고지. teaser면 링크 안내 없이 예고 문구만.
+export const EndCard: React.FC<{ headline: string[]; cta?: string; teaser?: boolean; size?: number; note?: string }> = ({
+  headline,
+  teaser,
+  size = 124,
+  cta = "댓글에 '산타' 남기면\n링크 DM으로 보내 줌",
+  note,
+}) => {
   const frame = useCurrentFrame();
-  const o = fade(frame, delay, delay + 8);
-  if (frame < delay) return null;
+  const btn = usePop(10, 10);
   return (
-    <AbsoluteFill style={{ background: C.paper, opacity: o }}>
-      <div style={{ position: "absolute", top: SAFE.top + 60, width: W, textAlign: "center" }}>
-        <Logo size={92} />
+    <AbsoluteFill>
+      <div style={{ position: "absolute", top: 320, width: W, textAlign: "center" }}>
+        <Logo size={84} />
       </div>
-      <BigCaption lines={headline} red={[headline.length - 1]} top={SAFE.top + 220} size={size} delay={delay + 2} />
-      <div style={{ position: "absolute", top: 930, left: SAFE.side, right: SAFE.side, display: "flex", justifyContent: "center" }}>
-        <div style={{ background: C.red, color: "#fff", borderRadius: 28, padding: "30px 44px", fontSize: 52, fontWeight: 900, letterSpacing: -1.5, textAlign: "center", lineHeight: 1.3, whiteSpace: "pre-line", transform: `scale(${0.9 + 0.1 * fade(frame, delay + 8, delay + 16)})` }}>
-          {cta}
+      <BigCaption lines={headline} red={[headline.length - 1]} top={470} size={size} delay={0} />
+      <div style={{ position: "absolute", top: 830, left: SAFE.side, right: SAFE.side, display: "flex", justifyContent: "center" }}>
+        <div style={{ background: teaser ? "#fff" : C.red, color: teaser ? C.red : "#fff", border: `5px solid ${C.red}`, borderRadius: 28, padding: "26px 40px", fontSize: 50, fontWeight: 900, letterSpacing: -1.5, textAlign: "center", lineHeight: 1.3, whiteSpace: "pre-line", transform: `scale(${btn}) rotate(${(1 - btn) * -6}deg)` }}>
+          {teaser ? "12월, 산타가\n단톡방 심사하러 옴" : cta}
         </div>
       </div>
-      <div style={{ position: "absolute", top: 1240, left: SAFE.side, right: SAFE.side, textAlign: "center", fontSize: 34, fontWeight: 700, color: "#555", lineHeight: 1.55, opacity: fade(frame, delay + 12, delay + 20) }}>
+      {note ? <SubCaption text={note} top={1060} delay={6} size={38} color={C.ink} /> : null}
+      <div style={{ position: "absolute", top: note ? 1140 : 1090, left: SAFE.side, right: SAFE.side, textAlign: "center", fontSize: 34, fontWeight: 700, color: "#555", lineHeight: 1.5, opacity: fade(frame, 4, 10) }}>
         상대 이름은 가려서 보내요
         <br />
         채점이 끝나면 대화 내용은 지워요

@@ -8,13 +8,23 @@ import { SANTA_READ_FRAMES, SantaReadGroupchat } from "./reels/SantaReadGroupcha
 import { SUMMON_FRAMES, SummonFriends } from "./reels/SummonFriends";
 
 // 컴포지션 id = 파일 slug. renders/<id>.mp4 로 나간다.
+// -teaser: Day-0 관문(D1~D5) 통과 전에 올리는 판. 링크·DM 안내 없이 예고 문구만 나온다.
+const reels = [
+  { id: "r1-santa-read-groupchat", component: SantaReadGroupchat, frames: SANTA_READ_FRAMES },
+  { id: "r2-coal-vs-gift", component: CoalVsGift, frames: COAL_FRAMES },
+  { id: "r3-summon-friends", component: SummonFriends, frames: SUMMON_FRAMES },
+] as const;
+
 export const Root: React.FC = () => (
   <>
-    <Composition id="r1-santa-read-groupchat" component={SantaReadGroupchat} durationInFrames={SANTA_READ_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false }} />
-    <Composition id="r2-coal-vs-gift" component={CoalVsGift} durationInFrames={COAL_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, showRank: true }} />
-    <Composition id="r2-coal-vs-gift-norank" component={CoalVsGift} durationInFrames={COAL_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, showRank: false }} />
-    <Composition id="r3-summon-friends" component={SummonFriends} durationInFrames={SUMMON_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false }} />
-    <Composition id="r4-countdown-d7" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, daysLeft: 7 }} />
+    {reels.map((r) => (
+      <React.Fragment key={r.id}>
+        <Composition id={r.id} component={r.component} durationInFrames={r.frames} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: false }} />
+        <Composition id={`${r.id}-teaser`} component={r.component} durationInFrames={r.frames} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: true }} />
+      </React.Fragment>
+    ))}
+    <Composition id="r4-countdown-d7" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: false, daysLeft: 7 }} />
+    <Composition id="r4-countdown-d7-teaser" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: true, daysLeft: 7 }} />
     <Still id="grid-cover" component={GridCover} width={1080} height={1350} />
   </>
 );

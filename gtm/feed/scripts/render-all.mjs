@@ -1,4 +1,4 @@
-// 릴스 4개를 renders/<id>.mp4(H.264, 무음)로, 커버를 renders/<id>-cover.png로 렌더한다.
+// 릴스 4개와 티저 4개를 renders/<id>.mp4(H.264 + AAC 효과음)로, 커버를 renders/<id>-cover.png로 렌더한다.
 // 사용: node scripts/render-all.mjs [id 일부]
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { mkdirSync, statSync } from "node:fs";
@@ -11,7 +11,8 @@ const out = join(root, "renders");
 mkdirSync(out, { recursive: true });
 
 for (const r of reels) {
-  if (only && !r.id.includes(only)) continue;
+  if (only && only !== "main" && !r.id.includes(only)) continue;
+  if (only === "main" && r.id.endsWith("-teaser")) continue;
   const composition = await selectComposition({ serveUrl, id: r.id });
   const mp4 = join(out, `${r.id}.mp4`);
   await renderMedia({
@@ -21,7 +22,7 @@ for (const r of reels) {
     crf: 20,
     pixelFormat: "yuv420p",
     colorSpace: "bt709",
-    muted: true,
+    audioCodec: "aac",
     outputLocation: mp4,
   });
   await renderStill({ composition, serveUrl, output: join(out, `${r.id}-cover.png`), frame: r.cover });

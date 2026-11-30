@@ -4,3 +4,5 @@ out/
 .remotion/
 qa/
 *.log
+public/sfx/
+qa-old/
