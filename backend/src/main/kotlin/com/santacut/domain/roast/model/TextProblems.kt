@@ -43,7 +43,7 @@ class TextProblems(private val values: List<String>) {
         private const val VERDICT_OVERFLOW = "판정 한 줄이 판정 틀보다 박자가 많다(정해 준 틀의 문장 수로 끝내고 문장을 덧붙이지 않는다)"
         private const val ECHOED_PUNCH = "두 번째 박자가 칩·말풍선을 되읽는다(칩 낱말 말고 그 버릇이 낳은 결과나 펀치를 말한다)"
         private const val HABITLESS_VERDICT = "판정 한 줄이 구간·판정만 되읽는다(이 사람 버릇이나 입버릇을 한 낱말 넣어 찌른다)"
-        private const val EVALUATIVE_PUNCH = "둘째 박자가 칭찬 평가로 끝난다(대단함·매끄러움·에너지가 됨 대신 놀림·반전·그래서 벌어진 일로 찌른다)"
+        const val EVALUATIVE_PUNCH = "둘째 박자가 칭찬 평가로 끝난다(대단함·매끄러움·에너지가 됨 대신 놀림·반전·그래서 벌어진 일로 찌른다)"
         private const val EVALUATIVE_CLOSE = "칭찬 평가로 맺었다(대단함·따뜻하게 함 대신 놀림·반전·선언으로 맺는다)"
         private const val NO_END_MARK = "문장 끝 표시가 없다(마침표나 slang 표기로 맺는다)"
         private const val DESCRIPTIVE_FINAL = "마지막 한 줄이 버릇 묘사로 끝난다(연발함·외침 대신 판정·구간과 묶은 선언이나 반전으로 찌른다)"
@@ -436,7 +436,6 @@ class TextProblems(private val values: List<String>) {
                 ONE_BEAT.takeIf { !twoBeats },
                 COMMA_JOINED.takeIf { twoBeats && sentenceCount(text) < MIN_BEATS },
                 FLAT_FIRST_BEAT.takeIf { twoBeats && closed && !first.endsWith(QUESTION_MARK) && !pointsBack(beats) && isFlatEnding(first, rules, meme = true) },
-                EVALUATIVE_PUNCH.takeIf { beats.lastOrNull()?.let(rules::evaluativeCloserIn) != null },
             )
         }
 
@@ -527,7 +526,7 @@ class TextProblems(private val values: List<String>) {
             rules.stockPhraseIn(text)?.let { found -> "예시 상투 문구($found)" },
             EVALUATIVE_CLOSE.takeIf { kind in CLOSING_KINDS && rules.evaluativeCloserIn(text) != null },
             STRAY_ARROW.takeIf { text.count { character -> character == ARROW } > text.windowed(ARROW_FRAME.length).count { window -> window == ARROW_FRAME } },
-            rules.rankClaimIn(text)?.takeIf { kind in RANK_KINDS }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
+            rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 
@@ -600,7 +599,7 @@ class TextProblems(private val values: List<String>) {
         }
 
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
-            rules.bannedIn(text)?.let { found -> "금지어($found)" },
+            rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
             rules.inventedCompoundIn(text)?.let { found -> "지어낸 합성어($found, 말이 되는 낱말로 쓴다)" },
             rules.appearanceWordIn(text)?.takeUnless(brief::saidInChat)?.let { found -> "외모·성별 단정어($found, 놀림은 행동에만 한다)" },

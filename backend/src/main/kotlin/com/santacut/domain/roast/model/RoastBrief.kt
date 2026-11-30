@@ -377,7 +377,7 @@ class RoastBrief(
         val fact = phraseFactsFor(EvidenceKind.CUT).firstOrNull { candidate ->
             candidate.key !in cards.chipKeys() && !clashes(candidate.key, cards, dimensionCut)
         } ?: return cards
-        return cards.replaced(dimensionCut, phraseCard(EvidenceKind.CUT, fact.key, cards, dimensionCut, fallback, reserved))
+        return phraseCard(EvidenceKind.CUT, fact.key, cards, dimensionCut, fallback, reserved)?.let { card -> cards.replaced(dimensionCut, card) } ?: cards
     }
 
     /** 대표 입버릇이 덱에 없으면 그 칩 방향이 허용하는 대체 카드(항목 점수 카드 먼저) 한 장을 그 칩 카드로 바꾼 덱. 바꿀 카드가 없으면 그대로다. */
@@ -388,7 +388,7 @@ class RoastBrief(
             .filter { card -> card.source == RoastSource.FALLBACK && fact.fallsBackAs(card.kind) }
             .sortedBy { card -> !card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) }
             .firstOrNull { card -> !clashes(key, cards, card) } ?: return cards
-        return cards.replaced(target, phraseCard(target.kind, key, cards, target, fallback, reserved))
+        return phraseCard(target.kind, key, cards, target, fallback, reserved)?.let { card -> cards.replaced(target, card) } ?: cards
     }
 
     /** [kind] 자리에 쓸 수 있는 입버릇 칩(고마워 칩 제외). 대표 입버릇, 나쁜 쪽, 횟수 많은 순이다. */
@@ -404,21 +404,21 @@ class RoastBrief(
         cards.toList().filter { card -> card != replacing }.any { card -> sharesHabit(key, null, card.chipKey, card.quote) }
 
     /**
-     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드. 아직 쓰지 않은 그 칩 조건의 본인 줄을 붙이고, 대표 말 줄 [reserved]밖에 없으면 그 줄이라도 붙인다.
-     * 붙일 줄이 없으면 말풍선 없이 싣는다(대표 입버릇·입버릇 깎인 말은 칩만이라도 덱에 남긴다).
+     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드. 아직 쓰지 않은 그 칩 조건의 본인 줄(대표 말 줄 [reserved] 밖)을 붙인다.
+     * 붙일 줄이 없으면 말풍선 없는 입버릇 카드가 근거로 얇으니 null이다(바꾸지 않는다).
      */
-    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence {
-        val fact = facts.chipFacts().find(key) ?: return replacing
+    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
+        val fact = facts.chipFacts().find(key) ?: return null
         val others = cards.toList().filter { card -> card != replacing }
+        val lineId = freeLineFor(key, others, kind, reserved) ?: return null
         val index = others.count { other -> other.kind == kind }
         val card = fallback.evidenceOf(kind, index, fact, seed = seed, deckLines = others.map(RoastEvidence::line), avoidRoom = avoidsRoom())
-        val lineId = freeLineFor(key, others, kind, reserved) ?: freeLineFor(key, others, kind)
-        return if (lineId == null) card else card.copy(lineId = lineId, quote = quoteOf(lineId))
+        return card.copy(lineId = lineId, quote = quoteOf(lineId))
     }
 
     /**
-     * 말풍선 없는 카드마다 붙일 수 있는 아직 안 쓴 본인 줄을 붙인 덱. 칩에 말풍선 조건이 있으면(새벽 출몰률은 새벽에 보낸 줄, 짧은 말풍선은 짧게 끊은 줄) 그 조건에 맞는 줄이고,
-     * 항목 점수 카드면 같은 항목을 가리키는 칩의 조건에 맞는 줄이다. 대표 말 줄 [reserved]는 쓰지 않는다. 맞는 줄이 없으면 그대로 둔다.
+     * 말풍선 없는 카드마다 붙일 수 있는 아직 안 쓴 본인 줄을 붙인 덱. 그 카드 칩의 말풍선 조건에 맞는 줄만 붙인다(새벽 출몰률은 새벽에 보낸 줄, 짧은 말풍선은 짧게 끊은 줄).
+     * 말풍선 조건이 없는 칩(항목 점수 카드 등)은 그대로 둔다. 대표 말 줄 [reserved]는 쓰지 않는다.
      */
     private fun withQuotes(cards: RoastEvidences, reserved: Set<Int>): RoastEvidences {
         val all = cards.toList()
@@ -430,14 +430,8 @@ class RoastBrief(
         )
     }
 
-    /** 말풍선 없는 카드 [card]에 붙일 본인 줄. 칩 자체의 조건, 항목 점수 카드면 같은 항목 칩의 조건으로 찾는다. 없으면 null이다. */
-    private fun lineForBare(card: RoastEvidence, others: List<RoastEvidence>, reserved: Set<Int>): Int? {
-        if (quoteRuleOf(card.chipKey) != QuoteRule.NONE) return freeLineFor(card.chipKey, others, card.kind, reserved)
-        if (!card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) || card.dimension == null) return null
-        return facts.toList().asSequence()
-            .filter { fact -> fact.dimensionFor(card.kind) == card.dimension && fact.key != ThanksFactSpec.KEY }
-            .firstNotNullOfOrNull { fact -> freeLineFor(fact.key, others, card.kind, reserved) }
-    }
+    /** 말풍선 없는 카드 [card]에 붙일 본인 줄. 그 칩의 말풍선 조건에 맞는 아직 안 쓴 줄이다. 없으면 null이다. */
+    private fun lineForBare(card: RoastEvidence, others: List<RoastEvidence>, reserved: Set<Int>): Int? = freeLineFor(card.chipKey, others, card.kind, reserved)
 
     /**
      * [key] 칩에 붙일 수 있는 아직 쓰지 않은 본인 줄 번호. 칩의 말풍선 조건에 맞고, 덱 [cards]가 이미 쓴 줄이 아니며,

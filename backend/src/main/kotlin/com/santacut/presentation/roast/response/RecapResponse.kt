@@ -19,7 +19,7 @@ data class RecapResponse(
     val scoreText: String,
     @field:JsonProperty("share_text")
     @field:Schema(
-        description = "서버가 고정한 공유 문구. 등급마다 다르고 총점 표시(score_text)가 들어가며, 끝에 #산타컷 #구간 태그 해시태그가 붙습니다.",
+        description = "서버가 고정한 공유 문구. 등급마다 다르고 총점 표시(score_text)가 들어가며, 끝에 #산타컷 #구간 태그 해시태그가 붙습니다. 둘이 나눈 대화(group_chat false)면 단톡방 대신 갠톡이라 씁니다.",
         example = "산타가 내 단톡방 다 읽음. 73.73점, 굴뚝에 걸쳐서 겨우 통과. 넌 넘냐? #산타컷 #걸쳐서통과",
     )
     val shareText: String,

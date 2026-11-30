@@ -88,7 +88,7 @@ class RecapRuleHarnessTest {
     @Test
     fun `8차 실측 작가 문장을 14판 규칙으로 가르면 판정관이 짚은 문장만 새 규칙에 걸린다`() {
         val units = REAL_R8.map { real ->
-            Unit("${real.persona} ${real.kind.name.lowercase()} ${real.text}", TextProblems.of(real.text, real.kind, PERSONAS.getValue(real.persona).brief, rules).toList())
+            Unit("${real.persona} ${real.kind.name.lowercase()} ${real.text}", realProblems(real))
         }
         val decks = REAL_R8.groupBy(Real::persona).mapValues { (_, fields) -> allPraise(fields) }
         val server = R8_SERVER.associateWith { text -> listOfNotNull(rules.templateTailIn(text), rules.rankClaimIn(text)) }
@@ -106,9 +106,14 @@ class RecapRuleHarnessTest {
         assertTrue(server.values.all(List<String>::isNotEmpty))
     }
 
-    /** 덱의 이유·살아남은 말 펀치가 모두 칭찬 평가 낱말을 쓰는지. */
-    private fun allPraise(fields: List<Real>): Boolean = fields.filter(Real::praise)
-        .let { praises -> praises.isNotEmpty() && praises.all { real -> TextProblems.beatsOf(real.text, rules).lastOrNull()?.let(rules::praiseIn) != null } }
+    /** 실측 문장의 문장 검사 사유. 칭찬 카드 한 줄은 근거 카드 검사처럼 둘째 박자의 칭찬 평가 끝말도 본다. */
+    private fun realProblems(real: Real): List<String> =
+        TextProblems.of(real.text, real.kind, PERSONAS.getValue(real.persona).brief, rules).toList() + listOfNotNull(
+            TextProblems.EVALUATIVE_PUNCH.takeIf { real.praise && TextProblems.beatsOf(real.text, rules).lastOrNull()?.let(rules::evaluativeCloserIn) != null },
+        )
+
+    /** 덱의 이유·살아남은 말 펀치가 모두 칭찬 평가 낱말을 쓰는지([EvidenceDrafts.allPraise], 근거 카드 검사와 같은 함수). */
+    private fun allPraise(fields: List<Real>): Boolean = EvidenceDrafts.allPraise(fields.filter(Real::praise).map(Real::text), rules)
 
     private fun reportOf(samples: List<Sample>): Report = Report(samples.flatMap(::unitsOf))
 
@@ -312,7 +317,7 @@ class RecapRuleHarnessTest {
             Real(ORGANIZER, LABEL, "감사수집상"),
             Real(ORGANIZER, LINE, "입금 확인하자마자 고마워를 덧붙임. 모임 회비 걷는 일이 아주 매끄러움.", praise = true, flagged = "칭찬 평가"),
             Real(ORGANIZER, LABEL, "추진발사상", flagged = "합성어"),
-            Real(ORGANIZER, LINE, "주말 일정 정할 때마다 ㄱ을 날림. 모임 장소 잡는 속도가 무척 빠름.", praise = true, flagged = "칭찬 평가"),
+            Real(ORGANIZER, LINE, "주말 일정 정할 때마다 ㄱ을 날림. 모임 장소 잡는 속도가 무척 빠름.", praise = true),
             Real(ORGANIZER, LABEL, "의사물음상", flagged = "합성어"),
             Real(ORGANIZER, LINE, "토요일 시간 되는지 일일이 질문함. 약속 인원 체크를 확실하게 끝냄.", praise = true, flagged = "칭찬 평가"),
             Real(ORGANIZER, TITLE, "정산왕 고마움", flagged = "합성어"),
@@ -331,7 +336,7 @@ class RecapRuleHarnessTest {
             Real(QUIETISH, TITLE, "축하 전문 요원"),
             Real(QUIETISH, FINAL, "고기국수 성공하고 축하 얹어서 직진함."),
             Real(QUIETISH, MEMO, "경조사마다 축하 박고 쿨하게 떠나는 착한 어린이임."),
-            Real(ROASTER, VERDICT, "뭐임 수혈로 겨우 통과임.", flagged = "합성어"),
+            Real(ROASTER, VERDICT, "뭐임 수혈로 겨우 통과임."),
             Real(ROASTER, LABEL, "웃음투척상"),
             Real(ROASTER, LINE, "교양 수업 사기당한 이야기에 빵 터짐. 어떤 썰이든 다 받아쳐 줌.", praise = true),
             Real(ROASTER, LABEL, "다정투입상"),

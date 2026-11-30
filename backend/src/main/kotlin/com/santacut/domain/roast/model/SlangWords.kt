@@ -16,6 +16,9 @@ class SlangWords @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
     /** 사람용 예문. 작가에게 보내지 않지만 베끼면 안 되는 예시 문장([ExampleLines])에 넣는다. */
     fun examples(): List<String> = values.map(SlangWord::example)
 
+    /** 세는 정규식 조각([SlangWord.countPattern]). 줄기가 긴 것부터라 '개야르'가 '야르'로 한 번 더 세지지 않는다. */
+    fun countPatterns(): List<String> = values.sortedByDescending { word -> word.stem.length }.map(SlangWord::countPattern)
+
     /** 세는 줄기. 긴 것부터라 '개야르'가 '야르'로 한 번 더 세지지 않는다. */
     fun stems(): List<String> = values.map(SlangWord::stem).sortedByDescending(String::length)
 

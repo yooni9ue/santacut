@@ -188,6 +188,54 @@ class RecapRound9Test {
     }
 
     @Test
+    fun `회귀 - 리뷰 지적 오탐, 깎인 말·범위 한정 평가, 나다 동사, 밈 틀 박자, 본인이 쓴 금지 유행어·순위 말은 막지 않는다`() {
+        val cut = card("cut", null, KIND, "핑계완벽상", "약속 미루는 말이 매번 새로움. 핑계 하나는 완벽함.").problems(sweet, rules)
+        val limited = card(REASON, 2, "phrase_hwaiting", "응원배송상", "카톡 첫마디부터 화이팅 보내고 시작했음. 답장 속도만 빠름.").problems(sweet, rules)
+        val said = briefOf(
+            GIFT, listOf(metric(KIND, 33.0, 99.0)), listOf("이번 롤드컵 우승 진짜 억까 아니냐", "콘서트 앞자리 잡았다"), RoastSlots(1, 0, 0), transcript = true,
+        )
+
+        assertFalse(cut.any { reason -> "칭찬 평가" in reason }, cut.toString())
+        assertFalse(limited.any { reason -> "칭찬 평가" in reason }, limited.toString())
+        listOf("고기 냄새 나는 단톡임.", "말투에 티 나도 모름.", "화 나는 건 산타임.").forEach { text -> assertEquals(null, rules.firstPersonIn(text), text) }
+        assertEquals("나는", rules.firstPersonIn("나는 산타임."))
+        assertFalse(rules.praisesIn("면접 응원 끝에 '화이팅'. ← 이 부분 진짜 감동."))
+        assertFalse(rules.praisesIn("기록을 또 세웠음. 최고 기록만 갈아치우는 중."))
+        assertFalse(EvidenceDrafts.allPraise(listOf("야식을 또 시킴. 착한 아이 명단에서 미끄러질 뻔함."), rules))
+        assertFalse(TextProblems.of("롤드컵 우승까지 억까라 부르는 중.", RoastTextKind.SANTA_MEMO, said, rules).toList().any { reason -> "순위 자랑" in reason || "금지어" in reason })
+        assertTrue(TextProblems.of("억까 소리 들고 썰매 등극.", RoastTextKind.FINAL_LINE, sweet, rules).toList().any { reason -> "순위 자랑" in reason })
+        assertTrue(rules.isQuotable("eokka", "억까"))
+    }
+
+    @Test
+    fun `같은 밈 틀을 다시 쓴 근거 카드는 그 카드만 떨어지고 흔한 문법은 밈 틀로 세지 않는다`() {
+        val first = card(REASON, 1, KIND, "칭찬배송상", "자기 최고야를 인사처럼 건넸음. 웃은 건 아님.")
+        val second = card(REASON, 2, "phrase_hwaiting", "응원배송상", "카톡 첫마디부터 화이팅 보내고 시작했음. 감동한 건 아님.")
+        val checks = EvidenceDrafts(listOf(first, second)).checks(sweet, rules)
+
+        assertTrue(checks[1].reasons.any { reason -> "같은 밈 틀" in reason }, checks.toString())
+        assertFalse(checks[0].reasons.any { reason -> "같은 밈 틀" in reason }, checks.toString())
+        assertEquals(0, rules.slangCountIn("내일은 내가 하겠어요 그건 아님 그 사람이 하겠어 말했다"))
+        assertEquals(1, rules.slangCountIn("오늘은 일찍 자려고 하겠어. 새벽에 또 깸."))
+    }
+
+    @Test
+    fun `저장할 덱은 마무리한 근거 카드 그대로 응답에도 실린다`() {
+        val brief = RoastBrief(
+            GiftVerdict(GIFT), RoastFacts(listOf(metric(KIND, 33.0, 99.0), phrase("ppalri", "빨리", "41번"))), RoastQuotes(listOf("빨리")), RoastTopics.EMPTY,
+            RoastLines(listOf(RoastLine(1, NOON, "고마워 자기 진짜 최고야", emptyList()), RoastLine(2, NOON, "빨리 보내라 주말 전에", emptyList()))), BlockedWords.EMPTY,
+            slots = RoastSlots(1, 1, 0), lineQuotes = LineQuotes(listOf(LineQuote(1, "고마워 자기 진짜 최고야", NOON), LineQuote(2, "빨리 보내라 주말 전에", NOON))),
+            phrases = TestRoasts.dossier.phrases, kinds = TestRoasts.dossier.kinds, dimensions = STRONG,
+        )
+
+        val stored = RoastSheet.EMPTY.toContent(brief, fallback, rules)
+        val served = stored.forDeck(GiftVerdict(GIFT), STRONG, fallback)
+
+        assertEquals(stored.evidence.toList(), served.evidence.toList())
+        assertTrue(stored.evidence.toList().none { card -> card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) && card.kind == EvidenceKind.CUT }, stored.evidence.toList().toString())
+    }
+
+    @Test
     fun `공유 문구는 둘이 나눈 대화면 단톡방 대신 갠톡이라 쓴다`() {
         assertTrue("갠톡" in GiftVerdict(GIFT).shareText(groupChat = false))
         assertTrue("단톡방" in GiftVerdict(GIFT).shareText(groupChat = true))

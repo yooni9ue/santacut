@@ -111,7 +111,10 @@ data class RoastRules(
     private val numbers = Regex(alternationOfPatterns(numberPatterns))
     private val allowedNumbers = Regex(alternation(allowedNumberPhrases))
     private val banned = Regex(alternationOfPatterns(listOf(alternation(bannedWords + slang.banned)) + slang.bannedPatterns))
-    private val slangStems = Regex(alternation(slang.allowed.stems()))
+    private val slangStems = Regex(alternationOfPatterns(slang.allowed.countPatterns()))
+    private val slangMatchers = slang.allowed.toList().map { word -> word.stem to Regex(word.countPattern()) }
+    private val slangBans = Regex(alternationOfPatterns(listOf(alternation(slang.banned)) + slang.bannedPatterns))
+    private val coreBans = Regex(alternation(bannedWords))
     private val punchMarkers = Regex(alternation(slang.punchMarkers))
     private val coalWrong = Regex(alternation(coalForbidden))
     private val giftWrong = Regex(alternation(giftForbidden))
@@ -185,8 +188,11 @@ data class RoastRules(
         return if (found.size > slang.maxPerField) found.joinToString(", ") { match -> match.value } else null
     }
 
-    /** 처음 나온 금지어(대화 상대를 사람으로 가리키는 말, 지어낸 추억, 재심, 금지 유행어). 없으면 null이다. */
-    fun bannedIn(text: String): String? = banned.find(text)?.value
+    /** 처음 나온 금지어(대화 상대를 사람으로 가리키는 말, 지어낸 추억, 재심, 금지 유행어). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun bannedIn(text: String): String? = banned.find(TextProblems.QUOTE.replace(text, SPACE))?.value
+
+    /** [word]가 금지 유행어(slang.json banned)인지. 본인이 대화에서 실제로 쓴 유행어는 작가가 짚어도 막지 않을 때 가린다. */
+    fun isSlangBan(word: String): Boolean = slangBans.matches(word) && !coreBans.matches(word)
 
     /**
      * 따옴표 인용 밖에 처음 나온 지어낸 유행어([RoastSlang.invented], [RoastSlang.inventedPatterns]). 허용 유행어 줄기는 빼고 본다.
@@ -276,10 +282,20 @@ data class RoastRules(
 
     /**
      * 박자 [beat]를 맺은 칭찬 평가 끝말([evaluativeClosers]). 끝 부호를 떼고 끝이 그 말과 같을 때만 본다('솜씨가 대단함.'). 평가로 닫지 않은 박자는 null이다.
+     * '속도만 빠름', '핑계 하나는 완벽함'처럼 범위를 좁히는 말([LIMITING])이 들거나 유행어·밈 틀이 든 박자는 비꼬는 놀림이라 보지 않는다.
      */
     fun evaluativeCloserIn(beat: String): String? {
         val core = TRAILING_MARKS.replace(TextProblems.QUOTE.replace(beat.trim(), ""), "")
+        if (LIMITING.containsMatchIn(core) || slangCountIn(core) > 0) return null
         return evaluativeClosers.firstOrNull { closer -> core.endsWith(closer) }
+    }
+
+    /**
+     * 근거 한 줄 [line]의 펀치(마지막 박자)가 칭찬 평가 낱말([praiseWords])로 칭찬만 하는지. 허용 유행어·밈 틀이 든 박자('← 이 부분 진짜 감동')는 놀림 틀이라 칭찬으로 치지 않는다.
+     */
+    fun praisesIn(line: String): Boolean {
+        val punch = TextProblems.beatsOf(line, this).lastOrNull() ?: return false
+        return slangCountIn(punch) == 0 && praiseIn(punch) != null
     }
 
     /** 따옴표 인용 밖에 처음 나온 칭찬 평가 낱말([praiseWords]). 없으면 null이다. */
@@ -352,8 +368,15 @@ data class RoastRules(
     private fun normalized(text: String): String =
         YOU_ARE_AFTER_FINAL.replace(TEE_WON.replace(THREE_DOTS.replace(text, ELLIPSIS), TEE_WON_CANONICAL), YOU_ARE_CANONICAL)
 
-    /** [text]에 쓴 허용 유행어·밈 틀 줄기. 따옴표로 든 본인 말은 보지 않는다. 한 덱에서 같은 틀을 두 번 쓰는지 볼 때 쓴다. */
-    fun slangStemsIn(text: String): Set<String> = slangStems.findAll(normalized(TextProblems.QUOTE.replace(text, ""))).map { match -> match.value }.toSet()
+    /**
+     * [text]에 쓴 허용 유행어·밈 틀의 줄기([SlangWord.stem]). 틀 정규식으로 맞춘 꼴('웃은 건 아님', '감동한 건 아님')도 같은 줄기로 돌려주고, 긴 줄기에 든 짧은 줄기('개야르'의 '야르')는 뺀다.
+     * 따옴표로 든 본인 말은 보지 않는다. 한 덱에서 같은 틀을 두 번 쓰는지 볼 때 쓴다.
+     */
+    fun slangStemsIn(text: String): Set<String> {
+        val bare = normalized(TextProblems.QUOTE.replace(text, ""))
+        val found = slangMatchers.filter { (_, matcher) -> matcher.containsMatchIn(bare) }.map { (stem, _) -> stem }
+        return found.filterNot { stem -> found.any { other -> other != stem && stem in other } }.toSet()
+    }
 
     /** [first]와 [second]가 함께 쓴 펀치 표지(같은 유행어나 같은 펀치 틀). 없으면 null이다. */
     fun punchClashIn(first: String, second: String): String? = punchMarksIn(first).intersect(punchMarksIn(second)).firstOrNull()
@@ -369,11 +392,12 @@ data class RoastRules(
 
     /**
      * [phraseKey] 입버릇의 표기 [display]를 작가에게 인용 후보로 넘겨도 되는지. 입버릇 칩 후보도 이 기준으로 고른다.
-     * 금지어나 셈말을 품은 입버릇(킹받네, 몇 시 등)은 인용하면 검증에 떨어지므로 칩·대체 문구에도 싣지 않는다.
+     * 대화 상대를 가리키는 금지어나 셈말을 품은 입버릇(몇 시 등)은 인용하면 검증에 떨어지므로 칩·대체 문구에도 싣지 않는다.
+     * 금지 유행어(억까 등)를 품은 입버릇은 따옴표 인용이 금지 검사에서 빠지므로 그 사람의 대표 입버릇 칩으로 남긴다.
      */
     fun isQuotable(phraseKey: String, display: String): Boolean =
         phraseKey !in unquotablePhrases && display.codePointCount(0, display.length) <= quotableMaxLength &&
-            !hasLatin(display) && !DIGITS.containsMatchIn(display) && bannedIn(display) == null && numberIn(display) == null
+            !hasLatin(display) && !DIGITS.containsMatchIn(display) && coreBans.find(display) == null && numberIn(display) == null
 
     /** 낱말 하나를 가린다. 이름 줄기를 모을 [names]가 없으면(출력 검사) 호칭 없이 부른 이름은 보지 않는다. */
     private fun maskToken(token: String, masked: MutableList<String>, names: MutableList<String>?): String {
@@ -443,6 +467,9 @@ data class RoastRules(
 
         /** 방 낱말 뒤에 붙어도 주어로 보는 조사·꼬리. */
         private const val ROOM_PARTICLES = "이|가|은|는|도|의|에|에서|까지| 공기| 분위기| 온도| 볼륨"
+
+        /** 칭찬 끝말을 비꼬는 놀림으로 바꾸는 범위 한정 말('속도만', '핑계 하나는', '그것만큼은'). */
+        private val LIMITING = Regex("[가-힣]만(?:은|큼은)?\\s|하나는\\s")
 
         /** 게으른 첫 박자로 보는 박자의 낱말 수 상한(입버릇·부사 하나 + 끝말). */
         private const val MAX_LAZY_WORDS = 3

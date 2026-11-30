@@ -10,10 +10,10 @@
    "plain_verdict_template": "{habit} 보고 산타가 반했음."
   },
   "GIFT_DEPARTED": {
-   "verdict_line": "딸깍, 썰매 좌석 확정.",
+   "verdict_line": "썰매 좌석 확정, 딸깍 끝.",
    "plain_verdict_line": "썰매 좌석 확정임.",
    "title": "썰매 승객",
-   "final_line": "딸깍, 썰매 짐칸 예약 완료.",
+   "final_line": "썰매 짐칸 예약, 딸깍으로 끝냄.",
    "plain_final_line": "썰매 짐칸 예약 마쳤음.",
    "plain_verdict_template": "{habit} 싣고 썰매 좌석 확정."
   },
@@ -21,7 +21,7 @@
    "verdict_line": "바지 걸린 채 굴뚝 통과야~",
    "plain_verdict_line": "겨우 굴뚝을 넘었음.",
    "title": "굴뚝 끼임 주의",
-   "final_line": "아뇨아뇨아뇨, 굴뚝에 안 끼었음.",
+   "final_line": "아뇨아뇨아뇨, 바지만 살짝 걸렸음.",
    "plain_final_line": "올해 너는 바지 걸린 통과야~",
    "plain_verdict_template": "{habit} 들고 겨우 굴뚝 넘었음."
   },
