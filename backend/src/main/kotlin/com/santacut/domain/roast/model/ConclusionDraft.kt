@@ -27,7 +27,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         val heroProblems = heroProblems(brief, context)
         val hero = shippedHero(context, heroProblems)
         val titleProblems = titleProblems(brief, rules, context, hero)
-        val title = context.keptConclusion.title ?: title.takeIf { titleProblems.isEmpty() }
+        val title = context.keptConclusion.title ?: title.takeIf { titleProblems.none(RoastSeverity::isHard) }
         return listOf(
             RoastCheck(TITLE_FIELD, titleProblems),
             RoastCheck(HERO_FIELD, heroProblems),
@@ -49,7 +49,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 둘 다 아니면 null이고, 이때는 대체 대표가 실려 근거 카드와 대표 사실 칩으로만 잰다.
      */
     private fun shippedHero(context: ConclusionContext, heroProblems: List<String>): ConclusionDraft? =
-        context.keptConclusion.hero ?: this.takeIf { heroProblems.isEmpty() }
+        context.keptConclusion.hero ?: this.takeIf { heroProblems.none(RoastSeverity::isHard) }
 
     private fun heroProblems(brief: RoastBrief, context: ConclusionContext): List<String> = listOfNotNull(
         heroLineProblem(brief),
@@ -78,6 +78,9 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         return listOfNotNull(
             rules.punchClashIn(context.verdictLine, finalLine)?.let { mark -> "$FINAL_LINE: 판정 한 줄과 같은 펀치($mark)를 되풀이했다" },
             titleTemplateProblem(brief, rules, shippedTitle),
+            brief.joinedFactsIn(finalLine, rules)?.let { pair -> "$FINAL_LINE: ${EvidenceDraft.JOINED}($pair, 한 말풍선의 일만 쓴다)" },
+            "$FINAL_LINE: 판정 한 줄과 똑같은 문장이다".takeIf { TextProblems.sameText(finalLine, context.verdictLine) },
+            UNTIED_FINAL.takeIf { finalLine.isNotBlank() && !rules.isPunch(finalLine) && VERDICT_TIES.none(finalLine::contains) },
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
             TextProblems.templateTail(finalLine, brief, rules).labeled(FINAL_LINE) +
@@ -145,8 +148,8 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     /**
      * 산타의 한마디 검증(필드 santa_memo). 결론 조각과 따로 본다: 한마디만 떨어지면 나머지는 받고 한마디만 대표 버릇 대체 문장으로 채운다.
      * 글자 수·숫자·말투·유행어 상한·칭찬 뒤집기 말 같은 공통 문장 검사([TextProblems.of])를 지키고, 실릴 대표 말풍선이나 대표 칩·대표 사실 칩·실릴 근거 카드 칩(이름, 뜻 풀이, 버릇 낱말),
-     * 근거 카드 말풍선 가운데 하나와 낱말이 겹쳐야 한다. 실릴 마지막 한 줄(받아 둔 것, 아니면 이 응답에서 통과한 것)과 같은 펀치 표지를 되풀이하지 않는다.
-     * 마지막 한 줄이 대체될 때는 덱에 담을 때([RoastSheet.toContent]) 대체 문장과 다시 견준다. 예시 문장을 그대로 옮기면 떨어진다.
+     * 근거 카드 말풍선 가운데 하나와 낱말이 겹쳐야 한다(겹치지 않으면 일반론 벌점). 실릴 마지막 한 줄(받아 둔 것, 아니면 이 응답에서 통과한 것)과 같은 펀치 표지를 되풀이하면 벌점이고,
+     * 판정 한 줄이나 마지막 한 줄과 똑같은 문장이면 떨어진다. 예시 문장을 그대로 옮기면 떨어진다.
      */
     fun memoCheck(brief: RoastBrief, rules: RoastRules, context: ConclusionContext = ConclusionContext()): RoastCheck {
         val parts = checks(brief, rules, context)
@@ -157,7 +160,10 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             TextProblems.of(santaMemo, RoastTextKind.SANTA_MEMO, brief, rules).toList() +
                 TextProblems.copiedExample(santaMemo, brief).toList() +
                 TextProblems.grounding(santaMemo, hero?.heroLineId?.let(brief::quoteOf), deckTexts(brief, context, hero)).toList() +
-                listOfNotNull(final?.let { line -> rules.punchClashIn(line, santaMemo) }?.let { mark -> "마지막 한 줄과 같은 펀치($mark)를 되풀이했다" }),
+                listOfNotNull(
+                    final?.let { line -> rules.punchClashIn(line, santaMemo) }?.let { mark -> "마지막 한 줄과 같은 펀치($mark)를 되풀이했다" },
+                    "판정 한 줄이나 마지막 한 줄과 똑같은 문장이다".takeIf { TextProblems.sameText(santaMemo, final) || TextProblems.sameText(santaMemo, context.verdictLine) },
+                ),
         )
     }
 
@@ -255,6 +261,12 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         private const val HERO_CHIP_KEY = "hero_chip_key"
         private const val FINAL_LINE = "final_line"
         private const val SANTA_MEMO = "santa_memo"
+        /** 마지막 한 줄을 판정에 묶는 낱말(선물·석탄·썰매·굴뚝·명단·순위·배송 시각 등). 이 낱말도 밈 펀치도 없으면 묘사로 끝난 결론이다. */
+        private val VERDICT_TIES = listOf(
+            "산타", "선물", "석탄", "썰매", "굴뚝", "명단", "장부", "통과", "탈락", "크리스마스", "이브", "배송", "도착", "탑승", "짐칸", "양말", "루돌프",
+            "판정", "컷", "순위", "등수", "내년", "연말", "포장", "착한 아이", "나쁜 아이",
+        )
+        private const val UNTIED_FINAL = "$FINAL_LINE: 마지막 한 줄이 판정과 묶지 않은 묘사다(대화 속 물건을 선물·석탄·썰매·순위·배송 시각과 묶어 판결로 끝낸다)"
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(

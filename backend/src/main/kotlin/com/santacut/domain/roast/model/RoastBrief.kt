@@ -20,7 +20,7 @@ import kotlin.math.ceil
  * @property phrases 입버릇 사전. 입버릇 칩을 고른 말풍선에 그 입버릇이 있는지 셀 때 쓴다(집계와 같은 표면형으로 센다).
  * @property kinds 따뜻한 말 사전. 따뜻한 말 칩을 고른 말풍선에 따뜻한 말이 있는지 볼 때 쓴다([QuoteRule.KIND]).
  * @property peakHour 본인 말풍선이 가장 많이 몰린 시. 피크타임 칩의 말풍선 조건([QuoteRule.PEAK_HOUR])이다. 모르면 null이다.
- * @property punches 결론 마지막 한 줄 펀치 틀 후보(시드 순서). 앞 [suggestedPunches]가 작가 추천이고, 나머지는 대체 문장 예비다.
+ * @property punches 대체 마지막 한 줄 펀치 틀 후보(시드 순서, 닳은 끝말 틀 제외, [RoastPunch.fallbackCandidatesFor]). 작가 추천은 [suggestedPunches]다.
  * @property suggestedPunches 작가에게 정해 준 펀치 틀. 마지막 한 줄은 이 가운데 하나를 써야 한다. 비었으면 따지지 않는다.
  * @property verdictPunch 작가에게 정해 준 판정 한 줄 틀(유행어 가족). 판정 한 줄은 이 틀의 표지를 써야 한다. null이면 따지지 않는다.
  * @property foreignMarks 이 사람의 구간이 쓸 수 없는 다른 구간의 표현(구간 이름, 구간 밈)
@@ -63,7 +63,7 @@ class RoastBrief(
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
         RoastInput(
-            verdict.key(), verdict.margin().word, verdict.grade().name, verdict.grade().temperature, facts, facts.chipHints(peakHour), slots,
+            verdict.key(), verdict.margin().word, verdict.grade().name, verdict.grade().temperature, facts, facts.chipHints(peakHour).withLines(::quoteLinesOf), slots,
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints(), verdictPunch?.template, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
         )
@@ -89,16 +89,36 @@ class RoastBrief(
      * 아닌 첫 낱말이다. '볼까'(동사꼴), '사람'(흔한 말)은 구체 낱말이 아니다. 따옴표 인용은 보지 않는다. 없으면 null이다.
      * 틀 끝말로 맺는 판정 한 줄·마지막 한 줄이 이 사람만의 대상을 하나 짚게 한다([RoastRules.templateTails]).
      */
-    fun concreteWordIn(text: String, rules: RoastRules): String? {
+    fun concreteWordIn(text: String, rules: RoastRules): String? = concreteWordsIn(text, rules).firstOrNull()
+
+    /** [text]에 든 이 사람 대화의 구체 낱말 전부(나온 순서, 겹침 없음). 뽑는 기준은 [concreteWordIn]과 같다. */
+    fun concreteWordsIn(text: String, rules: RoastRules): List<String> {
         val habit = (facts.toList().flatMap { fact -> listOf(fact.chip.label, fact.meaning) + fact.topics } + phraseTokens())
             .flatMap { source -> HANGUL_RUN.findAll(source).map { match -> match.value.take(STEM) }.toList() }.toSet()
         val generic = CONCRETE_GENERIC + rules.cutFillerWords + rules.timeWords +
             rules.slang.punchMarkers.flatMap { marker -> HANGUL_RUN.findAll(marker).map { match -> match.value }.toList() }
         return HANGUL_RUN.findAll(TextProblems.QUOTE.replace(text, SPACE)).map { match -> nounOf(match.value) }
-            .firstOrNull { noun ->
+            .filter { noun ->
                 noun.length >= STEM && noun.last() !in VERB_ENDINGS && noun !in generic && noun.take(STEM) !in habit &&
                     lines.containsWord(noun, NOUN_PARTICLES)
-            }
+            }.distinct().toList()
+    }
+
+    /**
+     * [text]가 서로 다른 말풍선의 구체 낱말을 한 장면으로 엮었을 때 그 낱말 짝('고기국수·축하'). 말풍선 [quote]를 붙였으면 그 말풍선에 없는 구체 낱말이 섞인 것이고,
+     * 말풍선이 없으면 구체 낱말 둘 이상이 한 줄에 함께 나온 적이 없는 것이다. 9차 실측에서 고기국수 성공과 축하 자리를 한 장면으로 지어낸 문장을 벌점으로 낮춘다.
+     * 엮지 않았으면 null이다.
+     */
+    fun joinedFactsIn(text: String, rules: RoastRules, quote: String? = null): String? {
+        val words = concreteWordsIn(text, rules)
+        if (quote != null) {
+            val bare = quote.replace(SPACE, "")
+            val inQuote = words.filter { word -> word in bare }
+            val outside = words.firstOrNull { word -> word !in bare }
+            return outside?.let { word -> (inQuote.take(1) + word).joinToString(JOINED_SEPARATOR) }?.takeIf { inQuote.isNotEmpty() }
+        }
+        if (words.size < 2 || lines.sameLineHas(words, NOUN_PARTICLES)) return null
+        return words.take(2).joinToString(JOINED_SEPARATOR)
     }
 
     /**
@@ -110,6 +130,9 @@ class RoastBrief(
         val day = if (time.dayOfWeek.value >= SATURDAY) WEEKEND_WORD else WEEKDAY_WORD
         return TIME_BUCKETS.filter { (hours, _) -> time.hour in hours }.flatMap { (_, words) -> words } + day
     }
+
+    /** [lineId]번 본인 줄을 보낸 시(0~23, 한국 시각). 보낸 시각을 모르면 null이다. 근거 한 줄의 시각 말을 받쳐 줄 때 쓴다([ClockPhrase]). */
+    fun hourOfLine(lineId: Int?): Int? = lineId?.let(lineQuotes::lineOf)?.localTime?.hour
 
     /** 근거 카드가 쓴 줄 [taken] 밖에서 [key] 칩의 말풍선 조건에 맞는 본인 줄. 대표 말이 근거 카드 말풍선을 되풀이하지 않게 할 때 쓴다. 없으면 null이다. */
     fun freshHeroLine(key: String?, taken: Set<Int>): Int? =
@@ -176,11 +199,12 @@ class RoastBrief(
     /**
      * 본인 말풍선을 붙여 깎인 말로 써야 하는 입버릇 칩 key. 깎인 말 자리가 있을 때, 깎인 말에 쓸 수 있는 입버릇 칩(나쁜 쪽 먼저, 다음은 어느 쪽으로도 쓰는 것) 가운데
      * 그 입버릇이 든 본인 줄이 있는 첫 칩이다. 깎인 말 가운데 한 장은 이 칩처럼 본인 말을 띄워야 한다('빨리 대답좀'에 '빨리' 칩). 없으면 null이다.
+     * 몇 번 안 친 입버릇([RoastChip.isFewTimes])은 깎으면 억울한 놀림이라 고르지 않는다(9차 실측 ''헐' 아껴 썼는데 그게 걸림').
      */
     fun quoteCutKey(): String? {
         if (slots.cut == 0) return null
         return facts.toList()
-            .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && fact.direction.allows(EvidenceKind.CUT) }
+            .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && fact.direction.allows(EvidenceKind.CUT) && !fact.chip.isFewTimes() }
             .sortedBy { fact -> fact.direction != ChipDirection.BAD }
             .firstOrNull { fact -> lineQuotes.usableIds().any { lineId -> quoteFits(fact.key, lineId) } }?.key
     }
@@ -218,13 +242,15 @@ class RoastBrief(
 
     /**
      * 결론 대표로 띄울 본인 말 칩. 덱에 본인 말풍선이 있으면 대표는 통계가 아니라 가장 센 본인 말과 그 칩이어야 한다.
-     * 후보 순서는 대표 사실 칩, 판정 쪽(선물이면 이유, 석탄이면 깎인 말)에 쓸 수 있는 입버릇 칩(횟수 많은 순), 나머지 입버릇 칩, 말풍선 조건이 있는 지표 칩이다.
+     * 후보 순서는 대표 사실 칩([signatureKey], 작가 입력의 signature_chip_key와 같은 칩), 가장 튀는 근거용 사실, 판정 쪽(선물이면 이유, 석탄이면 깎인 말)에 쓸 수 있는 입버릇 칩(횟수 많은 순), 나머지 입버릇 칩, 말풍선 조건이 있는 지표 칩이다.
      * 그 칩의 말풍선 조건에 맞는 본인 줄이 있는 첫 칩이고, 고마워 칩은 빼며, 그런 칩이 없으면 null이다(이때만 통계 칩 대표를 허용한다).
+     * 대표 사실 칩에 맞는 줄이 있으면 hero_quote_chip_key와 signature_chip_key가 같은 칩이라, 대표를 그 칩으로 고르면 두 요구를 함께 지킨다.
+     * 9차 실측에서 둘이 다른 칩('노답'과 '뭐임')을 가리켜 대표가 세 번 다 떨어졌다.
      */
     fun heroKey(): String? {
         val side = if (verdict.passed) EvidenceKind.REASON else EvidenceKind.CUT
         val phrases = facts.toList().filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) }.sortedByDescending { fact -> fact.chip.count() ?: 0 }
-        val ordered = listOfNotNull(facts.signature()) + phrases.filter { fact -> fact.direction.allows(side) } + phrases + facts.toList()
+        val ordered = listOfNotNull(signatureKey()?.let(facts::find), facts.signature()) + phrases.filter { fact -> fact.direction.allows(side) } + phrases + facts.toList()
         return ordered.asSequence().map(RoastFact::key).distinct()
             .filter { key -> key != ThanksFactSpec.KEY && quoteRuleOf(key) != QuoteRule.NONE }
             .firstOrNull { key -> lineQuotes.usableIds().any { lineId -> quoteFits(key, lineId) } }
@@ -316,6 +342,37 @@ class RoastBrief(
     /** [key] 칩의 말풍선 조건에 맞는 근거로 쓸 만한 본인 줄 번호(보낸 순서). 대표 말을 맞는 줄로 바꿔 끼울 때 쓴다. */
     fun fittingLines(key: String): List<Int> = lineQuotes.usableIds().filter { lineId -> quoteFits(key, lineId) }
 
+    /**
+     * 빈 필드 [fields]만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 필드들이 쓸 칩 [chips]와 그 칩에 맞는 줄 본문을 한 번만 싣고, 받아 둔 문장 [kept]를 싣고, 결론·판정 한 줄이 짚을 장면으로 받아 둔 카드와 대표 칩의 말풍선을 [MAX_SCENES]개까지 싣는다.
+     */
+    fun repair(fields: List<RepairField>, chips: List<RepairChip>, kept: RoastKept): RoastRepair = RoastRepair(
+        REPAIR_TASK, verdict.key(), verdict.grade().name, verdict.grade().temperature, foreignMarks.toList(), quotes, fields, chips,
+        chips.flatMap(RepairChip::lineIds).distinct().mapNotNull { id -> quoteOf(id)?.let { text -> RepairLine(id, text) } }, kept,
+        scenesFor(kept), facts.habitTexts().distinct(), chatType(), signatureKey(), heroKey(), slang.hints().keys.toList(),
+    )
+
+    /**
+     * 고쳐 쓰기 요청의 칩 후보. [kind]가 있으면 그 종류에 쓸 수 있는 칩, 없으면(대표) 고마워 칩을 뺀 칩이다. 받아 둔 칩 [usedChips]는 빼고,
+     * 칩마다 그 칩 말풍선 조건에 맞으면서 받아 둔 줄 [usedLines]가 아닌 본인 줄만 싣는다. 말풍선이 필요한 칩인데 맞는 줄이 없으면 뺀다.
+     */
+    fun repairChips(kind: EvidenceKind?, usedChips: Set<String>, usedLines: Set<Int>): List<RepairChip> = facts.toList()
+        .filter { fact -> fact.key !in usedChips && (if (kind == null) fact.key != ThanksFactSpec.KEY else fact.direction.allows(kind)) }
+        .map { fact ->
+            val lines = quoteLinesOf(fact.key).filterNot(usedLines::contains).take(MAX_REPAIR_LINES)
+            RepairChip(fact.key, fact.chip.label, fact.direction.kindKeys() ?: EvidenceKind.entries.map(EvidenceKind::key), lines, true.takeIf { fact.chip.isLowCount() })
+        }
+        .filter { chip -> chip.lineIds.isNotEmpty() || quoteRuleOf(chip.chipKey) == QuoteRule.NONE }
+
+    /** 고쳐 쓰기 요청에 싣는 장면: 받아 둔 카드·대표 말풍선, 모자라면 대표 칩([heroKey], 없으면 대표 사실 칩)의 맞는 줄. */
+    private fun scenesFor(kept: RoastKept): List<String> {
+        val keptLines = kept.evidence.mapNotNull(KeptCard::lineId) + listOfNotNull(kept.heroLineId)
+        val heroLines = (heroKey() ?: signatureKey())?.let(::quoteLinesOf).orEmpty()
+        return (keptLines + heroLines).distinct().take(MAX_SCENES).mapNotNull(::quoteOf)
+    }
+
+    /** [key] 칩 카드에 붙여도 되는 본인 줄 번호. 말풍선 없이 쓰는 칩이면 빈 목록이다. 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]). */
+    fun quoteLinesOf(key: String): List<Int> = if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key)
+
     /** 근거로 고를 수 있는(말풍선이 넉넉한) 본인 줄 수. */
     fun usableLineCount(): Int = lineQuotes.usableCount()
 
@@ -357,6 +414,32 @@ class RoastBrief(
             }
         }
         return if (quoted == null) RoastEvidences(withQuotes) else RoastEvidences(withQuotes).withFirst(quoted)
+    }
+
+    /**
+     * 말풍선을 붙인 대체 카드의 한 줄을 그 말풍선의 구체 낱말로 쓴 덱([RoastFallback.quotedLineOf]). 구체 낱말이 없거나 맞는 틀이 없으면 그 카드는 그대로다.
+     * 작가 카드와 말풍선 없는 카드는 건드리지 않는다. 낱말과 틀 자리가 사람마다 달라 덱끼리 같은 대체 문장이 덜 찍힌다.
+     * 낱말을 넣은 문장은 떨어뜨리는 검증 사유가 없을 때만 쓴다([isSafeLine]).
+     */
+    fun withQuoteWords(cards: RoastEvidences, fallback: RoastFallback, rules: RoastRules): RoastEvidences {
+        val all = cards.toList()
+        return RoastEvidences(
+            all.mapIndexed { index, card ->
+                val word = card.quote?.takeIf { card.source == RoastSource.FALLBACK }?.let { quote -> quoteWordOf(quote, rules) }
+                val others = all.filterIndexed { other, _ -> other != index }.map(RoastEvidence::line)
+                word?.let { found -> fallback.quotedLineOf(card.kind, found, seed + index, others) { line -> isSafeLine(line, rules) } }
+                    ?.let { line -> card.copy(line = line) } ?: card
+            },
+        )
+    }
+
+    /** 대체 근거 한 줄 [line]에 떨어뜨리는 검증 사유([RoastSeverity.HARD], 숫자·이름·가린 낱말·말풍선 베끼기 등)가 없는지. 말풍선 낱말을 넣은 대체 문장을 싣기 전에 본다. */
+    private fun isSafeLine(line: String, rules: RoastRules): Boolean = TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, this, rules).toList().none(RoastSeverity::isHard)
+
+    /** 말풍선 표시 [quote]의 첫 구체 낱말. 말줄임표로 잘린 끝 낱말은 보지 않는다. 없으면 null이다. */
+    private fun quoteWordOf(quote: String, rules: RoastRules): String? {
+        val whole = if (quote.endsWith(ELLIPSIS)) quote.removeSuffix(ELLIPSIS).substringBeforeLast(SPACE, "") else quote
+        return concreteWordsIn(whole, rules).firstOrNull { word -> word.length <= MAX_QUOTE_WORD }
     }
 
     /**
@@ -535,6 +618,16 @@ class RoastBrief(
         private const val ONE_ON_ONE = "1:1"
         private const val GROUP = "group"
         private const val STEM = 2
+        private const val JOINED_SEPARATOR = "·"
+        private const val REPAIR_TASK = "repair"
+        private const val ELLIPSIS = "…"
+
+        /** 대체 카드 한 줄에 넣는 말풍선 낱말의 글자 수 상한. 길면 한 줄 상한을 넘기 쉽다. */
+        private const val MAX_QUOTE_WORD = 6
+
+        /** 고쳐 쓰기 요청에서 칩마다 싣는 맞는 줄 수 상한과 장면 수 상한(입력 토큰 상한). */
+        private const val MAX_REPAIR_LINES = 6
+        private const val MAX_SCENES = 4
         private const val SATURDAY = 6
         private const val WEEKEND_WORD = "주말"
         private const val WEEKDAY_WORD = "평일"
@@ -655,7 +748,7 @@ class RoastBrief(
                 dossier.phrases,
                 dossier.kinds,
                 refreshed?.let { counted -> counted.clock.peakHour },
-                punches,
+                catalog.punch.fallbackCandidatesFor(verdict, seed, catalog.rules),
                 punches.take(catalog.punch.suggestions),
                 catalog.punch.verdictFor(verdict, seed, catalog.rules),
                 catalog.punch.foreignMarksFor(verdict.grade()),

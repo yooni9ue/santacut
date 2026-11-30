@@ -242,6 +242,17 @@ class TextProblems(private val values: List<String>) {
          * 작가 문장 [text]가 예시 문장(프롬프트 예시, 서버 대체 문장, 유행어 예문, [RoastBrief.isExample])을 그대로 옮겼는지.
          * 대체 문장 자체는 서버가 쓰는 문장이라 이 검사를 하지 않고, 작가 응답 필드에만 쓴다.
          */
+        /**
+         * 두 문장이 띄어쓰기와 문장부호만 다른 같은 문장인지. 빈 문장은 같다고 보지 않는다. 덱 안에서 같은 문장을 두 자리에 싣는 것은 떨어뜨리는 사유다
+         * (비슷한 말 되풀이는 벌점 규칙이다).
+         */
+        fun sameText(first: String, second: String?): Boolean {
+            val bare = first.replace(NON_TEXT, "")
+            return bare.isNotEmpty() && second != null && bare == second.replace(NON_TEXT, "")
+        }
+
+        private val NON_TEXT = Regex("[\\s.,~…?!'\"‘’“”]")
+
         fun copiedExample(text: String, brief: RoastBrief): TextProblems = TextProblems(listOfNotNull(COPIED_EXAMPLE.takeIf { brief.isExample(text) }))
 
         /**
@@ -497,17 +508,18 @@ class TextProblems(private val values: List<String>) {
          * 금지어(영포티 말투 포함), 지어낸 유행어([RoastRules.inventedIn]), 가린 낱말(이름 등), 알파벳(허용 유행어 안 제외), 괄호 표기, 이름·사는 곳 의심, 목록 밖 인용,
          * 본인 말풍선을 길게 베낀 말, 입버릇 뒤 받침과 어긋난 조사([particles])를 본다. 라벨은 같은 뜻 말 짝([RoastRules.synonymPairIn]), 칭호는 곳·추상 명사 끝([RoastRules.titlePlaceIn])도 본다.
          * 다른 구간의 표현([RoastBrief.foreignMarkIn])은 판정 한 줄·칭호·마지막 한 줄에서 떨어진다. 예시 베끼기는 작가 문장에만 [copiedExample]로 본다.
+         * 근거 한 줄은 고른 말풍선을 보낸 시 [sentHour]가 받쳐 주는 시각 말('새벽 두 시')을 숫자로 보지 않는다([ClockPhrase]).
          * 판정 한 줄은 정해 준 판정 틀, 빈 판정 자리, 고마워 칩 말도 본다([verdictProblems]).
          */
-        fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): TextProblems =
+        fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int? = null): TextProblems =
             TextProblems(
-                wordingProblems(text, kind, brief, rules) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
+                wordingProblems(text, kind, brief, rules, sentHour) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
                     particles(text, brief.phraseTokens()).toList(),
             )
 
-        private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
+        private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?): List<String> = listOfNotNull(
             kind.lengthProblemOf(text),
-            rules.numberIn(text)?.let { found -> "숫자 표현($found)" },
+            rules.numberIn(text, sentHour)?.let { found -> "숫자 표현($found)" },
             rules.toneIn(withoutPhrases(QUOTE.replace(text, ""), brief.facts.phrases()))?.let { found -> "금지 말투($found)" },
             rules.titleBannedIn(text)?.takeIf { kind == RoastTextKind.TITLE }?.let { found -> "칭호 금지어($found)" },
             rules.slangOverflowIn(text)?.let { found -> "유행어는 필드마다 하나까지($found)" },
@@ -546,8 +558,10 @@ class TextProblems(private val values: List<String>) {
         }
 
         /**
-         * 판정 한 줄만의 검사. 정해 준 판정 틀([RoastBrief.verdictPunch])은 구간 말투 힌트라 꼭 쓰지 않아도 되지만, 쓰면 틀보다 박자를 덧붙이지 않는다. 판정 자리를 입버릇 하나로 채우거나('출발 줴줴이야~') 비우면 안 되며,
-         * 고마워 칩이 있을 때 고맙다는 말로 판정을 이끌지 않는다('감사 품절. L을 가져가.'). 틀보다 박자를 덧붙여도('선물? 아뇨아뇨아뇨. 축하해 덕분이다.') 떨어진다.
+         * 판정 한 줄만의 검사. 판정 한 줄은 버릇 낱말이나 이 사람 대화의 구체 낱말([RoastBrief.concreteWordIn]) 가운데 하나만 있으면 구간만 되읽은 것이 아니다.
+         * 14판은 구체 낱말(물건·일·장소)을 넣으라 시키면서 검사는 버릇 낱말만 쳐서 '회비 정산 끝'처럼 시킨 대로 쓴 판정 한 줄이 9차 실측에서 아홉 번 떨어졌다.
+         * 정해 준 판정 틀([RoastBrief.verdictPunch])은 구간 말투 힌트라 꼭 쓰지 않아도 되지만, 쓰면 틀보다 박자를 덧붙이지 않는다. 판정 자리를 입버릇 하나로 채우거나('출발 줴줴이야~') 비우지 않고,
+         * 고마워 칩이 있을 때 고맙다는 말로 판정을 이끌지 않는다('감사 품절. L을 가져가.'). 이 판정 한 줄 사유는 모두 벌점([RoastSeverity.SOFT])이라 떨어뜨리지 않고 후보 고르기에서만 밀린다.
          */
         private fun verdictProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): List<String> {
             if (kind != RoastTextKind.VERDICT_LINE) return emptyList()
@@ -556,7 +570,7 @@ class TextProblems(private val values: List<String>) {
                 VERDICT_OVERFLOW.takeIf { punch != null && punch.isUsedIn(text, rules) && overflows(text, punch.template, rules) },
                 EMPTY_VERDICT_SLOT.takeIf { hasEmptySlot(text, brief, rules) },
                 brief.thanksWordIn(text)?.let { word -> "판정 한 줄은 고마워 칩으로 이끌지 않는다($word)" },
-                HABITLESS_VERDICT.takeUnless { mentionsHabit(bareVerdict(text, rules), brief.facts.habitTexts(), brief.phraseTokens()) },
+                HABITLESS_VERDICT.takeUnless { mentionsHabit(bareVerdict(text, rules), brief.facts.habitTexts(), brief.phraseTokens()) || brief.concreteWordIn(text, rules) != null },
             )
         }
 

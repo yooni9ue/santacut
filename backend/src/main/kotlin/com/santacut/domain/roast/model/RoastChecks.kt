@@ -50,8 +50,8 @@ class RoastChecks(private val values: List<RoastCheck>) {
         /** 사유 안에서 값을 감싸는 괄호·따옴표 조각(작은·큰따옴표, 둥근 따옴표). 이 안의 글이 본인 말이면 가린다. */
         private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
-        /** 값이 늘 대화 원문이나 사람 이름에서 온 사유. 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로")
+        /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
@@ -99,9 +99,8 @@ class RoastChecks(private val values: List<RoastCheck>) {
             keptConclusion: ConclusionParts = ConclusionParts(),
             keptVerdict: String? = null,
         ): RoastChecks {
-            val verdictProblems = TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                TextProblems.copiedExample(output.verdictLine, brief).toList() + TextProblems.templateTail(output.verdictLine, brief, rules).toList()
-            val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.isEmpty() }
+            val verdictProblems = verdictProblemsOf(output.verdictLine, brief, rules)
+            val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.none(RoastSeverity::isHard) }
             val frameTexts = listOfNotNull(shippedVerdict) + keptConclusion.texts()
             val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId, frameTexts)
             val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion)
@@ -114,6 +113,11 @@ class RoastChecks(private val values: List<RoastCheck>) {
                 ) + output.conclusion.checks(brief, rules, context) + cards,
             )
         }
+
+        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
+        fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
+            TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
+                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList()
 
         private fun deckCheck(output: RoastOutput, rules: RoastRules): RoastCheck {
             val count = output.slangCount(rules)

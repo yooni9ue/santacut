@@ -24,6 +24,8 @@ import kotlin.test.assertTrue
  * 10판은 대표 본인 말(hero_quote_chip_key), 한 버릇 한쪽만, 입버릇 표기 그대로, 같은 뜻 라벨 금지, 사람을 부르는 칭호, 빈칸 조사 받침, 지어낸 유행어 금지를 더한다.
  * 11판은 두 박자 근거 한 줄(관찰 + 펀치, 12~32자), 버릇을 넣은 판정 한 줄(6~24자), 산타의 한마디(santa_memo, 10~40자), 칩 아래 서버 비교 문구를 더한다.
  * 12판은 반말 밈 말투(~함·~임·~각·~중 펀치 끝, 분석조 금지)를 좋은 예·나쁜 예와 함께 주고, 결론 조각을 따로 받는다는 것과 판정 틀 문장 수를 알린다.
+ * 15판은 문장 필드마다 후보 두세 개를 배열로 받고, 떨어지는 규칙(사실·안전)과 감점 규칙(맛)을 나눠 알리며, 칩마다 붙여도 되는 줄과 횟수 적은 칩을 주고,
+ * 빈 필드만 맡기는 고쳐 쓰기 입력과 덱에 하나만 쓰는 밈 틀(합성 대화로 지은 예)을 알린다.
  * 14판은 놀림을 되살린다: 둘째 박자는 평가가 아니라 놀림·반전·결과이고, 칭찬 카드 한 장은 칭찬을 비틀며, 판정·마지막 한 줄은 산타 말투로 순위 자랑 없이 쓰고, 요즘 밈 틀을 덱에 한 번씩 쓴다.
  * 13판은 판정·펀치 틀을 힌트로 낮추고 이 사람 대화의 구체 낱말로 찌르게 하며, 30~45자 두 문장 근거, 대화 종류(1:1), 잦음·시간대 근거, 음슴체 좋은 예·나쁜 예, 카드끼리 다른 이야기를 알린다.
  */
@@ -43,6 +45,7 @@ class RoastPromptSeedTest {
     private val twelfth: String by lazy { contentOf(TWELFTH_HEAD) }
     private val thirteenth: String by lazy { contentOf(THIRTEENTH_HEAD) }
     private val fourteenth: String by lazy { contentOf(FOURTEENTH_HEAD) }
+    private val fifteenth: String by lazy { contentOf(FIFTEENTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -161,7 +164,7 @@ class RoastPromptSeedTest {
             .forEach { field -> assertTrue(fifth.contains(field), field) }
         assertFalse(fifth.contains("verdict_mild"))
         assertFalse(fifth.contains("letter"))
-        assertTrue(RoastResponseSchema.JSON.contains("\"verdict_line\""))
+        assertTrue(RoastResponseSchema.JSON.contains("\"verdict_line_options\""))
     }
 
     @Test
@@ -315,7 +318,7 @@ class RoastPromptSeedTest {
             "line은 두 박자다", "한 박자 문장은 떨어진다", "뒤 박자에 칩이나 말풍선 낱말만 다시 쓰면 떨어진다", "앞 박자를 마침표로 맺으면 완결된 문장 끝으로 맺는다", "명사구로 깔려면 쉼표로 이어",
             "구간이나 판정(통과, 탈락, 선물, 석탄 같은 말)만 다시 말하고", "santa_memo", "칩 아래 서버 비교 문구", "hero_quote_chip_key", "banned_marks",
         ).forEach { rule -> assertTrue(eleventh.contains(rule), rule) }
-        assertTrue(RoastResponseSchema.JSON.contains("\"santa_memo\""))
+        assertTrue(RoastResponseSchema.JSON.contains("\"santa_memo_options\""))
         TestRoasts.catalog.rules.promptExamples.forEach { example -> assertFalse(eleventh.contains(example), example) }
         assertFalse(eleventh.contains("10자 이상 20자 이하"))
         assertTrue(sql.indexOf(ELEVENTH_HEAD) > sql.indexOf(TENTH_HEAD))
@@ -385,8 +388,30 @@ class RoastPromptSeedTest {
         assertFalse(Regex("(?<!')'(?!')").containsMatchIn(raw.replace("''", "")), "회귀 - 14판 본문의 작은따옴표는 모두 겹쳐 써야 시드 SQL이 깨지지 않는다")
     }
 
+    @Test
+    fun `15판은 필드마다 후보 배열, 떨어지는 규칙과 감점 규칙, 칩별 맞는 줄, 고쳐 쓰기 입력, 덱에 하나인 밈 틀을 알리고 14판은 고치지 않는다`() {
+        listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
+            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .forEach { range -> assertTrue(fifteenth.contains(range), range) }
+        listOf(
+            "verdict_line_options", "label_options", "line_options", "title_options", "final_line_options", "santa_memo_options", "떨어지는 규칙", "감점 규칙",
+            "low_count", "lines", "\"repair\"", "한 장면으로 엮지 않는다", "덱 전체에서 한 번만", "← 이 부분 진짜 감동", "음슴체", "signature_chip_key", "hero_quote_chip_key",
+        ).forEach { rule -> assertTrue(fifteenth.contains(rule), rule) }
+        assertFalse(Regex("\"상대\", \"모두\", \"남들\", \"친구\"").containsMatchIn(fifteenth), "15판은 흔한 말을 금지어로 알리지 않는다")
+        val examples = TestRoasts.catalog.rules.promptExamples
+        val memeExamples = Regex("예: '(.+)'$", RegexOption.MULTILINE).findAll(fifteenth.substringAfter("# 요즘 밈 틀").substringBefore("# 말투"))
+            .map { match -> match.groupValues[1] }.toList()
+        assertTrue(memeExamples.size >= MIN_MEME_EXAMPLES, memeExamples.toString())
+        memeExamples.forEach { example -> assertTrue(example in examples, "예문은 베끼기 검사 목록에 있어야 한다: $example") }
+        assertTrue(sql.indexOf(FIFTEENTH_HEAD) > sql.indexOf(FOURTEENTH_HEAD))
+        assertFalse(fourteenth.contains("verdict_line_options"), "14판은 고치지 않는다")
+        val raw = sql.substringAfter(FIFTEENTH_HEAD).substringBefore("');")
+        assertFalse(Regex("(?<!')'(?!')").containsMatchIn(raw.replace("''", "")), "회귀 - 15판 본문의 작은따옴표는 모두 겹쳐 써야 시드 SQL이 깨지지 않는다")
+    }
+
     companion object {
         private const val MIN_MEME_EXAMPLES = 8
+        private const val FIFTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0015','roast',15,'"
         private const val FOURTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0014','roast',14,'"
         private const val THIRTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0013','roast',13,'"
 

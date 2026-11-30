@@ -1,0 +1,104 @@
+package com.santacut.domain.roast.service
+
+import com.santacut.TestRecapFacts.briefOf
+import com.santacut.TestRecapFacts.metric
+import com.santacut.TestRecapFacts.phrase
+import com.santacut.TestRoasts
+import com.santacut.domain.prompt.model.Prompt
+import com.santacut.domain.prompt.model.PromptName
+import com.santacut.domain.roast.model.RoastChecks
+import com.santacut.domain.roast.model.RoastSlots
+import com.santacut.infrastructure.global.config.RoastModelProperties
+import com.santacut.infrastructure.roast.client.RoastClient
+import com.santacut.infrastructure.roast.client.ScriptedChatModel
+import com.santacut.infrastructure.roast.repository.RoastRepository
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
+import org.springframework.ai.chat.client.ChatClient
+import java.time.Clock
+import java.time.Instant
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * 작가 호출 흐름(작가 프롬프트 15판): 첫 호출 뒤 빈 필드는 대화 전문 없이 그 필드의 문맥만 실은 좁은 고쳐 쓰기 호출로 채우고,
+ * 첫 응답을 JSON으로 읽지 못했을 때만 전체 입력을 다시 보낸다. 호출은 많아야 세 번이다. 채팅 모델 경계를 정해 둔 답으로 바꿔 끼워 본다.
+ */
+class RoastServiceRepairTest {
+    private val brief = briefOf(
+        GIFT, listOf(metric(KIND, 33.0, 99.0), phrase("hwaiting", "화이팅", "18번"), phrase("gomawo", "고마워", "53번")),
+        listOf("고마워 자기 진짜 최고야", "자기도 오늘 하루 화이팅이야", "포폴부터 모의면접까지 다 고마워 진심으로", "회사 앞에 놓고 왔어 약봉투"),
+        RoastSlots(2, 0, 0), quotes = listOf("화이팅", "고마워"), kinds = TestRoasts.dossier.kinds, transcript = true, partners = 1,
+    )
+    private val prompt = Prompt.initial(PromptName.ROAST, "작가 프롬프트", Instant.EPOCH)
+
+    private fun serviceOf(model: ScriptedChatModel): RoastService {
+        val properties = RoastModelProperties()
+        return RoastService(
+            mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier,
+            TestRoasts.mapper, properties, Clock.systemUTC(),
+        )
+    }
+
+    @Test
+    fun `첫 응답에서 떨어진 판정 한 줄은 그 필드만 맡긴 고쳐 쓰기 호출로 채운다`() {
+        val model = ScriptedChatModel(listOf(FIRST, REPAIR))
+        val sheet = serviceOf(model).ask(brief, prompt) { }
+
+        assertFalse(RoastChecks.VERDICT_LINE_FIELD in sheet.missingFields(), sheet.missingFields().toString())
+        assertTrue(model.userTexts.size in 2..RoastModelProperties().maxCalls(), model.userTexts.size.toString())
+        val repair = model.userTexts[1]
+        assertTrue("\"task\":\"repair\"" in repair, repair)
+        assertTrue("\"field\":\"verdict_line\"" in repair, repair)
+        assertTrue("숫자 표현" in repair, repair)
+        assertFalse("\"transcript\"" in repair, repair)
+        assertTrue(repair.length < model.userTexts[0].length, "고쳐 쓰기 요청은 첫 입력보다 짧다")
+    }
+
+    @Test
+    fun `첫 응답을 JSON으로 읽지 못하면 다음 호출은 전체 입력을 다시 보낸다`() {
+        val model = ScriptedChatModel(listOf("읽을 수 없는 답", FIRST, REPAIR))
+        serviceOf(model).ask(brief, prompt) { }
+
+        assertTrue("\"transcript\"" in model.userTexts[1], model.userTexts[1])
+        assertTrue("\"rewrite\"" in model.userTexts[1], model.userTexts[1])
+    }
+
+    @Test
+    fun `빈 필드가 남아도 호출은 설정한 최대 호출 수를 넘지 않는다`() {
+        val model = ScriptedChatModel(listOf(FIRST))
+        serviceOf(model).ask(brief, prompt) { }
+
+        assertEquals(MAX_CALLS, model.userTexts.size)
+        assertEquals(MAX_CALLS, RoastModelProperties().maxCalls())
+    }
+
+    @Test
+    fun `고쳐 쓰기 응답을 JSON으로 읽지 못하면 세 번째 호출은 전체 입력을 다시 보낸다`() {
+        val model = ScriptedChatModel(listOf(FIRST, "읽을 수 없는 답", REPAIR))
+        serviceOf(model).ask(brief, prompt) { }
+
+        assertTrue("\"task\":\"repair\"" in model.userTexts[1], model.userTexts[1])
+        assertTrue("\"transcript\"" in model.userTexts[2], model.userTexts[2])
+        assertEquals(MAX_CALLS, model.userTexts.size)
+    }
+
+    companion object {
+        private const val GIFT = 7600
+        private const val MAX_CALLS = 3
+        private const val KIND = "kind_words_density"
+
+        /** 판정 한 줄 후보가 모두 숫자 표현으로 떨어지는 첫 응답(15판 후보 배열). */
+        private val FIRST = """{"verdict_line_options":["화이팅 세 번에 선물 확정.","고마워 두 번에 선물 확정."],""" +
+            """"evidence":[{"kind":"reason","line_id":2,"chip_key":"phrase_hwaiting","label_options":["응원배송상"],""" +
+            """"line_options":["첫마디부터 화이팅 보내고 시작했음. 받는 쪽 할 일이 응원 답장 쓰느라 밀림."]},""" +
+            """{"kind":"reason","line_id":1,"chip_key":"$KIND","label_options":["칭찬배송상"],"line_options":["자기 최고야를 인사처럼 건넸음. 듣는 쪽 답장이 길어지는 중."]}],""" +
+            """"conclusion":{"title_options":["응원 배송러"],"hero_line_id":3,"hero_chip_key":"phrase_gomawo",""" +
+            """"final_line_options":["약봉투까지 챙긴 응원단, 선물 확정."],"santa_memo_options":["화이팅 배달은 산타가 수첩에 따로 적어 둠."]}}"""
+
+        /** 판정 한 줄만 채운 고쳐 쓰기 응답. 맡지 않은 필드는 빈 배열이다. */
+        private const val REPAIR = """{"verdict_line_options":["약봉투 챙긴 화이팅, 선물 확정."],"evidence":[],""" +
+            """"conclusion":{"title_options":[],"hero_line_id":null,"hero_chip_key":"","final_line_options":[],"santa_memo_options":[]}}"""
+    }
+}

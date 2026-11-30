@@ -6,6 +6,15 @@ import tools.jackson.databind.JsonNode
 class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     fun size(): Int = values.size
 
+    fun toList(): List<EvidenceDraft> = values.toList()
+
+    /**
+     * 이 카드들(앞서 고른, 제 검증을 통과한 카드) 뒤에 [draft]를 놓을 때의 검증 사유. 카드 제 검증([EvidenceDraft.problems])과 앞 카드와의 겹침([checks]와 같은 기준)이다.
+     * 후보 고르기([RoastCandidates])가 카드 후보마다 이 사유로 떨어지는지와 벌점을 잰다.
+     */
+    fun problemsOf(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules, verdictLine: String, heroLineId: Int?, frameTexts: List<String>): List<String> =
+        draft.problems(brief, rules) + duplicatesOf(draft, brief, rules, verdictLine, heroLineId, frameTexts)
+
     /** 고른 본인 줄 번호(말풍선 없는 카드는 뺀다). */
     fun lineIds(): Set<Int> = values.mapNotNull(EvidenceDraft::lineId).toSet()
 
@@ -37,7 +46,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     fun checks(brief: RoastBrief, rules: RoastRules, verdictLine: String = "", heroLineId: Int? = null, frameTexts: List<String> = emptyList()): List<RoastCheck> {
         val problems = values.map { draft -> draft.problems(brief, rules) }
         return values.mapIndexed { index, draft ->
-            val previous = values.take(index).filterIndexed { earlier, _ -> problems[earlier].isEmpty() }
+            val previous = values.take(index).filterIndexed { earlier, _ -> problems[earlier].none(RoastSeverity::isHard) }
             RoastCheck(fieldOf(index), problems[index] + EvidenceDrafts(previous).duplicatesOf(draft, brief, rules, verdictLine, heroLineId, frameTexts))
         }
     }
@@ -62,7 +71,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             .filter { (index, _) -> checks.passed(fieldOf(index)) }
             .sortedBy { (_, draft) -> draft.chipKey == ThanksFactSpec.KEY }
             .fold(EvidenceIntake(this, emptyList())) { intake, (index, draft) ->
-                val reasons = intake.kept.rejectionsOf(draft, brief, rules, heroLineId, deckTexts)
+                val reasons = RoastSeverity.hardOf(intake.kept.rejectionsOf(draft, brief, rules, heroLineId, deckTexts))
                 when {
                     reasons.isEmpty() -> EvidenceIntake(EvidenceDrafts(intake.kept.values + draft), intake.reasons)
                     draft in intake.kept.values -> intake
@@ -131,6 +140,8 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
                 heroLineId != null && draft.lineId == heroLineId && brief.slots.total() <= RoastEvidences.MIN_CARDS
             },
             "앞 근거와 같은 chip_key(${draft.chipKey})".takeIf { values.any { kept -> kept.chipKey == draft.chipKey } },
+            "$LABEL: 앞 카드와 똑같은 라벨을 다시 썼다".takeIf { values.any { kept -> TextProblems.sameText(draft.label, kept.label) } },
+            "$LINE: 앞 카드와 똑같은 한 줄을 다시 썼다".takeIf { values.any { kept -> TextProblems.sameText(draft.line, kept.line) } },
             oppositeTopicProblem(draft, brief),
             sameThemeProblem(draft, brief),
             roomPunchProblem(draft, rules),
@@ -140,7 +151,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             TextProblems.sharedLabel(draft.label, values.map(EvidenceDraft::label), verdictLine, rules.labelSuffix).labeled(LABEL) +
             TextProblems.repeatedStem(draft.label, values.map(EvidenceDraft::label), rules).labeled(LABEL)
 
-    private fun countOf(kind: EvidenceKind): Int = values.count { draft -> draft.kind() == kind }
+    fun countOf(kind: EvidenceKind): Int = values.count { draft -> draft.kind() == kind }
 
     /**
      * [draft]가 같은 편 카드(이유끼리, 깎인 말끼리)와 같은 이야기를 하는 사유([RoastBrief.sharesHabit]). 같은 버릇 묶음('고마워' 칩과 따뜻한 말 칩)이거나

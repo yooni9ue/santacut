@@ -124,8 +124,11 @@ class RoastSheetTest {
         assertEquals(fallback.titleOf(hero.chipKey, assertNotNull(hero.chip), brief.seed), content.conclusion?.title?.text)
         assertFalse(content.conclusion?.title?.text == band.title)
         val habit = assertNotNull(fallback.habitOf(hero.chipKey, assertNotNull(hero.chip), brief.seed))
-        val filled = assertNotNull(brief.verdictPunch?.filledWith(habit, hero.chip?.quotedPhrase(), content.conclusion?.title?.text))
-        assertEquals(RoastText(filled, RoastSource.FALLBACK), content.verdictLine)
+        val punch = assertNotNull(brief.verdictPunch)
+        val filled = assertNotNull(punch.filledWith(habit, hero.chip?.quotedPhrase(), content.conclusion?.title?.text))
+        val expected = if (punch.isWorn(rules)) band.plainVerdictLine(habit) else filled
+        assertEquals(RoastText(expected, RoastSource.FALLBACK), content.verdictLine)
+        assertFalse(rules.isWornIn(content.verdictLine.text), "대체 판정 한 줄은 닳은 끝말을 쓰지 않는다")
         assertFalse(content.verdictLine.text == brief.verdictPunch?.fallback)
         assertEquals(RoastSource.FALLBACK, content.conclusion?.santaMemo?.source)
     }

@@ -22,7 +22,6 @@ import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastReview
-import com.santacut.domain.roast.model.RoastRewrite
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.infrastructure.global.config.RoastModelProperties
 import com.santacut.infrastructure.roast.client.RoastClient
@@ -39,7 +38,8 @@ import java.time.Year
 /**
  * 「팩폭 산타」 작가 문장 쓰기와 저장. 입력 조립·검증·대체 규칙은 도메인 모델([RoastBrief], [RoastReview], [RoastSheet])이 정한다.
  *
- * 작가를 부르면 응답을 묶음(판정 한 줄, 근거 카드, 결론)마다 검증하고, 떨어진 묶음이 있으면 사유를 붙여 설정한 횟수(기본 한 번)만큼 다시 불러 그 묶음만 갈아 끼운다.
+ * 작가를 부르면 응답을 묶음(판정 한 줄, 근거 카드, 결론)마다 검증하고(필드마다 받은 후보 가운데 떨어지지 않고 벌점이 가장 적은 문장을 고른다),
+ * 빈 묶음이 남으면 그 묶음의 문맥과 사유만 실은 좁은 고쳐 쓰기 요청으로 설정한 횟수(기본 두 번)만큼 더 불러 빈자리만 채운다. 호출은 많아야 세 번이다.
  * 그래도 빈 묶음은 판정 구간별 서버 대체 문장과 칩 통계 카드로 채운다. 호출 자체가 실패하면(제공자 오류, 한도 초과, 시간 초과) 다시 쓰지 않고 바로 대체 문장으로 넘어가며,
  * 연달아 [MAX_CONSECUTIVE_FAILURES]번 실패하면 [PAUSE] 동안 작가를 부르지 않는다. 로그에는 호출 수, 토큰 수, 필드 이름과 수, 떨어진 사유(본인 말을 가리고 길이를 자른 것)를 남기고 문장·원문은 남기지 않는다.
  */
@@ -85,7 +85,7 @@ class RoastService(
 
     /** [prompt] 판으로 작가를 부르고, 떨어진 필드는 다시 쓰게 해 통과한 문장을 모은다. 호출마다 사용량을 [recordUsage]에 넘긴다. */
     fun ask(brief: RoastBrief, prompt: Prompt, recordUsage: (ModelUsage) -> Unit): RoastSheet =
-        refine(brief, prompt, recordUsage, RoastSheet.EMPTY, null, 1)
+        refine(brief, prompt, recordUsage, RoastSheet.EMPTY, brief.inputText(objectMapper), 1)
 
     /** 모은 문장 [sheet]의 빈칸을 대체 문장으로 채워 저장할 결과를 만든다. 작가를 부르지 않았으면 [prompt]가 null이다. */
     fun draft(brief: RoastBrief, sheet: RoastSheet, prompt: Prompt?): RoastDraft {
@@ -174,15 +174,19 @@ class RoastService(
      */
     fun seedOf(userId: String, at: Instant): Int = "$userId$SEED_SEPARATOR${Year.from(at.atZone(SeoulTime.ZONE)).value}".hashCode()
 
+    /**
+     * [userText]로 작가를 한 번 부르고 통과한 문장을 [sheet]에 모은다. 빈 필드가 남고 호출이 남았으면 다음 호출을 이어 간다.
+     * 다음 호출은 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastSheet.repairFor])이고, 직전 응답을 JSON으로 읽지 못했을 때만 전체를 다시 쓰게 한다([RoastSheet.rewriteFor]).
+     */
     private tailrec fun refine(
         brief: RoastBrief,
         prompt: Prompt,
         recordUsage: (ModelUsage) -> Unit,
         sheet: RoastSheet,
-        rewrite: RoastRewrite?,
+        userText: String,
         call: Int,
     ): RoastSheet {
-        val answer = roastClient.request(prompt.content, brief.inputText(objectMapper, rewrite))
+        val answer = roastClient.request(prompt.content, userText)
         recordSafely(answer.usage, recordUsage)
         if (answer.failed) {
             backoff.record(ScoringFailure.ANALYSIS_ERROR, clock.instant())
@@ -195,8 +199,12 @@ class RoastService(
         logCall(call, answer.usage, review, next)
         logReasons(call, brief, review)
         if (next.isComplete() || call >= properties.maxCalls()) return next
-        return refine(brief, prompt, recordUsage, next, next.rewriteFor(review), call + 1)
+        return refine(brief, prompt, recordUsage, next, nextRequest(brief, next, review), call + 1)
     }
+
+    /** 다음 호출의 사용자 메시지. 직전 응답을 읽었으면 빈 필드만 맡기는 고쳐 쓰기 요청, 읽지 못했으면 다시 쓰기 사유를 실은 전체 입력이다. */
+    private fun nextRequest(brief: RoastBrief, sheet: RoastSheet, review: RoastReview): String =
+        if (review.output == null) brief.inputText(objectMapper, sheet.rewriteFor(review)) else objectMapper.writeValueAsString(sheet.repairFor(review, brief))
 
     /** 숫자와 필드 이름만 남긴다. */
     private fun logCall(call: Int, usage: ModelUsage, review: RoastReview, sheet: RoastSheet) {

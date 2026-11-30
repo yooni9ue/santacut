@@ -68,9 +68,12 @@ data class EvidenceCopy(val labels: CopyTemplates, val lines: CopyTemplates, val
 
         private fun setupOf(line: String): String? = line.indexOf(BEAT_BREAK).takeIf { at -> at >= 0 }?.let { at -> line.substring(0, at + 1) }
 
-        private val WORD = Regex("[가-힣]{2,}")
+        private val WORD = Regex("[가-힣]+")
 
-        /** 펀치 [punch]가 관찰 [setup]의 낱말과 첫 음절이 같은 낱말을 쓰는지(같은 줄기를 되읽는지). */
+        /**
+         * 펀치 [punch]가 관찰 [setup]의 낱말과 첫 음절이 같은 낱말을 쓰는지(같은 줄기를 되읽는지). 한 음절 낱말('방')도 본다.
+         * '방 공기를 살렸음. 방 온도가 올라갔음.'처럼 두 박자가 같은 뜻을 되풀이하던 짝을 막는다.
+         */
         private fun echoes(setup: String, punch: String): Boolean {
             val heads = WORD.findAll(setup).map { match -> match.value.first() }.toSet()
             return WORD.findAll(punch).any { match -> match.value.first() in heads }

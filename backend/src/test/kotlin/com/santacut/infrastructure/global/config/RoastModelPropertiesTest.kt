@@ -10,6 +10,7 @@ class RoastModelPropertiesTest {
     @Test
     fun `다시 쓰기 횟수가 음수면 설정을 만들 수 없다`() {
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxRewrites = -1) }
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxRewrites = RoastModelProperties.MAX_REWRITES + 1) }
     }
 
     @Test
@@ -23,7 +24,7 @@ class RoastModelPropertiesTest {
     fun `어림 출력 토큰 수는 1부터 출력 상한까지만 받는다`() {
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(estimatedOutputTokens = 0) }
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxOutputTokens = 1000, estimatedOutputTokens = 1001) }
-        assertEquals(1500, RoastModelProperties().estimatedOutputTokens)
+        assertEquals(2500, RoastModelProperties().estimatedOutputTokens)
     }
 
     @Test

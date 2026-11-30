@@ -38,10 +38,11 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             "이 칩($chipKey)은 말풍선 없이 쓴다(line_id를 null로)".takeIf { quoteless && lineId != null && brief.hasFact(chipKey) },
             shortLineProblem(),
             evaluativeProblem(rules),
+            brief.joinedFactsIn(line, rules, quote)?.let { pair -> "$LINE: $JOINED($pair, 고른 말풍선 하나의 일만 쓴다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
-            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules).labeled(LINE) +
+            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId)).labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
@@ -120,5 +121,8 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         private const val LINE = "line"
         private const val NO_KIND = "없음, hero_chip_key로만"
         private const val MIN_BEATS = 2
+
+        /** 서로 다른 말풍선의 구체 낱말을 한 장면으로 엮은 사유(벌점, [RoastBrief.joinedFactsIn]). */
+        const val JOINED = "다른 말풍선의 일을 한 장면에 엮었다"
     }
 }

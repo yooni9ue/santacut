@@ -68,12 +68,12 @@ class PunchTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     fun anyUsedIn(text: String, rules: RoastRules): Boolean = values.isEmpty() || values.any { punch -> punch.isUsedIn(text, rules) }
 
     /**
-     * 대체 마지막 한 줄. 후보 순서대로 판정 한 줄 [verdictLine]과 펀치 표지·유행어가 겹치지 않는 첫 틀을 고른다.
+     * 대체 마지막 한 줄. 후보 순서대로 판정 한 줄 [verdictLine]과 펀치 표지·유행어가 겹치지 않고 닳은 끝말([PunchTemplate.isWorn])을 쓰지 않는 첫 틀을 고른다.
      * [plain]이면 허용 유행어가 없는 틀만 고른다. 그 틀의 빈칸을 이 사람 버릇([habit], 입버릇 [phrase], 칭호 [title])으로 채울 수 있고
      * 채운 문장이 마지막 한 줄 글자 수 안이면 그 문장을, 아니면 그 틀의 고정 대체 문장을 쓴다. 맞는 틀이 없으면 null이다.
      */
     fun fallbackFor(verdictLine: String, plain: Boolean, rules: RoastRules, habit: String? = null, phrase: String? = null, title: String? = null): String? =
-        values.firstOrNull { punch -> rules.punchClashIn(verdictLine, punch.fallback) == null && (!plain || punch.isPlain(rules)) }?.let { punch ->
+        values.firstOrNull { punch -> rules.punchClashIn(verdictLine, punch.fallback) == null && (!plain || punch.isPlain(rules)) && !punch.isWorn(rules) }?.let { punch ->
             punch.filledWith(habit, phrase, title)?.takeIf { filled -> RoastTextKind.FINAL_LINE.lengthProblemOf(filled) == null } ?: punch.fallback
         }
 

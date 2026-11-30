@@ -27,6 +27,12 @@ data class RoastChip(
      */
     fun isLowCount(): Boolean = !value.contains(EVERY) && count()?.let { found -> found < LOW_COUNT } == true
 
+    /**
+     * 몇 번 치긴 했지만 횟수가 적은 칩인지([isLowCount]이고 0번이 아니다). 이런 버릇으로 점수를 깎았다고 하면 억울한 놀림이라 깎인 말 대체 카드와 본인 말 깎인 말 칩으로 쓰지 않는다.
+     * 한 번도 안 한 '고마워' 0번은 늘 그렇다는 뜻이라 빼지 않는다.
+     */
+    fun isFewTimes(): Boolean = isLowCount() && (count() ?: 0) > 0
+
     companion object {
         /** 횟수 칩이 이보다 적으면 적은 횟수 문구를 쓴다. */
         const val LOW_COUNT = 5

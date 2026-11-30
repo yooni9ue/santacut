@@ -39,6 +39,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * '가능' 84번 같은 깎인 말이 아무것도 말하지 못한다.
  * @property labelSynonyms 한 라벨에 함께 쓰면 같은 말을 두 번 한 것이 되는 비슷한 말 짝(재촉·독촉, 새벽·심야 등). '재촉독촉상'을 막는다.
  * @property titlePlaceEndings 칭호 끝에 쓰지 못하는 곳·추상 명사(왕국, 일상, 나라 등). 칭호는 사람을 부르는 말이어야 한다('다정왕국', '다정한 일상' 금지).
+ * @property wornTails 서버 대체 문장에서 빼는 닳은 밈 끝말(아뇨아뇨아뇨, 티~원, 통과야~). 9차 실측 덱마다 대체 문장에 같은 끝말이 찍혀 대체 판정 한 줄·마지막 한 줄은
+ * 이 끝말을 쓴 틀을 건너뛴다([isWornIn]). 작가에게 주는 구간 말투 힌트에는 그대로 둔다.
  * @property templateTails 판정 한 줄·마지막 한 줄 끝에 붙던 틀 끝말(겨우 통과야~, 티~원, 딸깍, 아뇨아뇨아뇨). 이 끝말로 맺으면 이 사람 대화의 구체 낱말을 함께 써야 한다([RoastBrief.concreteWordIn]).
  * 덱마다 'X 들고 겨우 통과야~'처럼 같은 농담이 찍히지 않게 한다.
  * @property badCollocations 어색한 말 짝(틀린 꼴 → 바른 꼴, '보초 들' → '보초 서'). 음슴체로 줄이다 깨진 꼴을 싸게 막는다.
@@ -88,6 +90,7 @@ data class RoastRules(
     @JsonProperty("label_synonyms") val labelSynonyms: List<List<String>> = emptyList(),
     @JsonProperty("title_place_endings") val titlePlaceEndings: List<String> = emptyList(),
     @JsonProperty("template_tails") val templateTails: List<String> = emptyList(),
+    @JsonProperty("worn_tails") val wornTails: List<String> = emptyList(),
     @JsonProperty("bad_collocations") val badCollocations: Map<String, String> = emptyMap(),
     @JsonProperty("frequency_words") val frequencyWords: List<String> = emptyList(),
     @JsonProperty("lazy_beat_endings") val lazyBeatEndings: List<String> = emptyList(),
@@ -177,8 +180,14 @@ data class RoastRules(
         return masked
     }
 
-    /** 허용 표현("한 해", "한마디")을 뺀 뒤 처음 나온 숫자·수량·셈말 표현("세 번", "한 포대", "하나", "첫째"). 없으면 null이다. */
-    fun numberIn(text: String): String? = numbers.find(allowedNumbers.replace(text, ""))?.value
+    /** [text]에 닳은 밈 끝말([wornTails])이 있는지. 서버 대체 문장을 고를 때 이 끝말을 쓴 틀을 건너뛴다. */
+    fun isWornIn(text: String): Boolean = wornTails.any(text::contains)
+
+    /**
+     * 허용 표현("한 해", "한마디")을 뺀 뒤 처음 나온 숫자·수량·셈말 표현("세 번", "한 포대", "하나", "첫째"). 없으면 null이다.
+     * 고른 말풍선을 보낸 시 [sentHour]를 알면 그 시간대가 받쳐 주는 시각 말('새벽 두 시')은 빼고 본다([ClockPhrase]).
+     */
+    fun numberIn(text: String, sentHour: Int? = null): String? = numbers.find(allowedNumbers.replace(ClockPhrase.withoutSupported(text, sentHour), ""))?.value
 
     /** [slang]을 끼운 규칙. 앱이 뜰 때 rules.json과 slang.json을 합친다. */
     fun withSlang(slang: RoastSlang): RoastRules = copy(slang = slang)

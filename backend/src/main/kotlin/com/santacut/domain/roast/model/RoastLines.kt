@@ -43,6 +43,12 @@ class RoastLines(private val values: List<RoastLine>) {
         HANGUL_WORD.findAll(line.text).any { match -> match.value == word || (match.value.startsWith(word) && match.value.removePrefix(word) in particles) }
     }
 
+    /** [words]가 모두 한 줄에 낱말째로(뒤에 조사 [particles]만 붙은 꼴 포함) 함께 있는 줄이 있는지. */
+    fun sameLineHas(words: List<String>, particles: List<String>): Boolean = values.any { line ->
+        val tokens = HANGUL_WORD.findAll(line.text).map { match -> match.value }.toList()
+        words.all { word -> tokens.any { token -> token == word || (token.startsWith(word) && token.removePrefix(word) in particles) } }
+    }
+
     /** [text]가 어느 줄 본문에 띄어쓰기를 빼고 그대로 있는지. 로그 사유에서 본인 말을 가릴 때 쓴다. */
     fun containsBare(text: String): Boolean {
         val bare = text.replace(WHITESPACE, "")

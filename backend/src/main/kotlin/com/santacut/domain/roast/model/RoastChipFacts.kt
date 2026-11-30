@@ -31,7 +31,9 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
         val cards = mutableListOf<RoastEvidence>()
         EvidenceKind.entries.forEach { kind ->
             (0 until slots.countOf(kind)).forEach { index ->
-                val open = values.filter { fact -> fact.key !in used && fact.fallsBackAs(kind) && !clashes(fact, kind, taken.toList() + cards, sameHabit) }
+                val open = values.filter { fact ->
+                    fact.key !in used && fact.fallsBackAs(kind) && !isUnfairCut(fact, kind) && !clashes(fact, kind, taken.toList() + cards, sameHabit)
+                }
                 (open.firstOrNull { fact -> fact.key in quotable } ?: open.firstOrNull())?.let { fact ->
                     used += fact.key
                     cards += fallback.evidenceOf(
@@ -42,6 +44,12 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
         }
         return RoastEvidences(cards)
     }
+
+    /**
+     * 횟수가 적은 칩([RoastChip.isFewTimes])을 깎인 말 대체 카드로 쓰려는지. 몇 번 안 친 말로 점수를 깎았다고 하면 억울한 놀림이라 대체 카드로는 쓰지 않는다
+     * (빈 깎인 말 자리는 덱에 실을 때 항목 점수 카드로 채운다). 작가가 본인 말풍선과 함께 고른 카드는 그대로 받는다.
+     */
+    private fun isUnfairCut(fact: RoastChipFact, kind: EvidenceKind): Boolean = kind == EvidenceKind.CUT && fact.chip.isFewTimes()
 
     /** [key] 칩 후보. 없으면 null이다. */
     fun find(key: String): RoastChipFact? = values.find { fact -> fact.key == key }
