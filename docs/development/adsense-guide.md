@@ -11,16 +11,16 @@ AdSense는 사이트를 심사한 뒤 광고를 내보낸다. 아래 항목이 �
 | # | 조건 | 산타컷 현재 상태 | 할 일 |
 | --- | --- | --- | --- |
 | P1 | 운영 사이트가 공개돼 있음 | `santacut.me` 운영(`main`)은 아직 켜지 않았다(`backend/docs/deployment.md`, GTM Day-0 D1) | D1 통과 뒤 신청 |
-| P2 | 사이트 소유권 확인 | 없음 | 아래 셋 중 하나: ① AdSense 스니펫을 `<head>`에 넣기 ② `<meta name="google-adsense-account" content="ca-pub-…">` 넣기 ③ `ads.txt` 배포. Search Console로 확인하는 방법도 있다 |
+| P2 | 사이트 소유권 확인 | 없음 | **메타 태그 또는 `ads.txt`로 확인한다.** 메타 태그는 루트 레이아웃 `metadata.other`에 `google-adsense-account: "ca-pub-…"`를 넣으면 `<meta name="google-adsense-account">`로 나간다. AdSense 스니펫을 `<head>`에 넣는 방법은 쓰지 않는다. 로더를 루트 레이아웃에 두지 않는다는 4.1절과 충돌한다 |
 | P3 | 개인정보 처리방침 페이지 | **없다.** 프론트에 처리방침·약관 경로나 링크가 없다(`frontend/src/app` 확인) | 4절의 제3자 광고 쿠키 고지를 담아 새로 만든다 |
-| P4 | 이용약관 페이지 | **없다** | 처리방침과 함께 만든다 |
+| P4 | 이용약관 페이지 | **없다** | 처리방침과 함께 만든다. **구글 요구사항이 아니라 산타컷 자체 기준**이다(서비스 종료·공유·재미용 고지를 한곳에 둔다) |
 | P5 | 충분한 원본 콘텐츠 | 사이트 대부분이 업로드 도구 화면이라 글이 적다. "콘텐츠가 부족하다"는 반려 사유에 걸릴 수 있다 | 사용 안내(카톡·인스타 내보내기), FAQ, 산타컷 소개 페이지를 서버 렌더링 글로 만든다 |
 | P6 | `ads.txt`가 사이트 루트에서 응답 | 없음 | 2절 |
 
 참고:
 
-- 사이트 자격: https://support.google.com/adsense/answer/9724 (고유하고 원본인 콘텐츠, 정기 갱신)
-- 사이트 연결·소유권 확인: https://support.google.com/adsense/answer/7299563
+- 사이트 자격: https://support.google.com/adsense/answer/9724 (고유하고 원본인 콘텐츠)
+- 메타 태그 확인: https://developers.google.com/adsense/platforms/direct/meta-tags · 사이트 관리 개선(메타 태그로 확인) https://support.google.com/adsense/answer/13996652
 - `ads.txt` 안내: https://support.google.com/adsense/answer/12171612 · https://developers.google.com/adsense/platforms/direct/ads-txt
 
 ## 2. `ads.txt`
@@ -48,10 +48,11 @@ google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
 광고 금지 경로(GTM 08 1절과 같다):
 
 ```text
-/start  /prepare  /upload  /join  /review  /analysis  /s/*
+/start  /prepare  /upload  /join  /review  /analysis  /result  /s/*
+/classic  /original  /post-office
 ```
 
-`/result`는 GTM 08에서 정책 검토 전까지 보류다. 허용 후보는 `/`(오가닉 유입만, 첫 화면 아래), `/ranking`, 새 콘텐츠 페이지다.
+`/result`와 디자인 시안(`/classic`, `/original`, `/post-office`)도 금지다. `/result`는 대화 문장이 렌더링되는 화면이라 영구 금지다. 허용은 `/ranking`과 새 콘텐츠 페이지이고, 랜딩 `/`는 12/25 이후 후보다(GTM 08 1절).
 
 ## 4. Next.js 연동 메모
 
@@ -68,6 +69,7 @@ google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
 - 같은 `<ins>`에 두 번 `push`하면 오류가 난다. 경로가 바뀌면 `key={pathname}`으로 `<ins>`를 새로 만든다.
 - 이미 로드된 스크립트는 금지 경로로 이동해도 메모리에 남는다. 수동 단위만 쓰면 금지 경로에는 `<ins>`가 없으므로 광고가 나오지 않는다. 자동 광고를 끄는 이유가 이것이다.
 - 광고 코호트(GTM 08 5절)가 `ads_off`이면 슬롯 자체를 그리지 않는다.
+- 첫 방문 때 URL의 `utm_medium`이 `paid_social`이면 그 사실을 브라우저 저장소에 남기고 코호트를 `ads_off`로 고정한다. 이후 어느 경로로 들어와도 바꾸지 않는다(GTM 03 G5). 첫 유입 UTM 보관은 GTM 06 N5와 같은 값을 쓴다.
 
 ### 4.3 CLS를 막는 고정 슬롯
 
@@ -80,7 +82,7 @@ google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
 
 - 결과 카드는 사용자가 올린 단톡방 대화 일부(본인 말, 20자, 이름 `○○` 가림)를 보여 준다. 구글 정책은 사적인 대화가 중심인 화면에 광고를 금지한다. 게시자는 사용자 생성 콘텐츠(UGC)가 정책을 지키는지도 책임진다.
 - 대화 내용은 본인과 제3자의 개인정보다. 연애·갈등·건강 같은 민감한 이야기도 섞인다. 그 옆에 맞춤 광고가 붙으면 "내 대화로 광고를 고른다"는 오해를 산다.
-- 그래서 대화 문장이 렌더링되는 컴포넌트(결과 카드 덱, 말풍선, 공유 페이지)와 같은 화면에는 슬롯을 두지 않는다. `/result` 하단 슬롯은 GTM 08의 정책 검토가 끝난 뒤에만 연다.
+- 그래서 대화 문장이 렌더링되는 컴포넌트(결과 카드 덱, 말풍선, 공유 페이지)와 같은 화면에는 슬롯을 두지 않는다. `/result`는 영구 금지 경로다(GTM 08 1절).
 - 광고 요청 URL에 공유 토큰, 분석 ID, 닉네임 같은 값이 쿼리로 붙지 않게 한다. AdSense는 페이지 URL을 읽는다. GA4 문서([`frontend/docs/analytics.md`](../../frontend/docs/analytics.md))의 "URL에 개인정보·토큰을 넣지 않는다" 원칙을 그대로 따른다.
 
 정책 근거:
@@ -98,7 +100,8 @@ google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
   - 수집 사업자: Google LLC / 도구: Google AdSense 쿠키·광고 식별자 / 목적: 광고 게재와 맞춤 광고 / 항목: 방문 페이지, 광고 노출·클릭 기록, 기기·브라우저 정보, IP 주소
   - 거부 방법: Google 광고 설정(https://adssettings.google.com), 브라우저 쿠키 차단
   - 국외 이전 여부(이미 Gemini 국외 이전 항목이 법률 검토 대상이다. GTM 07 6절)
-- GA4(이미 있음), Meta Pixel(N2)과 함께 한 번에 고지한다(GTM 06 N8).
+- GA4(이미 있음), Meta Pixel(N2)과 함께 한 번에 고지한다(GTM 06 N8). GA4가 처리방침 없이 이미 켜져 있으므로 처리방침 페이지(GTM 06 N10)는 운영 공개 전에 만든다.
+- 신뢰와 미성년자 문제(연령 확인 없음, GTM 06 B3) 때문에 맞춤 광고를 끄고 비맞춤 광고만 내보내는 안을 검토한다(GTM 08 0절). 설정 위치와 RPM 영향은 승인 뒤 AdSense 화면에서 확인한다.
 - 참고 보도: https://m.boannews.com/html/detail.html?idx=129433 (작성지침 개정), https://www.etoday.co.kr/news/view/2327015 (맞춤형 광고 행태정보 정책 방안, 2024-01-31). 원문은 개인정보보호위원회 누리집 「법령·정책」에서 내려받아 확인한다.
 
 ### 5.2 구글 공통 요구
@@ -165,7 +168,7 @@ base-uri 'none';
 - [ ] 이용약관 페이지
 - [ ] 사용 안내·FAQ·소개 등 원본 콘텐츠 페이지
 - [ ] `frontend/public/ads.txt` 배포, `https://santacut.me/ads.txt` 응답 확인
-- [ ] 사이트 소유권 확인(메타 태그, 스니펫, `ads.txt`, Search Console 중 하나)
+- [ ] 사이트 소유권 확인(메타 태그 `metadata.other` 또는 `ads.txt`)
 - [ ] 푸터에 처리방침·약관 링크
 
 구현
@@ -173,8 +176,8 @@ base-uri 'none';
 - [ ] `NEXT_PUBLIC_ADSENSE_CLIENT`가 없으면 아무것도 그리지 않음(Production에만 등록)
 - [ ] 로더는 슬롯 컴포넌트 안 `next/script`, `strategy="lazyOnload"`, 루트 레이아웃에는 없음
 - [ ] 수동 광고 단위만 사용, 자동 광고 끔, 자동 광고 페이지 제외 목록에 금지 경로 등록
-- [ ] 금지 경로(`/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/s/*`)에 슬롯 없음, `/result`는 보류
-- [ ] 유료 유입(`utm_medium=paid_social`) 랜딩에는 슬롯 없음(GTM 03 G5)
+- [ ] 금지 경로(`/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`)에 슬롯 없음. 랜딩 `/`는 시즌 중(12/24까지) 슬롯 없음
+- [ ] 첫 방문 UTM이 `utm_medium=paid_social`이면 클라이언트에 저장하고, 그 브라우저는 모든 경로에서 영구 `ads_off`(GTM 03 G5, GTM 06 N5에 의존)
 - [ ] 코호트 `ads_on`/`ads_off` 배정, `ads_off`면 슬롯 미표시, GA4에 `ads_cohort` 기록
 - [ ] 경로 변경마다 `<ins>` 새로 만들고 `push` 1회
 - [ ] 슬롯 높이 고정, 첫 화면 밖, 버튼과 24px 이상 간격, `광고` 라벨

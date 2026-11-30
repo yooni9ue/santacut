@@ -94,12 +94,12 @@ FROM ai_usage_days WHERE usage_date >= '2026-12-01' ORDER BY usage_date;
 | N3 | `/s/{token}` 방문 집계(서버 측 카운트 또는 접근 로그 집계) | 공유 루프·k-factor 측정 | BE 팀 | 12/4 |
 | N4 | 공개 페이지 `나도 산타컷 받아보기` 링크에 `?utm_source=santacut_share&utm_medium=referral&utm_campaign=sc26_share` | 공유 경유 신규 유입 구분 | BE 팀(백엔드 템플릿) | 12/4 |
 | N2 | Meta Pixel + CAPI(`analysis_requested`, `share_link_created`). 요구사항 소유: `marketing-meta-ads` | 03 문서 광고 관문 G3 | FE 팀(Pixel), BE 팀(CAPI) | 12/6(광고 P1 전) |
-| N5 | 첫 유입 UTM을 세션에 보관해 `analysis_requested` 이벤트에 싣기(개인 식별 없이) | 채널별 업로드당 비용 | FE 팀 | 12/9 |
+| N5 | 첫 유입 UTM을 브라우저에 보관해 `analysis_requested` 이벤트에 싣기(개인 식별 없이). 같은 값으로 유료 첫 유입 브라우저를 AdSense `ads_off`에 고정한다(G5) | 채널별 업로드당 비용, 광고 관문 G5 | FE 팀 | 12/9 |
 | N6 | 공유 링크 삭제 시 집계용 카운터 유지(행 삭제와 별개) | 생성 수 과소 집계 방지 | BE 팀 | 12/11 |
 | N9 | 릴스 댓글 키워드 → DM 링크 자동화 도구 연결 | 릴스 유입 측정 | `marketing-instagram-content` | 12/2 |
 | B3 | 이용 연령 고지 또는 연령 확인 | 07 문서 4절 | FE 팀 + 법률 검토 | 12/4 |
-| N10 | **개인정보 처리방침·이용약관 페이지 신설**(지금 프론트에 없다). 제3자 광고 쿠키(Google AdSense) 고지, 행태정보 수집 도구·사업자·항목·거부 방법 포함. N8의 고지가 실릴 자리다 | N8, AdSense 승인 전제(08 문서 7절) | 운영 책임자 + 법률 검토, FE 팀 | 12/2 |
-| N11 | `frontend/public/ads.txt`, 허용 경로 수동 광고 슬롯, `ads_on`/`ads_off` 코호트 배정과 GA4 `ads_cohort` 매개변수, 유료 유입 랜딩 슬롯 제외(G5) | 08 문서 5절 테스트, 광고 관문 G5 | FE 팀(`docs/development/adsense-guide.md`) | AdSense 승인 뒤 |
+| N10 | **개인정보 처리방침·이용약관 페이지 신설**(지금 프론트에 없다). GA4가 이미 처리방침 없이 켜져 있으므로 운영 공개(D1)보다 먼저 한다. 제3자 광고 쿠키(Google AdSense) 고지, 행태정보 수집 도구·사업자·항목·거부 방법 포함. N8의 고지가 실릴 자리다 | N8, D1 전 선행, AdSense 승인 전제(08 문서 7절) | 운영 책임자 + 법률 검토, FE 팀 | D1 전(12/1) |
+| N11 | `frontend/public/ads.txt`, `/ranking`·콘텐츠 페이지 수동 광고 슬롯, `ads_on`/`ads_off` 코호트 배정과 GA4 `ads_cohort` 매개변수, 유료 첫 유입 브라우저의 영구 `ads_off`(G5). **N5에 의존한다** | 08 문서 5절 테스트, 광고 관문 G5 | FE 팀(`docs/development/adsense-guide.md`) | AdSense 승인 뒤(N5 완료 후) |
 
 ## 4. 대시보드 지표
 
