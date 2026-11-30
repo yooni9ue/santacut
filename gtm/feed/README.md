@@ -11,10 +11,10 @@
 | `r3-summon-friends` | 17.3초 | P2 단톡방 루프 · #5 | 12/10(목) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
 | `r4-countdown-d7` | 16.7초 | P5 카운트다운 · #15 | 12/17(목) D-7 (변형 `r4-countdown-d3` 12/21, `r4-countdown-dday` 12/24) | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
 | `r5-habit-top3` | 19.3초 | P1 리빌 · #7 응용 | 12/6(일) 12:00 | [posts/r5-habit-top3.md](posts/r5-habit-top3.md) |
-| `r6-group-types` | 19.7초 | P2 리액션 · #14 응용 | 12/8(화) 21:00 | [posts/r6-group-types.md](posts/r6-group-types.md) |
+| `r6-group-types` | 21.3초 | P2 리액션 · #14 응용 | 12/8(화) 21:00 | [posts/r6-group-types.md](posts/r6-group-types.md) |
 | `r7-thanks-counter` | 18초 | P1 리빌 · #12 응용(R2의 짝) | 12/13(일) 12:00 | [posts/r7-thanks-counter.md](posts/r7-thanks-counter.md) |
-| `r8-one-point` | 19초 | P2 탈락 리액션 · #4·#8 응용 | 12/15(화) 21:00 | [posts/r8-one-point.md](posts/r8-one-point.md) |
-| `r9-santa-delivery` | 16.5초 | P5 마감 · #3 응용 | 12/24(목) 18:00(관문 통과 때만) | [posts/r9-santa-delivery.md](posts/r9-santa-delivery.md) |
+| `r8-one-point` | 17.9초 | P2 탈락 리액션 · #4·#8 응용 | 12/15(화) 21:00 | [posts/r8-one-point.md](posts/r8-one-point.md) |
+| `r9-santa-delivery` | 15초 | P5 마감 · #3 응용 | 12/24(목) 18:00(관문 통과 때만) | [posts/r9-santa-delivery.md](posts/r9-santa-delivery.md) |
 | `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 아래 「그리드 커버」 |
 
 - `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20(R5~R9는 용량 때문에 CRF 23), 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS, 아래 「소리」 참고)
@@ -83,7 +83,7 @@ npm run typecheck
 | 칭찬 장인 | 93.60 | 굴뚝 프리패스 | 전국 3등 · 상위 1% | R6 |
 
 - 상위 비율은 참가자 400명 기준 올림(`등수 ÷ 400`)이다. 2차 묶음도 이 계산 하나 안에서 맞췄다.
-- 2차 묶음의 칩은 서버 칩 형식만 쓴다. 입버릇 칩 `'ㅇㅇ' 61번`(phrases.json에 있는 말만), 지표 칩 `새벽 출몰률 18%`·`ㅋ 밀도 100개당 214개`·`올해 말풍선 38개`·`따뜻한 말 100개당 9.4개`(facts.json `chip_label` + metrics 단위), 고마움 칩 `'고마워' 0번`. 비교 문구는 `chip_note` 꼴(`남들의 3배`, `상위 9%급`, `내 최다 입버릇`)이고 "전국"을 붙이지 않는다.
+- 2차 묶음의 칩 글자와 비교 문구는 `node scripts/chips.mjs`가 서버 규칙(`MetricSpec.chipFormat`·`percentileOf`, `ChipNote.ofPercentile`, 기준 분포 `backend/.../dossier/metrics.json`)으로 계산한다. 이 스크립트는 `src/reels/*.tsx`에 같은 글자가 있는지도 검사하고, 다르면 종료 코드 1을 낸다. 지금 쓰는 칩: `새벽 출몰률 18%`(남들의 3배), `'ㅇㅇ' 61번`(내 최다 입버릇), `ㅋ 밀도 한 번에 2.1개`(상위 6%급), `'부탁' 33번`, `올해 말풍선 38개`(하위 7%급), `새벽 출몰률 41%`(상위 1%급), `'ㄹㅇㅋㅋ' 212번`, `따뜻한 말 11번에 1번`(상위 1%급), `'고마워' 0번`(말풍선 2,318개 중 0번). 100개당 값은 50 이상이면 `한 번에 N개`, 아래면 `N번에 1번`으로 찍힌다. 비교 문구에는 "전국"을 붙이지 않는다.
 - 도장은 구간마다 서버 값을 쓴다. 64점대(굴뚝 앞 유턴)는 `아깝다 진짜`, 50~54(명단에 없음)는 `산타 읽씹`, 90+는 `산타 최애`다. `반품 불가`는 49점 이하에만 찍는다.
 
 ## 브랜드 소스
@@ -112,7 +112,7 @@ npm run typecheck
 
 ## 저장소 용량
 
-`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. 2차 묶음(R5~R9)은 CRF 23으로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-11-30 기준 합계는 약 27.6MB다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다.
+`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. 2차 묶음(R5~R9)은 CRF 23으로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-11-30 기준 합계는 약 27.7MB다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다.
 
 ## 파일 구성
 
@@ -124,6 +124,7 @@ src/reels/*.tsx            릴스 9편(본편·티저 겸용)
 src/GridCover.tsx          그리드 커버
 scripts/make-sfx.mjs       효과음·배경 비트 합성
 scripts/render-all.mjs     MP4·커버 렌더
+scripts/chips.mjs          칩 글자·비교 문구 계산과 검사(서버 규칙)
 scripts/qa-stills.mjs      QA 스틸
 scripts/contact-sheet.py   QA 접촉 시트
 posts/*.md                 게시 시트(캡션, 해시태그, 자막 대본, 게시 시각, 링크 계획)
