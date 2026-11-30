@@ -71,7 +71,7 @@ class RoastClientTest {
     }
 
     companion object {
-        private const val ESTIMATED_OUTPUT_TOKENS = 1_500L
+        private const val ESTIMATED_OUTPUT_TOKENS = 2_500L
         private const val REPLY = "{}"
         private const val SYSTEM_PROMPT = "작가 프롬프트"
         private const val USER_TEXT = "{}"

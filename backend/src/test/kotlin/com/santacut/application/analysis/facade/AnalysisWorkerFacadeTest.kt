@@ -558,7 +558,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
-    fun `검증에 떨어진 묶음은 사유를 붙여 두 번까지 다시 부르고 끝까지 떨어지면 대체 문장으로 채운다`() {
+    fun `검증에 떨어진 묶음은 그 묶음의 문맥과 사유만 실은 고쳐 쓰기로 두 번까지 더 부르고 끝까지 떨어지면 대체 문장으로 채운다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
         val inputs = mutableListOf<String>()
@@ -572,7 +572,8 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
 
         assertEquals(3, inputs.size)
         assertFalse(inputs[0].contains("\"rewrite\""))
-        assertTrue(inputs[1].contains("\"rewrite\"") && inputs[1].contains("conclusion.title title: 숫자 표현(세 번)"))
+        assertTrue(inputs[1].contains("\"task\":\"repair\"") && inputs[1].contains("conclusion.title title: 숫자 표현(세 번)"))
+        assertFalse(inputs[1].contains("\"transcript\""))
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertFalse(roast.contentJson.contains("물음표 세 번 요정"))
         assertEquals("SUCCEEDED", rankedStatus(job).status)

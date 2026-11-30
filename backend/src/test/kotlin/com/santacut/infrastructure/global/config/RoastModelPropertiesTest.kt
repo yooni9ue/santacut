@@ -23,7 +23,7 @@ class RoastModelPropertiesTest {
     fun `어림 출력 토큰 수는 1부터 출력 상한까지만 받는다`() {
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(estimatedOutputTokens = 0) }
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxOutputTokens = 1000, estimatedOutputTokens = 1001) }
-        assertEquals(1500, RoastModelProperties().estimatedOutputTokens)
+        assertEquals(2500, RoastModelProperties().estimatedOutputTokens)
     }
 
     @Test

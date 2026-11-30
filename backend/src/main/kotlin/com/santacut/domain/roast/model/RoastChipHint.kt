@@ -10,6 +10,9 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property quote 이 칩 카드에 붙여도 되는 말풍선 조건([QuoteRule.hintWith]). 조건에 맞지 않는 말풍선은 서버가 떨어뜨린다.
  * @property kinds 이 칩을 쓸 수 있는 근거 종류 key(칩 방향 [ChipDirection.kindKeys]). null이면 모든 종류에 쓸 수 있다.
  * 좋은 쪽은 `["reason","keep"]`, 나쁜 쪽(고마워 칩 포함)은 `["cut"]`, 중립은 빈 목록이라 근거 카드에 쓰지 않고 결론 대표 칩으로만 쓴다.
+ * @property lines 이 칩 카드에 붙여도 되는 본인 줄 번호(칩 말풍선 조건에 맞는 줄, [RoastBrief.fittingLines]). 작가는 이 가운데서만 line_id를 고른다.
+ * 말풍선 없이 쓰는 칩이면 싣지 않는다. 9차 실측에서 칩과 맞지 않는 말풍선을 붙여 떨어진 카드가 많아 맞는 줄을 미리 좁혀 준다.
+ * @property lowCount 횟수가 적은 칩([RoastChip.isLowCount])이면 true다. 이런 칩에는 연발·남발·인플레 같은 잦음 말을 쓰지 않는다. 아니면 싣지 않는다.
  */
 data class RoastChipHint(
     @JsonProperty("chip_key") val chipKey: String,
@@ -17,4 +20,6 @@ data class RoastChipHint(
     val value: String,
     val quote: String,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val kinds: List<String>? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) val lines: List<Int>? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("low_count") val lowCount: Boolean? = null,
 )

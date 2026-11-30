@@ -43,7 +43,7 @@ class RoastRewriteTest {
     }
 
     @Test
-    fun `받아 둔 판정 한 줄과 펀치가 겹쳐 버린 결론은 사유를 다시 쓰기 요청에 싣는다`() {
+    fun `받아 둔 판정 한 줄과 펀치가 겹친 결론도 펀치 되풀이는 벌점 규칙이라 받는다`() {
         val loose = TestRoasts.briefWithoutPunches(habitMessages())
         val word = chipWordOf(loose, heroOf(loose).second)
         val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "영상 $word 결산, 딸깍.", finalLine = "")), loose, rules)
@@ -52,24 +52,23 @@ class RoastRewriteTest {
 
         val after = sheet.absorb(second, loose, rules)
 
-        assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), after.missingFields())
-        val reasons = after.rewriteFor(second).reasons
-        assertTrue(reasons.contains("conclusion.final_line 판정 한 줄과 결론 마지막 한 줄이 같은 펀치를 써 받지 않았다(딸깍)"), reasons.toString())
+        assertEquals(emptyList(), after.missingFields())
+        assertTrue(after.rewriteFor(second).reasons.none { reason -> "같은 펀치" in reason }, after.rewriteFor(second).reasons.toString())
     }
 
     @Test
-    fun `받아 둔 카드와 낱말이 겹쳐 버린 근거 카드는 사유를 다시 쓰기 요청에 싣는다`() {
+    fun `받아 둔 카드와 칩이 겹쳐 버린 근거 카드는 사유를 다시 쓰기 요청에 싣는다`() {
         val cards = evidenceOf(brief)
         val broken = cards.mapIndexed { index, card -> if (index == 1) card + ("line" to "물음표를 세 번 보냈다.") else card }
         val sheet = RoastSheet.EMPTY.absorb(review(brief, validJson(brief, evidence = broken)), brief, rules)
-        val repeating = cards[1] + ("line" to "${chipWordOf(brief, cards[1]["chip_key"] as String)} 발사로 큰 판을 깔았다. 리본이 줄줄이 풀렸다.")
+        val repeating = cards[0] + ("label" to "재방송상")
         val second = review(brief, validJson(brief, evidence = listOf(repeating)))
 
         val after = sheet.absorb(second, brief, rules)
 
         assertEquals(listOf(EvidenceDrafts.FIELD), after.missingFields())
         val reasons = after.rewriteFor(second).reasons
-        assertTrue(reasons.any { reason -> reason.startsWith("evidence[0] 이미 받은 카드와 겹쳐 받지 않았다: line: 앞 카드와 같은 낱말(발사로)") }, reasons.toString())
+        assertTrue(reasons.any { reason -> reason.startsWith("evidence[0] 이미 받은 카드와 겹쳐 받지 않았다: 앞 근거와 같은") }, reasons.toString())
     }
 
     @Test

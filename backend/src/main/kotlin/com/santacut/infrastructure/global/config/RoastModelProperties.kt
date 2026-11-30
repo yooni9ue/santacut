@@ -13,9 +13,9 @@ import java.time.Duration
  * @property maxOutputTokens 호출 한 번의 출력 토큰 상한. 생각 토큰도 이 한도를 함께 쓰므로 넉넉히 둔다(잘림 방지).
  * @property thinkingLevel 생각 수준(MINIMAL, LOW, MEDIUM, HIGH). 비면 모델 기본값이다.
  * @property callTimeout 호출 하나의 시간 상한. 실제 HTTP 상한은 채점과 같은 클라이언트 설정이고, 작업 리스는 둘 중 긴 값으로 잡는다.
- * @property maxRewrites 검증에 떨어진 필드를 다시 쓰게 하는 최대 횟수. 호출은 많아야 1 + 이 값이다.
- * @property estimatedOutputTokens 호출 전 비용 예약에 쓰는 호출 한 번의 어림 출력 토큰 수. 스키마 글자 수 상한 합(약 720자, 500토큰 안팎)에
- *   JSON 키와 생각 토큰 여유를 더한 값이다. 출력 상한([maxOutputTokens])으로 예약하면 실제 출력(약 500토큰)의 열여섯 배를 잡는다.
+ * @property maxRewrites 첫 호출 뒤 빈 필드를 고쳐 쓰게 하는 최대 횟수(좁은 고쳐 쓰기 호출). 호출은 많아야 1 + 이 값이다.
+ * @property estimatedOutputTokens 호출 전 비용 예약에 쓰는 호출 한 번의 어림 출력 토큰 수. 작가 프롬프트 15판은 문장 필드마다 후보 두세 개를 받아
+ *   14판 실측 출력(약 400토큰)의 세 배 안팎에 JSON 키와 생각 토큰 여유를 더한 값이다. 출력 상한([maxOutputTokens])으로 예약하면 실제 출력의 예닐곱 배를 잡는다.
  *   실제 사용량 기록은 이 값과 상관없이 응답 메타데이터로 한다.
  * @property inputUsdPerMillionTokens 작가 모델 입력 토큰 100만 개 단가(달러). 비용 가드가 작가 호출을 채점과 따로 이 단가로 센다.
  * @property cachedInputUsdPerMillionTokens 작가 모델의 암묵적 캐시 읽기 입력 토큰 100만 개 단가(달러)
@@ -55,7 +55,7 @@ data class RoastModelProperties(
         private const val DEFAULT_MAX_OUTPUT_TOKENS = 8192
         private const val DEFAULT_THINKING_LEVEL = "LOW"
         private const val DEFAULT_MAX_REWRITES = 2
-        private const val DEFAULT_ESTIMATED_OUTPUT_TOKENS = 1500
+        private const val DEFAULT_ESTIMATED_OUTPUT_TOKENS = 2500
         private val DEFAULT_CALL_TIMEOUT: Duration = Duration.ofSeconds(60)
 
         /**

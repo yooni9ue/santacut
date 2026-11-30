@@ -32,23 +32,28 @@ class RecapSantaMemoTest {
     }
 
     @Test
-    fun `숫자·칭찬 뒤집기 말·대표 버릇과 겹치지 않는 한마디·글자 수 초과는 떨어진다`() {
+    fun `숫자·글자 수 초과 한마디는 떨어지고 칭찬 뒤집기 말·대표 버릇과 겹치지 않는 한마디는 벌점만 받는다`() {
         val word = chipWordOf(brief, heroOf(brief).second)
         listOf(
             "내년에도 $word 세 번 보이면 산타가 먼저 알아본다." to "숫자 표현",
-            "$word 보이면 산타가 웃는다 근데 조금 지친다." to "칭찬 뒤집기 말",
-            "눈사람이 녹기 전에 굴뚝 청소부터 끝내야 한다." to "일반론",
             "내년에도 $word 보이면 산타가 제일 먼저 알아보고 수첩 맨 앞장에 붙여서 오래오래 기억해 둔다." to "글자 수",
         ).forEach { (memo, reason) ->
             val checks = review(brief, validJson(brief, santaMemo = memo)).checks
             assertFalse(checks.passed(ConclusionDraft.MEMO_FIELD), memo)
             assertTrue(checks.reasonsFor(listOf(ConclusionDraft.MEMO_FIELD)).any { found -> found.contains(reason) }, memo)
         }
+        listOf(
+            "$word 보이면 산타가 웃는다 근데 조금 지친다." to "칭찬 뒤집기 말",
+            "눈사람이 녹기 전에 굴뚝 청소부터 끝내야 한다." to "일반론",
+        ).forEach { (memo, reason) ->
+            val check = review(brief, validJson(brief, santaMemo = memo)).checks.toList().first { found -> found.field == ConclusionDraft.MEMO_FIELD }
+            assertTrue(check.passed && check.reasons.any { found -> found.contains(reason) }, check.toString())
+        }
     }
 
     @Test
     fun `한마디만 떨어지면 결론은 받고 한마디는 대표 버릇으로 만든 대체 문장을 쓴다`() {
-        val review = review(brief, validJson(brief, santaMemo = "눈사람이 녹기 전에 굴뚝 청소부터 끝내야 한다."))
+        val review = review(brief, validJson(brief, santaMemo = "눈사람이 녹기 전에 굴뚝 청소 3번 끝내야 한다."))
         val sheet = RoastSheet.EMPTY.absorb(review, brief, rules)
         val content = sheet.toContent(brief, fallback, rules)
 

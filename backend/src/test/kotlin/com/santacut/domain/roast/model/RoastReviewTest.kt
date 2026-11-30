@@ -161,9 +161,10 @@ class RoastReviewTest {
         val json = validJson(gift, verdictLine = "물음표로 판을 깔던 손이 올해 제일 바빴고 쉬지도 않았다.", evidence = cards)
 
         val checks = review(gift, json).checks
-        val reasons = checks.reasonsFor(listOf("verdict_line", "evidence"))
+        val reasons = checks.toList().filter { check -> check.field == "verdict_line" || check.field.startsWith("evidence") }
+            .flatMap { check -> check.reasons.map { reason -> "${check.field} $reason" } }
 
-        assertTrue(reasons.any { reason -> reason.contains("칭찬 뒤집기 말(근데)") })
+        assertTrue(reasons.any { reason -> reason.contains("칭찬 뒤집기 말(근데)") && !RoastSeverity.isHard(reason) })
         assertTrue(reasons.any { reason -> reason.contains("상 이름이어야 한다") })
         assertTrue(reasons.any { reason -> reason.contains("금지어(") })
         assertTrue(reasons.any { reason -> reason.startsWith("verdict_line 글자 수") })
@@ -182,15 +183,15 @@ class RoastReviewTest {
     }
 
     @Test
-    fun `근거 한 줄과 마지막 한 줄이 말풍선·칩과 낱말을 나누지 않으면 일반론으로 떨어진다`() {
+    fun `근거 한 줄과 마지막 한 줄이 말풍선·칩과 낱말을 나누지 않으면 일반론 벌점을 받고 짧은 근거 한 줄은 떨어진다`() {
         val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "이건 산타도 인정한다. 썰매 종이 울린다.") else card }
         val json = validJson(gift, evidence = cards, finalLine = "이건 산타도 인정한다.")
 
         val checks = review(gift, json).checks
 
-        assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD, "evidence[0]"), checks.failedFields())
+        assertEquals(listOf("evidence[0]"), checks.failedFields())
         assertTrue(checks.reasonsFor(listOf("evidence")).any { reason -> reason.contains("line: 일반론") })
-        assertTrue(checks.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("final_line: 일반론") })
+        assertTrue(checks.toList().first { check -> check.field == ConclusionDraft.FINAL_LINE_FIELD }.reasons.any { reason -> reason.contains("final_line: 일반론") })
     }
 
     @Test

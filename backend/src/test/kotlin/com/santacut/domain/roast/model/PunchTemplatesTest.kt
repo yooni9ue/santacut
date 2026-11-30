@@ -81,7 +81,7 @@ class PunchTemplatesTest {
     }
 
     @Test
-    fun `회귀 - 판정 한 줄과 같은 틀·같은 유행어를 마지막 한 줄에 되풀이하면 결론이 떨어진다`() {
+    fun `회귀 - 판정 한 줄과 같은 틀·같은 유행어를 마지막 한 줄에 되풀이하면 결론은 받되 벌점을 받는다`() {
         val brief = TestRoasts.brief(habitMessages(), TestRoasts.COAL_SCORE)
 
         assertTrue(rules.punchClashIn("답장 독촉 혐의로 체포하겠어.", "독촉 상습 혐의로 체포하겠어.") != null)
@@ -90,12 +90,13 @@ class PunchTemplatesTest {
 
         val verdict = "독촉 상습 혐의로 체포하겠어."
         val clash = review(brief, validJson(brief, verdictLine = verdict, finalLine = "발사 장부 혐의로 체포하겠어.")).checks
-        assertFalse(clash.passed(ConclusionDraft.FIELD))
-        assertTrue(clash.reasonsFor(listOf(ConclusionDraft.FIELD)).any { reason -> reason.contains("판정 한 줄과 같은 펀치") })
+        val finalCheck = clash.toList().first { check -> check.field == ConclusionDraft.FINAL_LINE_FIELD }
+        assertTrue(finalCheck.reasons.any { reason -> reason.contains("판정 한 줄과 같은 펀치") }, finalCheck.toString())
+        assertTrue(finalCheck.reasons.filter { reason -> reason.contains("판정 한 줄과 같은 펀치") }.none(RoastSeverity::isHard))
     }
 
     @Test
-    fun `다른 응답에서 온 결론도 이미 받은 판정 한 줄과 펀치가 겹치면 받지 않는다`() {
+    fun `다른 응답에서 온 결론이 이미 받은 판정 한 줄과 펀치가 겹쳐도 벌점 규칙이라 받는다`() {
         val brief = TestRoasts.briefWithoutPunches(habitMessages())
         val verdict = "영상 ${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
         val first = review(brief, validJson(brief, verdictLine = verdict, finalLine = ""))
@@ -106,7 +107,7 @@ class PunchTemplatesTest {
 
         val after = sheet.absorb(review(brief, clashing), brief, rules)
 
-        assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), after.missingFields())
+        assertEquals(emptyList(), after.missingFields())
     }
 
     @Test

@@ -4,8 +4,7 @@ package com.santacut.domain.roast.model
  * 작가 호출을 거듭하며 모은, 검증을 통과한 덱 문장. 판정 한 줄은 처음 통과한 것을 지키고, 결론은 칭호·대표·마지막 한 줄·산타의 한마디를 조각마다([ConclusionParts])
  * 처음 통과한 것을 지킨다. 빠진 묶음·조각만 다음 응답에서 채운다.
  * 근거 카드는 카드 단위로 지킨다. 통과한 카드는 남기고 kind별 슬롯이 다 찰 때까지 다음 응답에서 떨어진 자리만 채운다.
- * 무언가를 더할 때 덱 전체 허용 유행어가 상한([RoastSlang.maxPerDeck])을 넘거나, 판정 한 줄과 결론 마지막 한 줄이 같은 펀치 표지(유행어·펀치 틀)를 쓰게 되면
- * 그것은 받지 않는다. 판정 한 줄과 결론이 다른 응답에서 와도 펀치가 되풀이되지 않게 한다.
+ * 무언가를 더할 때 덱 전체 허용 유행어가 상한([RoastSlang.maxPerDeck])을 넘으면 그것은 받지 않는다. 펀치·밈 틀 되풀이는 벌점 규칙([RoastSeverity.SOFT])이라 받는다.
  * 검증은 통과했지만 이렇게 받지 않은 묶음·카드는 사유([rejections])를 남겨 다시 쓰기 요청에 싣는다. 작가가 같은 실수를 되풀이하지 않게 한다.
  *
  * @property evidence 지금까지 통과한 근거 카드
@@ -61,11 +60,41 @@ class RoastSheet(
     fun rewriteFor(review: RoastReview): RoastRewrite {
         val missing = missingFields()
         val reasons = review.checks.reasonsFor(missing + RoastChecks.JSON_FIELD + RoastChecks.DECK_FIELD) + rejections
+        return RoastRewrite(missing, reasons, kept())
+    }
+
+    /**
+     * 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 빈 필드마다 그 필드가 직전 응답 [review]에서 떨어진 사유(받지 않은 사유 포함, 앞 [MAX_REPAIR_REASONS]개)를 싣고,
+     * 근거 카드는 빈 종류마다 더 채울 수와 그 종류에 쓸 수 있는 칩·맞는 줄(받아 둔 칩·줄 제외)을, 대표는 대표로 쓸 수 있는 칩·맞는 줄을 싣는다.
+     */
+    fun repairFor(review: RoastReview, brief: RoastBrief): RoastRepair = brief.repair(missingFields().flatMap { field -> repairFieldsOf(field, review, brief) }, kept())
+
+    private fun repairFieldsOf(field: String, review: RoastReview, brief: RoastBrief): List<RepairField> {
+        val failed = (review.checks.reasonsFor(listOf(field)) + rejections.filter { reason -> reason.startsWith(field) }).take(MAX_REPAIR_REASONS)
+        val usedLines = evidence.lineIds() + setOfNotNull(conclusion.hero?.heroLineId)
+        return when (field) {
+            EvidenceDrafts.FIELD -> EvidenceKind.entries.mapNotNull { kind ->
+                val gap = brief.slots.countOf(kind) - evidence.countOf(kind)
+                RepairField(field, kind.key, gap, failed, repairChipsOf(kind, gap, brief, usedLines)).takeIf { gap > 0 }
+            }
+            ConclusionDraft.HERO_FIELD -> listOf(RepairField(field, failed = failed, chips = brief.repairChips(null, emptySet(), evidence.lineIds())))
+            else -> listOf(RepairField(field, failed = failed))
+        }
+    }
+
+    /**
+     * [kind] 빈자리 [gap]장에 맡길 칩. 마지막 깎인 말 자리가 본인 말 입버릇 칩([RoastBrief.quoteCutKey]) 몫으로 남았으면 그 칩만 준다(받을 때 같은 규칙으로 막는다).
+     */
+    private fun repairChipsOf(kind: EvidenceKind, gap: Int, brief: RoastBrief, usedLines: Set<Int>): List<RepairChip> {
+        val chips = brief.repairChips(kind, evidence.chipKeys(), usedLines)
+        val quoteCut = brief.quoteCutKey()?.takeIf { key -> kind == EvidenceKind.CUT && gap == 1 && key !in evidence.chipKeys() && evidence.toList().none(EvidenceDraft::isQuotedPhraseCut) }
+        return quoteCut?.let { key -> chips.filter { chip -> chip.chipKey == key }.ifEmpty { chips } } ?: chips
+    }
+
+    /** 다시 쓰기·고쳐 쓰기 입력에 싣는 받아 둔 판정 한 줄·근거 카드·마지막 한 줄·칭호·대표. */
+    private fun kept(): RoastKept {
         val hero = conclusion.hero
-        return RoastRewrite(
-            missing, reasons,
-            RoastKept(verdictLine, evidence.toKept(), conclusion.finalLine, conclusion.title, hero?.heroLineId, hero?.heroChipKey?.takeUnless(String::isBlank)),
-        )
+        return RoastKept(verdictLine, evidence.toKept(), conclusion.finalLine, conclusion.title, hero?.heroLineId, hero?.heroChipKey?.takeUnless(String::isBlank))
     }
 
     /**
@@ -75,7 +104,7 @@ class RoastSheet(
      * 작가 문장과 합쳐 덱 전체 유행어가 상한을 넘으면 유행어 없는 고정 문장을 쓴다. 결론은 조각마다 채운다: 받아 둔 칭호·대표·마지막 한 줄·산타의 한마디는 작가 것을 쓰고,
      * 빈 조각만 대체한다. 대체 대표는 본인 말풍선 카드를 먼저 고르고([RoastEvidences.hero]), 대체 칭호는 대표 칩의 칭호 후보([RoastFallback.titleOf]),
      * 대체 마지막 한 줄은 이 사람의 펀치 틀 후보(시드 순서)에서 판정 한 줄과 펀치가 겹치지 않는 첫 틀의 빈칸을 그 버릇 이름으로 채운 문장이다([RoastBrief.punchFallback]).
-     * 채울 수 없으면 그 틀의 고정 문장, 후보가 없으면 구간 고정 문장이다. 받아 둔 산타의 한마디가 실릴 마지막 한 줄(대체 문장 포함)과 펀치가 겹치면 대체 한마디를 쓴다.
+     * 채울 수 없으면 그 틀의 고정 문장, 후보가 없으면 구간 고정 문장이다. 받아 둔 산타의 한마디는 마지막 한 줄과 펀치가 겹쳐도 그대로 쓴다(펀치 되풀이는 벌점 규칙이다).
      * 받아 둔 대표 말 줄은 대체 근거 카드 말풍선으로 다시 쓰지 않고, 대체 대표는 근거 카드에 쓰지 않은 같은 칩의 본인 줄이 있으면 그 줄을 띄운다([RoastBrief.freshHeroLine]).
      * 항목 점수를 알면 근거 카드를 덱에 실을 꼴([RoastEvidences.completedFor])로 미리 채워 저장한다. 저장한 내용과 리캡이 보여 주는 내용이 어긋나지 않게 한다
      * (예전에는 선물 덱의 빈 깎인 말 자리를 조회 때만 항목 점수 카드로 채워 저장본에는 없는 카드가 떴다).
@@ -101,7 +130,7 @@ class RoastSheet(
         val finalText = conclusion.finalLine ?: brief.punchFallback(clashText, plain, rules, habit?.habit, habit?.phrase, title)
             ?: band.finalLine(plain)
         val base = written?.let { draft -> fallback.conclusionOf(grade, null, finalText).withHero(draft, brief) } ?: fallback.conclusionOf(grade, hero, finalText)
-        val memo = conclusion.memo?.takeIf { written -> rules.punchClashIn(finalText, written) == null }
+        val memo = conclusion.memo
         return RoastContent(
             brief.verdict.key(),
             RoastText.of(verdictLine, verdictText),
@@ -177,38 +206,27 @@ class RoastSheet(
         (verdictLine?.let(rules::slangCountIn) ?: 0) + evidence.slangCount(rules) + conclusion.slangCount(rules)
 
     /**
-     * 덱 전체 유행어가 상한을 넘거나 판정 한 줄과 결론 마지막 한 줄의 펀치가 겹치거나 결론 조각끼리 어긋나면([ConclusionParts.pairProblem]) [previous]에 [field]를 받지 않은 사유를 더해 돌려준다.
+     * 덱 전체 유행어가 상한을 넘거나 결론 조각끼리 어긋나면([ConclusionParts.pairProblem]) [previous]에 [field]를 받지 않은 사유를 더해 돌려준다.
+     * 판정 한 줄과 마지막 한 줄의 펀치 되풀이, 밈 틀 되풀이, 산타의 한마디 펀치 되풀이는 벌점 규칙([RoastSeverity.SOFT])이라 받지 않을 까닭이 아니다.
      * 더한 것이 없으면(이미 있던 묶음) 그대로다.
      */
     private fun orIfRejected(previous: RoastSheet, rules: RoastRules, field: String, brief: RoastBrief? = null): RoastSheet {
-        val clash = if (verdictLine != null && conclusion.finalLine != null) rules.punchClashIn(verdictLine, conclusion.finalLine) else null
         val count = slangCount(rules)
-        val pair = brief?.let { input -> conclusion.pairProblem(input, rules) }
-        val frame = repeatedFrame(rules)
+        val pair = brief?.let { input -> conclusion.pairProblem(input, rules) }?.takeIf(RoastSeverity::isHard)
         val reason = when {
-            clash != null -> "$field $CLASH_PREFIX($clash)"
             pair != null -> "$field $pair"
-            frame != null -> "$field 받아 둔 문장과 같은 밈 틀($frame)을 덱에서 두 번 써 받지 않았다(틀마다 덱에 한 번만 쓴다)"
             count > rules.slang.maxPerDeck -> "$field 받아 둔 문장과 합쳐 덱 전체 유행어가 ${rules.slang.maxPerDeck}개를 넘어(${count}개) 받지 않았다"
             else -> null
         }
         return if (reason == null) this else previous.copy(rejections = rejections + reason)
     }
 
-    /**
-     * 판정 한 줄, 결론 조각 하나하나, 근거 카드 묶음(카드끼리 되풀이는 [EvidenceDrafts]가 카드마다 본다)이 함께 쓴 허용 유행어·밈 틀 줄기. 없으면 null이다.
-     * 근거 카드 안의 되풀이로 근거 묶음 전체가 떨어지지 않게, 근거 카드는 한 묶음으로 센다.
-     */
-    private fun repeatedFrame(rules: RoastRules): String? {
-        val groups = (listOfNotNull(verdictLine) + conclusion.texts()).map(rules::slangStemsIn) +
-            listOf((evidence.labels() + evidence.lines()).flatMap(rules::slangStemsIn).toSet())
-        return groups.flatten().groupingBy { stem -> stem }.eachCount().entries.firstOrNull { (_, count) -> count > 1 }?.key
-    }
-
     companion object {
         /** 아무것도 통과하지 못한 처음 상태. 작가를 부르지 않으면 이대로 대체 문장만 쓴다. */
         val EMPTY = RoastSheet(null, EvidenceDrafts.EMPTY, false)
         private const val SPACE = " "
-        private const val CLASH_PREFIX = "판정 한 줄과 결론 마지막 한 줄이 같은 펀치를 써 받지 않았다"
+
+        /** 고쳐 쓰기 요청에서 필드마다 싣는 떨어진 사유 수 상한(입력 토큰 상한). */
+        private const val MAX_REPAIR_REASONS = 8
     }
 }

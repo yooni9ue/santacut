@@ -99,9 +99,8 @@ class RoastChecks(private val values: List<RoastCheck>) {
             keptConclusion: ConclusionParts = ConclusionParts(),
             keptVerdict: String? = null,
         ): RoastChecks {
-            val verdictProblems = TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                TextProblems.copiedExample(output.verdictLine, brief).toList() + TextProblems.templateTail(output.verdictLine, brief, rules).toList()
-            val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.isEmpty() }
+            val verdictProblems = verdictProblemsOf(output.verdictLine, brief, rules)
+            val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.none(RoastSeverity::isHard) }
             val frameTexts = listOfNotNull(shippedVerdict) + keptConclusion.texts()
             val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId, frameTexts)
             val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion)
@@ -114,6 +113,11 @@ class RoastChecks(private val values: List<RoastCheck>) {
                 ) + output.conclusion.checks(brief, rules, context) + cards,
             )
         }
+
+        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
+        fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
+            TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
+                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList()
 
         private fun deckCheck(output: RoastOutput, rules: RoastRules): RoastCheck {
             val count = output.slangCount(rules)

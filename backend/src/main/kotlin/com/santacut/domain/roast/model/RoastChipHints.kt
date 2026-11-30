@@ -6,4 +6,13 @@ import com.fasterxml.jackson.annotation.JsonValue
 class RoastChipHints(private val values: List<RoastChipHint>) {
     @JsonValue
     fun toList(): List<RoastChipHint> = values.toList()
+
+    /** 칩마다 붙여도 되는 본인 줄 번호([linesOf], 앞 [MAX_LINES]개)를 실은 목록. 맞는 줄이 없으면 싣지 않는다. */
+    fun withLines(linesOf: (String) -> List<Int>): RoastChipHints =
+        RoastChipHints(values.map { hint -> hint.copy(lines = linesOf(hint.chipKey).take(MAX_LINES).ifEmpty { null }) })
+
+    companion object {
+        /** 칩마다 싣는 맞는 줄 번호 수 상한(입력 토큰 상한). */
+        const val MAX_LINES = 12
+    }
 }
