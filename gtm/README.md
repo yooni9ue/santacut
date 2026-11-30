@@ -6,6 +6,8 @@
 
 ## 문서 목록
 
+**진행 현황은 [STATUS.md](STATUS.md)에서 먼저 본다.** 관문(D1~D4, G1~G5), 업무 흐름, 막힌 일, 결정 기록을 매일 갱신한다. AdSense 프론트 연동 조건은 [`docs/development/adsense-guide.md`](../docs/development/adsense-guide.md)에 있다.
+
 | 파일 | 내용 | 주 담당 에이전트 |
 | --- | --- | --- |
 | [01-positioning.md](01-positioning.md) | 한 줄 피치, 페르소나, 인사이트, 경쟁·유사 서비스, 톤, 금지 주장 | marketing-lead |
@@ -15,6 +17,7 @@
 | [05-december-calendar.md](05-december-calendar.md) | 11/30~12/25 주간·일간 행동, 12/24·12/25 시간표, 체크포인트 | marketing-lead |
 | [06-measurement.md](06-measurement.md) | UTM 규칙, 기존 데이터, 측정 공백, 대시보드, 일일 판독 | marketing-growth-analyst |
 | [07-risk-and-compliance.md](07-risk-and-compliance.md) | 개인정보 사실 확인표, 안심 문구, 미성년자, 표기법, 위기 대응 | marketing-lead |
+| [08-adsense-monetization.md](08-adsense-monetization.md) | AdSense 광고 위치·금지 경로, RPM 추정, 업로드당 수익 대 AI 비용, Meta 랜딩 영향, 코호트 테스트, 중단 기준 | marketing-lead, marketing-growth-analyst |
 | [skills.md](skills.md) | 추천 스킬·에이전트, 설치 명령(실행 안 함) | marketing-lead |
 | [../.agents/product-marketing.md](../.agents/product-marketing.md) | marketingskills 스킬이 읽는 제품 맥락 요약 | marketing-lead |
 
