@@ -65,7 +65,7 @@ class QuoteRuleTest {
     }
 
     @Test
-    fun `회귀 - 언제 가능에 피크타임 칩, 카페 여기 어때에 따뜻한 말 칩은 맞지 않아 떨어지고 미안 늦게 봤어에 짧은 말풍선 칩은 말풍선 없이 쓰라고 떨어진다`() {
+    fun `회귀 - 언제 가능에 피크타임 칩, 카페 여기 어때에 따뜻한 말 칩은 맞지 않아 떨어지고 미안 늦게 봤어에 짧은 말풍선 칩은 짧게 끊은 줄을 받는다`() {
         val brief = briefOf(
             LineQuote(WHEN, "○○는 언제 가능?", at(14)),
             LineQuote(SORRY, "미안 늦게 봤어", at(21)),
@@ -79,8 +79,10 @@ class QuoteRuleTest {
             assertTrue(draft.problems(brief, rules).any { reason -> reason.startsWith("말풍선이 칩과 맞지 않는다") }, draft.toString())
         }
         val shortChip = EvidenceDraft("cut", SORRY, SHORT_RATIO, "답장지연상", "짧은 답 대신 사과가 먼저 온다. 루돌프가 놀랐다.")
-        assertTrue(shortChip.problems(brief, rules).contains("이 칩($SHORT_RATIO)은 말풍선 없이 쓴다(line_id를 null로)"))
-        assertEquals(QuoteRule.NONE, TestRoasts.catalog.facts.find(SHORT_RATIO)?.quoteRule)
+        assertFalse(shortChip.problems(brief, rules).any { reason -> reason.startsWith("말풍선이 칩과 맞지 않는다") })
+        assertTrue(QuoteRule.SHORT.accepts(LineQuote(SORRY, "미안 늦게 봤어", at(21)), null, null))
+        assertFalse(QuoteRule.SHORT.accepts(LineQuote(CAFE, "카페 여기 어때 분위기 진짜 좋아 보임", at(21)), null, null))
+        assertEquals(QuoteRule.SHORT, TestRoasts.catalog.facts.find(SHORT_RATIO)?.quoteRule)
         val fitting = EvidenceDraft("cut", WHEN, QUESTION, "질문살포상", "물음표 살포로 약속을 굴린다. 양말이 흔들린다.")
         assertFalse(fitting.problems(brief, rules).any { reason -> reason.contains("말풍선이 칩과") }, fitting.problems(brief, rules).toString())
     }

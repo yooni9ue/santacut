@@ -15,7 +15,7 @@ class RoastSlangTest {
 
     @Test
     fun `유행어 목록은 갱신 날짜와 출처를 지니고 규칙 위반이 없다`() {
-        assertEquals("2026-11-27", rules.slang.updated)
+        assertEquals("2026-11-30", rules.slang.updated)
         assertTrue(rules.slang.sources.isNotEmpty())
         assertEquals(emptyList(), rules.slang.violations())
     }

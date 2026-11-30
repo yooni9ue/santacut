@@ -32,12 +32,13 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
      * 카드마다의 검증(필드 evidence[0]~). 앞 카드와 같은 line_id·chip_key를 다시 쓰거나, 앞 카드 한 줄의 낱말을 되풀이하거나,
      * 라벨 첫머리가 앞 라벨과 같거나 판정 한 줄 [verdictLine]을 옮긴 라벨이면 떨어진다. 짧은 덱에서는 받아 둔 대표 말 줄 [heroLineId]도 다시 쓰지 않는다.
      * 앞 카드는 제 검증([EvidenceDraft.problems])을 통과한 카드만 견준다. 떨어질 카드 때문에 멀쩡한 뒤 카드까지 떨어지지 않게 한다.
+     * 밈 틀 되풀이는 앞 카드와 실릴 덱 문장 [frameTexts](실릴 판정 한 줄, 받아 둔 결론 조각)에만 견준다.
      */
-    fun checks(brief: RoastBrief, rules: RoastRules, verdictLine: String = "", heroLineId: Int? = null): List<RoastCheck> {
+    fun checks(brief: RoastBrief, rules: RoastRules, verdictLine: String = "", heroLineId: Int? = null, frameTexts: List<String> = emptyList()): List<RoastCheck> {
         val problems = values.map { draft -> draft.problems(brief, rules) }
         return values.mapIndexed { index, draft ->
             val previous = values.take(index).filterIndexed { earlier, _ -> problems[earlier].isEmpty() }
-            RoastCheck(fieldOf(index), problems[index] + EvidenceDrafts(previous).duplicatesOf(draft, brief, rules, verdictLine, heroLineId))
+            RoastCheck(fieldOf(index), problems[index] + EvidenceDrafts(previous).duplicatesOf(draft, brief, rules, verdictLine, heroLineId, frameTexts))
         }
     }
 
@@ -49,12 +50,19 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
      * kind별 슬롯 수([RoastBrief.slots])를 넘거나 이미 받은 카드와 line_id·chip_key·문장이 겹치는 카드는 더하지 않고, 그 사유를 결과에 남긴다.
      * 다시 쓰기 응답이 이미 받은 카드를 그대로 다시 내면 사유 없이 건너뛰고, 떨어졌던 자리만 새 카드로 찬다.
      */
-    fun absorbed(response: EvidenceDrafts, checks: RoastChecks, brief: RoastBrief, rules: RoastRules, heroLineId: Int? = null): EvidenceIntake =
+    fun absorbed(
+        response: EvidenceDrafts,
+        checks: RoastChecks,
+        brief: RoastBrief,
+        rules: RoastRules,
+        heroLineId: Int? = null,
+        deckTexts: List<String> = emptyList(),
+    ): EvidenceIntake =
         response.values.withIndex()
             .filter { (index, _) -> checks.passed(fieldOf(index)) }
             .sortedBy { (_, draft) -> draft.chipKey == ThanksFactSpec.KEY }
             .fold(EvidenceIntake(this, emptyList())) { intake, (index, draft) ->
-                val reasons = intake.kept.rejectionsOf(draft, brief, rules, heroLineId)
+                val reasons = intake.kept.rejectionsOf(draft, brief, rules, heroLineId, deckTexts)
                 when {
                     reasons.isEmpty() -> EvidenceIntake(EvidenceDrafts(intake.kept.values + draft), intake.reasons)
                     draft in intake.kept.values -> intake
@@ -88,10 +96,10 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
      * [draft]를 받지 않는 사유. 슬롯이 찼거나, 이미 받은 카드와 line_id·chip_key·문장이 겹치거나, 본인 말 입버릇 카드 몫으로 남긴 마지막 깎인 말 자리를
      * 다른 카드로 채우려 하면 그 사유이고, 받을 수 있으면 빈 목록이다.
      */
-    private fun rejectionsOf(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules, heroLineId: Int?): List<String> {
+    private fun rejectionsOf(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules, heroLineId: Int?, deckTexts: List<String>): List<String> {
         val kind = draft.kind() ?: return listOf("모르는 kind(${draft.kindKey})")
         val full = "${kind.key} 슬롯이 이미 찼다".takeUnless { countOf(kind) < brief.slots.countOf(kind) }
-        return listOfNotNull(full, quoteCutProblem(draft, kind, brief)) + duplicatesOf(draft, brief, rules, "", heroLineId)
+        return listOfNotNull(full, quoteCutProblem(draft, kind, brief)) + duplicatesOf(draft, brief, rules, "", heroLineId, deckTexts)
     }
 
     /**
@@ -106,10 +114,17 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
     }
 
     /**
-     * [draft]가 이 카드들과 겹치는 사유(같은 line_id·chip_key, 깎인 말과 이유·살아남은 말이 같은 버릇, 같은 편 카드와 같은 이야기, 방 낱말로 연 둘째 박자 되풀이,
+     * [draft]가 이 카드들과 겹치는 사유(같은 line_id·chip_key, 깎인 말과 이유·살아남은 말이 같은 버릇, 같은 편 카드와 같은 이야기, 방 낱말로 연 둘째 박자 되풀이, 칭찬만 한 칭찬 카드,
      * 낱말 되풀이, 라벨 첫머리, 라벨 되풀이 줄기, 판정 한 줄을 옮긴 라벨). 없으면 빈 목록이다.
      */
-    private fun duplicatesOf(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules, verdictLine: String, heroLineId: Int?): List<String> =
+    private fun duplicatesOf(
+        draft: EvidenceDraft,
+        brief: RoastBrief,
+        rules: RoastRules,
+        verdictLine: String,
+        heroLineId: Int?,
+        deckTexts: List<String> = emptyList(),
+    ): List<String> =
         listOfNotNull(
             "앞 근거와 같은 line_id(${draft.lineId})".takeIf { draft.lineId != null && values.any { kept -> kept.lineId == draft.lineId } },
             "짧은 덱이라 받아 둔 대표 말과 같은 line_id(${draft.lineId})는 쓰지 않는다".takeIf {
@@ -119,6 +134,8 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             oppositeTopicProblem(draft, brief),
             sameThemeProblem(draft, brief),
             roomPunchProblem(draft, rules),
+            undercutProblem(draft, brief, rules),
+            frameProblem(draft, rules, deckTexts),
         ) + TextProblems.repeated(draft.line, values.map(EvidenceDraft::line), brief.chipTextsOf(draft.chipKey)).labeled(LINE) +
             TextProblems.sharedLabel(draft.label, values.map(EvidenceDraft::label), verdictLine, rules.labelSuffix).labeled(LABEL) +
             TextProblems.repeatedStem(draft.label, values.map(EvidenceDraft::label), rules).labeled(LABEL)
@@ -136,6 +153,25 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             kept.chipKey != draft.chipKey && kept.isCut() == cut && brief.sharesHabit(draft.chipKey, quote, kept.chipKey, kept.lineId?.let(brief::quoteOf))
         } ?: return null
         return "앞 카드와 같은 이야기(${twin.chipKey})를 되풀이한다(다른 버릇을 고른다)"
+    }
+
+    /**
+     * [draft]가 덱의 마지막 칭찬 카드(이유·살아남은 말 자리를 다 채우는 카드)인데 이 카드와 앞 칭찬 카드의 펀치 박자가 모두 칭찬 평가 낱말([RoastRules.praiseIn])을 쓰는 사유.
+     * 덱마다 칭찬 카드 한 장은 칭찬을 놀림으로 비틀어야 한다('고마워 적립 중. 이 정도면 고마움 연체료 받아야 함.'). 칭찬 자리가 없거나 깎인 말이면 보지 않는다.
+     */
+    private fun undercutProblem(draft: EvidenceDraft, brief: RoastBrief, rules: RoastRules): String? {
+        if (draft.isCut() != false) return null
+        val praised = values.filter { kept -> kept.isCut() == false }
+        val praiseSlots = brief.slots.reason + brief.slots.keep
+        if (praiseSlots < MIN_PRAISE_SLOTS || praised.size + 1 != praiseSlots) return null
+        return PRAISE_ONLY.takeIf { allPraise((praised + draft).map(EvidenceDraft::line), rules) }
+    }
+
+    /** [draft]가 앞 카드나 덱의 다른 문장 [deckTexts](판정 한 줄, 받아 둔 결론)와 같은 허용 유행어·밈 틀을 다시 쓰는 사유. 틀마다 덱에 한 번만 쓴다. */
+    private fun frameProblem(draft: EvidenceDraft, rules: RoastRules, deckTexts: List<String>): String? {
+        val used = (values.flatMap { kept -> listOf(kept.label, kept.line) } + deckTexts).flatMap(rules::slangStemsIn).toSet()
+        val frame = (rules.slangStemsIn(draft.label) + rules.slangStemsIn(draft.line)).firstOrNull(used::contains)
+        return frame?.let { found -> "덱에서 같은 밈 틀($found)을 다시 썼다(틀마다 덱에 한 번만 쓴다)" }
     }
 
     /** [draft]의 둘째 박자가 앞 카드처럼 방 낱말(방, 단톡, 분위기, 공기)로 열리는 사유([RoastRules.opensWithRoom]). 한 덱에서 '방 공기 ~해짐' 꼴은 한 장까지다. */
@@ -168,6 +204,13 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
         private const val CHIP_KEY = "chip_key"
         private const val LABEL = "label"
         private const val LINE = "line"
+
+        /** 칭찬만 하는 덱 규칙을 보는 칭찬 자리 수 하한. 칭찬 카드가 한 장뿐이면 그 장을 꼭 비틀게 하지 않는다. */
+        private const val MIN_PRAISE_SLOTS = 2
+        private const val PRAISE_ONLY = "칭찬 카드가 모두 칭찬으로 끝난다(한 장은 둘째 박자에서 칭찬을 놀림·반전으로 비튼다)"
+
+        /** 칭찬 카드 한 줄 [lines]가 모두 칭찬 평가 낱말로 끝나는지([RoastRules.praisesIn]). 카드가 없으면 거짓이다. 실측 도구도 이 함수로 덱을 가른다. */
+        fun allPraise(lines: List<String>, rules: RoastRules): Boolean = lines.isNotEmpty() && lines.all(rules::praisesIn)
 
         /** 받아 둔 카드와 겹쳐 받지 않은 카드 사유의 머리말. */
         private const val KEPT_PREFIX = "이미 받은 카드와 겹쳐 받지 않았다: "

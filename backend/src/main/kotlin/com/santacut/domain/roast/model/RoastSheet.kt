@@ -48,6 +48,9 @@ class RoastSheet(
     /** 지금까지 받아 둔 근거 카드. 다시 쓰기 응답의 결론 검사가 대표 사실 칩을 이미 쓴 카드로 볼 때 쓴다. */
     fun keptEvidence(): EvidenceDrafts = evidence
 
+    /** 지금까지 받아 둔 판정 한 줄. 없으면 null이다. 다시 쓰기 응답의 근거 카드가 실릴 판정 한 줄과 같은 밈 틀을 쓰는지 볼 때 쓴다. */
+    fun keptVerdict(): String? = verdictLine
+
     /** 지금까지 받아 둔 결론 조각. 다시 쓰기 응답의 결론 조각이 실릴 대표·칭호·마지막 한 줄과 맞는지 볼 때 쓴다. */
     fun keptConclusion(): ConclusionParts = conclusion
 
@@ -85,7 +88,8 @@ class RoastSheet(
         val written = conclusion.hero
         val stats = brief.fallbackEvidence(fallback, kept, setOfNotNull(written?.heroLineId))
         val joined = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
-        val cards = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom()) } ?: joined
+        val completed = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom(), brief.seed) } ?: joined
+        val cards = brief.finishedDeck(completed, fallback, written?.heroLineId, written?.heroChipKey)
         val hero = cards.hero(brief.heroKey())?.let { card ->
             brief.freshHeroLine(card.chipKey, cards.lineIds())?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
         }
@@ -93,7 +97,8 @@ class RoastSheet(
         val plain = isPlain(brief, band, rules, habit)
         val verdictText = verdictLine ?: fallbackVerdict(brief, band, plain, rules, habit)
         val title = conclusion.title ?: habit?.title
-        val finalText = conclusion.finalLine ?: brief.punchFallback(verdictText, plain, rules, habit?.habit, habit?.phrase, title)
+        val clashText = (listOf(verdictText) + cards.toList().map(RoastEvidence::line)).joinToString(SPACE)
+        val finalText = conclusion.finalLine ?: brief.punchFallback(clashText, plain, rules, habit?.habit, habit?.phrase, title)
             ?: band.finalLine(plain)
         val base = written?.let { draft -> fallback.conclusionOf(grade, null, finalText).withHero(draft, brief) } ?: fallback.conclusionOf(grade, hero, finalText)
         val memo = conclusion.memo?.takeIf { written -> rules.punchClashIn(finalText, written) == null }
@@ -156,7 +161,7 @@ class RoastSheet(
     /** 응답 근거 카드 [drafts] 가운데 통과한 카드로 빈 슬롯을 채운 시트. 받지 않은 카드의 사유를 남긴다. 이미 다 찼으면 그대로다. */
     private fun withEvidenceFrom(drafts: EvidenceDrafts, checks: RoastChecks, brief: RoastBrief, rules: RoastRules): RoastSheet {
         if (evidenceFilled) return this
-        val intake = evidence.absorbed(drafts, checks, brief, rules, conclusion.hero?.heroLineId)
+        val intake = evidence.absorbed(drafts, checks, brief, rules, conclusion.hero?.heroLineId, listOfNotNull(verdictLine) + conclusion.texts())
         return copy(evidence = intake.kept, evidenceFilled = intake.kept.fills(brief.slots), rejections = rejections + intake.reasons)
     }
 
@@ -179,18 +184,31 @@ class RoastSheet(
         val clash = if (verdictLine != null && conclusion.finalLine != null) rules.punchClashIn(verdictLine, conclusion.finalLine) else null
         val count = slangCount(rules)
         val pair = brief?.let { input -> conclusion.pairProblem(input, rules) }
+        val frame = repeatedFrame(rules)
         val reason = when {
             clash != null -> "$field $CLASH_PREFIX($clash)"
             pair != null -> "$field $pair"
+            frame != null -> "$field 받아 둔 문장과 같은 밈 틀($frame)을 덱에서 두 번 써 받지 않았다(틀마다 덱에 한 번만 쓴다)"
             count > rules.slang.maxPerDeck -> "$field 받아 둔 문장과 합쳐 덱 전체 유행어가 ${rules.slang.maxPerDeck}개를 넘어(${count}개) 받지 않았다"
             else -> null
         }
         return if (reason == null) this else previous.copy(rejections = rejections + reason)
     }
 
+    /**
+     * 판정 한 줄, 결론 조각 하나하나, 근거 카드 묶음(카드끼리 되풀이는 [EvidenceDrafts]가 카드마다 본다)이 함께 쓴 허용 유행어·밈 틀 줄기. 없으면 null이다.
+     * 근거 카드 안의 되풀이로 근거 묶음 전체가 떨어지지 않게, 근거 카드는 한 묶음으로 센다.
+     */
+    private fun repeatedFrame(rules: RoastRules): String? {
+        val groups = (listOfNotNull(verdictLine) + conclusion.texts()).map(rules::slangStemsIn) +
+            listOf((evidence.labels() + evidence.lines()).flatMap(rules::slangStemsIn).toSet())
+        return groups.flatten().groupingBy { stem -> stem }.eachCount().entries.firstOrNull { (_, count) -> count > 1 }?.key
+    }
+
     companion object {
         /** 아무것도 통과하지 못한 처음 상태. 작가를 부르지 않으면 이대로 대체 문장만 쓴다. */
         val EMPTY = RoastSheet(null, EvidenceDrafts.EMPTY, false)
+        private const val SPACE = " "
         private const val CLASH_PREFIX = "판정 한 줄과 결론 마지막 한 줄이 같은 펀치를 써 받지 않았다"
     }
 }

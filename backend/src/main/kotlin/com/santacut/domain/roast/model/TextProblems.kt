@@ -43,6 +43,29 @@ class TextProblems(private val values: List<String>) {
         private const val VERDICT_OVERFLOW = "판정 한 줄이 판정 틀보다 박자가 많다(정해 준 틀의 문장 수로 끝내고 문장을 덧붙이지 않는다)"
         private const val ECHOED_PUNCH = "두 번째 박자가 칩·말풍선을 되읽는다(칩 낱말 말고 그 버릇이 낳은 결과나 펀치를 말한다)"
         private const val HABITLESS_VERDICT = "판정 한 줄이 구간·판정만 되읽는다(이 사람 버릇이나 입버릇을 한 낱말 넣어 찌른다)"
+        const val EVALUATIVE_PUNCH = "둘째 박자가 칭찬 평가로 끝난다(대단함·매끄러움·에너지가 됨 대신 놀림·반전·그래서 벌어진 일로 찌른다)"
+        private const val EVALUATIVE_CLOSE = "칭찬 평가로 맺었다(대단함·따뜻하게 함 대신 놀림·반전·선언으로 맺는다)"
+        private const val NO_END_MARK = "문장 끝 표시가 없다(마침표나 slang 표기로 맺는다)"
+        private const val DESCRIPTIVE_FINAL = "마지막 한 줄이 버릇 묘사로 끝난다(연발함·외침 대신 판정·구간과 묶은 선언이나 반전으로 찌른다)"
+        private const val ARROW = '←'
+        private const val ARROW_FRAME = "← 이 부분 진짜 감동"
+        private const val STRAY_ARROW = "화살표는 '← 이 부분 진짜 감동' 틀에서만 쓴다"
+        private const val ABSTRACT_TITLE = "칭호가 추상 명사로 끝난다(고마움·즐거움 대신 사람을 부르는 말로 쓴다)"
+
+        /** 산타가 하는 말이라 본인 말투를 막는 문장 종류. */
+        private val SANTA_VOICE_KINDS = setOf(RoastTextKind.VERDICT_LINE, RoastTextKind.FINAL_LINE)
+
+        /** 순위 자랑을 막는 문장 종류. 작가는 순위를 모른다. */
+        private val RANK_KINDS = BAND_KINDS + RoastTextKind.SANTA_MEMO
+
+        /** 칭찬 평가 끝말을 막는 결론 문장 종류. 근거 한 줄은 펀치 박자만 따로 본다. */
+        private val CLOSING_KINDS = setOf(RoastTextKind.FINAL_LINE, RoastTextKind.SANTA_MEMO)
+
+        /** 판정 한 줄·마지막 한 줄 끝에 있어야 하는 끝 표시(따옴표가 뒤에 붙어도 된다). */
+        private val END_MARK = Regex("[.?~…]['\"’”]*\\s*$")
+
+        /** 칭호 끝에 오면 추상 명사로 보는 음절(고마움, 즐거움). */
+        private const val ABSTRACT_TITLE_ENDING = '움'
 
         /** 박자를 가르는 자리: 문장 끝 표시(마침표, 물음표, 느낌표, 말줄임표, 물결표, 쉼표) 뒤의 공백. */
         private val BEAT_BREAK = Regex("[.?!…~,]+\\s+")
@@ -412,9 +435,12 @@ class TextProblems(private val values: List<String>) {
             return listOfNotNull(
                 ONE_BEAT.takeIf { !twoBeats },
                 COMMA_JOINED.takeIf { twoBeats && sentenceCount(text) < MIN_BEATS },
-                FLAT_FIRST_BEAT.takeIf { twoBeats && closed && !first.endsWith(QUESTION_MARK) && isFlatEnding(first, rules, meme = true) },
+                FLAT_FIRST_BEAT.takeIf { twoBeats && closed && !first.endsWith(QUESTION_MARK) && !pointsBack(beats) && isFlatEnding(first, rules, meme = true) },
             )
         }
+
+        /** 둘째 박자가 '← 이 부분 진짜 감동' 틀로 첫 박자의 인용을 가리키는지. 이 틀은 첫 박자를 따옴표 인용으로 맺어야 해 첫 박자 끝을 밋밋하다고 보지 않는다. */
+        private fun pointsBack(beats: List<String>): Boolean = beats.getOrNull(1)?.startsWith(ARROW_FRAME) == true
 
         /**
          * 근거 한 줄 [text]의 마지막 박자(펀치)가 칩 글 [chipTexts]·말풍선 [quote]의 낱말만 되읽는지. 마지막 박자의 내용 낱말이 모두 근거 낱말과 첫 글자가 같으면
@@ -498,7 +524,10 @@ class TextProblems(private val values: List<String>) {
             rules.synonymPairIn(text)?.takeIf { kind == RoastTextKind.LABEL }?.let { pair -> "라벨이 같은 뜻 말을 겹쳤다($pair, 행동 하나만 말한다)" },
             rules.personalityIn(text)?.let { found -> "인격 단정어($found, 놀림은 행동에만 한다)" },
             rules.stockPhraseIn(text)?.let { found -> "예시 상투 문구($found)" },
-        ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) +
+            EVALUATIVE_CLOSE.takeIf { kind in CLOSING_KINDS && rules.evaluativeCloserIn(text) != null },
+            STRAY_ARROW.takeIf { text.count { character -> character == ARROW } > text.windowed(ARROW_FRAME.length).count { window -> window == ARROW_FRAME } },
+            rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
+        ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 
         /**
@@ -508,6 +537,8 @@ class TextProblems(private val values: List<String>) {
             if (kind != RoastTextKind.TITLE) return emptyList()
             return listOfNotNull(
                 rules.titleEndingIn(text)?.let { found -> "칭호 끝말 금지($found)" },
+                innerTitleEndingIn(text, rules)?.let { word -> "칭호 안에 금지 끝말 낱말을 붙인 합성어($word)" },
+                ABSTRACT_TITLE.takeIf { text.trim().lastOrNull() == ABSTRACT_TITLE_ENDING },
                 rules.titlePlaceIn(text)?.let { found -> "칭호가 곳·추상 명사로 끝난다($found, 사람을 부르는 말로 쓴다)" },
                 brief.bandNameIn(text)?.let { found -> "구간 이름을 되풀이한 칭호($found)" },
                 brief.farNearMissIn(text, rules)?.let { found -> "점수와 어긋난 칭호($found, 컷과 붙지 않았다)" },
@@ -529,6 +560,32 @@ class TextProblems(private val values: List<String>) {
             )
         }
 
+        /** 칭호의 마지막이 아닌 낱말 가운데 금지 끝말(왕, 장인)로 끝나는 첫 낱말('정산왕 고마움'의 정산왕). 없으면 null이다. */
+        private fun innerTitleEndingIn(text: String, rules: RoastRules): String? =
+            text.trim().split(SPACE).dropLast(1).firstOrNull { word -> rules.titleEndingIn(word) != null }
+
+        /**
+         * 판정 한 줄·마지막 한 줄의 산타 말투 검사. 두 줄은 산타가 하는 말이라 본인 말투(끝의 고마워, '~줘서 고마', 내가·나는)로 쓰지 않고([RoastRules.firstPersonIn]),
+         * 마침표나 물결표 같은 끝 표시나 slang 표기로 맺으며, 본인 말풍선을 거의 그대로 옮기지 않는다([RoastBrief.nearCopyIn]).
+         * 마지막 한 줄이 '고마워 연발함.'처럼 버릇 묘사 끝말([RoastRules.lazyBeatEndings])로 끝나면 펀치가 아니다.
+         */
+        private fun santaVoiceProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): List<String> {
+            if (kind !in SANTA_VOICE_KINDS || text.isBlank()) return emptyList()
+            val lastBeat = beatsOf(text, rules).lastOrNull().orEmpty()
+            return listOfNotNull(
+                rules.firstPersonIn(text)?.let { found -> "본인 말투다($found, 산타가 이 사람에게 하는 말로 쓴다)" },
+                NO_END_MARK.takeUnless { END_MARK.containsMatchIn(text) || rules.slangCountIn(lastBeat) > 0 },
+                brief.nearCopyIn(text)?.let { found -> "말풍선을 거의 그대로 옮겼다($found, 산타 말로 새로 쓴다)" },
+                DESCRIPTIVE_FINAL.takeIf { kind == RoastTextKind.FINAL_LINE && endsWithLazyWord(text, rules) },
+            )
+        }
+
+        /** [text]의 마지막 낱말이 버릇 묘사 끝말([RoastRules.lazyBeatEndings])인지. */
+        private fun endsWithLazyWord(text: String, rules: RoastRules): Boolean {
+            val last = TRAILING_MARKS.replace(text.trim(), "").substringAfterLast(SPACE)
+            return rules.lazyBeatEndings.any { ending -> last == ending || last.endsWith(ending) }
+        }
+
         /** 펀치 표지를 뺀 판정 한 줄. 펀치 말('줴줴이야')이 버릇 낱말로 잘못 세지지 않게 한다. 따옴표 인용(입버릇)은 남긴다. */
         private fun bareVerdict(text: String, rules: RoastRules): String = rules.punchMarksIn(text).fold(text) { rest, mark -> rest.replace(mark, SPACE) }
 
@@ -542,8 +599,10 @@ class TextProblems(private val values: List<String>) {
         }
 
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
-            rules.bannedIn(text)?.let { found -> "금지어($found)" },
+            rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
+            rules.inventedCompoundIn(text)?.let { found -> "지어낸 합성어($found, 말이 되는 낱말로 쓴다)" },
+            rules.appearanceWordIn(text)?.takeUnless(brief::saidInChat)?.let { found -> "외모·성별 단정어($found, 놀림은 행동에만 한다)" },
             brief.blockedIn(text)?.let { found -> "가린 낱말($found)" },
             "알파벳 낱말".takeIf { rules.hasLatin(text) },
             "괄호 표기".takeIf { text.any { character -> character in PARENTHESES } },

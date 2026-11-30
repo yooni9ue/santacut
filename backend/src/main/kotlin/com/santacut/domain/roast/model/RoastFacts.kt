@@ -46,6 +46,14 @@ class RoastFacts(private val values: List<RoastFact>) {
      */
     fun signature(): RoastFact? = values.firstOrNull { fact -> fact.direction.isEvidence() && fact.key != ThanksFactSpec.KEY }
 
+    /**
+     * 남들보다 가장 크게 튀는 입버릇 칩(특이도 [RoastFact.specificity]가 가장 큰 입버릇, 고마워 칩 제외). 근거 카드에 쓸 수 없는 중립 입버릇은 뺀다.
+     * '노답' 27번(남들의 34배)처럼 이 사람을 가장 잘 말하는 본인 말이라 덱에서 빠지면 안 된다([RoastBrief.signatureKey]). 없으면 null이다.
+     */
+    fun topPhrase(): RoastFact? = values
+        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && fact.key != ThanksFactSpec.KEY && fact.direction.isEvidence() && fact.specificity > 0.0 }
+        .maxByOrNull(RoastFact::specificity)
+
     /** 근거 카드에 쓸 수 있는 칩 수를 방향별로 센 값. 근거 카드 슬롯 수를 재료로 줄일 때 쓴다([RoastSlots.limitedTo]). */
     fun supply(): ChipSupply = ChipSupply(
         values.count { fact -> fact.direction == ChipDirection.GOOD },

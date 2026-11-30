@@ -24,6 +24,7 @@ import kotlin.test.assertTrue
  * 10판은 대표 본인 말(hero_quote_chip_key), 한 버릇 한쪽만, 입버릇 표기 그대로, 같은 뜻 라벨 금지, 사람을 부르는 칭호, 빈칸 조사 받침, 지어낸 유행어 금지를 더한다.
  * 11판은 두 박자 근거 한 줄(관찰 + 펀치, 12~32자), 버릇을 넣은 판정 한 줄(6~24자), 산타의 한마디(santa_memo, 10~40자), 칩 아래 서버 비교 문구를 더한다.
  * 12판은 반말 밈 말투(~함·~임·~각·~중 펀치 끝, 분석조 금지)를 좋은 예·나쁜 예와 함께 주고, 결론 조각을 따로 받는다는 것과 판정 틀 문장 수를 알린다.
+ * 14판은 놀림을 되살린다: 둘째 박자는 평가가 아니라 놀림·반전·결과이고, 칭찬 카드 한 장은 칭찬을 비틀며, 판정·마지막 한 줄은 산타 말투로 순위 자랑 없이 쓰고, 요즘 밈 틀을 덱에 한 번씩 쓴다.
  * 13판은 판정·펀치 틀을 힌트로 낮추고 이 사람 대화의 구체 낱말로 찌르게 하며, 30~45자 두 문장 근거, 대화 종류(1:1), 잦음·시간대 근거, 음슴체 좋은 예·나쁜 예, 카드끼리 다른 이야기를 알린다.
  */
 class RoastPromptSeedTest {
@@ -41,6 +42,7 @@ class RoastPromptSeedTest {
     private val eleventh: String by lazy { contentOf(ELEVENTH_HEAD) }
     private val twelfth: String by lazy { contentOf(TWELFTH_HEAD) }
     private val thirteenth: String by lazy { contentOf(THIRTEENTH_HEAD) }
+    private val fourteenth: String by lazy { contentOf(FOURTEENTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -362,7 +364,30 @@ class RoastPromptSeedTest {
         assertTrue(twelfth.contains("명사구로 깔려면 쉼표로 이어"), "12판은 고치지 않는다")
     }
 
+    @Test
+    fun `14판은 놀림 펀치, 칭찬 비틀기, 산타 말투, 순위 자랑 금지, 요즘 밈 틀을 알리고 13판은 고치지 않는다`() {
+        listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
+            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .forEach { range -> assertTrue(fourteenth.contains(range), range) }
+        listOf(
+            "놀림 카드", "평가가 아니다", "칭찬을 놀림으로 비튼다", "산타가 이 사람에게 하는 말", "순위 자랑", "끝 표시 없이", "버릇 묘사",
+            "지어낸 합성어", "# 요즘 밈 틀", "← 이 부분 진짜 감동", "어차피 오늘 울려고 했음", "덱 전체에서 한 번만", "덱마다 다른 틀", "괄호 없이",
+            "chat_type", "hero_quote_chip_key", "banned_marks", "santa_memo",
+        ).forEach { rule -> assertTrue(fourteenth.contains(rule), rule) }
+        val examples = TestRoasts.catalog.rules.promptExamples
+        val memeExamples = Regex("예: '(.+)'$", RegexOption.MULTILINE).findAll(fourteenth.substringAfter("# 요즘 밈 틀").substringBefore("# 말투"))
+            .map { match -> match.groupValues[1] }.toList()
+        assertTrue(memeExamples.size >= MIN_MEME_EXAMPLES, memeExamples.toString())
+        memeExamples.forEach { example -> assertTrue(example in examples, "예문은 베끼기 검사 목록에 있어야 한다: $example") }
+        assertTrue(sql.indexOf(FOURTEENTH_HEAD) > sql.indexOf(THIRTEENTH_HEAD))
+        assertFalse(thirteenth.contains("# 요즘 밈 틀"), "13판은 고치지 않는다")
+        val raw = sql.substringAfter(FOURTEENTH_HEAD).substringBefore("');")
+        assertFalse(Regex("(?<!')'(?!')").containsMatchIn(raw.replace("''", "")), "회귀 - 14판 본문의 작은따옴표는 모두 겹쳐 써야 시드 SQL이 깨지지 않는다")
+    }
+
     companion object {
+        private const val MIN_MEME_EXAMPLES = 8
+        private const val FOURTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0014','roast',14,'"
         private const val THIRTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0013','roast',13,'"
 
         /** 11·12판이 준 글자 수 범위. 근거 한 줄만 그때 서버 검증(12~32자)이고 나머지는 지금과 같다. 13판에서 근거 한 줄이 45자까지 길어졌다. */

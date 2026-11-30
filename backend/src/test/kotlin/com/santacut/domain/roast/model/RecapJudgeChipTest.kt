@@ -22,12 +22,14 @@ class RecapJudgeChipTest {
     private val rules = catalog.rules
 
     @Test
-    fun `모든 지표 칩은 수준마다 방향을 갖고 시간대·요일·묶음 칩은 말풍선 없이 쓴다`() {
+    fun `모든 지표 칩은 수준마다 방향을 갖고 새벽·짧은 말풍선 칩 밖의 시간대·요일·묶음 칩은 말풍선 없이 쓴다`() {
         assertEquals(emptyList(), catalog.violations())
         catalog.facts.toList().forEach { spec -> assertEquals(spec.levels.size, spec.directions.size, spec.key) }
-        listOf("night_ratio", "morning_ratio", "office_hours_ratio", "weekend_ratio", "peak_hour", "peak_hour_share", "burst_avg", "burst_max")
+        listOf("morning_ratio", "office_hours_ratio", "weekend_ratio", "peak_hour", "peak_hour_share", "burst_avg", "burst_max")
             .forEach { key -> assertEquals(QuoteRule.NONE, catalog.facts.find(key)?.quoteRule, key) }
-        val timed = assertNotNull(catalog.facts.find("night_ratio")).copy(quoteRule = QuoteRule.NIGHT)
+        assertEquals(QuoteRule.NIGHT, catalog.facts.find("night_ratio")?.quoteRule)
+        assertEquals(QuoteRule.SHORT, catalog.facts.find("short_ratio")?.quoteRule)
+        val timed = assertNotNull(catalog.facts.find("office_hours_ratio")).copy(quoteRule = QuoteRule.OFFICE)
         assertTrue(timed.violations().any { reason -> reason.contains("센 글자가 보이는 것") })
     }
 

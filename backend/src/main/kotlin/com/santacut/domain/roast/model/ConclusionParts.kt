@@ -49,6 +49,9 @@ data class ConclusionParts(
     /** 받아 둔 칭호·마지막 한 줄·산타의 한마디의 허용 유행어 수. */
     fun slangCount(rules: RoastRules): Int = listOfNotNull(title, finalLine, memo).sumOf(rules::slangCountIn)
 
+    /** 받아 둔 칭호·마지막 한 줄·산타의 한마디. 한 덱에서 같은 밈 틀을 두 번 쓰는지 볼 때 쓴다. */
+    fun texts(): List<String> = listOfNotNull(title, finalLine, memo)
+
     companion object {
         /** 결론 조각 필드. 응답에서 이 순서로 받는다. */
         val FIELDS = ConclusionDraft.PART_FIELDS + ConclusionDraft.MEMO_FIELD

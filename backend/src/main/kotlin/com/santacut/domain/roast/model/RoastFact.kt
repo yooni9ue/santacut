@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
  * 이유·살아남은 말이면 칭찬 항목, 깎인 말이면 깎는 항목을 쓴다. 서버만 쓴다.
  * @property topicKey 버릇 묶음을 따로 정한 값. 고맙다는 입버릇('고마워')이 따뜻한 말 칩과 같은 버릇으로 묶이게 한다. 없으면 null이다. 서버만 쓴다.
  * @property topics 칩이 말하는 버릇의 낱말. 근거 한 줄이 이 낱말과 겹쳐도 근거를 말한 것으로 친다. 작가에게도 보낸다.
+ * @property specificity 입버릇이 보통 사람보다 몇 배 튀는지(로그 비율, 점수 상한 없음). 입버릇 칩만 0보다 크다. 대표 입버릇([RoastFacts.topPhrase])을 고를 때 쓴다. 서버만 쓴다.
  */
 data class RoastFact(
     val key: String,
@@ -30,6 +31,7 @@ data class RoastFact(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val topics: List<String> = emptyList(),
     @get:JsonIgnore val cutDimension: String? = dimension,
     @get:JsonIgnore val topicKey: String? = null,
+    @get:JsonIgnore val specificity: Double = 0.0,
 ) {
     /**
      * 이 사실이 말하는 버릇 하나. 지표는 계열([group]: ㅋ 밀도와 ㅋ 최대 길이는 같은 웃음 버릇), 입버릇은 입버릇마다 다른 버릇이라 key다.

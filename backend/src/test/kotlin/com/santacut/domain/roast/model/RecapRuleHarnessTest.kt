@@ -6,9 +6,12 @@ import com.santacut.TestRecapFacts.phrase
 import com.santacut.TestRoasts
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
+ * 리캡 10차(작가 프롬프트 14판)는 8차 실측 덱 여섯 개에서 작가가 실제로 쓴 문장([REAL_R8])을 진짜 표본으로 더해, 14판 규칙(칭찬 평가 펀치, 칭찬만 한 덱,
+ * 산타 말투가 아닌 판정·마지막 한 줄, 순위 자랑, 지어낸 합성어, 외모 단정어)이 그 문장을 어떻게 가르는지 표로 찍는다. 문장 검사만 본다(실측 대화와 합성 표본의 말풍선이 달라 근거 겹침은 보지 않는다).
  * 리캡 9차(작가 프롬프트 13판) 검증 규칙 실측 도구. 13판은 틀 끝말 대신 이 사람 대화의 구체 낱말로 찌르고, 근거 한 줄을 30~45자 두 문장으로 채운다.
  * 아래 12판 설명은 그때의 표본(CASUAL, FORMAL)에 대한 것이고, 그 표본은 이제 13판 규칙이 더 많이 떨어뜨리는지 견주는 데 쓴다.
  * 리캡 8차(작가 프롬프트 12판) 검증 규칙 실측 도구. 판정 한 줄은 12판 판정 틀('(버릇)이 문제냐고? 아뇨아뇨아뇨.')을 따른다. v11 실측 덱 여섯 개(합성 대화 organizer·pusher·quietish·roaster·sweet·nightowl)의 칩과 말풍선으로
@@ -82,6 +85,36 @@ class RecapRuleHarnessTest {
         }
     }
 
+    @Test
+    fun `8차 실측 작가 문장을 14판 규칙으로 가르면 판정관이 짚은 문장만 새 규칙에 걸린다`() {
+        val units = REAL_R8.map { real ->
+            Unit("${real.persona} ${real.kind.name.lowercase()} ${real.text}", realProblems(real))
+        }
+        val decks = REAL_R8.groupBy(Real::persona).mapValues { (_, fields) -> allPraise(fields) }
+        val server = R8_SERVER.associateWith { text -> listOfNotNull(rules.templateTailIn(text), rules.rankClaimIn(text)) }
+        println(Report(units).table("8차 실측 작가 문장(14판 규칙, 문장 검사)"))
+        println("새 규칙에 걸린 문장 ${units.count { unit -> unit.reasons.any { reason -> ROUND9_RULES.any(reason::contains) } }}개 / ${units.size}개")
+        println("칭찬만 한 덱(칭찬 카드 펀치가 모두 칭찬 낱말): ${decks.filterValues { praised -> praised }.keys} / ${decks.size}개 덱")
+        println("8차 대체 문장(틀 끝말·순위 자랑): $server")
+
+        REAL_R8.filter { real -> real.flagged != null }.forEach { real ->
+            val reasons = units.first { unit -> unit.name.endsWith(real.text) }.reasons
+            assertTrue(reasons.any { reason -> checkNotNull(real.flagged) in reason }, "${real.text} → $reasons")
+        }
+        R8_GOOD.forEach { text -> assertTrue(units.first { unit -> unit.name.endsWith(text) }.reasons.none { reason -> ROUND9_RULES.any(reason::contains) }, text) }
+        assertEquals(setOf(SWEET), decks.filterValues { praised -> praised }.keys)
+        assertTrue(server.values.all(List<String>::isNotEmpty))
+    }
+
+    /** 실측 문장의 문장 검사 사유. 칭찬 카드 한 줄은 근거 카드 검사처럼 둘째 박자의 칭찬 평가 끝말도 본다. */
+    private fun realProblems(real: Real): List<String> =
+        TextProblems.of(real.text, real.kind, PERSONAS.getValue(real.persona).brief, rules).toList() + listOfNotNull(
+            TextProblems.EVALUATIVE_PUNCH.takeIf { real.praise && TextProblems.beatsOf(real.text, rules).lastOrNull()?.let(rules::evaluativeCloserIn) != null },
+        )
+
+    /** 덱의 이유·살아남은 말 펀치가 모두 칭찬 평가 낱말을 쓰는지([EvidenceDrafts.allPraise], 근거 카드 검사와 같은 함수). */
+    private fun allPraise(fields: List<Real>): Boolean = EvidenceDrafts.allPraise(fields.filter(Real::praise).map(Real::text), rules)
+
     private fun reportOf(samples: List<Sample>): Report = Report(samples.flatMap(::unitsOf))
 
     /** 응답 하나를 실제 검증에 돌려 필드 단위 결과로 나눈다. 결론 묶음 사유는 머리말(title:, final_line:)로, 나머지는 대표로 나눈다. */
@@ -99,6 +132,9 @@ class RecapRuleHarnessTest {
     }
 
     private fun List<RoastCheck>.reasonsOf(field: String): List<String> = filter { check -> check.field == field }.flatMap(RoastCheck::reasons)
+
+    /** 8차 실측 작가 문장 하나. [praise]면 이유·살아남은 말 한 줄이고, [flagged]가 있으면 14판 규칙이 그 사유로 떨어뜨려야 하는 판정관 지적 문장이다. */
+    private data class Real(val persona: String, val kind: RoastTextKind, val text: String, val praise: Boolean = false, val flagged: String? = null)
 
     /** 필드 하나의 검증 결과. */
     private data class Unit(val name: String, val reasons: List<String>)
@@ -237,6 +273,85 @@ class RecapRuleHarnessTest {
             "같은 이야기" to "same theme",
             "방·단톡·분위기·공기로 열었다" to "room punch repeat",
             "어색한 말 짝" to "collocation",
+            "칭찬 평가" to "evaluative closer(r9)",
+            "칭찬 카드가 모두" to "praise-only deck(r9)",
+            "본인 말투" to "santa voice(r9)",
+            "끝 표시가 없다" to "end mark(r9)",
+            "거의 그대로" to "near copy(r9)",
+            "버릇 묘사로 끝난다" to "descriptive final(r9)",
+            "순위 자랑" to "rank claim(r9)",
+            "합성어" to "invented compound(r9)",
+            "추상 명사" to "abstract title(r9)",
+            "외모" to "appearance word(r9)",
+        )
+
+        /** 14판에서 새로 더한 규칙 사유의 표지. 판정관이 좋은 예로 든 문장은 여기에 걸리지 않아야 한다. */
+        private val ROUND9_RULES = listOf("칭찬 평가", "칭찬 카드가 모두", "본인 말투", "끝 표시가 없다", "거의 그대로", "버릇 묘사로 끝난다", "순위 자랑", "합성어", "추상 명사", "외모")
+
+        private val VERDICT = RoastTextKind.VERDICT_LINE
+        private val LINE = RoastTextKind.EVIDENCE_LINE
+        private val LABEL = RoastTextKind.LABEL
+        private val TITLE = RoastTextKind.TITLE
+        private val FINAL = RoastTextKind.FINAL_LINE
+        private val MEMO = RoastTextKind.SANTA_MEMO
+
+        /** 판정관이 놀림 좋은 예로 든 8차 실측 근거 한 줄. */
+        private val R8_GOOD = listOf(
+            "마요네즈 조금 넣고 미쳤다 연발함. 리조또 실패하고 샐러드로 퉁침.",
+            "구장비 송금을 주말 전으로 못 박음. 빨리 보내라고 방을 쥐잡듯 잡음.",
+        )
+
+        /** 8차 실측 덱에 실린 서버 대체 판정 한 줄·마지막 한 줄. 지금 대체 풀에서는 빠진 꼴이다. */
+        private val R8_SERVER = listOf("따뜻한 말로 탑승, 딸깍.", "'ㄱㄱ' 소리 들고 등극, 티~원.")
+
+        /** 8차 실측 덱 여섯 개에서 작가(source AI)가 쓴 문장. 실측 결과 파일(persona.r8.roast.txt)에서 옮겼다. */
+        private val REAL_R8 = listOf(
+            Real(NIGHTOWL, VERDICT, "새벽 야식 감성으로 겨우 통과야~"),
+            Real(NIGHTOWL, LABEL, "감탄폭주상"),
+            Real(NIGHTOWL, LINE, R8_GOOD[0]),
+            Real(NIGHTOWL, LABEL, "새벽출몰상"),
+            Real(NIGHTOWL, LINE, "새벽에 편의점 음식 조합만 찾아냄. 잠 대신 야식 칼로리만 쌓이는 중."),
+            Real(NIGHTOWL, TITLE, "새벽감탄러"),
+            Real(NIGHTOWL, FINAL, "야식 라면엔 산타가 아자스."),
+            Real(NIGHTOWL, MEMO, "새벽 야식과 감탄사 연발로 아슬아슬하게 통과했음."),
+            Real(ORGANIZER, LABEL, "감사수집상"),
+            Real(ORGANIZER, LINE, "입금 확인하자마자 고마워를 덧붙임. 모임 회비 걷는 일이 아주 매끄러움.", praise = true, flagged = "칭찬 평가"),
+            Real(ORGANIZER, LABEL, "추진발사상", flagged = "합성어"),
+            Real(ORGANIZER, LINE, "주말 일정 정할 때마다 ㄱ을 날림. 모임 장소 잡는 속도가 무척 빠름.", praise = true),
+            Real(ORGANIZER, LABEL, "의사물음상", flagged = "합성어"),
+            Real(ORGANIZER, LINE, "토요일 시간 되는지 일일이 질문함. 약속 인원 체크를 확실하게 끝냄.", praise = true, flagged = "칭찬 평가"),
+            Real(ORGANIZER, TITLE, "정산왕 고마움", flagged = "합성어"),
+            Real(ORGANIZER, FINAL, "회비 정산 끝냈으니 파티룸 예약 완료임."),
+            Real(ORGANIZER, MEMO, "회비 정산마다 고마움을 챙기는 다정한 일꾼임."),
+            Real(PUSHER, VERDICT, "새벽 독촉에 턱걸이 통과함."),
+            Real(PUSHER, LABEL, "추진력상"),
+            Real(PUSHER, LINE, "경기 끝난 일요일에 고기 추진함. 답장 없는 방에서 메뉴부터 정함.", praise = true),
+            Real(PUSHER, LABEL, "독촉왕상"),
+            Real(PUSHER, LINE, R8_GOOD[1]),
+            Real(PUSHER, TITLE, "선제시 고기러", flagged = "합성어"),
+            Real(PUSHER, MEMO, "새벽마다 경기 훈수에 주말 고기 추진까지 혼자 하느라 고생이 많았음."),
+            Real(QUIETISH, VERDICT, "결혼 축하 싣고 출발, 티~원."),
+            Real(QUIETISH, LABEL, "단답전문상"),
+            Real(QUIETISH, LINE, "말풍선 글자 수를 아낌. 대화 줄여서 답장 속도만 빨라짐."),
+            Real(QUIETISH, TITLE, "축하 전문 요원"),
+            Real(QUIETISH, FINAL, "고기국수 성공하고 축하 얹어서 직진함."),
+            Real(QUIETISH, MEMO, "경조사마다 축하 박고 쿨하게 떠나는 착한 어린이임."),
+            Real(ROASTER, VERDICT, "뭐임 수혈로 겨우 통과임."),
+            Real(ROASTER, LABEL, "웃음투척상"),
+            Real(ROASTER, LINE, "교양 수업 사기당한 이야기에 빵 터짐. 어떤 썰이든 다 받아쳐 줌.", praise = true),
+            Real(ROASTER, LABEL, "다정투입상"),
+            Real(ROASTER, LINE, "톡방 복지 담당이라며 따뜻하게 고마워함. 주변 챙기는 솜씨가 대단함.", praise = true, flagged = "칭찬 평가"),
+            Real(ROASTER, TITLE, "다정질문러"),
+            Real(ROASTER, FINAL, "마라탕 사주는 따뜻함으로 버팀."),
+            Real(ROASTER, MEMO, "마라탕 사주고 다정한 말 건네는 너는 이번 연말 톡방 최고 훈남임.", flagged = "외모"),
+            Real(SWEET, VERDICT, "모의면접 도와줘서 고마워", flagged = "본인 말투"),
+            Real(SWEET, LABEL, "응원발사상"),
+            Real(SWEET, LINE, "출근길마다 화이팅 외치며 힘 실어줌. 하루를 활기차게 시작하는 에너지가 됨.", praise = true, flagged = "칭찬 평가"),
+            Real(SWEET, LABEL, "감사인사상"),
+            Real(SWEET, LINE, "야근할 때 찾아와주자 고마워 외침. 세심한 챙김에 감동받아 훈훈함.", praise = true, flagged = "칭찬 평가"),
+            Real(SWEET, TITLE, "다정함의정석"),
+            Real(SWEET, FINAL, "약봉투 챙기며 고마워 연발함.", flagged = "버릇 묘사로 끝난다"),
+            Real(SWEET, MEMO, "올해 내내 건넨 다정한 인사가 마음을 따뜻하게 함.", flagged = "칭찬 평가"),
         )
 
         private fun ruleOf(reason: String): String = RULES.firstOrNull { (needle, _) -> needle in reason }?.second ?: "other: ${reason.take(40)}"

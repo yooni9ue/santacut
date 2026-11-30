@@ -78,7 +78,7 @@ class RecapMemeToneTest {
     @Test
     fun `회귀 - 판정 틀보다 박자를 덧붙인 판정 한 줄은 떨어진다`() {
         val template = assertTemplate()
-        assertEquals("(버릇)이 문제냐고? 아뇨아뇨아뇨.", template)
+        assertEquals("아뇨아뇨아뇨, (버릇)은 문제 아님.", template)
 
         val overflow = TextProblems.of("레전드가 문제냐고? 아뇨아뇨아뇨. 축하해 덕분이다.", RoastTextKind.VERDICT_LINE, brief, rules).toList()
         val fitting = TextProblems.of("레전드가 문제냐고? 아뇨아뇨아뇨.", RoastTextKind.VERDICT_LINE, brief, rules).toList()
@@ -86,7 +86,7 @@ class RecapMemeToneTest {
         assertTrue(overflow.any { reason -> reason.startsWith("판정 한 줄이 판정 틀보다 박자가 많다") }, overflow.toString())
         assertEquals(emptyList(), fitting)
         val gift = briefOf(GIFT, listOf(laugh, legend, question), seed = 0)
-        assertEquals("(버릇) 싣고 출발, 티~원.", checkNotNull(gift.verdictPunch).template)
+        assertEquals("티~원, (버릇) 싣고 출발함.", checkNotNull(gift.verdictPunch).template)
         val period = TextProblems.of("레전드 싣고 출발. 티~원.", RoastTextKind.VERDICT_LINE, gift, rules).toList()
         assertFalse(period.any { reason -> reason.startsWith("판정 한 줄이 판정 틀보다") }, period.toString())
     }

@@ -37,6 +37,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             directionProblem(brief, kind),
             "이 칩($chipKey)은 말풍선 없이 쓴다(line_id를 null로)".takeIf { quoteless && lineId != null && brief.hasFact(chipKey) },
             shortLineProblem(),
+            evaluativeProblem(rules),
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
@@ -56,6 +57,16 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     private fun shortLineProblem(): String? {
         val length = line.codePointCount(0, line.length)
         return "line: 한 줄이 짧다(${length}자, 관찰과 펀치 두 문장을 ${MIN_WRITTEN_LINE}자 이상으로 채운다)".takeIf { length in 1 until MIN_WRITTEN_LINE }
+    }
+
+    /**
+     * 이유·살아남은 말 카드의 둘째 박자가 칭찬 평가 끝말([RoastRules.evaluativeCloserIn]: 대단함, 매끄러움, 에너지가 됨)로 끝나는 사유.
+     * 깎인 말은 비꼬는 평가('착각이 대단함')가 놀림이라 보지 않는다.
+     */
+    private fun evaluativeProblem(rules: RoastRules): String? {
+        if (kind() != EvidenceKind.REASON && kind() != EvidenceKind.KEEP) return null
+        val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.lastOrNull() ?: return null
+        return rules.evaluativeCloserIn(punch)?.let { "$LINE: ${TextProblems.EVALUATIVE_PUNCH}" }
     }
 
     /** 이 카드 칩의 버릇 낱말(칩 이름, 버릇 낱말, 입버릇 표기). 첫 박자가 칩을 되읽는지 볼 때 쓴다. */
@@ -108,5 +119,6 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         private const val LABEL = "label"
         private const val LINE = "line"
         private const val NO_KIND = "없음, hero_chip_key로만"
+        private const val MIN_BEATS = 2
     }
 }

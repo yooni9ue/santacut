@@ -117,8 +117,8 @@ class RecapRound8Test {
 
     @Test
     fun `둘이 나눈 대화에는 단톡·방·다들을 쓰지 않는다`() {
-        val group = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅 뒤에 점심 꼭 챙기라는 말까지 붙였음. 방 안이 덩달아 훈훈해짐.")
-        val pair = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅 뒤에 점심 꼭 챙기라는 말까지 붙였음. 둘 사이가 덩달아 훈훈해짐.")
+        val group = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅 뒤에 점심 챙기라는 말까지 붙였음. 방 안 메뉴도 응원으로 정해짐.")
+        val pair = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅 뒤에 점심 챙기라는 말까지 붙였음. 둘 사이 메뉴도 응원으로 정해짐.")
 
         assertTrue(sweet.isOneOnOne())
         assertTrue(group.any { reason -> "단톡·방·다들" in reason }, group.toString())

@@ -13,7 +13,7 @@ class RoastReview(val output: RoastOutput?, val checks: RoastChecks) {
 
         /**
          * 작가 응답 본문 [rawJson]을 입력 [brief] 기준으로 필드마다 검증한다. 테스트·실측 도구에서도 이 함수 하나로 검증을 돌린다.
-         * 비었거나 너무 길거나 JSON 객체가 아니면 읽을 수 없는 응답이다. [kept]와 [keptConclusion]은 다시 쓰기 때 앞 응답에서 받아 둔 근거 카드와 결론 조각이다.
+         * 비었거나 너무 길거나 JSON 객체가 아니면 읽을 수 없는 응답이다. [kept], [keptConclusion], [keptVerdict]는 다시 쓰기 때 앞 응답에서 받아 둔 근거 카드, 결론 조각, 판정 한 줄이다.
          * 검증 전에 결론 대표 말을 맞는 줄로 바꿔 끼운다([RoastOutput.resolved]).
          */
         fun of(
@@ -23,6 +23,7 @@ class RoastReview(val output: RoastOutput?, val checks: RoastChecks) {
             objectMapper: ObjectMapper,
             kept: EvidenceDrafts = EvidenceDrafts.EMPTY,
             keptConclusion: ConclusionParts = ConclusionParts(),
+            keptVerdict: String? = null,
         ): RoastReview {
             if (rawJson.isNullOrBlank() || rawJson.length > MAX_RESPONSE_LENGTH) return RoastReview(null, RoastChecks.unreadable())
             val node = try {
@@ -32,7 +33,7 @@ class RoastReview(val output: RoastOutput?, val checks: RoastChecks) {
             }
             if (node == null || !node.isObject) return RoastReview(null, RoastChecks.unreadable())
             val output = RoastOutput.from(node).resolved(brief, kept)
-            return RoastReview(output, RoastChecks.of(output, brief, rules, kept, keptConclusion))
+            return RoastReview(output, RoastChecks.of(output, brief, rules, kept, keptConclusion, keptVerdict))
         }
     }
 }

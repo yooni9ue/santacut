@@ -40,7 +40,7 @@ data class RoastFactSpec(
         "facts.$key: meaning·group·chip_label이 비었다".takeIf { meaning.isBlank() || group.isBlank() || chipLabel.isBlank() },
         "facts.$key: weight는 0보다 크고 ${MAX_WEIGHT} 이하다".takeUnless { weight > 0.0 && weight <= MAX_WEIGHT },
         "facts.$key: 지표 칩에는 입버릇 말풍선 조건(phrase)을 쓰지 않는다".takeIf { quoteRule == QuoteRule.PHRASE },
-        "facts.$key: 지표 칩 말풍선 조건은 센 글자가 보이는 것(question·exclaim·laugh·kind)이나 none이다".takeUnless { quoteRule in TOKEN_RULES },
+        "facts.$key: 지표 칩 말풍선 조건은 센 글자가 보이는 것(question·exclaim·laugh·kind), 새벽에 보낸 줄(night), 짧게 끊은 줄(short)이나 none이다".takeUnless { quoteRule in TOKEN_RULES },
         "facts.$key: directions는 ${LEVEL_COUNT}개다".takeUnless { directions.size == LEVEL_COUNT },
         "facts.$key: directions에 ±는 쓰지 않는다".takeIf { ChipDirection.EITHER in directions },
         "facts.$key: 모르는 dimension $dimension".takeIf { dimension != null && ScoreDimension.ofKey(dimension) == null },
@@ -96,8 +96,11 @@ data class RoastFactSpec(
         private const val VERY_HIGH = 90.0
         private const val VERY_LOW = 10.0
 
-        /** 지표 칩이 쓸 수 있는 말풍선 조건. 말풍선에 센 글자(물음표·느낌표·ㅋ·따뜻한 말)가 보이는 것과 말풍선 없음뿐이다. */
-        private val TOKEN_RULES = setOf(QuoteRule.QUESTION, QuoteRule.EXCLAIM, QuoteRule.LAUGH, QuoteRule.KIND, QuoteRule.NONE)
+        /**
+         * 지표 칩이 쓸 수 있는 말풍선 조건. 말풍선에 센 글자(물음표·느낌표·ㅋ·따뜻한 말)가 보이는 것, 새벽 출몰률의 새벽에 보낸 줄, 짧은 말풍선의 짧게 끊은 줄, 말풍선 없음이다.
+         * 9차 판정관 지적으로 새벽·짧은 말풍선 칩에도 그 버릇을 보여 주는 줄을 붙인다. 그 밖의 시간대·요일·묶음 칩은 여전히 말풍선 없이 쓴다.
+         */
+        private val TOKEN_RULES = setOf(QuoteRule.QUESTION, QuoteRule.EXCLAIM, QuoteRule.LAUGH, QuoteRule.KIND, QuoteRule.NIGHT, QuoteRule.SHORT, QuoteRule.NONE)
 
         /** 백분위가 이 사이면 남들과 비슷해 놀릴 거리가 못 된다(ㅠ 밀도 0.5처럼 작은 값 포함). */
         private const val BLAND_LOW = 35.0

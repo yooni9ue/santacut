@@ -66,7 +66,7 @@ data class PhraseFactSpec(
         return RoastFact(
             KEY_PREFIX + tally.key, meaning.replace(QUOTE, tally.display), level, group, chip, score,
             direction = direction, dimension = (if (direction == ChipDirection.BAD) cutDimension else praiseDimension),
-            cutDimension = (if (direction == ChipDirection.GOOD) praiseDimension else cutDimension),
+            cutDimension = (if (direction == ChipDirection.GOOD) praiseDimension else cutDimension), specificity = specificity,
         )
     }
 
