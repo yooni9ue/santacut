@@ -101,7 +101,7 @@ class RecapRound9Test {
         val said = briefOf(GIFT, listOf(metric(KIND, 33.0, 99.0)), listOf("오늘 훈남 소리 들었음 진짜"), RoastSlots(1, 0, 0), transcript = true)
 
         assertTrue(compound.any { reason -> "지어낸 합성어" in reason }, compound.toString())
-        assertTrue(kingInside.any { reason -> "합성어" in reason }, kingInside.toString())
+        assertFalse(kingInside.any { reason -> "합성어" in reason }, "13차부터 '왕'은 칭호 안팎 어디서든 받는다 $kingInside")
         assertTrue(kingInside.any { reason -> "추상 명사" in reason }, kingInside.toString())
         assertTrue(label.any { reason -> "지어낸 합성어" in reason }, label.toString())
         assertTrue(looks.any { reason -> "외모" in reason }, looks.toString())

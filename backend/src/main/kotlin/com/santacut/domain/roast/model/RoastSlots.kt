@@ -42,6 +42,7 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
     fun raisedTo(min: Int): RoastSlots {
         val gap = min - total()
         if (gap <= 0) return this
+        if (reason > 0 && cut == 0) return copy(cut = 1).raisedTo(min)
         if (reason > 0) {
             val reasons = minOf(MAX_GIFT_REASONS, reason + gap)
             return copy(reason = reasons, cut = minOf(MAX_GIFT_CUTS, cut + (gap - (reasons - reason))))

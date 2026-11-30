@@ -20,6 +20,8 @@ import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastCatalog
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.RoastEdit
+import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
@@ -39,7 +41,8 @@ import java.time.Year
  * 「팩폭 산타」 작가 문장 쓰기와 저장. 입력 조립·검증·대체 규칙은 도메인 모델([RoastBrief], [RoastReview], [RoastSheet])이 정한다.
  *
  * 작가를 부르면 응답을 묶음(판정 한 줄, 근거 카드, 결론)마다 검증하고(필드마다 받은 후보 가운데 떨어지지 않고 벌점이 가장 적은 문장을 고른다),
- * 빈 묶음이 남으면 그 묶음의 문맥과 사유만 실은 좁은 고쳐 쓰기 요청으로 설정한 횟수(기본 두 번)만큼 더 불러 빈자리만 채운다. 호출은 많아야 세 번이다.
+ * 17판부터 첫 응답 뒤 편집 호출이 필드마다 각도가 다른 후보 가운데 가장 웃긴 것을 고르고 한 번 다듬는다(다듬은 문장도 같은 검증을 거친다, [RoastEdit]).
+ * 빈 묶음이 남으면 그 묶음의 문맥과 사유만 실은 좁은 고쳐 쓰기 요청으로 남은 횟수만큼 더 불러 빈자리만 채운다. 편집을 포함해 호출은 많아야 세 번이다.
  * 그래도 빈 묶음은 판정 구간별 서버 대체 문장과 칩 통계 카드로 채운다. 호출 자체가 실패하면(제공자 오류, 한도 초과, 시간 초과) 다시 쓰지 않고 바로 대체 문장으로 넘어가며,
  * 연달아 [MAX_CONSECUTIVE_FAILURES]번 실패하면 [PAUSE] 동안 작가를 부르지 않는다. 로그에는 호출 수, 토큰 수, 필드 이름과 수, 떨어진 사유(본인 말을 가리고 길이를 자른 것)를 남기고 문장·원문은 남기지 않는다.
  */
@@ -83,9 +86,12 @@ class RoastService(
         return ModelUsage(once.inputTokens * calls, once.outputTokens * calls, once.finishReason)
     }
 
-    /** [prompt] 판으로 작가를 부르고, 떨어진 필드는 다시 쓰게 해 통과한 문장을 모은다. 호출마다 사용량을 [recordUsage]에 넘긴다. */
-    fun ask(brief: RoastBrief, prompt: Prompt, recordUsage: (ModelUsage) -> Unit): RoastSheet =
-        refine(brief, prompt, recordUsage, RoastSheet.EMPTY, brief.inputText(objectMapper), 1)
+    /**
+     * [prompt] 판으로 작가를 부르고, 편집 프롬프트 [editor]가 있고 편집이 켜져 있으면 첫 응답 후보를 편집 호출로 고르게 한 뒤, 떨어진 필드는 다시 쓰게 해 통과한 문장을 모은다.
+     * 호출마다 사용량을 [recordUsage]에 넘긴다.
+     */
+    fun ask(brief: RoastBrief, prompt: Prompt, editor: Prompt? = null, recordUsage: (ModelUsage) -> Unit): RoastSheet =
+        refine(Call(brief, prompt, editor?.takeIf { properties.editorEnabled }, recordUsage), RoastSheet.EMPTY, brief.inputText(objectMapper), 1)
 
     /** 모은 문장 [sheet]의 빈칸을 대체 문장으로 채워 저장할 결과를 만든다. 작가를 부르지 않았으면 [prompt]가 null이다. */
     fun draft(brief: RoastBrief, sheet: RoastSheet, prompt: Prompt?): RoastDraft {
@@ -175,32 +181,55 @@ class RoastService(
     fun seedOf(userId: String, at: Instant): Int = "$userId$SEED_SEPARATOR${Year.from(at.atZone(SeoulTime.ZONE)).value}".hashCode()
 
     /**
-     * [userText]로 작가를 한 번 부르고 통과한 문장을 [sheet]에 모은다. 빈 필드가 남고 호출이 남았으면 다음 호출을 이어 간다.
-     * 다음 호출은 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastSheet.repairFor])이고, 직전 응답을 JSON으로 읽지 못했을 때만 전체를 다시 쓰게 한다([RoastSheet.rewriteFor]).
+     * [userText]로 작가를 한 번 부르고 통과한 문장을 [sheet]에 모은다. 첫 호출이고 편집 프롬프트가 있으면 편집 호출로 후보를 고른 뒤 받는다([edited]).
+     * 빈 필드가 남고 호출이 남았으면 다음 호출을 이어 간다. 다음 호출은 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastSheet.repairFor])이고,
+     * 직전 응답을 JSON으로 읽지 못했을 때만 전체를 다시 쓰게 한다([RoastSheet.rewriteFor]). 편집 호출도 호출 수 상한([RoastModelProperties.maxCalls])에 센다.
      */
-    private tailrec fun refine(
-        brief: RoastBrief,
-        prompt: Prompt,
-        recordUsage: (ModelUsage) -> Unit,
-        sheet: RoastSheet,
-        userText: String,
-        call: Int,
-    ): RoastSheet {
-        val answer = roastClient.request(prompt.content, userText)
-        recordSafely(answer.usage, recordUsage)
+    private tailrec fun refine(request: Call, sheet: RoastSheet, userText: String, call: Int): RoastSheet {
+        val brief = request.brief
+        val answer = roastClient.request(request.prompt.content, userText)
+        recordSafely(answer.usage, request.recordUsage)
         if (answer.failed) {
             backoff.record(ScoringFailure.ANALYSIS_ERROR, clock.instant())
             logger.warn("팩폭 작가 {}번째 호출이 실패해 다시 쓰지 않고 대체 문장으로 넘어간다", call)
             return sheet
         }
         backoff.recordSuccess()
-        val review = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence(), sheet.keptConclusion(), sheet.keptVerdict())
+        val first = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence(), sheet.keptConclusion(), sheet.keptVerdict())
+        val editRequest = first.output?.takeIf { request.editor != null && call == 1 && call < properties.maxCalls() }
+            ?.let { output -> brief.editRequest(first.candidates, output.conclusion) }
+        val review = editRequest?.let { edit -> edited(request, edit, answer.text, first, call + 1) } ?: first
+        val used = if (editRequest == null) call else call + 1
         val next = sheet.absorb(review, brief, catalog.rules)
         val requested = sheet.missingFields().takeIf { call > 1 }
         logCall(call, answer.usage, review, next, requested)
         logReasons(call, brief, review, requested)
-        if (next.isComplete() || call >= properties.maxCalls()) return next
-        return refine(brief, prompt, recordUsage, next, nextRequest(brief, next, review), call + 1)
+        if (next.isComplete() || used >= properties.maxCalls()) return next
+        return refine(request, next, nextRequest(brief, next, review), used + 1)
+    }
+
+    /**
+     * 편집 호출([RoastClient.edit])로 첫 응답 [first]의 후보 가운데 필드마다 고른 문장과 다듬은 문장을 앞세워 다시 고른 검증 결과(17판).
+     * 다듬은 문장도 모든 검증을 거치고, 떨어지면 편집이 고른 후보, 그것도 떨어지면 원래 벌점 순서다. 편집 호출이 실패하거나 응답을 읽지 못하면 [first] 그대로다.
+     * 로그에는 호출 번호 [call], 토큰 수, 고른 필드 수, 다듬은 문장 수, 실린 다듬은 문장 수만 남긴다.
+     */
+    private fun edited(request: Call, edit: RoastEditRequest, rawText: String?, first: RoastReview, call: Int): RoastReview {
+        val editor = request.editor ?: return first
+        val answer = roastClient.edit(editor.content, objectMapper.writeValueAsString(edit))
+        recordSafely(answer.usage, request.recordUsage)
+        if (answer.failed) {
+            logger.warn("팩폭 편집 {}번째 호출이 실패해 첫 응답 후보를 그대로 쓴다", call)
+            return first
+        }
+        val preferences = RoastEdit.from(answer.text, objectMapper).toPreferences(edit)
+        if (preferences.size() == 0) return first
+        val review = RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
+        logger.info(
+            "팩폭 편집 {}번째 호출: 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 맡긴 필드 {}개, 고른 필드 {}개, 다듬은 문장 {}개, 실린 다듬은 문장 {}개",
+            call, answer.usage.inputTokens, answer.usage.cachedInputTokens, answer.usage.outputTokens, answer.usage.thoughtTokens,
+            edit.fields.size, preferences.size(), preferences.rewriteCount(), review.output?.let(preferences::acceptedRewritesIn) ?: 0,
+        )
+        return review
     }
 
     /** 다음 호출의 사용자 메시지. 직전 응답을 읽었으면 빈 필드만 맡기는 고쳐 쓰기 요청, 읽지 못했으면 다시 쓰기 사유를 실은 전체 입력이다. */
@@ -244,6 +273,9 @@ class RoastService(
             null
         }
     }
+
+    /** 작업 하나의 작가 호출 문맥: 입력 [brief], 작가 프롬프트 [prompt], 편집 프롬프트 [editor](편집을 부르지 않으면 null), 사용량 기록 [recordUsage]. */
+    private class Call(val brief: RoastBrief, val prompt: Prompt, val editor: Prompt?, val recordUsage: (ModelUsage) -> Unit)
 
     companion object {
         /** 작가 호출이 이만큼 연달아 실패하면 잠시 멈춘다. */

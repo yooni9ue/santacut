@@ -204,7 +204,7 @@ class RecapPartialConclusionTest {
 
     companion object {
         private const val PREMIUM = 9300
-        private const val PREMIUM_VERDICT = "ㄱㄱ으로 굴뚝 프리패스."
+        private const val PREMIUM_VERDICT = "ㄱㄱ으로 굴뚝 문 통과."
         private const val GIFT = 8000
         private const val VERDICT = "치킨 걸고 ㄱㄱ 싣고 출발, 느좋."
     }

@@ -131,7 +131,7 @@ class RoastSheet(
         val completed = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom(), brief.seed) } ?: joined
         val cards = brief.withQuoteWords(brief.finishedDeck(completed, fallback, written?.heroLineId, written?.heroChipKey), fallback, rules)
         val hero = cards.hero(brief.heroKey())?.let { card ->
-            brief.freshHeroLine(card.chipKey, cards.lineIds())?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
+            brief.freshHeroLine(card.chipKey, cards.lineIds(), rules)?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
         }
         val habit = if (written == null) signatureHabit(brief, fallback, hero?.chipKey, hero?.chip) else signatureHabit(brief, fallback, written.heroChipKey, null)
         val plain = isPlain(brief, band, rules, habit)

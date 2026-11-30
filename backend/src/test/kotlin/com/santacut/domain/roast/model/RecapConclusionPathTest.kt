@@ -102,7 +102,7 @@ class RecapConclusionPathTest {
             ),
         )
 
-        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 명단 퇴사할게여.").check(short, rules, evidence = evidence)
+        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 석탄 특송 퇴사할게여.").check(short, rules, evidence = evidence)
 
         assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", short.quoteCutKey())
         assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", short.heroKey())

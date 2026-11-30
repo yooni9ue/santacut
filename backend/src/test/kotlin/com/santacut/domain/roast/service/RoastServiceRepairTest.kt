@@ -84,7 +84,22 @@ class RoastServiceRepairTest {
         assertEquals(MAX_CALLS, model.userTexts.size)
     }
 
+    @Test
+    fun `편집 프롬프트가 있으면 둘째 호출은 대화 전문 없이 후보만 실은 편집이고 고쳐 쓰기는 한 번만 남는다`() {
+        val model = ScriptedChatModel(listOf(FIRST, EDIT, REPAIR))
+        val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
+        val sheet = serviceOf(model).ask(brief, prompt, editor) { }
+
+        val edit = model.userTexts[1]
+        assertTrue("\"task\":\"edit\"" in edit, edit)
+        assertFalse("\"transcript\"" in edit, edit)
+        assertTrue("\"task\":\"repair\"" in model.userTexts[2], model.userTexts[2])
+        assertEquals(MAX_CALLS, model.userTexts.size)
+        assertFalse(RoastChecks.VERDICT_LINE_FIELD in sheet.missingFields(), sheet.missingFields().toString())
+    }
+
     companion object {
+        private const val EDIT = """{"picks":[]}"""
         private const val GIFT = 7600
         private const val MAX_CALLS = 3
         private const val KIND = "kind_words_density"

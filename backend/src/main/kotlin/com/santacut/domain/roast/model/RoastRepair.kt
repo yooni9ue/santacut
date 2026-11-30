@@ -16,7 +16,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property slang 써도 되는 유행어 표기. 목록 밖 유행어를 지어내지 않게 첫 호출과 같은 표기를 싣되, 뜻풀이는 첫 호출에 있어 표기만 싣는다.
  * @property contexts 칩에 붙일 줄([lines])의 앞뒤 메시지(본인·상대, 가린 뒤). 첫 호출과 같은 꼴이다. 없으면 싣지 않는다.
  * @property verdictWords 마지막 한 줄이 판결에 묶을 판정 말
- * @property frameHint 이 덱에 정해 준 요즘 밈 틀과 자리. 없으면 싣지 않는다.
+ * @property angles 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles], 17판). 비면 싣지 않는다.
  */
 data class RoastRepair(
     val task: String,
@@ -37,5 +37,5 @@ data class RoastRepair(
     val slang: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contexts: Map<String, List<String>> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("verdict_words") val verdictWords: VerdictWords? = null,
-    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("frame_hint") val frameHint: FrameHint? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val angles: RoastAngles = RoastAngles(emptyList()),
 )

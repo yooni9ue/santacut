@@ -12,6 +12,9 @@ class RoastOutput(
     val conclusion: ConclusionDraft,
 ) {
     /** 응답 전체에 쓴 허용 유행어 수. 덱 전체 상한을 넘었는지 볼 때 쓴다. */
+    /** 실릴 문장 전부(판정 한 줄, 근거 카드 한 줄, 칭호, 마지막 한 줄, 산타의 한마디). 편집이 다듬은 문장이 실렸는지 셀 때 쓴다. */
+    fun texts(): List<String> = listOf(verdictLine) + evidence.lines() + listOf(conclusion.title, conclusion.finalLine, conclusion.santaMemo)
+
     fun slangCount(rules: RoastRules): Int = rules.slangCountIn(verdictLine) + evidence.slangCount(rules) + conclusion.slangCount(rules)
 
     /** 결론 대표 말을 서버가 맞는 줄로 바꿔 끼운 응답([ConclusionDraft.resolved]). [kept]는 앞 응답에서 받아 둔 근거 카드다. */

@@ -385,7 +385,7 @@ class RecapRuleHarnessTest {
             Real(ORGANIZER, LINE, "주말 일정 정할 때마다 ㄱ을 날림. 모임 장소 잡는 속도가 무척 빠름.", praise = true),
             Real(ORGANIZER, LABEL, "의사물음상", flagged = "합성어"),
             Real(ORGANIZER, LINE, "토요일 시간 되는지 일일이 질문함. 약속 인원 체크를 확실하게 끝냄.", praise = true, flagged = "칭찬 평가"),
-            Real(ORGANIZER, TITLE, "정산왕 고마움", flagged = "합성어"),
+            Real(ORGANIZER, TITLE, "정산왕 고마움", flagged = "추상 명사"),
             Real(ORGANIZER, FINAL, "회비 정산 끝냈으니 파티룸 예약 완료임."),
             Real(ORGANIZER, MEMO, "회비 정산마다 고마움을 챙기는 다정한 일꾼임."),
             Real(PUSHER, VERDICT, "새벽 독촉에 턱걸이 통과함."),

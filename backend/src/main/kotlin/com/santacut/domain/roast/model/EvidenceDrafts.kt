@@ -147,6 +147,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
             roomPunchProblem(draft, rules),
             undercutProblem(draft, brief, rules),
             frameProblem(draft, rules, deckTexts),
+            denialRepeatProblem(draft, rules, deckTexts),
         ) + TextProblems.repeated(draft.line, values.map(EvidenceDraft::line), brief.chipTextsOf(draft.chipKey)).labeled(LINE) +
             TextProblems.sharedLabel(draft.label, values.map(EvidenceDraft::label), verdictLine, rules.labelSuffix).labeled(LABEL) +
             TextProblems.repeatedStem(draft.label, values.map(EvidenceDraft::label), rules).labeled(LABEL)
@@ -183,6 +184,15 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
         val used = (values.flatMap { kept -> listOf(kept.label, kept.line) } + deckTexts).flatMap(rules::slangStemsIn).toSet()
         val frame = (rules.slangStemsIn(draft.label) + rules.slangStemsIn(draft.line)).firstOrNull(used::contains)
         return frame?.let { found -> "덱에서 같은 밈 틀($found)을 다시 썼다(틀마다 덱에 한 번만 쓴다)" }
+    }
+
+    /**
+     * [draft]가 부인 꼬리표('~한 건 아님')를 쓰는데 앞 카드나 덱의 다른 문장 [deckTexts]도 이미 쓴 사유(벌점, 13차). 11차 실측에서 네 덱이 일곱 번 썼다. 덱에 한 번까지다.
+     */
+    private fun denialRepeatProblem(draft: EvidenceDraft, rules: RoastRules, deckTexts: List<String>): String? {
+        if (!rules.hasDenialTag(draft.line)) return null
+        val earlier = (values.map(EvidenceDraft::line) + deckTexts).any(rules::hasDenialTag)
+        return "덱에서 부인 꼬리표를 또 썼다(덱에 한 번까지, 다른 펀치로 맺는다)".takeIf { earlier }
     }
 
     /** [draft]의 둘째 박자가 앞 카드처럼 방 낱말(방, 단톡, 분위기, 공기)로 열리는 사유([RoastRules.opensWithRoom]). 한 덱에서 '방 공기 ~해짐' 꼴은 한 장까지다. */

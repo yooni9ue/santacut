@@ -30,7 +30,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property participantCount 본인을 포함한 대화 참여자 수. 모르면 싣지 않는다.
  * @property contexts 칩에 붙일 수 있는 줄 가운데 일부의 앞뒤 메시지(본인·상대, 가린 뒤, [LineContexts.toInput]). 줄 번호 → `상대 +26분|본문` 목록이다. 없으면 싣지 않는다.
  * @property verdictWords 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말)
- * @property frameHint 이 덱에 정해 준 요즘 밈 틀과 그 틀을 쓸 자리. 없으면 싣지 않는다.
+ * @property angles 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles], 17판). 비면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -56,5 +56,5 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("participant_count") val participantCount: Int? = null,
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contexts: Map<String, List<String>> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("verdict_words") val verdictWords: VerdictWords? = null,
-    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("frame_hint") val frameHint: FrameHint? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val angles: RoastAngles = RoastAngles(emptyList()),
 )

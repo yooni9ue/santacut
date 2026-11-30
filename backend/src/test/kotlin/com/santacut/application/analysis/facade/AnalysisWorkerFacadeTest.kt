@@ -754,8 +754,8 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val heroWord = hero?.let { chip -> topicOf(root, chip.path("chip_key").asString()) } ?: HERO_WORD
         val punch = root.path("punch_templates").values().firstOrNull()?.asString()?.let { template ->
             filledPunch(template, heroWord, title).takeIf { line -> line.length >= MIN_FINAL_LENGTH } ?: filledPunch(template, "$heroWord $LEDGER", title)
-        } ?: "고마움 장부 결산, 딸깍."
-        val verdictLine = root.path("verdict_template").asString().ifEmpty { "(판정), 딸깍." }.replace(PUNCH_BLANK, VERDICT_WORD)
+        } ?: "$heroWord 값으로 배송 확정."
+        val verdictLine = root.path("verdict_template").asString().ifEmpty { "(판정) 덕에 장부 마감." }.replace(PUNCH_BLANK, VERDICT_WORD)
         return objectMapper.writeValueAsString(
             mapOf(
                 "verdict_line" to verdictLine,

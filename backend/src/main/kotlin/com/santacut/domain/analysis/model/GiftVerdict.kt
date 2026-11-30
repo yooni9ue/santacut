@@ -90,13 +90,15 @@ data class GiftVerdict(val hundredths: Int) {
         /** 여럿이 나눈 대화의 선물 덱 친구 소환 문구. */
         private val GIFT_GROUP_CALLS = listOf("우리 방에서 나보다 착한 애 나와", "이 방 착한 아이 나 말고 또 있음?", "단톡 착한 순위 매겨 볼 사람")
 
-        /** 둘이 나눈 대화의 선물 덱 친구 소환 문구. */
-        private val GIFT_PAIR_CALLS = listOf("너도 해 봐, 누가 더 착한지 보자", "둘 중 누가 더 착한지 붙어 보자", "너도 산타 장부 열어 봐")
+        /**
+         * 둘이 나눈 대화의 선물 덱 친구 소환 문구. 순위는 산타컷 참가자 사이 순위('참가자 4명 중 2등')라 둘 사이 순위처럼 읽히는 말('둘 중 누가 더 착한지')은 쓰지 않는다(13차).
+         */
+        private val GIFT_PAIR_CALLS = listOf("너도 산타 장부 열어 봐", "너도 해 보고 몇 등인지 알려 줘", "너는 선물인지 석탄인지 확인해 봐")
 
         /** 여럿이 나눈 대화의 석탄 덱 친구 소환 문구. */
         private val COAL_GROUP_CALLS = listOf("우리 방 석탄 동기 구함", "이 방 석탄 나만 받았을 리 없음", "석탄 받은 사람 손 들어")
 
         /** 둘이 나눈 대화의 석탄 덱 친구 소환 문구. */
-        private val COAL_PAIR_CALLS = listOf("너도 석탄인지 확인해 봐", "석탄 동기 해 줄 사람 너뿐임", "둘이 같이 석탄 받자")
+        private val COAL_PAIR_CALLS = listOf("너도 석탄인지 확인해 봐", "석탄 동기 해 줄 사람 너뿐임", "너도 장부 열어 보고 결과 보여 줘")
     }
 }

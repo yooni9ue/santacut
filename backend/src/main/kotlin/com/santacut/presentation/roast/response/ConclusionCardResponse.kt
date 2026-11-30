@@ -59,7 +59,7 @@ data class ConclusionCardResponse(
     @field:Schema(description = "대표 칩 글자. 없으면 null입니다.", nullable = true)
     val heroChipText: String?,
     @field:JsonProperty("final_line")
-    @field:Schema(description = "마지막 한 줄(22자 이하, 숫자 없음)")
+    @field:Schema(description = "마지막 한 줄. 작가 글은 22자 이하이고, 순위 자리가 있으면 서버가 rank_label과 같은 순위(예: 4명 중 2등, 전국 3등)로 채워 30자 안팎까지 길어질 수 있습니다. 순위 반영 전에는 등수 집계 중이 들어갑니다.")
     val finalLine: String,
     @field:JsonProperty("santa_memo")
     @field:Schema(
@@ -72,7 +72,7 @@ data class ConclusionCardResponse(
     @field:Schema(description = "컷 거리 칩 표시", example = "+8.73")
     val cutDistance: String,
     @field:JsonProperty("friend_call")
-    @field:Schema(description = "친구 소환 문구(서버 문구). 판정(선물·석탄)과 대화 종류(여럿·둘)마다 후보를 두고 참가자마다 하나를 고릅니다. 예: '우리 방에서 나보다 착한 애 나와', 둘이 나눈 대화면 '너도 해 봐, 누가 더 착한지 보자'.")
+    @field:Schema(description = "친구 소환 문구(서버 문구). 판정(선물·석탄)과 대화 종류(여럿·둘)마다 후보를 두고 참가자마다 하나를 고릅니다. 예: '우리 방에서 나보다 착한 애 나와', 둘이 나눈 대화면 '너도 해 보고 몇 등인지 알려 줘'.")
     val friendCall: String,
 ) : RecapCardResponse {
     companion object {

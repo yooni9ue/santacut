@@ -43,6 +43,10 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             restatedQuoteProblem(rules, quote),
             brief.joinedFactsIn(line, rules, quote, brief.contextTextsOf(lineId))?.let { pair -> "$LINE: $JOINED($pair, 고른 말풍선 하나의 일만 쓴다)" },
             inventedProblem(brief, rules),
+            deniedFeelingProblem(brief, rules, quote),
+            negativeJudgementProblem(brief, rules, quote),
+            honorificTalkProblem(brief, rules),
+            brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
@@ -65,6 +69,34 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         brief.inventedNounIn(observation, rules, lineId)?.let { noun -> return "$LINE: $INVENTED($noun, $INVENTED_HINT)" }
         val punch = beats.drop(1).joinToString(SPACE)
         return brief.inventedNounIn(punch, rules, lineId)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
+    }
+
+    /**
+     * 부인 꼬리표가 이 사람이 실제로 느낀 마음을 부인한 사유(떨어진다, 13차). 고른 말풍선 [quote]나 그 앞뒤 본인 메시지에 마음이 드러났는데([RoastRules.hasAffect])
+     * '감동받은 건 아님'처럼 본인 마음([RoastRules.deniedFeelingIn])을 부인하면 장면과 거꾸로다. 산타나 보는 사람의 태도를 부인하는 꼬리표는 받는다.
+     * 11차 실측: 퇴근길 마중에 '고마워 자기 진짜 최고야'를 보낸 장면에 '감동받은 건 아님'.
+     */
+    private fun deniedFeelingProblem(brief: RoastBrief, rules: RoastRules, quote: String?): String? {
+        val denial = rules.deniedFeelingIn(line) ?: return null
+        val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId, selfOnly = true)
+        return "$LINE: 본인이 느낀 마음을 부인했다($denial, 부인 꼬리표는 산타나 보는 사람의 태도에만 붙인다)".takeIf { scene.any(rules::hasAffect) }
+    }
+
+    /**
+     * '무시함', '안 들음' 같은 부정 판단([RoastRules.negativeJudgementIn])을 고른 말풍선 [quote]와 그 앞뒤 메시지에 그 낱말이 없는데 쓴 사유(떨어진다, 13차).
+     * 11차 실측 '상대 의견 무시함', '벚꽃 얘기 들어주지도 않고'는 창 어디에도 근거가 없었다.
+     */
+    private fun negativeJudgementProblem(brief: RoastBrief, rules: RoastRules, quote: String?): String? {
+        val judgement = rules.negativeJudgementIn(line) ?: return null
+        val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId)
+        return "$LINE: 근거 없는 부정 판단($judgement, 앞뒤 메시지에 그런 일이 있을 때만 쓴다)".takeIf { scene.none { text -> judgement in text } }
+    }
+
+    /** 짧은 답 칩([QuoteRule.SHORT]) 카드가 짧은 답 대신 말투(존댓말·반말)를 말한 사유(떨어진다, 13차 11차 실측 '갑자기존댓말상'). */
+    private fun honorificTalkProblem(brief: RoastBrief, rules: RoastRules): String? {
+        if (brief.quoteRuleOf(chipKey) != QuoteRule.SHORT) return null
+        val word = rules.honorificTalkIn(line) ?: rules.honorificTalkIn(label) ?: return null
+        return "$LINE: 짧은 답 칩 카드가 말투 이야기를 한다($word, 짧게 끊은 답 자체를 짚는다)"
     }
 
     /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 본인 메시지(상대 말은 근거로 치지 않는다). */

@@ -6,6 +6,7 @@ import com.santacut.domain.analysis.model.ModelUsage
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.global.exception.SantaCutException
+import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
 import com.santacut.domain.roast.model.RoastDraft
@@ -42,8 +43,9 @@ class RoastRunner(
         if (!roastService.isEnabled()) return fallback(job, hundredths, dimensions, dossier, seed)
         return try {
             val prompt = promptService.latest(PromptName.ROAST)
+            val editor = editorPrompt(job)
             val brief = roastService.brief(job, hundredths, dimensions, dossier, seed)
-            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, record) }
+            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, editor, record) }
             roastService.draft(brief, sheet, prompt)
         } catch (exception: Exception) {
             val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
@@ -51,6 +53,15 @@ class RoastRunner(
             fallback(job, hundredths, dimensions, dossier, seed)
         }
     }
+
+    /** 편집 프롬프트(작가 프롬프트 17판과 함께 쓰는 roast-editor). 없으면 null이고, 작가는 편집 없이 첫 응답 후보를 서버 규칙으로만 고른다. */
+    private fun editorPrompt(job: AnalysisJob): Prompt? =
+        try {
+            promptService.latest(PromptName.ROAST_EDITOR)
+        } catch (exception: SantaCutException) {
+            logger.warn("분석 작업 {} 편집 프롬프트가 없어 편집 없이 쓴다: {}", job.id, exception.logReason())
+            null
+        }
 
     /** 대체 문장만으로 만든 결과. 조서 집계로 만들다 실패하면 집계 없이 다시 만들어, 채점 결과 저장을 막지 않는다. */
     private fun fallback(job: AnalysisJob, hundredths: Int, dimensions: ScoreComponents, dossier: DossierDraft?, seed: Int): RoastDraft =
