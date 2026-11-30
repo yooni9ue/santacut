@@ -79,6 +79,7 @@ class RoastBrief(
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
             contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds()), angles().frameMenu(), finalShapeTemplate(),
+            quietFlag(),
         )
 
     /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
@@ -119,9 +120,14 @@ class RoastBrief(
     /** 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말). */
     fun verdictWords(): VerdictWords = VerdictWords.of(verdict)
 
-    /** 작가 입력에 앞뒤 창을 싣는 줄. 칩마다 붙일 수 있는 줄 가운데 앞 [CONTEXT_LINES_PER_CHIP]줄씩, 모두 [MAX_CONTEXT_LINES]줄까지다(입력 토큰 상한). */
-    private fun contextLineIds(): List<Int> =
-        facts.keys().flatMap { key -> quoteLinesOf(key).take(CONTEXT_LINES_PER_CHIP) }.distinct().take(MAX_CONTEXT_LINES)
+    /**
+     * 작가 입력에 앞뒤 창을 싣는 줄. 칩마다 붙일 수 있는 줄 가운데 앞 [CONTEXT_LINES_PER_CHIP]줄씩, 모두 [MAX_CONTEXT_LINES]줄까지다(입력 토큰 상한).
+     * 말수 적은 사람([quiet])은 본인 말이 적어 다른 사람 답이 재료라 칩마다 [QUIET_CONTEXT_LINES_PER_CHIP]줄, 모두 [QUIET_MAX_CONTEXT_LINES]줄까지 싣는다(13차).
+     */
+    private fun contextLineIds(): List<Int> {
+        val perChip = if (quiet) QUIET_CONTEXT_LINES_PER_CHIP else CONTEXT_LINES_PER_CHIP
+        return facts.keys().flatMap { key -> quoteLinesOf(key).take(perChip) }.distinct().take(if (quiet) QUIET_MAX_CONTEXT_LINES else MAX_CONTEXT_LINES)
+    }
 
     /** [lineId]번 줄 앞뒤 [LineContexts.RADIUS]개 메시지 본문(가린 뒤, [selfOnly]면 본인 메시지만). 다른 말풍선 엮기는 창 전체, 숫자 근거는 본인 메시지만 본다. */
     fun contextTextsOf(lineId: Int?, selfOnly: Boolean = false): List<String> = contexts.textsOf(lineId, selfOnly)
@@ -503,7 +509,7 @@ class RoastBrief(
      */
     fun quoteRuleOf(key: String): QuoteRule {
         val rule = facts.find(key)?.quoteRule ?: return QuoteRule.NONE
-        val unfit = rule in OPTIONAL_QUOTE_RULES && lineQuotes.usableIds().none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> rule.accepts(line, peakHour, kinds) } == true }
+        val unfit = rule in OPTIONAL_QUOTE_RULES && candidateIdsFor(rule).none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> rule.accepts(line, peakHour, kinds) } == true }
         return if ((rule == QuoteRule.PEAK_HOUR && peakHour == null) || unfit) QuoteRule.NONE else rule
     }
 
@@ -518,7 +524,17 @@ class RoastBrief(
     }
 
     /** [key] 칩의 말풍선 조건에 맞는 근거로 쓸 만한 본인 줄 번호(보낸 순서). 대표 말을 맞는 줄로 바꿔 끼울 때 쓴다. */
-    fun fittingLines(key: String): List<Int> = lineQuotes.usableIds().filter { lineId -> quoteFits(key, lineId) }
+    fun fittingLines(key: String): List<Int> = candidateIdsFor(quoteRuleOf(key)).filter { lineId -> quoteFits(key, lineId) }
+
+    /**
+     * 말풍선 조건 [rule]의 칩에 붙일 수 있는 줄 후보. 짧은 말풍선 칩([QuoteRule.SHORT])은 짧게 끊은 답 자체가 버릇이라 한글 네 음절보다 짧은 줄([LineQuotes.shortIds])도 본다(13차).
+     * 그 밖의 칩은 근거로 쓸 만한 줄([LineQuotes.usableIds])이다.
+     */
+    private fun candidateIdsFor(rule: QuoteRule): List<Int> =
+        if (rule == QuoteRule.SHORT) (lineQuotes.usableIds() + lineQuotes.shortIds()).sorted() else lineQuotes.usableIds()
+
+    /** 말수 적은 사람인지(본인 글 메시지가 적다). 작가 입력에 싣는다(13차). */
+    private fun quietFlag(): Boolean? = true.takeIf { quiet }
 
     /**
      * 첫 응답의 필드별 후보 [candidates]로 만든 편집 요청([RoastEditRequest], 17판). 필드마다 편집에 넘길 만한 후보([FieldCandidates.editable])만 싣고, 그런 후보가 없는 필드는 뺀다.
@@ -960,6 +976,10 @@ class RoastBrief(
 
         /** 작가 입력에 앞뒤 창을 싣는 줄 수: 칩마다 앞 몇 줄, 모두 몇 줄까지(입력 토큰 상한). */
         private const val CONTEXT_LINES_PER_CHIP = 3
+
+        /** 말수 적은 사람의 칩마다 앞뒤 창을 싣는 줄 수와 전체 상한(13차). */
+        private const val QUIET_CONTEXT_LINES_PER_CHIP = 6
+        private const val QUIET_MAX_CONTEXT_LINES = 24
         private const val HALF = 0.5
 
         /** 칩 숫자 표시([HookFlag.CHIP_NUMBER])를 붙이는 입버릇 칩 횟수 하한. 이만큼 친 말은 칩 숫자 자체가 펀치가 된다('그 한마디를 올해 18번 함'). */
@@ -1179,7 +1199,7 @@ class RoastBrief(
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()
             val names = catalog.rules.namePattern(all.quoteWords() + participants.toList())
-            val windowed = lineQuotes.usableIds().toSet() + draft.contextLineIds()
+            val windowed = lineQuotes.usableIds().toSet() + lineQuotes.shortIds() + draft.contextLineIds()
             val contexts = LineContexts.of(messages, windowed, catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
             val fresh = learned.distinct().filterNot(participants.toList()::contains)
             if (fresh.isNotEmpty() && pass < MAX_NAME_PASSES) {

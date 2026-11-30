@@ -282,6 +282,28 @@ class RecapRound13Test {
         assertTrue(invented.any { reason -> "${EvidenceDraft.INVENTED}(요트" in reason && RoastSeverity.isHard(reason) }, invented.toString())
     }
 
+    @Test
+    fun `짧은 말풍선 칩 카드는 네 음절보다 짧은 줄도 붙일 수 있고 말투 이야기도 떨어뜨리지 않는다`() {
+        assertTrue(QuoteText.isShowable("3번") && QuoteText.isShowable("가지마"))
+        assertFalse(QuoteText.isShowable("헐") || QuoteText.isShowable("ㅇㅋ"))
+        val quotes = LineQuotes(listOf(LineQuote(1, "가지마", null), LineQuote(2, "내일 아침 수영 가자", null), LineQuote(3, "ㅇㅇ", null)))
+        assertEquals(listOf(1), quotes.shortIds())
+
+        val talk = EvidenceDraft(CUT, 2, HEOK, "헉존댓말상", "수영복 놓고 온 날 갑자기 존댓말로 사과함. 산타는 대여점부터 찾는 중임.").problems(gym, rules)
+        assertTrue(talk.none { reason -> "말투 이야기" in reason }, talk.toString())
+    }
+
+    @Test
+    fun `말수 적은 사람은 작가 입력에 quiet를 싣고 앞뒤 창을 더 많이 싣는다`() {
+        val messages = SPORTS.flatMapIndexed { day, sport ->
+            listOf(message(day * MINUTES_PER_DAY, "빨리 와 진짜 오늘 $sport 늦음"), message(day * MINUTES_PER_DAY + 1, "가는 중 오분만", PARTNER))
+        }
+        val input = TestRoasts.brief(messages).input()
+
+        assertEquals(true, input.quiet)
+        assertTrue(input.contexts.size > NORMAL_CONTEXT_LINES_PER_CHIP, input.contexts.keys.toString())
+    }
+
     private fun card(kind: String, lineId: Int, chip: String, label: String, line: String): Map<String, Any> =
         mapOf("kind" to kind, "line_id" to lineId, "chip_key" to chip, "label" to label, "line" to line)
 
@@ -312,6 +334,8 @@ class RecapRound13Test {
         private const val HEAVY = 5
         private const val SHAPE_SEEDS = 40
         private const val MIN_SHAPES = 3
+        private val SPORTS = listOf("수영", "헬스", "등산", "요가", "볼링", "탁구", "당구", "축구", "농구", "배구", "야구", "테니스")
+        private const val NORMAL_CONTEXT_LINES_PER_CHIP = 3
         private const val GYM_LINES = 24
         private const val TRIM_LINES = 8
         private const val MINUTES_PER_DAY = 1_440L

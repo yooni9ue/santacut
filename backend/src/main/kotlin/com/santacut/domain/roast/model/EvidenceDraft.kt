@@ -46,7 +46,6 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             deniedFeelingProblem(brief, rules, quote),
             negativeJudgementProblem(brief, rules, quote),
             brief.silenceClaimIn(line, rules, lineId)?.let { word -> "$LINE: $SILENCE($word)" },
-            honorificTalkProblem(brief, rules),
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
@@ -94,13 +93,6 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val judgement = rules.negativeJudgementIn(line) ?: return null
         val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId)
         return "$LINE: 근거 없는 부정 판단($judgement, 앞뒤 메시지에 그런 일이 있을 때만 쓴다)".takeIf { scene.none(rules::hasNegativeJudgement) }
-    }
-
-    /** 짧은 답 칩([QuoteRule.SHORT]) 카드가 짧은 답 대신 말투(존댓말·반말)를 말한 사유(떨어진다, 작가 프롬프트 17판, 11차 실측 '갑자기존댓말상'). */
-    private fun honorificTalkProblem(brief: RoastBrief, rules: RoastRules): String? {
-        if (brief.quoteRuleOf(chipKey) != QuoteRule.SHORT) return null
-        val word = rules.honorificTalkIn(line) ?: rules.honorificTalkIn(label) ?: return null
-        return "$LINE: 짧은 답 칩 카드가 말투 이야기를 한다($word, 짧게 끊은 답 자체를 짚는다)"
     }
 
     /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 메시지(13차부터 다른 사람이 받아친 말의 수도 장면의 사실로 친다). */
@@ -184,6 +176,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
     /**
      * 고른 말풍선 검사. ㅇㅇ·ㅋㅋ 같은 반응이나 한글이 세 음절 이하인 단답([QuoteText.isSubstantial])은 버릇을 보여 주지 못해 떨어진다.
+     * 짧은 말풍선 칩([QuoteRule.SHORT]) 카드는 짧게 끊은 답 자체가 버릇이라 한 음절 이상 보이는 짧은 줄([QuoteText.isShowable])도 받는다(13차).
      * 말풍선은 칩의 말풍선 조건([RoastBrief.quoteFits])에 맞아야 한다. 입버릇 칩이면 그 입버릇이 있어야 하고(칩 횟수와 같은 표면형),
      * 물음표 칩이면 물음표가, 따뜻한 말 칩이면 따뜻한 말이 든 줄이어야 한다. 칩과 말풍선이 다른 이야기를 하지 않게 한다('언제 가능?'에 피크타임 칩).
      * 선물 받는 이유·살아남은 말에는 칭찬을 뒤집는 말('수고했다 근데 별로임'의 근데)이 든 말풍선을 쓰지 않는다.
@@ -195,7 +188,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val phrase = brief.phraseOf(chipKey)
         val mismatched = brief.hasFact(chipKey) && rule != QuoteRule.NONE && !brief.quoteFits(chipKey, lineId)
         return listOfNotNull(
-            "말풍선이 너무 짧다(한글 ${QuoteText.MIN_SYLLABLES}음절 이상인 줄만 고른다)".takeUnless { QuoteText.isSubstantial(quote) },
+            "말풍선이 너무 짧다(한글 ${QuoteText.MIN_SYLLABLES}음절 이상인 줄만 고른다)".takeUnless { QuoteText.isSubstantial(quote) || (rule == QuoteRule.SHORT && QuoteText.isShowable(quote)) },
             "말풍선에 칩 입버릇('$phrase')이 없다".takeIf { phrase != null && mismatched },
             "말풍선이 칩과 맞지 않는다(${rule.hint})".takeIf { phrase == null && mismatched },
             rules.flipIn(quote)?.takeIf { praising }?.let { flip -> "칭찬을 뒤집는 말풍선($flip)은 reason·keep 근거로 쓰지 않는다" },

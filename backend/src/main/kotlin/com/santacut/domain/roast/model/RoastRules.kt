@@ -65,7 +65,6 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property negativeJudgements 앞뒤 메시지에 근거가 있을 때만 쓰는 부정 판단 꼴 정규식('무시함', '말 안 들음', '모른 척'). 11차 실측 '상대 의견 무시함'처럼 근거 없이 단정했다.
  * 낱말 꼴까지 맞춰 '씹다'(먹는 말) 같은 흔한 말을 잘못 막지 않는다.
  * @property blandGreetings 대표 말로 띄우기엔 밋밋한 인사말(새해 복, 메리 크리스마스, 잘 자 등)
- * @property honorificTalkWords 짧은 답 칩 카드가 말하면 안 되는 말투 이야기(존댓말, 반말 등). 짧은 답 카드는 짧게 끊은 답 자체를 짚는다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
  * @property hookMarks 훅 줄 표시([HookFlag])를 가르는 표지 낱말(13차). 다른 사람이 뒤집은 답, 본인 말 어긋남, 바로 실행한 말을 어림한다.
  * @property finalShapes 마지막 한 줄 꼴([FinalShape], 13차). 덱마다 시드로 하나를 정해 순위 자리가 문장의 다른 곳에 오게 한다.
@@ -131,7 +130,6 @@ data class RoastRules(
     @JsonProperty("affect_marks") val affectMarks: List<String> = emptyList(),
     @JsonProperty("negative_judgements") val negativeJudgements: List<String> = emptyList(),
     @JsonProperty("bland_greetings") val blandGreetings: List<String> = emptyList(),
-    @JsonProperty("honorific_talk_words") val honorificTalkWords: List<String> = emptyList(),
     @JsonProperty("hook_marks") val hookMarks: HookMarks = HookMarks.EMPTY,
     @JsonProperty("final_shapes") val finalShapes: List<FinalShape> = emptyList(),
     @JsonProperty("final_banned_endings") val finalBannedEndings: List<String> = emptyList(),
@@ -344,8 +342,6 @@ data class RoastRules(
     /** [text]가 밋밋한 인사말([blandGreetings])을 품었는지. */
     fun isBlandGreeting(text: String): Boolean = blandGreetings.any(text::contains)
 
-    /** [text]에 처음 나온 말투 이야기 낱말([honorificTalkWords]). 없으면 null이다. */
-    fun honorificTalkIn(text: String): String? = honorificTalkWords.firstOrNull(text::contains)
 
     /** 입버릇 표기 [display]가 버릇 칩으로 쓰지 않는 기능어([habitStopwords])인지. */
     fun isHabitStopword(display: String): Boolean = display.trim().trimEnd('?', '~', '.') in habitStopwords

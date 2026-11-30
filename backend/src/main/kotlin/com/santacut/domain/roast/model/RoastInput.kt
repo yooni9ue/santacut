@@ -34,6 +34,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property hooks 칩 후보 줄 가운데 훅 표시([HookFlag])가 붙은 줄의 표시(13차, 줄 번호 → 표시 목록). 비면 싣지 않는다.
  * @property frameMenu 이 덱에서 쓸 수 있는 밈 틀 메뉴([RoastAngles.frameMenu], 13차). 장면에 맞는 틀만 덱에 한 번 쓴다. 비면 싣지 않는다.
  * @property finalShape 이 덱에 정해 준 마지막 한 줄 꼴([FinalShape], 13차). 첫 후보를 이 꼴로 쓴다. 없으면 싣지 않는다.
+ * @property quiet 말수 적은 사람이면 true(13차). 짧은 답과 그 뒤 다른 사람 답을 재료로 쓰게 한다. 아니면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -63,4 +64,5 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val hooks: Map<String, List<HookFlag>> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("frame_menu") val frameMenu: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("final_shape") val finalShape: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) val quiet: Boolean? = null,
 )
