@@ -2,7 +2,7 @@ package com.santacut.domain.roast.model
 
 /**
  * 시간대 낱말과 함께 쓴 시각 말('새벽 두 시', '밤 열한 시'). 숫자 검사([RoastRules.numberIn])는 셈말을 막지만, 고른 말풍선을 실제로 그 시간대에 보냈으면
- * 시각 말은 지어낸 수가 아니다. 말풍선을 보낸 시 [sentHour]가 시간대 낱말의 시간대 안이고 말한 시도 그 시간대 안이면 숫자 검사에서 뺀다.
+ * 시각 말은 지어낸 수가 아니다. 말풍선을 보낸 시 [sentHour]가 시간대 낱말의 시간대 안이고 말한 시가 보낸 시와 같으면(12시간제로 견준다) 숫자 검사에서 뺀다.
  * 9차 실측에서 새벽에 보낸 말풍선을 '새벽 두 시'로 짚은 한 줄이 숫자 표현으로 떨어졌다.
  */
 object ClockPhrase {
@@ -31,6 +31,6 @@ object ClockPhrase {
     private fun supports(word: String, spelled: String, sentHour: Int): Boolean {
         val hours = BUCKETS[word]?.toList() ?: NIGHT_HOURS
         val said = HOURS[spelled]?.mod(HALF_DAY) ?: return false
-        return sentHour in hours && (said in hours || said + HALF_DAY in hours)
+        return sentHour in hours && said == sentHour.mod(HALF_DAY)
     }
 }

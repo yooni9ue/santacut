@@ -21,13 +21,14 @@ data class RoastFallback(
     val quoted: Map<String, CopyTemplates> = emptyMap(),
 ) {
     /**
-     * 말풍선을 붙인 [kind] 대체 카드의 한 줄. 그 말풍선의 구체 낱말 [word]를 틀에 넣은 문장 가운데 [index] 자리부터 돌려 덱의 다른 한 줄 [deckLines]와 같지 않은 첫 문장이다.
-     * 9차 실측의 대체 카드는 칩만 되읽어('ㅋ 밀도가 방 공기를 살렸음') 붙인 말풍선과 따로 놀았다. 틀이 없거나 모두 겹치면 null이다.
+     * 말풍선을 붙인 [kind] 대체 카드의 한 줄. 그 말풍선의 구체 낱말 [word]를 틀에 넣은 문장 가운데 [index] 자리부터 돌려 덱의 다른 한 줄 [deckLines]와 같지 않고
+     * [accepts](떨어뜨리는 검증 사유가 없는지)를 통과하는 첫 문장이다. 틀은 산타 쪽 반응만 말하고 말풍선이 낳은 결과는 지어내지 않는다.
+     * 9차 실측의 대체 카드는 칩만 되읽어('ㅋ 밀도가 방 공기를 살렸음') 붙인 말풍선과 따로 놀았다. 틀이 없거나 모두 걸리면 null이다.
      */
-    fun quotedLineOf(kind: EvidenceKind, word: String, index: Int, deckLines: List<String>): String? {
+    fun quotedLineOf(kind: EvidenceKind, word: String, index: Int, deckLines: List<String>, accepts: (String) -> Boolean = { true }): String? {
         val lines = quoted[kind.key]?.toList().orEmpty().filter { template -> CopyTemplates.PHRASE in template }
             .map { template -> template.replace(CopyTemplates.PHRASE, word) }
-            .filter { line -> line.codePointCount(0, line.length) <= RoastTextKind.EVIDENCE_LINE.maxLength && line !in deckLines }
+            .filter { line -> line.codePointCount(0, line.length) <= RoastTextKind.EVIDENCE_LINE.maxLength && line !in deckLines && accepts(line) }
         if (lines.isEmpty()) return null
         val start = index.mod(lines.size)
         return (lines.drop(start) + lines.take(start)).first()

@@ -145,7 +145,7 @@ class RecapRound10Test {
         val card = RoastEvidence(EvidenceKind.CUT, 3, "phrase_gomawo", null, "포폴부터 모의면접까지 다 고마워 진심으로", "감사과속상", "고마워 소리가 많음. 귀가 닳음.", RoastSource.FALLBACK)
         val line = sweet.withQuoteWords(RoastEvidences(listOf(card)), fallback, rules).toList().single().line
 
-        assertTrue("'포폴'" in line || "'모의면접'" in line, line)
+        assertTrue(line.startsWith("포폴") || line.startsWith("모의면접"), line)
         assertTrue(rules.isWornIn("아뇨아뇨아뇨, 바지만 살짝 걸렸음.") && rules.isWornIn("티~원, 선물 싣고 출발함."))
         assertTrue(fallback.allBandTexts().none(rules::isWornIn), fallback.allBandTexts().toString())
         assertTrue(fallback.allTexts().none { text -> "덩치" in text })

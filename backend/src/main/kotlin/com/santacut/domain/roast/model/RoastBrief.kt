@@ -419,6 +419,7 @@ class RoastBrief(
     /**
      * 말풍선을 붙인 대체 카드의 한 줄을 그 말풍선의 구체 낱말로 쓴 덱([RoastFallback.quotedLineOf]). 구체 낱말이 없거나 맞는 틀이 없으면 그 카드는 그대로다.
      * 작가 카드와 말풍선 없는 카드는 건드리지 않는다. 낱말과 틀 자리가 사람마다 달라 덱끼리 같은 대체 문장이 덜 찍힌다.
+     * 낱말을 넣은 문장은 떨어뜨리는 검증 사유가 없을 때만 쓴다([isSafeLine]).
      */
     fun withQuoteWords(cards: RoastEvidences, fallback: RoastFallback, rules: RoastRules): RoastEvidences {
         val all = cards.toList()
@@ -426,10 +427,14 @@ class RoastBrief(
             all.mapIndexed { index, card ->
                 val word = card.quote?.takeIf { card.source == RoastSource.FALLBACK }?.let { quote -> quoteWordOf(quote, rules) }
                 val others = all.filterIndexed { other, _ -> other != index }.map(RoastEvidence::line)
-                word?.let { found -> fallback.quotedLineOf(card.kind, found, seed + index, others) }?.let { line -> card.copy(line = line) } ?: card
+                word?.let { found -> fallback.quotedLineOf(card.kind, found, seed + index, others) { line -> isSafeLine(line, rules) } }
+                    ?.let { line -> card.copy(line = line) } ?: card
             },
         )
     }
+
+    /** 대체 근거 한 줄 [line]에 떨어뜨리는 검증 사유([RoastSeverity.HARD], 숫자·이름·가린 낱말·말풍선 베끼기 등)가 없는지. 말풍선 낱말을 넣은 대체 문장을 싣기 전에 본다. */
+    private fun isSafeLine(line: String, rules: RoastRules): Boolean = TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, this, rules).toList().none(RoastSeverity::isHard)
 
     /** 말풍선 표시 [quote]의 첫 구체 낱말. 말줄임표로 잘린 끝 낱말은 보지 않는다. 없으면 null이다. */
     private fun quoteWordOf(quote: String, rules: RoastRules): String? {
