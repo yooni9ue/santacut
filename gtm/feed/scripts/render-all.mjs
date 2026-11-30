@@ -9,17 +9,18 @@ import { makeBundle, reels, root } from "./shared.mjs";
 
 const ffmpeg = join(root, "node_modules", "@remotion", "compositor-win32-x64-msvc", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 
-const loudnorm = (src, dst) => {
+const loudnorm = (src, dst, seconds) => {
   const target = "I=-16:TP=-1.5:LRA=11";
   const pass1 = spawnSync(ffmpeg, ["-hide_banner", "-i", src, "-af", `loudnorm=${target}:print_format=json`, "-vn", "-f", "null", "-"], { encoding: "utf8" });
   const m = JSON.parse(pass1.stderr.slice(pass1.stderr.lastIndexOf("{"), pass1.stderr.lastIndexOf("}") + 1));
   const af = `loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
-  execFileSync(ffmpeg, ["-hide_banner", "-v", "error", "-y", "-i", src, "-af", af, "-ar", "48000", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", dst]);
+  execFileSync(ffmpeg, ["-hide_banner", "-v", "error", "-y", "-i", src, "-af", af, "-ar", "48000", "-t", seconds.toFixed(3), "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", dst]);
 };
 
 // 결과 파일의 RMS·피크(dBFS)를 잰다.
 export const levels = (file) => {
-  const pcm = execFileSync(ffmpeg, ["-v", "error", "-i", file, "-vn", "-ac", "1", "-ar", "24000", "-f", "s16le", "-"], { maxBuffer: 1 << 28 });
+  const wav = execFileSync(ffmpeg, ["-v", "error", "-i", file, "-vn", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", "-f", "wav", "-"], { maxBuffer: 1 << 28 });
+  const pcm = wav.subarray(wav.indexOf("data") + 8);
   let sum = 0;
   let peak = 0;
   const n = pcm.length / 2;
@@ -54,7 +55,7 @@ for (const r of reels) {
     audioBitrate: "320k",
     outputLocation: raw,
   });
-  loudnorm(raw, mp4);
+  loudnorm(raw, mp4, composition.durationInFrames / composition.fps);
   rmSync(raw);
   await renderStill({ composition, serveUrl, output: join(out, `${r.id}-cover.png`), frame: r.cover });
   const mb = (statSync(mp4).size / 1024 / 1024).toFixed(2);
