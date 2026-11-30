@@ -545,10 +545,18 @@ class TextProblems(private val values: List<String>) {
          * 지어낸 수가 아니라 숫자로 보지 않는다. 화살표는 따옴표 인용 바로 뒤에만 쓴다. 12차부터 마지막 한 줄이 밈 펀치가 아니라는 벌점은 없다(판정 말 벌점으로 바꿨다, [ConclusionDraft]).
          * 판정 한 줄은 정해 준 판정 틀, 빈 판정 자리, 고마워 칩 말도 본다([verdictProblems]).
          */
-        fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int? = null, numberSources: List<String> = emptyList()): TextProblems =
+        fun of(
+            text: String,
+            kind: RoastTextKind,
+            brief: RoastBrief,
+            rules: RoastRules,
+            sentHour: Int? = null,
+            numberSources: List<String> = emptyList(),
+            scene: List<String> = emptyList(),
+        ): TextProblems =
             TextProblems(
-                wordingProblems(text, kind, brief, rules, sentHour, numberSources) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
-                    particles(text, brief.phraseTokens()).toList(),
+                wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) + safetyProblems(text, brief, rules) +
+                    quoteProblems(text, brief, scene) + particles(text, brief.phraseTokens()).toList(),
             )
 
         private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?, numberSources: List<String>): List<String> = listOfNotNull(
@@ -645,6 +653,9 @@ class TextProblems(private val values: List<String>) {
             }
         }
 
+        /** [quote]가 장면 [scene]에 글자 그대로 있는 베낌 길이([RoastBrief.COPIED_LENGTH])보다 짧은 조각인지. */
+        private fun isSceneFragment(quote: String, scene: List<String>): Boolean = quote.length < RoastBrief.COPIED_LENGTH && scene.any { line -> quote in line }
+
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
             rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
@@ -657,8 +668,12 @@ class TextProblems(private val values: List<String>) {
             brief.partnerNameIn(text, rules)?.let { found -> "이름 의심($found)" },
         )
 
-        private fun quoteProblems(text: String, brief: RoastBrief): List<String> = quotedIn(text)
-            .filterNot { quote -> brief.isQuotable(quote) }
+        /**
+         * 작은따옴표 인용 검사. 인용 후보([RoastBrief.isQuotable])나 본인 말풍선의 짧은 조각([RoastBrief.isOwnFragment]), 고른 말풍선 장면 [scene](말풍선과 그 앞뒤 창)에
+         * 글자 그대로 있는 베낌 길이보다 짧은 조각('1분 준다', '아마')만 든다(13차). 그 밖의 인용은 지어낸 말이라 떨어진다.
+         */
+        private fun quoteProblems(text: String, brief: RoastBrief, scene: List<String>): List<String> = quotedIn(text)
+            .filterNot { quote -> brief.isQuotable(quote) || brief.isOwnFragment(quote) || isSceneFragment(quote, scene) }
             .map { quote -> "목록 밖 인용($quote)" }
             .toList() + listOfNotNull(brief.copiedIn(text)?.let { copied -> "말풍선 베낌($copied)" })
     }

@@ -55,7 +55,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         return listOfNotNull(
             "$FINAL_LINE: 순위 자리를 두 번 넘게 썼다(${RANK_SLOT}은 한 번만 쓴다)".takeIf { finalLine.split(RANK_SLOT).size > 2 },
             "$FINAL_LINE: 순위 자리 앞에 순위 말을 붙였다(전국·몇 명 중은 서버가 채운다)".takeIf { RANK_PREFIX.containsMatchIn(finalLine) },
-            "$FINAL_LINE: 순위 자리 뒤에 한글을 바로 붙였다(띄어 쓰거나 확정·찍음 같은 말을 띄어 붙인다)".takeIf { RANK_SUFFIX.containsMatchIn(finalLine) },
+            "$FINAL_LINE: 순위 자리 뒤에 한글을 바로 붙였다(띄어 쓰거나 도·은·이라 같은 받침 뒤 조사만 붙인다)".takeIf { RANK_SUFFIX.containsMatchIn(finalLine) },
             filledLength().takeIf { length -> length > MAX_RANKED_LENGTH }?.let { length -> "$FINAL_LINE: 순위를 채우면 글자 수 ${length}자(${MAX_RANKED_LENGTH}자까지)" },
         )
     }
@@ -353,8 +353,11 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         /** 순위 자리 바로 앞의 순위 말('전국', '참가자', '4명 중'). */
         private val RANK_PREFIX = Regex("(?:전국|참가자|명\\s*중)\\s*\\{rank}")
 
-        /** 순위 자리 바로 뒤에 붙인 한글(등, 위, 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). */
-        private val RANK_SUFFIX = Regex("\\{rank}(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
+        /**
+         * 순위 자리 바로 뒤에 붙인 한글(등, 위, 받침 없는 말 뒤 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). 순위 말은 늘 '등'이나 '등수'로 끝나
+         * 받침 있는 말 뒤 조사(도, 은, 이라 등)는 붙여도 된다(13차: '{rank}도 본인 말론 '레전드'.'는 '4명 중 4등도'로 읽힌다).
+         */
+        private val RANK_SUFFIX = Regex("\\{rank}(?!(?:도|은|이|을|으로|과|이라|이고|인데|이면|이지만|까지|에서|에도|에|이니까)(?![가-힣]))(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
 
         /** 마지막 한 줄이 판결에 묶였다고 보는 순위·선물 도착 말. 순위 자리는 [RANK_STAND_IN]으로 바꿔 등수로 센다. */
         private val RANK_OR_DELIVERY = listOf("등수", "배송", "특송", "도착")

@@ -50,25 +50,27 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
-            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote)).labeled(LINE) +
+            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), sceneOf(brief, quote)).labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
-            TextProblems.timeClaims(line, rules, timeSourcesOf(brief), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
+            TextProblems.timeClaims(line, rules, timeSourcesOf(brief) + brief.contextTextsOf(lineId), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
             TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey), habitsOf(brief), brief.chipTimeTextsOf(chipKey)).labeled(LINE) +
             TextProblems.lazyBeat(line, rules, habitsOf(brief)).labeled(LINE)
     }
 
     /**
-     * 대화에 없는 낱말([RoastBrief.inventedNounIn]) 사유. 첫 문장(관찰)은 이 사람에 대한 사실이라 떨어지고(10차 '자물쇠 멘트'), 둘째 문장(펀치)의 낱말은 비유일 수 있어
-     * 무거운 벌점이다('통장 털릴 지경'). 펀치의 지어낸 장면('새벽 자취 요리')은 대화에 있는 낱말로 쓴 후보에 밀린다.
+     * 대화에 없는 낱말([RoastBrief.inventedNounIn]) 사유. 첫 문장(관찰)은 이 사람에 대한 사실이라 떨어진다(10차 '자물쇠 멘트').
+     * 관찰이 깨끗하면 둘째 문장(펀치)의 비유 낱말 하나는 받는다(13차: '감사 인사인 줄 알았는데 고지서였음'). 펀치에 지어낸 낱말이 둘이면 무거운 벌점이다('새벽 자취 요리').
      */
     private fun inventedProblem(brief: RoastBrief, rules: RoastRules): String? {
         val beats = TextProblems.beatsOf(line, rules)
         val observation = beats.firstOrNull() ?: line
         brief.inventedNounIn(observation, rules, lineId)?.let { noun -> return "$LINE: $INVENTED($noun, $INVENTED_HINT)" }
         val punch = beats.drop(1).joinToString(SPACE)
-        return brief.inventedNounIn(punch, rules, lineId)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
+        val metaphor = brief.inventedNounIn(punch, rules, lineId) ?: return null
+        return brief.inventedNounIn(punch.replace(metaphor, SPACE), rules, lineId)
+            ?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 비유 낱말은 펀치에 하나까지, 대화에 나온 물건·일로 찌른다)" }
     }
 
     /**
@@ -99,9 +101,12 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         return "$LINE: 짧은 답 칩 카드가 말투 이야기를 한다($word, 짧게 끊은 답 자체를 짚는다)"
     }
 
-    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 본인 메시지(상대 말은 근거로 치지 않는다). */
+    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 메시지(13차부터 다른 사람이 받아친 말의 수도 장면의 사실로 친다). */
     private fun numberSources(brief: RoastBrief, quote: String?): List<String> =
-        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId, selfOnly = true)
+        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId)
+
+    /** 작은따옴표로 짧게 들 수 있는 장면: 고른 말풍선 [quote]와 그 앞뒤 창 메시지(13차, [TextProblems.of]). */
+    private fun sceneOf(brief: RoastBrief, quote: String?): List<String> = listOfNotNull(quote) + brief.contextTextsOf(lineId)
 
     /**
      * 시간대 낱말의 칩 근거. 말풍선을 붙인 카드는 칩이 아니라 그 말풍선을 실제로 보낸 시간대([RoastBrief.timeWordsOfLine])와 말풍선 글로만 잰다(12차).

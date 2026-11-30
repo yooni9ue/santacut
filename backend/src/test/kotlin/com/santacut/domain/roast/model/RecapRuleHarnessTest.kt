@@ -676,7 +676,7 @@ class RecapRuleHarnessTest {
             Sample(
                 ORGANIZER, "회비 공지에 물음표까지 얹음.",
                 listOf(
-                    Card(REASON, 4, KIND, "정산알림상", "회비 정리 공지 끝에도 고마워를 얹었음. 총무가 감사 인사까지 겸업하는 중."),
+                    Card(REASON, 4, KIND, "공지알림상", "회비 정리 공지 끝에도 고마워를 얹었음. 총무가 감사 인사까지 겸업하는 중."),
                     Card(REASON, 2, QUESTION, "날짜투표상", "토요일 약속 잡으려고 가능한지부터 물었음. 달력 앱보다 일 잘하는 사람이 등장함."),
                     Card(CUT, 5, "phrase_giyeok_q", "출발재촉상", "저녁 약속 얘기에도 'ㄱ?'부터 던졌음. 대답할 틈도 없이 출발 버튼 눌림."),
                 ),
@@ -731,7 +731,7 @@ class RecapRuleHarnessTest {
         private val INTENT_LINES = listOf(
             LooseLine(ORGANIZER, CUT, 5, "phrase_giyeok_q", "약속조르기상", "'ㄱ?' 세 글자로 약속 잡음. 답은 강제로 정해 버리는 중임.", "숫자 표현"),
             LooseLine(PUSHER, REASON, 4, "phrase_gogo", "피시방소집상", "피시방 'ㄱㄱ'로 새벽에 소집함. 아무도 못 자고 출석하는 중임.", "시간대"),
-            LooseLine(PUSHER, CUT, 3, "phrase_ppalri", "독촉연타상", "'빨리빨리'로 위치 추적함. 다들 뛰다가 숨이 넘어가는 중임.", "목록 밖 인용"),
+            LooseLine(PUSHER, CUT, 3, "phrase_ppalri", "독촉연타상", "'어서어서'로 위치 추적함. 다들 뛰다가 숨이 넘어가는 중임.", "목록 밖 인용"),
             LooseLine(ROASTER, REASON, 6, "phrase_mwoim", "옷평가상", "옷 하나에도 뭐임 소리 냄. 패션 심사가 바로 시작된 각.", "숫자 표현"),
             LooseLine(SWEET, REASON, 2, "phrase_hwaiting", "응원충전상", "화이팅을 습관처럼 외침, 점심까지 챙기는 응원 풀코스 완성됨.", "쉼표로 이었다"),
             LooseLine(SWEET, REASON, 2, "phrase_hwaiting", "응원충전상", "화이팅 외침. 점심 챙김.", "한 줄이 짧다"),
@@ -800,7 +800,7 @@ class RecapRuleHarnessTest {
                 ).let { deck -> deck.copy(cards = listOf(Card(REASON, 1, KIND, "칭찬배송상", "고마워 자기 최고야를 인사처럼 건넸음. 듣는 쪽 광대가 종일 승천 중.")) + deck.cards.drop(1)) } to "같은 이야기",
                 organizer.copy(
                     cards = listOf(
-                        Card(REASON, 4, KIND, "정산알림상", "회비 정리 공지 끝에도 고마워를 얹었음. 방 분위기가 단번에 말랑해짐."),
+                        Card(REASON, 4, KIND, "공지알림상", "회비 정리 공지 끝에도 고마워를 얹었음. 방 분위기가 단번에 말랑해짐."),
                         Card(REASON, 2, QUESTION, "날짜투표상", "토요일 약속 잡으려고 가능한지부터 물었음. 방 공기가 바로 정리되는 중."),
                         organizer.cards.last(),
                     ),

@@ -33,7 +33,8 @@ class RecapRound11Test {
     fun `대화에 없는 명사는 관찰 문장이면 떨어지고 펀치면 무거운 벌점이며 말풍선과 칩과 덱 공용 낱말은 받는다`() {
         val invented = EvidenceDraft(CUT, 1, MICHYEOTDA, "새벽감탄상", "불닭 리조또 짜다면서 크래미엔 미쳤다 붙임. 새벽 자취 요리에 과한 평가 남발함.").problems(nightowl, rules)
 
-        assertTrue(invented.any { reason -> "지어낸 장면 낱말(자취" in reason && !RoastSeverity.isHard(reason) }, invented.toString())
+        assertTrue(invented.any { reason -> "지어낸 장면 낱말(요리" in reason && !RoastSeverity.isHard(reason) }, invented.toString())
+        assertTrue(invented.none { reason -> "(자취" in reason }, "13차: 관찰이 깨끗하면 펀치의 비유 낱말 하나는 받는다")
         val observed = EvidenceDraft(REASON, 2, REJEONDEU, "프레임자랑상", "고생했다고 자물쇠 멘트 날리고 레전드 붙임. 감격한 건 아님.").problems(nightowl, rules)
         assertTrue(observed.any { reason -> "대화에 없는 낱말(자물쇠" in reason && RoastSeverity.isHard(reason) }, observed.toString())
         assertEquals("장부", nightowl.inventedNounIn("크래미 장부째로 선물 자루행.", rules))

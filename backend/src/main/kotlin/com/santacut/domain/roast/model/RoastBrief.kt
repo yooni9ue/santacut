@@ -113,8 +113,26 @@ class RoastBrief(
         if (stem.length < STEM || !LABEL_STEM.matches(stem)) return null
         val grounds = groundsFor(rules) + LINE_BREAK + contexts.partnerTextsOf(lineId).joinToString(LINE_BREAK)
         val heads = listOf(stem.take(STEM + 1), stem.take(STEM)).filter { head -> head.length >= STEM }
-        return stem.takeIf { heads.none { head -> isGrounded(head, grounds, rules) } }
+        return stem.takeIf { heads.none { head -> isGrounded(head, grounds, rules) } && !opensWithSceneWord(stem, lineId) }
     }
+
+    /**
+     * 라벨 줄기 [stem]이 고른 말풍선 [lineId]나 그 앞뒤 창에 낱말째로 나온 한 글자 말('헐', '또', '편')로 시작하는지(13차). '헐홍삼상', '또잠판정상'처럼
+     * 한 글자 입버릇이나 말풍선 낱말로 여는 라벨은 첫 두 글자가 대화에 없어도 지어낸 것이 아니다.
+     */
+    private fun opensWithSceneWord(stem: String, lineId: Int?): Boolean {
+        val whole = Regex("(?<![가-힣])" + Regex.escape(stem.take(1)) + "(?![가-힣])")
+        return (listOfNotNull(lineId?.let(::quoteOf)) + contexts.textsOf(lineId)).any(whole::containsMatchIn)
+    }
+
+    /** 서버 칩 값 전부('41번', '51%'). 칩 값에 든 수는 어느 문장에 써도 지어낸 수가 아니다(13차, [TextProblems.of]). */
+    fun chipValues(): List<String> = facts.toList().map { fact -> fact.chip.value }
+
+    /**
+     * [quote]가 본인 말풍선에서 따온 짧은 조각인지(13차). 베낌 길이([COPIED_LENGTH])보다 짧고 보낸 본인 줄 어딘가에 글자 그대로 있으면 작은따옴표로 들어도 된다
+     * ('폰 꺼', 'ㅇㅋ'). 본인이 실제로 친 말이라 사실과 맞고, 길게 옮기면 베낌 검사가 따로 떨어뜨린다.
+     */
+    fun isOwnFragment(quote: String): Boolean = quote.isNotBlank() && quote.length < COPIED_LENGTH && lines.containsText(quote)
 
     /**
      * [text]에 든, 상대 메시지에서만 나온 이름 꼴 낱말(성으로 시작하는 세 글자, [RoastRules.bareFullNamesIn]. 창에서 이미 가린 것 포함, [LineContexts.hidesName]). 본인 말·칩·덱 공용 낱말에 없는 이런 낱말은 상대 이름일 수 있어
@@ -133,7 +151,7 @@ class RoastBrief(
      */
     private fun isGrounded(noun: String, grounds: String, rules: RoastRules): Boolean {
         if (noun in grounds || (noun.length > STEM && noun.dropLast(1) in grounds) || noun in rules.timeWords || rules.frequencyWordIn(noun) != null) return true
-        if (rules.deckWords.any { word -> if (word.length >= STEM) noun.startsWith(word) else noun == word }) return true
+        if (rules.deckWords.any { word -> if (word.length >= STEM) noun.startsWith(word) || word.removePrefix(noun) in NOUN_PARTICLES else noun == word }) return true
         val rest = PERSON_SUFFIXES.firstOrNull { suffix -> noun.endsWith(suffix) && noun.length - suffix.length >= STEM }?.let { suffix -> noun.dropLast(suffix.length) }
         return rest != null && isGrounded(rest, grounds, rules)
     }
@@ -926,8 +944,8 @@ class RoastBrief(
         /** 칭호처럼 사람을 부르는 꼬리. 떼고 남은 낱말이 대화에 있으면 지어낸 낱말로 치지 않는다('재촉왕'의 재촉). */
         private val PERSON_SUFFIXES = listOf("요정", "장인", "담당", "대장", "반장", "요원", "머신", "전문", "왕", "사", "러", "꾼", "봇", "님", "러버")
 
-        /** 조사처럼 보이는 글자 앞이 이 음절이면 서술어 연결꼴로 본다(짧아도, 해서도의 짧아·해). */
-        private val CONNECTIVE_ENDINGS = setOf('아', '어', '해', '워', '러', '져', '쳐', '게', '고', '지', '서', '면', '니', '려')
+        /** 조사처럼 보이는 글자 앞이 이 음절이면 서술어 연결꼴로 본다(짧아도, 해서도의 짧아·해, 차렸다가의 차렸다). */
+        private val CONNECTIVE_ENDINGS = setOf('아', '어', '해', '워', '러', '져', '쳐', '게', '고', '지', '서', '면', '니', '려', '다')
 
         /** 관형형 어미와 글자가 같아 떼지 않는 조사. 이 조사로 끝나는 낱말은 명사로 치지 않는다. */
         private val ADNOMINAL_PARTICLES = setOf("은", "는")
@@ -986,7 +1004,7 @@ class RoastBrief(
         ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, pass = 1)
 
         /**
-         * [compose]의 몸통. 앞뒤 창은 작가에게 보낼 줄([contextLineIds])만 가린다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
+         * [compose]의 몸통. 앞뒤 창은 근거로 쓸 만한 본인 줄 전부에 만들어 가린다(13차: 검증이 작가가 고른 어느 줄의 장면이든 보게 한다). 작가 입력에는 [contextLineIds]만 싣는다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
          * 그 이름을 참여자 이름에 더해 다시 조립한다(새 이름이 없을 때까지, 많아야 [MAX_NAME_PASSES]번, [pass]는 몇 번째 조립인지). 본인 줄·말풍선 표시·다른 창에 같은 이름이 호칭 없이 나와도 가리게 하려는 것이다(RoastLines.of의 두 번 가리기와 같은 뜻).
          */
         private fun composeWith(
@@ -1047,7 +1065,8 @@ class RoastBrief(
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()
             val names = catalog.rules.namePattern(all.quoteWords() + participants.toList())
-            val contexts = LineContexts.of(messages, draft.contextLineIds().toSet(), catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
+            val windowed = lineQuotes.usableIds().toSet() + draft.contextLineIds()
+            val contexts = LineContexts.of(messages, windowed, catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
             val fresh = learned.distinct().filterNot(participants.toList()::contains)
             if (fresh.isNotEmpty() && pass < MAX_NAME_PASSES) {
                 return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, pass + 1)
