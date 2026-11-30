@@ -51,17 +51,20 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유. 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다")
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로")
+
+        /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
+        private const val HINT_SEPARATOR = ", "
         private val WRAPPING = Regex("^['\"‘’“”]+|['\"‘’“”]+$")
 
         /**
          * [reason]의 괄호·따옴표 조각 가운데 본인 말을 옮긴 것(띄어쓰기를 빼고 견준다)을 가리고 [MAX_LOGGED_REASON]자에서 자른다.
-         * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각을 늘 가린다.
+         * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각을 늘 가린다. 괄호 안에서 값 뒤에 쉼표로 고침 힌트가 붙으면([HINT_SEPARATOR]) 앞의 값만 견주고 가린다.
          */
         private fun maskedReason(reason: String, brief: RoastBrief): String {
             val always = ALWAYS_MASKED.any(reason::contains)
             val masked = EMBEDDED.replace(reason) { match ->
-                val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
+                val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty().substringBefore(HINT_SEPARATOR)
                 val inner = WRAPPING.replace(raw, "")
                 if (inner.isNotBlank() && (always || brief.echoesChat(inner))) match.value.replace(raw, MASK) else match.value
             }

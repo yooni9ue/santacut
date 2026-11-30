@@ -49,6 +49,26 @@ class RoastChecksLogTest {
     }
 
     @Test
+    fun `회귀 - 말풍선을 거의 옮긴 사유와 괄호 안에 고침 힌트가 붙은 사유도 본인 말 조각을 가린다`() {
+        val checks = RoastChecks(
+            listOf(
+                RoastCheck(
+                    RoastChecks.VERDICT_LINE_FIELD,
+                    listOf("말풍선을 거의 그대로 옮겼다(와몸풀어야됨, 산타 말로 새로 쓴다)", "본인 말투다(빨리 와 몸풀어야 됨, 산타가 이 사람에게 하는 말로 쓴다)"),
+                ),
+            ),
+        )
+
+        val logged = checks.loggedReasons(brief)
+
+        assertEquals(
+            listOf("verdict_line 말풍선을 거의 그대로 옮겼다(○○, 산타 말로 새로 쓴다)", "verdict_line 본인 말투다(○○, 산타가 이 사람에게 하는 말로 쓴다)"),
+            logged,
+        )
+        assertFalse(logged.any { reason -> "몸풀어" in reason })
+    }
+
+    @Test
     fun `띄어쓰기가 다르거나 큰따옴표로 감싼 본인 말 조각도 가린다`() {
         val checks = RoastChecks(listOf(RoastCheck("conclusion.final_line", listOf("final_line: 칩이 말하지 않는 시간대(와몸풀어야)", "final_line: 겹친 말 \"어디쯤이야  빨리\""))))
 
