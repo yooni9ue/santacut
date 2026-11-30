@@ -68,6 +68,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property honorificTalkWords 짧은 답 칩 카드가 말하면 안 되는 말투 이야기(존댓말, 반말 등). 짧은 답 카드는 짧게 끊은 답 자체를 짚는다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
  * @property hookMarks 훅 줄 표시([HookFlag])를 가르는 표지 낱말(13차). 다른 사람이 뒤집은 답, 본인 말 어긋남, 바로 실행한 말을 어림한다.
+ * @property currentExamples 지금 작가·편집 프롬프트(18판, 편집 2판)에 실린 예문(13차). 글자 그대로 옮기면 떨어지고, 여섯 자 이어서 옮겨도 떨어진다([exampleOverlapIn]).
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -128,6 +129,7 @@ data class RoastRules(
     @JsonProperty("bland_greetings") val blandGreetings: List<String> = emptyList(),
     @JsonProperty("honorific_talk_words") val honorificTalkWords: List<String> = emptyList(),
     @JsonProperty("hook_marks") val hookMarks: HookMarks = HookMarks.EMPTY,
+    @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -549,6 +551,31 @@ data class RoastRules(
         return found.filterNot { stem -> found.any { other -> other != stem && stem in other } }.toSet()
     }
 
+    /** [stem]이 덱마다 정해 주는 밈 틀([frameHints])의 줄기인지. 밈 틀은 덱에 한 번만 쓴다(13차부터 두 번째는 떨어진다). */
+    fun isFrameStem(stem: String): Boolean = slang.allowed.toList().any { word -> word.stem == stem && frameHints.any { hint -> hint.frame == word.word } }
+
+    /**
+     * [text]가 지금 프롬프트 예문([currentExamples])·밈 틀 예문(유행어 예문)과 [EXAMPLE_OVERLAP]자 이어서 같은 첫 구간(13차). 12차 실측이 라우럴 예문을 거의 그대로 옮겼다.
+     * 옛 판 예시([promptExamples])는 글자 그대로 옮길 때만 막는다.
+     * 견주기 전에 양쪽에서 따옴표 인용과 밈 틀 표기 조각을 빼고 한글만 남긴다(틀 자체는 써도 된다). 그 구간이 이 사람 대화에 있으면([exempt]) 베낀 것이 아니다. 없으면 null이다.
+     */
+    fun exampleOverlapIn(text: String, exempt: (String) -> Boolean): String? {
+        val bare = exampleBare(text)
+        if (bare.length < EXAMPLE_OVERLAP) return null
+        return bare.windowed(EXAMPLE_OVERLAP).firstOrNull { run -> exampleBares.any { example -> run in example } && !exempt(run) }
+    }
+
+    /** 예시 문장을 [exampleBare]로 만든 것. */
+    private val exampleBares: List<String> by lazy { (currentExamples + slang.allowed.examples()).map(::exampleBare).filter { bare -> bare.length >= EXAMPLE_OVERLAP } }
+
+    /** 밈 틀 표기 조각('여기서 난?', '해 버려'의 버려 등 물결표로 나눈 두 글자 이상 조각). */
+    private val framePieces: List<String> by lazy {
+        slang.allowed.toList().flatMap { word -> word.word.split(TILDE) }.map(String::trim).filter { piece -> piece.length >= MIN_FRAME_PIECE }.sortedByDescending(String::length)
+    }
+
+    private fun exampleBare(text: String): String =
+        NOT_HANGUL_SYLLABLE.replace(framePieces.fold(TextProblems.QUOTE.replace(text, SPACE)) { rest, piece -> rest.replace(piece, SPACE) }, "")
+
     /** [first]와 [second]가 함께 쓴 펀치 표지(같은 유행어나 같은 펀치 틀). 없으면 null이다. */
     fun punchClashIn(first: String, second: String): String? = punchFramesIn(first).intersect(punchFramesIn(second)).firstOrNull()
 
@@ -608,6 +635,11 @@ data class RoastRules(
         /** 부인 꼬리표가 이 사람 마음이 아니라 보는 사람의 태도를 부인할 때 쓰는 주어. */
         private val OBSERVERS = listOf("산타", "남들", "보는 사람", "구경꾼")
         private const val SYNONYM_PAIR = 2
+
+        /** 예시 문장과 이어서 같으면 베낀 것으로 보는 글자 수(한글만 센다, 13차). */
+        const val EXAMPLE_OVERLAP = 6
+        private const val MIN_FRAME_PIECE = 2
+        private val NOT_HANGUL_SYLLABLE = Regex("[^가-힣]")
         private const val MIDDLE_DOT = "·"
 
         /** 상 이름 라벨의 최소 글자 수. */

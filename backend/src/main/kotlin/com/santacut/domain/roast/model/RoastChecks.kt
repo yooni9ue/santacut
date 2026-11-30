@@ -152,7 +152,8 @@ class RoastChecks(private val values: List<RoastCheck>) {
         /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨와 구간 문구 되읽기는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
         fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
             TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList() +
+                TextProblems.copiedExample(text, brief).toList() + TextProblems.copiedExampleRun(text, brief, rules).toList() +
+                TextProblems.templateTail(text, brief, rules).toList() +
                 listOfNotNull(
                     rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" },
                     bandLabelProblem(text, brief),

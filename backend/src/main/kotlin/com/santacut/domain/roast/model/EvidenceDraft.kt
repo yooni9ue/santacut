@@ -49,6 +49,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
+            TextProblems.copiedExampleRun(line, brief, rules).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
             TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), sceneOf(brief, quote)).labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +

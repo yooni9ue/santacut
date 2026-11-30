@@ -185,7 +185,7 @@ class RecapRound8Test {
         val drafts = EvidenceDrafts(
             listOf(
                 EvidenceDraft("reason", 1, KIND, "입금감사상", "입금 확인하자마자 고마워까지 붙였음. 방 공기가 단번에 말랑해짐."),
-                EvidenceDraft("reason", 2, "phrase_hwakin", "확인도장상", "회비 들어올 때 '확인'부터 도장 찍었음. 장부 정리가 실시간 중계됨."),
+                EvidenceDraft("reason", 2, "phrase_hwakin", "확인도장상", "입금 들어올 때 '확인'부터 도장 찍었음. 장부 정리가 실시간 중계됨."),
                 EvidenceDraft("reason", 3, QUESTION, "날짜투표상", "토요일 되는지 물음표 달아 돌렸음. 방 분위기가 바로 정리되는 중."),
             ),
         )

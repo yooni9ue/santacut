@@ -267,6 +267,17 @@ class TextProblems(private val values: List<String>) {
         fun copiedExample(text: String, brief: RoastBrief): TextProblems = TextProblems(listOfNotNull(COPIED_EXAMPLE.takeIf { brief.isExample(text) }))
 
         /**
+         * 작가 문장 [text]가 지금 프롬프트 예문·밈 틀 예문과 [RoastRules.EXAMPLE_OVERLAP]자 이어서 같은 사유(떨어진다, 13차, [RoastRules.exampleOverlapIn]).
+         * 이 사람 대화에 있는 구간은 베낀 것이 아니다. 서버 대체 문장에는 쓰지 않는다(작가 문장만 본다).
+         */
+        fun copiedExampleRun(text: String, brief: RoastBrief, rules: RoastRules): TextProblems = TextProblems(
+            listOfNotNull(rules.exampleOverlapIn(text, brief::sharesChatRun)?.let { found -> "$COPIED_RUN($found, 예시는 말투만 보고 이 사람 장면으로 새로 쓴다)" }),
+        )
+
+        /** 예문을 이어서 옮긴 사유 머리. */
+        const val COPIED_RUN = "예시 문장을 이어서 옮겼다"
+
+        /**
          * 작가가 쓴 판정 한 줄·마지막 한 줄 [text]가 틀 끝말([RoastRules.templateTails]: 겨우 통과야~, 티~원, 딸깍, 아뇨아뇨아뇨)로 맺으면서 이 사람 대화의 구체 낱말
          * ([RoastBrief.concreteWordIn])이 없는지. 'X 들고 겨우 통과야~'처럼 덱마다 같은 농담이 찍히지 않게 한다. 서버 대체 문장은 사람마다 다른 대화를 모르므로 보지 않고 작가 응답 필드에만 쓴다.
          */

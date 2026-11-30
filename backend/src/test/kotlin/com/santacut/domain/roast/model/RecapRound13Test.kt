@@ -163,6 +163,31 @@ class RecapRound13Test {
         assertEquals("아침 수영 일정을 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.", checkNotNull(review.output).evidence.toList()[0].line)
     }
 
+    @Test
+    fun `프롬프트 예문을 여섯 자 이어서 옮기면 떨어지고 밈 틀 표기와 이 사람 대화 말은 겹쳐도 받는다`() {
+        val copied = TextProblems.copiedExampleRun("수영장에 혼자 라우럴 외치는 중임.", gym, rules).toList()
+        assertTrue(copied.any { reason -> TextProblems.COPIED_RUN in reason && RoastSeverity.isHard(reason) }, copied.toString())
+        assertTrue(TextProblems.of("수영장에 혼자 라우럴 외치는 중임.", RoastTextKind.SANTA_MEMO, gym, rules).toList().none { reason -> TextProblems.COPIED_RUN in reason }, "서버 문장 검사는 예문 겹침을 보지 않는다")
+        assertNull(rules.exampleOverlapIn("헬스 미루다 수영반에 와졌어.") { false })
+        assertNull(rules.exampleOverlapIn("수영장에 혼자 라우럴 외치는 중임.") { true })
+    }
+
+    @Test
+    fun `덱에 정해 주는 밈 틀을 두 번 쓰면 떨어지고 각도 B는 맞는 틀만 고르는 메뉴다`() {
+        val first = EvidenceDraft(REASON, 1, GAJA, "수영소집상", "수영 일정 공지에 답이 안 옴. 어차피 오늘 울려고 했음.")
+        val second = EvidenceDraft(CUT, 2, HEOK, "헉수영상", "수영복 놓고 온 날 혼자 수영장 앞에 섬. 어차피 오늘 울려고 했음.")
+        val reasons = EvidenceDrafts(listOf(first)).problemsOf(second, gym, rules, "", null, emptyList())
+        assertTrue(reasons.any { reason -> "밈 틀(" in reason && "두 번 썼다" in reason && RoastSeverity.isHard(reason) }, reasons.toString())
+
+        val angles = RoastAngles.of(rules.currentFramesFor(SEED), 3)
+        assertTrue(angles.toList().all { hint -> "frame_menu" in hint.options[1] && "틀 없이" in hint.options[1] }, angles.toList().toString())
+        assertEquals(angles.toList().mapNotNull(AngleHint::frame).distinct(), angles.frameMenu())
+        assertTrue("\"frame_menu\"" in TestRoasts.mapper.writeValueAsString(TestRoasts.brief(swimMessages()).input()))
+    }
+
+    private fun swimMessages(): List<ScoringMessage> = listOf(message(0, "오늘 빨리 모여 하체 하는 날"), message(1, "아니 어제도 하체였잖아", PARTNER)) +
+        (1..GYM_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
+
     private fun card(kind: String, lineId: Int, chip: String, label: String, line: String): Map<String, Any> =
         mapOf("kind" to kind, "line_id" to lineId, "chip_key" to chip, "label" to label, "line" to line)
 
@@ -189,6 +214,7 @@ class RecapRound13Test {
         private const val GAJA = "phrase_gaja"
         private const val HEOK = "phrase_heok"
         private const val CUT = "cut"
+        private const val SEED = 7
         private const val GYM_LINES = 24
         private const val TRIM_LINES = 8
         private const val MINUTES_PER_DAY = 1_440L

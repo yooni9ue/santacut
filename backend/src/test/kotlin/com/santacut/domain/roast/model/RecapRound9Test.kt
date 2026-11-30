@@ -214,8 +214,8 @@ class RecapRound9Test {
         val second = card(REASON, 2, "phrase_hwaiting", "응원배송상", "카톡 첫마디부터 화이팅 보내고 시작했음. 감동한 건 아님.")
         val checks = EvidenceDrafts(listOf(first, second)).checks(sweet, rules)
 
-        assertTrue(checks[1].reasons.any { reason -> "같은 밈 틀" in reason }, checks.toString())
-        assertFalse(checks[0].reasons.any { reason -> "같은 밈 틀" in reason }, checks.toString())
+        assertTrue(checks[1].reasons.any { reason -> "밈 틀(" in reason && RoastSeverity.isHard(reason) }, "13차: 덱에 정해 주는 밈 틀 두 번째는 떨어진다 $checks")
+        assertFalse(checks[0].reasons.any { reason -> "밈 틀(" in reason }, checks.toString())
         assertEquals(0, rules.slangCountIn("내일은 내가 하겠어요 그건 아님 그 사람이 하겠어 말했다"))
         assertEquals(1, rules.slangCountIn("오늘은 일찍 자려고 하겠어. 새벽에 또 깸."))
         assertEquals("건 아님", rules.punchClashIn("드립이 좀 웃김. 웃은 건 아님.", "응원이 좀 길었음. 감동한 건 아님."))

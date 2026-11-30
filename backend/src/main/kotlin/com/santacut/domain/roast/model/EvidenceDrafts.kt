@@ -179,11 +179,15 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
         return PRAISE_ONLY.takeIf { allPraise((praised + draft).map(EvidenceDraft::line), rules) }
     }
 
-    /** [draft]가 앞 카드나 덱의 다른 문장 [deckTexts](판정 한 줄, 받아 둔 결론)와 같은 허용 유행어·밈 틀을 다시 쓰는 사유. 틀마다 덱에 한 번만 쓴다. */
+    /**
+     * [draft]가 앞 카드나 덱의 다른 문장 [deckTexts](판정 한 줄, 받아 둔 결론)와 같은 허용 유행어·밈 틀을 다시 쓰는 사유. 틀마다 덱에 한 번만 쓴다.
+     * 덱에 정해 주는 밈 틀([RoastRules.isFrameStem])을 두 번 쓰면 떨어지고(13차), 다른 유행어 되풀이는 벌점이다.
+     */
     private fun frameProblem(draft: EvidenceDraft, rules: RoastRules, deckTexts: List<String>): String? {
         val used = (values.flatMap { kept -> listOf(kept.label, kept.line) } + deckTexts).flatMap(rules::slangStemsIn).toSet()
-        val frame = (rules.slangStemsIn(draft.label) + rules.slangStemsIn(draft.line)).firstOrNull(used::contains)
-        return frame?.let { found -> "덱에서 같은 밈 틀($found)을 다시 썼다(틀마다 덱에 한 번만 쓴다)" }
+        val frame = (rules.slangStemsIn(draft.label) + rules.slangStemsIn(draft.line)).firstOrNull(used::contains) ?: return null
+        if (rules.isFrameStem(frame)) return "덱에서 밈 틀($frame)을 두 번 썼다(밈 틀은 덱에 한 번만 쓴다)"
+        return "덱에서 같은 밈 틀($frame)을 다시 썼다(틀마다 덱에 한 번만 쓴다)"
     }
 
     /**

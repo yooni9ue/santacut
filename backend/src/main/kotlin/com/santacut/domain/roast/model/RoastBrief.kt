@@ -76,7 +76,7 @@ class RoastBrief(
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null },
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
-            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds()),
+            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds()), angles().frameMenu(),
         )
 
     /** 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles]). 근거 카드 수는 지금 슬롯 수를 따른다. 편집 호출([RoastEditRequest])도 같은 각도를 본다. */
@@ -809,6 +809,9 @@ class RoastBrief(
      */
     fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || contexts.containsBare(text) || blocked.foundIn(text) != null ||
         blocked.foundIn(text.replace(WHITESPACE, "")) != null
+
+    /** 한글만 남긴 구간 [run]이 본인 줄이나 앞뒤 창 메시지에 그대로 있는지. 예시 문장과 겹친 구간이 이 사람 대화의 말이면 베낀 것이 아니다(13차). */
+    fun sharesChatRun(run: String): Boolean = lines.containsBare(run) || contexts.containsBare(run)
 
     /** [word]를 본인이 말풍선에서 실제로 쓴 적이 있는지. 외모 단정어처럼 본인 말에 있을 때만 쓰는 낱말을 볼 때 쓴다. */
     fun saidInChat(word: String): Boolean = lines.containsText(word)

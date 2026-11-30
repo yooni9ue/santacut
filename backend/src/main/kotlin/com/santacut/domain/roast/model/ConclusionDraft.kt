@@ -119,6 +119,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             brief.inventedNounIn(finalLine, rules)?.let { noun -> "$FINAL_LINE: ${EvidenceDraft.INVENTED}($noun, 본인 말풍선·칩 낱말로 맺는다)" },
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
+            TextProblems.copiedExampleRun(finalLine.replace(RANK_STAND_IN, SPACE), brief, rules).labeled(FINAL_LINE) +
             TextProblems.templateTail(finalLine, brief, rules).labeled(FINAL_LINE) +
             TextProblems.timeClaims(finalLine, rules, timeSources(brief, context, hero), quote).labeled(FINAL_LINE) +
             TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules).labeled(FINAL_LINE) +
@@ -227,7 +228,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         return RoastCheck(
             MEMO_FIELD,
             TextProblems.of(santaMemo, RoastTextKind.SANTA_MEMO, brief, rules).toList() +
-                TextProblems.copiedExample(santaMemo, brief).toList() +
+                TextProblems.copiedExample(santaMemo, brief).toList() + TextProblems.copiedExampleRun(santaMemo, brief, rules).toList() +
                 TextProblems.grounding(santaMemo, hero?.heroLineId?.let(brief::quoteOf), deckTexts(brief, context, hero)).toList() +
                 listOfNotNull(
                     final?.let { line -> rules.punchClashIn(line, santaMemo) }?.let { mark -> "마지막 한 줄과 같은 펀치($mark)를 되풀이했다" },
