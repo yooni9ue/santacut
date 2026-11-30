@@ -186,7 +186,7 @@ class RoastReviewTest {
     @Test
     fun `근거 한 줄과 마지막 한 줄이 말풍선·칩과 낱말을 나누지 않으면 일반론 벌점을 받고 짧은 근거 한 줄은 떨어진다`() {
         val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "이건 산타도 인정한다. 썰매 종이 울린다.") else card }
-        val json = validJson(gift, evidence = cards, finalLine = "이건 산타도 인정한다.")
+        val json = validJson(gift, evidence = cards, finalLine = "이건 산타도 {rank} 인정한다.")
 
         val checks = review(gift, json).checks
 

@@ -1436,6 +1436,44 @@
   "{rank}도 본인 말론 '오키'.",
   "우산반납상"
  ],
+ "final_shapes": [
+  {
+   "key": "count",
+   "phrase": "'{habit}' {chip_value} 쳤는데 {rank}.",
+   "label": "{habit} {chip_value} 찍고 {rank}."
+  },
+  {
+   "key": "own_words",
+   "phrase": "{rank}도 본인 말론 '{habit}'.",
+   "label": "{rank}에도 {habit} 그대로 감."
+  },
+  {
+   "key": "review",
+   "phrase": "{rank}. 소감은 '{habit}' 한마디.",
+   "label": "{rank}. 소감은 {habit} {chip_value}."
+  },
+  {
+   "key": "first_word",
+   "phrase": "{rank} 듣고도 입버릇은 '{habit}'.",
+   "label": "{rank} 듣고도 {habit} 유지."
+  }
+ ],
+ "final_banned_endings": [
+  "확정",
+  "배송 도착",
+  "배송 접수",
+  "특송 접수",
+  "도착 접수",
+  "접수 완료",
+  "배송 완료",
+  "특송 도착"
+ ],
+ "pair_rank_patterns": [
+  "둘 중",
+  "둘 사이에서",
+  "둘이서 (?:1|일)등",
+  "누가 더"
+ ],
  "hook_marks": {
   "reply_flip": [
    "아니",

@@ -207,6 +207,41 @@ class RecapRound13Test {
     private fun swimMessages(): List<ScoringMessage> = listOf(message(0, "오늘 빨리 모여 하체 하는 날"), message(1, "아니 어제도 하체였잖아", PARTNER)) +
         (1..GYM_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
 
+    @Test
+    fun `마지막 한 줄은 순위 자리가 없으면 떨어지고 확정이나 접수로 끝내면 무거운 벌점이다`() {
+        assertTrue(finalReasons("'가자' 외치다 선물 배송 출발.").any { reason -> "순위 자리가 빠졌다" in reason && RoastSeverity.isHard(reason) })
+        val ended = finalReasons("'가자' 남발 끝에 {rank} 확정.")
+        assertTrue(ended.any { reason -> "닳은 결론 끝말(확정" in reason && RoastSeverity.penaltyOf(listOf(reason)) >= HEAVY }, ended.toString())
+        assertTrue(finalReasons("{rank}도 본인 말론 '가자'.").none(RoastSeverity::isHard), finalReasons("{rank}도 본인 말론 '가자'.").toString())
+    }
+
+    @Test
+    fun `덱마다 마지막 한 줄 꼴을 시드로 정해 입력에 싣고 마지막 한 줄이 떨어지면 그 꼴을 채워 순위를 품는다`() {
+        val keys = (0 until SHAPE_SEEDS).mapNotNull { seed -> rules.finalShapeFor(seed)?.key }.toSet()
+        assertTrue(keys.size >= MIN_SHAPES, keys.toString())
+
+        val brief = TestRoasts.brief(swimMessages())
+        val shape = checkNotNull(rules.finalShapeFor(0))
+        assertTrue("\"final_shape\":\"${shape.phrase}\"" in TestRoasts.mapper.writeValueAsString(brief.input()))
+        val filled = checkNotNull(brief.shapedFinal(null, rules))
+        assertTrue(ConclusionDraft.RANK_SLOT in filled && "빨리" in filled, filled)
+        val content = RoastSheet.EMPTY.toContent(brief, TestRoasts.catalog.fallback, rules)
+        assertTrue(ConclusionDraft.RANK_SLOT in checkNotNull(content.conclusion).finalLine.text, content.conclusion?.finalLine?.text)
+    }
+
+    @Test
+    fun `둘이 나눈 대화에서는 둘 사이 순위로 읽히는 말이 떨어지고 서버 문장에도 없다`() {
+        val pair = briefOf(GIFT, listOf(phrase("gaja", "가자", "27번")), listOf("내일 아침 수영 가자 일곱 시 반"), RoastSlots(1, 0, 0), transcript = true, partners = 1)
+        val reasons = TextProblems.of("'가자' 둘 중 누가 더 외쳤나 봄.", RoastTextKind.VERDICT_LINE, pair, rules).toList()
+        assertTrue(reasons.any { reason -> "둘 사이 순위로 읽힌다" in reason && RoastSeverity.isHard(reason) }, reasons.toString())
+        assertTrue(TextProblems.of("'가자' 둘 중 누가 더 외쳤나 봄.", RoastTextKind.VERDICT_LINE, gym, rules).toList().none { reason -> "둘 사이 순위" in reason })
+
+        val content = RoastSheet.EMPTY.toContent(pair, TestRoasts.catalog.fallback, rules)
+        val texts = listOfNotNull(content.verdictLine?.text, content.conclusion?.finalLine?.text, content.conclusion?.santaMemo?.text, content.conclusion?.title?.text) +
+            content.evidence.toList().map(RoastEvidence::line)
+        assertTrue(texts.none { text -> rules.pairRankIn(text) != null }, texts.toString())
+    }
+
     private fun card(kind: String, lineId: Int, chip: String, label: String, line: String): Map<String, Any> =
         mapOf("kind" to kind, "line_id" to lineId, "chip_key" to chip, "label" to label, "line" to line)
 
@@ -234,6 +269,9 @@ class RecapRound13Test {
         private const val HEOK = "phrase_heok"
         private const val CUT = "cut"
         private const val SEED = 7
+        private const val HEAVY = 5
+        private const val SHAPE_SEEDS = 40
+        private const val MIN_SHAPES = 3
         private const val GYM_LINES = 24
         private const val TRIM_LINES = 8
         private const val MINUTES_PER_DAY = 1_440L

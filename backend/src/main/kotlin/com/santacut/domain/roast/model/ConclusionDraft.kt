@@ -51,7 +51,8 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     private fun filledLength(): Int = finalLine.replace(RANK_SLOT, LONGEST_RANK).let { filled -> filled.codePointCount(0, filled.length) }
 
     private fun rankSlotProblems(): List<String> {
-        if (RANK_SLOT !in finalLine) return emptyList()
+        if (finalLine.isBlank()) return emptyList()
+        if (RANK_SLOT !in finalLine) return listOf(NO_RANK)
         return listOfNotNull(
             "$FINAL_LINE: 순위 자리를 두 번 넘게 썼다(${RANK_SLOT}은 한 번만 쓴다)".takeIf { finalLine.split(RANK_SLOT).size > 2 },
             "$FINAL_LINE: 순위 자리 앞에 순위 말을 붙였다(전국·몇 명 중은 서버가 채운다)".takeIf { RANK_PREFIX.containsMatchIn(finalLine) },
@@ -111,7 +112,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             titleTemplateProblem(brief, rules, shippedTitle),
             brief.joinedFactsIn(finalLine, rules)?.let { pair -> "$FINAL_LINE: ${EvidenceDraft.JOINED}($pair, 한 말풍선의 일만 쓴다)" },
             "$FINAL_LINE: 판정 한 줄과 똑같은 문장이다".takeIf { context.verdicts().any { verdict -> TextProblems.sameText(finalLine, verdict) } },
-            NO_RANK_OR_DELIVERY.takeIf { finalLine.isNotBlank() && RANK_OR_DELIVERY.none(finalLine::contains) },
+            rules.bannedFinalEndingIn(finalLine)?.let { ending -> "$FINAL_LINE: 닳은 결론 끝말($ending, 순위 자리를 문장의 다른 곳에 두거나 버릇 낱말로 맺는다)" },
             RoastChecks.bandLabelProblem(finalLine, brief)?.let { reason -> "$FINAL_LINE: $reason" },
             heroWordProblem(brief, hero, quote),
             sharedVerdictWords(context.shippedVerdict(), heroStems(brief, hero, quote))?.let { shared -> "$FINAL_LINE: $SHARED_WITH_VERDICT($shared, 판정 한 줄과 다른 낱말로 맺는다)" },
@@ -358,16 +359,13 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
          * 순위 자리 바로 뒤에 붙인 한글(등, 위, 받침 없는 말 뒤 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). 순위 말은 늘 '등'이나 '등수'로 끝나
          * 받침 있는 말 뒤 조사(도, 은, 이라 등)는 붙여도 된다(13차: '{rank}도 본인 말론 '레전드'.'는 '4명 중 4등도'로 읽힌다).
          */
-        private val RANK_SUFFIX = Regex("\\{rank}(?!(?:도|은|이|을|으로|과|이라|이고|인데|이면|이지만|까지|에서|에도|에|이니까)(?![가-힣]))(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
-
-        /** 마지막 한 줄이 판결에 묶였다고 보는 순위·선물 도착 말. 순위 자리는 [RANK_STAND_IN]으로 바꿔 등수로 센다. */
-        private val RANK_OR_DELIVERY = listOf("등수", "배송", "특송", "도착")
+        private val RANK_SUFFIX = Regex("\\{rank}(?!(?:도|은|이|을|으로|과|이라|이야|이고|인데|이면|이지만|까지|에서|에도|에|이니까)(?![가-힣]))(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
 
         /**
-         * 마지막 한 줄에 순위 자리([RANK_SLOT])나 선물 도착 말이 없는 사유(무거운 벌점, 작가 프롬프트 17판). 16판의 판정 말 벌점은 구간 이름도 받아 11차 실측 마지막 한 줄 셋이
-         * '썰매 탑승 완료'를 되읽었다. 구간 이름은 이제 떨어지고([RoastBrief.bandLabelIn]) 순위나 선물 도착 말로 맺는다.
+         * 마지막 한 줄에 순위 자리([RANK_SLOT])가 없는 사유(떨어진다, 작가 프롬프트 18판). 17판은 순위 자리나 선물 도착 말 가운데 하나를 받아
+         * 12차 실측 마지막 한 줄이 '선물 배송 접수.'로 순위 없이 닫혔다. 13차부터 마지막 한 줄은 늘 순위를 품는다.
          */
-        private const val NO_RANK_OR_DELIVERY = "$FINAL_LINE: 순위 자리나 도착 말이 빠졌다($RANK_SLOT 자리나 verdict_words.delivery 말 가운데 하나와 대표 버릇 낱말을 함께 쓴다)"
+        private const val NO_RANK = "$FINAL_LINE: 순위 자리가 빠졌다($RANK_SLOT 자리를 한 번 쓰고 대표 버릇 낱말을 함께 쓴다)"
 
         /** 판정 한 줄과 마지막 한 줄이 함께 써도 되는 내용 낱말 수. 이보다 많으면 떨어진다. */
         private const val MAX_SHARED_WITH_VERDICT = 1
@@ -390,6 +388,15 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
          * 조회 때 순위 계산 결과로 채워 결론 카드 순위가 상단 순위 표시와 늘 같게 한다.
          */
         fun withRank(finalLine: String, rank: String): String = finalLine.replace(RANK_SLOT, rank)
+
+        /**
+         * 서버가 꼴로 채운 대체 마지막 한 줄 [line]을 써도 되는지(13차). 가장 긴 순위 말로 채운 길이가 상한 안이고, 순위 자리 검사와 공통 문장 검사에서 떨어뜨리는 사유가 없어야 한다.
+         */
+        fun isShapedFinalSafe(line: String, brief: RoastBrief, rules: RoastRules): Boolean {
+            val draft = ConclusionDraft("", null, null, line)
+            val reasons = draft.rankSlotProblems() + TextProblems.of(draft.withRankStandIn().finalLine, RoastTextKind.FINAL_LINE, brief, rules).toList()
+            return reasons.none(RoastSeverity::isHard)
+        }
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(

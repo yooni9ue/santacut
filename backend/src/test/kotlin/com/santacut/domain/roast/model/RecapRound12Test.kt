@@ -66,9 +66,9 @@ class RecapRound12Test {
 
     @Test
     fun `마지막 한 줄은 순위 자리나 도착 말과 대표 버릇 낱말이 빠지면 무거운 벌점이고 판정 한 줄과 낱말 둘을 겹치면 떨어진다`() {
-        assertTrue(finalReasons("'고마워' 남발하다 컷 위로 넉넉.").any { reason -> "순위 자리나 도착 말이 빠졌다" in reason && RoastSeverity.penaltyOf(listOf(reason)) >= HEAVY })
+        assertTrue(finalReasons("'고마워' 남발하다 컷 위로 넉넉.").any { reason -> "순위 자리가 빠졌다" in reason && RoastSeverity.isHard(reason) }, "13차부터 순위 자리는 꼭 쓴다")
         assertTrue(finalReasons("'고마워' 남발로 {rank} 확정.").none { reason -> RoastSeverity.isHard(reason) }, finalReasons("'고마워' 남발로 {rank} 확정.").toString())
-        assertTrue(finalReasons("출근 응원 값으로 선물 배송 출발.").any { reason -> "대표 버릇 낱말이 빠졌다" in reason && !RoastSeverity.isHard(reason) })
+        assertTrue(finalReasons("출근 응원 값으로 {rank} 출발.").any { reason -> "대표 버릇 낱말이 빠졌다" in reason && !RoastSeverity.isHard(reason) })
 
         val context = ConclusionContext("출근 화이팅 보내고 바로 잠듦.")
         val shared = ConclusionDraft("고마워왕", 1, GOMAWO, "출근 화이팅 값으로 '고마워' 선물 배송.").checks(sweet, rules, context)

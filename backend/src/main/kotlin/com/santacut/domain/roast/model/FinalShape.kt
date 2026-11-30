@@ -1,0 +1,23 @@
+package com.santacut.domain.roast.model
+
+/**
+ * 결론 마지막 한 줄의 꼴 하나(roast/rules.json의 final_shapes, 리캡 13차). 덱마다 시드로 꼴 하나를 정해 순위 자리({rank})가 문장의 다른 곳에 오게 한다.
+ * 12차 실측 마지막 한 줄 여섯 개가 모두 '… {rank} 확정.'·'선물 배송 접수.' 꼴로 끝났다. 작가 첫 후보가 이 꼴을 쓰고, 마지막 한 줄이 떨어지면 서버가 이 꼴을 채워 쓴다.
+ *
+ * @property key 꼴 이름(count, own_words 등)
+ * @property phrase 대표 칩이 입버릇 칩일 때의 꼴. {habit}에 입버릇, {chip_value}에 칩 값이 들어간다.
+ * @property label 대표 칩이 지표 칩일 때의 꼴. {habit}에 칩 이름, {chip_value}에 칩 값이 들어간다.
+ */
+data class FinalShape(val key: String, val phrase: String, val label: String) {
+    /** 대표 칩이 입버릇 칩이면([quoted]) [phrase], 아니면 [label] 꼴. 작가 입력 final_shape에 싣는다. */
+    fun templateFor(quoted: Boolean): String = if (quoted) phrase else label
+
+    /** [habit]과 [chipValue]로 채운 마지막 한 줄. 순위 자리({rank})는 그대로 둔다. */
+    fun filledWith(habit: String, chipValue: String, quoted: Boolean): String =
+        templateFor(quoted).replace(HABIT_SLOT, habit).replace(VALUE_SLOT, chipValue)
+
+    companion object {
+        const val HABIT_SLOT = "{habit}"
+        const val VALUE_SLOT = "{chip_value}"
+    }
+}

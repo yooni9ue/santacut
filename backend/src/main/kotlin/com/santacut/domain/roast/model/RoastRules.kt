@@ -68,6 +68,9 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property honorificTalkWords 짧은 답 칩 카드가 말하면 안 되는 말투 이야기(존댓말, 반말 등). 짧은 답 카드는 짧게 끊은 답 자체를 짚는다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
  * @property hookMarks 훅 줄 표시([HookFlag])를 가르는 표지 낱말(13차). 다른 사람이 뒤집은 답, 본인 말 어긋남, 바로 실행한 말을 어림한다.
+ * @property finalShapes 마지막 한 줄 꼴([FinalShape], 13차). 덱마다 시드로 하나를 정해 순위 자리가 문장의 다른 곳에 오게 한다.
+ * @property finalBannedEndings 마지막 한 줄의 닳은 끝말(확정, 배송 도착, 접수 등, 13차). 12차 실측 마지막 한 줄이 모두 이 끝말이었다. 쓰면 벌점이 크다.
+ * @property pairRankPatterns 둘이 나눈 대화(1:1)에서 둘 사이 순위로 읽히는 말 정규식(둘 중, 누가 더 등, 13차). 순위는 산타컷 참가자 전체 사이 순위라 떨어진다.
  * @property currentExamples 지금 작가·편집 프롬프트(18판, 편집 2판)에 실린 예문(13차). 글자 그대로 옮기면 떨어지고, 여섯 자 이어서 옮겨도 떨어진다([exampleOverlapIn]).
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
@@ -129,6 +132,9 @@ data class RoastRules(
     @JsonProperty("bland_greetings") val blandGreetings: List<String> = emptyList(),
     @JsonProperty("honorific_talk_words") val honorificTalkWords: List<String> = emptyList(),
     @JsonProperty("hook_marks") val hookMarks: HookMarks = HookMarks.EMPTY,
+    @JsonProperty("final_shapes") val finalShapes: List<FinalShape> = emptyList(),
+    @JsonProperty("final_banned_endings") val finalBannedEndings: List<String> = emptyList(),
+    @JsonProperty("pair_rank_patterns") val pairRankPatterns: List<String> = emptyList(),
     @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
@@ -551,6 +557,20 @@ data class RoastRules(
         return found.filterNot { stem -> found.any { other -> other != stem && stem in other } }.toSet()
     }
 
+    /** 덱에 정해 줄 마지막 한 줄 꼴([finalShapes]). 시드 [seed]로 고르고 밈 틀 순서와 겹치지 않게 시드를 섞는다. 꼴이 없으면 null이다. */
+    fun finalShapeFor(seed: Int): FinalShape? = finalShapes.takeIf(List<FinalShape>::isNotEmpty)?.let { shapes -> shapes[Math.floorMod(seed xor SHAPE_SALT, shapes.size)] }
+
+    /** [text]가 끝에 쓴 닳은 결론 끝말([finalBannedEndings]). 끝 문장 부호와 띄어쓰기는 떼고 본다. 없으면 null이다. */
+    fun bannedFinalEndingIn(text: String): String? {
+        val bare = TRAILING_MARKS.replace(text.trim(), "")
+        return finalBannedEndings.firstOrNull(bare::endsWith)
+    }
+
+    /** [text]에 쓴 둘 사이 순위 말([pairRankPatterns]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
+    fun pairRankIn(text: String): String? = pairRanks.find(TextProblems.QUOTE.replace(text, ""))?.value
+
+    private val pairRanks: Regex by lazy { Regex(alternationOfPatterns(pairRankPatterns.ifEmpty { listOf(NEVER) })) }
+
     /** [stem]이 덱마다 정해 주는 밈 틀([frameHints])의 줄기인지. 밈 틀은 덱에 한 번만 쓴다(13차부터 두 번째는 떨어진다). */
     fun isFrameStem(stem: String): Boolean = slang.allowed.toList().any { word -> word.stem == stem && frameHints.any { hint -> hint.frame == word.word } }
 
@@ -635,6 +655,10 @@ data class RoastRules(
         /** 부인 꼬리표가 이 사람 마음이 아니라 보는 사람의 태도를 부인할 때 쓰는 주어. */
         private val OBSERVERS = listOf("산타", "남들", "보는 사람", "구경꾼")
         private const val SYNONYM_PAIR = 2
+
+        /** 마지막 한 줄 꼴을 고를 때 시드에 섞는 값. 밈 틀([currentFramesFor])과 다른 순서로 돌게 한다. */
+        private const val SHAPE_SALT = 0x5A17
+        private const val NEVER = "(?!)"
 
         /** 예시 문장과 이어서 같으면 베낀 것으로 보는 글자 수(한글만 센다, 13차). */
         const val EXAMPLE_OVERLAP = 6

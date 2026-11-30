@@ -149,11 +149,13 @@ class RecapRound11Test {
     }
 
     @Test
-    fun `마지막 한 줄은 순위·도착 말이 없거나 자루행으로 끝나면 벌점이고 밈 펀치가 아니라는 벌점은 없다`() {
-        val worn = finalReasons("크래미 사진 들고 선물 자루행.")
-        val anchored = finalReasons("크래미 사진 들고 선물 배송 출발.")
+    fun `마지막 한 줄은 순위 자리가 없으면 떨어지고 자루행으로 끝나면 무거운 벌점이며 밈 펀치가 아니라는 벌점은 없다`() {
+        val worn = finalReasons("크래미 사진 들고 {rank} 자루행.")
+        val anchored = finalReasons("크래미 사진 들고 {rank} 찍음.")
+        val unranked = finalReasons("크래미 사진 들고 선물 배송 출발.")
 
-        assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason } && worn.any { reason -> "순위 자리나 도착 말이 빠졌다" in reason }, worn.toString())
+        assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason }, worn.toString())
+        assertTrue(unranked.any { reason -> "순위 자리가 빠졌다" in reason && RoastSeverity.isHard(reason) }, "18판: 순위 자리는 꼭 쓴다 $unranked")
         assertTrue(RoastSeverity.penaltyOf(worn) > RoastSeverity.penaltyOf(anchored) + 3, "$worn / $anchored")
         assertTrue((worn + anchored).none { reason -> "밈 펀치가 아니다" in reason || "판정과 묶지 않은" in reason })
     }

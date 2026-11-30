@@ -113,7 +113,8 @@ class RoastSheet(
      * 슬롯이 다 찼어도 근거 카드가 [RoastEvidences.MIN_CARDS]장 아래면 같은 통계 카드로 그 수까지 채운다. 항목 점수 카드는 덱에 실을 때([RoastContent.forDeck])만 쓴다.
      * 작가 문장과 합쳐 덱 전체 유행어가 상한을 넘으면 유행어 없는 고정 문장을 쓴다. 결론은 조각마다 채운다: 받아 둔 칭호·대표·마지막 한 줄·산타의 한마디는 작가 것을 쓰고,
      * 빈 조각만 대체한다. 대체 대표는 본인 말풍선 카드를 먼저 고르고([RoastEvidences.hero]), 대체 칭호는 대표 칩의 칭호 후보([RoastFallback.titleOf]),
-     * 대체 마지막 한 줄은 이 사람의 펀치 틀 후보(시드 순서)에서 판정 한 줄과 펀치가 겹치지 않는 첫 틀의 빈칸을 그 버릇 이름으로 채운 문장이다([RoastBrief.punchFallback]).
+     * 대체 마지막 한 줄은 먼저 덱에 정해 준 마지막 한 줄 꼴을 대표 칩으로 채운 순위 자리 문장([RoastBrief.shapedFinal], 13차)이고, 쓸 수 없으면
+     * 이 사람의 펀치 틀 후보(시드 순서)에서 판정 한 줄과 펀치가 겹치지 않는 첫 틀의 빈칸을 그 버릇 이름으로 채운 문장이다([RoastBrief.punchFallback]).
      * 채울 수 없으면 그 틀의 고정 문장, 후보가 없으면 구간 고정 문장이다. 받아 둔 산타의 한마디는 마지막 한 줄과 펀치가 겹쳐도 그대로 쓴다(펀치 되풀이는 벌점 규칙이다).
      * 받아 둔 대표 말 줄은 대체 근거 카드 말풍선으로 다시 쓰지 않고, 대체 대표는 근거 카드에 쓰지 않은 같은 칩의 본인 줄이 있으면 그 줄을 띄운다([RoastBrief.freshHeroLine]).
      * 항목 점수를 알면 근거 카드를 덱에 실을 꼴([RoastEvidences.completedFor])로 미리 채워 저장한다. 저장한 내용과 리캡이 보여 주는 내용이 어긋나지 않게 한다
@@ -138,8 +139,8 @@ class RoastSheet(
         val verdictText = verdictLine ?: fallbackVerdict(brief, band, plain, rules, habit)
         val title = conclusion.title ?: habit?.title
         val clashText = (listOf(verdictText) + cards.toList().map(RoastEvidence::line)).joinToString(SPACE)
-        val finalText = conclusion.finalLine ?: brief.punchFallback(clashText, plain, rules, habit?.habit, habit?.phrase, title)
-            ?: band.finalLine(plain)
+        val finalText = conclusion.finalLine ?: brief.shapedFinal(written?.heroChipKey ?: hero?.chipKey, rules)
+            ?: brief.punchFallback(clashText, plain, rules, habit?.habit, habit?.phrase, title) ?: band.finalLine(plain)
         val base = written?.let { draft -> fallback.conclusionOf(grade, null, finalText).withHero(draft, brief) } ?: fallback.conclusionOf(grade, hero, finalText)
         val memo = conclusion.memo
         return RoastContent(

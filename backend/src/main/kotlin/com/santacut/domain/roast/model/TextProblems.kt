@@ -579,6 +579,7 @@ class TextProblems(private val values: List<String>) {
             rules.wrongDirectionIn(text, brief.verdict.passed)?.let { found -> "판정과 어긋남($found)" },
             rules.flipIn(QUOTE.replace(text, ""))?.let { found -> "칭찬 뒤집기 말($found)" },
             GROUP_WORD.takeIf { brief.isOneOnOne() && rules.groupWordIn(text) != null },
+            rules.pairRankIn(text)?.takeIf { brief.isOneOnOne() }?.let { found -> "둘 사이 순위로 읽힌다($found, 순위는 참가자 전체 사이 순위다)" },
             rules.badCollocationIn(text)?.let { pair -> "어색한 말 짝($pair)" },
             FLAT_ENDING.takeIf { kind == RoastTextKind.EVIDENCE_LINE && isFlatEnding(text, rules, meme = beatsOf(text, rules).size >= MIN_BEATS) },
             DESCRIPTIVE_TITLE.takeIf { kind == RoastTextKind.TITLE && isDescriptiveTitle(text) },
