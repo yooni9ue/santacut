@@ -196,8 +196,9 @@ class RoastService(
         backoff.recordSuccess()
         val review = RoastReview.of(answer.text, brief, catalog.rules, objectMapper, sheet.keptEvidence(), sheet.keptConclusion(), sheet.keptVerdict())
         val next = sheet.absorb(review, brief, catalog.rules)
-        logCall(call, answer.usage, review, next)
-        logReasons(call, brief, review)
+        val requested = sheet.missingFields().takeIf { call > 1 }
+        logCall(call, answer.usage, review, next, requested)
+        logReasons(call, brief, review, requested)
         if (next.isComplete() || call >= properties.maxCalls()) return next
         return refine(brief, prompt, recordUsage, next, nextRequest(brief, next, review), call + 1)
     }
@@ -206,21 +207,21 @@ class RoastService(
     private fun nextRequest(brief: RoastBrief, sheet: RoastSheet, review: RoastReview): String =
         if (review.output == null) brief.inputText(objectMapper, sheet.rewriteFor(review)) else objectMapper.writeValueAsString(sheet.repairFor(review, brief))
 
-    /** 숫자와 필드 이름만 남긴다. */
-    private fun logCall(call: Int, usage: ModelUsage, review: RoastReview, sheet: RoastSheet) {
+    /** 숫자와 필드 이름만 남긴다. 고쳐 쓰기 호출은 맡긴 필드 [requested] 안에서 떨어진 필드만 센다(맡지 않은 필드는 비워 내 늘 떨어지므로). */
+    private fun logCall(call: Int, usage: ModelUsage, review: RoastReview, sheet: RoastSheet, requested: List<String>?) {
         logger.info(
             "팩폭 작가 {}번째 호출: 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 종료 {}, 떨어진 필드 {}, 남은 빈 필드 {}",
             call, usage.inputTokens, usage.cachedInputTokens, usage.outputTokens, usage.thoughtTokens, usage.finishReason,
-            review.checks.failedFields(), sheet.missingFields(),
+            review.checks.failedFieldsIn(requested), sheet.missingFields(),
         )
     }
 
     /**
      * 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이고, 본인 말을 옮긴 조각은 가리고 사유마다 길이를 자른다([com.santacut.domain.roast.model.RoastChecks.loggedReasons]).
-     * 무엇이 대체 문장을 부르는지 운영 로그로 보려는 것이다. 떨어진 필드가 없으면 남기지 않는다.
+     * 무엇이 대체 문장을 부르는지 운영 로그로 보려는 것이다. 떨어진 필드가 없으면 남기지 않는다. 고쳐 쓰기 호출은 맡긴 필드 [requested]의 사유만 남긴다.
      */
-    private fun logReasons(call: Int, brief: RoastBrief, review: RoastReview) {
-        val reasons = review.checks.loggedReasons(brief)
+    private fun logReasons(call: Int, brief: RoastBrief, review: RoastReview, requested: List<String>?) {
+        val reasons = review.checks.loggedReasons(brief, requested, catalog.rules)
         if (reasons.isEmpty()) return
         logger.info("팩폭 작가 {}번째 호출 떨어진 사유 {}개: {}", call, reasons.size, reasons)
     }

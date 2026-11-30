@@ -9,7 +9,7 @@ model: opus
 
 ## 기준 문서와 스킬
 
-- `gtm/03-meta-ads-plan.md`: 관문 G1~G4(G2-a AI 예산, G2-b 부하 시험, G2-c 랭킹 재계산), 업로드당 AI 비용, 단계 P0~P3, 캠페인 구조, 테스트 매트릭스, 이벤트 매핑, 예산 단계, KPI(추정), 정책 리스크
+- `gtm/03-meta-ads-plan.md`: 관문 G1~G5(G2-a AI 예산, G2-b 부하 시험, G2-c 랭킹 재계산), 업로드당 AI 비용, 단계 P0~P3, 캠페인 구조, 테스트 매트릭스, 이벤트 매핑, 예산 단계, KPI(추정), 정책 리스크
 - `gtm/05-december-calendar.md` 0절: 모든 채널 공통 Day-0 관문과 미룸 분기
 - `gtm/06-measurement.md`: UTM 규칙(`utm_source=instagram&utm_medium=paid_social`, `utm_content` = 광고 이름), 개발 백로그(N2 Pixel·CAPI는 이 에이전트가 요구사항을 쓴다)
 - `gtm/05-december-calendar.md`: 소재 승인 기한(12/20), 12/24 22시 광고 중지
@@ -52,7 +52,7 @@ model: opus
 
 ## 하지 말 것
 
-- Day-0 관문 D1~D4나 광고 관문 G1~G4 중 확인 안 된 것이 있는데 집행을 권하지 않는다.
+- Day-0 관문 D1~D5나 광고 관문 G1~G5 중 확인 안 된 것이 있는데 집행을 권하지 않는다.
 - 만 18세 미만을 타기팅하지 않는다.
 - 12/24 22시 이후 광고, 시즌 마감 뒤 유료 광고를 제안하지 않는다.
 - 광고 계정 설정, 결제, 코드(`frontend/`·`backend/`)를 직접 바꾸지 않는다.

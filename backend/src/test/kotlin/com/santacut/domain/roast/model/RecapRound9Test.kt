@@ -175,9 +175,9 @@ class RecapRound9Test {
     }
 
     @Test
-    fun `화살표는 이 부분 진짜 감동 틀에서만, 합쇼체는 후기 말투 틀에서만, 이것은 내가 틀은 본인 말투로 보지 않는다`() {
+    fun `화살표는 따옴표 인용 바로 뒤에서만, 합쇼체는 후기 말투 틀에서만, 이것은 내가 틀은 본인 말투로 보지 않는다`() {
         val framed = TextProblems.of("면접 응원 끝에 '화이팅'. ← 이 부분 진짜 감동.", RoastTextKind.EVIDENCE_LINE, sweet, rules).toList()
-        val stray = TextProblems.of("면접 응원 끝에 '화이팅'. ← 이게 진짜 응원임.", RoastTextKind.EVIDENCE_LINE, sweet, rules).toList()
+        val stray = TextProblems.of("면접 응원 끝에 화이팅 보냄. ← 이게 진짜 응원임.", RoastTextKind.EVIDENCE_LINE, sweet, rules).toList()
 
         assertFalse(framed.any { reason -> "화살표" in reason || "첫 박자 끝" in reason }, framed.toString())
         assertTrue(stray.any { reason -> "화살표" in reason }, stray.toString())

@@ -20,6 +20,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 낱말이 겹치는지([titleGroundingProblem]) 본다.
      *
      * 마지막 한 줄: 공통 문장 검사, 예시 베끼기, 판정 한 줄 [verdictLine]과 같은 펀치, 대표 칩·대표 말풍선에 없는 시간대, 칭호·입버릇 뒤 조사([TextProblems.particles]),
+     * 판정 말이 없음·닳은 판결 끝말·대화에 없는 낱말(모두 벌점, 대화에 없는 낱말과 닳은 끝말은 무거운 벌점),
      * 근거 겹침([finalGrounding])을 본다. 근거는 대표 말풍선·대표 칩과 근거 카드 칩·말풍선(이 응답 [evidence]와 받아 둔 [kept])이다. 대표만 떨어져 대체 대표가 들어와도
      * 마지막 한 줄이 덱의 버릇을 말하면 받는다.
      */
@@ -61,7 +62,12 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     )
 
     private fun titleProblems(brief: RoastBrief, rules: RoastRules, context: ConclusionContext, hero: ConclusionDraft?): List<String> =
-        listOfNotNull(titleGroundingProblem(brief, context, hero), titlePairProblem(brief, rules, context)) +
+        listOfNotNull(
+            titleGroundingProblem(brief, context, hero),
+            titlePairProblem(brief, rules, context),
+            brief.fewTimesWordIn(title)?.let { word -> "$TITLE: 횟수 적은 칩 낱말($word)은 칭호에 쓰지 않는다" },
+            brief.inventedNounIn(title, rules)?.let { noun -> "$TITLE: ${EvidenceDraft.INVENTED_SCENE}($noun, 대화·칩에 나온 버릇 낱말로 부른다)" },
+        ) +
             TextProblems.repeatedStem(title, context.evidence.labels() + context.kept.labels(), rules).labeled(TITLE) +
             TextProblems.copiedExample(title, brief).labeled(TITLE) +
             TextProblems.of(title, RoastTextKind.TITLE, brief, rules).labeled(TITLE)
@@ -76,11 +82,13 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     private fun finalLineProblems(brief: RoastBrief, rules: RoastRules, context: ConclusionContext, hero: ConclusionDraft?, shippedTitle: String?): List<String> {
         val quote = hero?.heroLineId?.let(brief::quoteOf)
         return listOfNotNull(
-            rules.punchClashIn(context.verdictLine, finalLine)?.let { mark -> "$FINAL_LINE: 판정 한 줄과 같은 펀치($mark)를 되풀이했다" },
+            rules.punchClashIn(context.shippedVerdict(), finalLine)?.let { mark -> "$FINAL_LINE: 판정 한 줄과 같은 펀치($mark)를 되풀이했다" },
             titleTemplateProblem(brief, rules, shippedTitle),
             brief.joinedFactsIn(finalLine, rules)?.let { pair -> "$FINAL_LINE: ${EvidenceDraft.JOINED}($pair, 한 말풍선의 일만 쓴다)" },
-            "$FINAL_LINE: 판정 한 줄과 똑같은 문장이다".takeIf { TextProblems.sameText(finalLine, context.verdictLine) },
-            UNTIED_FINAL.takeIf { finalLine.isNotBlank() && !rules.isPunch(finalLine) && VERDICT_TIES.none(finalLine::contains) },
+            "$FINAL_LINE: 판정 한 줄과 똑같은 문장이다".takeIf { context.verdicts().any { verdict -> TextProblems.sameText(finalLine, verdict) } },
+            NO_VERDICT_WORD.takeIf { finalLine.isNotBlank() && brief.verdictAnchorIn(finalLine) == null },
+            rules.verdictTailIn(finalLine)?.let { tail -> "$FINAL_LINE: 닳은 판결 끝말($tail, 덱마다 찍힌 끝말 대신 구간·컷·선물 도착 말로 맺는다)" },
+            brief.inventedNounIn(finalLine, rules)?.let { noun -> "$FINAL_LINE: ${EvidenceDraft.INVENTED_SCENE}($noun, 대화·칩·판정 말에 나온 것으로 맺는다)" },
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
             TextProblems.templateTail(finalLine, brief, rules).labeled(FINAL_LINE) +
@@ -149,7 +157,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 산타의 한마디 검증(필드 santa_memo). 결론 조각과 따로 본다: 한마디만 떨어지면 나머지는 받고 한마디만 대표 버릇 대체 문장으로 채운다.
      * 글자 수·숫자·말투·유행어 상한·칭찬 뒤집기 말 같은 공통 문장 검사([TextProblems.of])를 지키고, 실릴 대표 말풍선이나 대표 칩·대표 사실 칩·실릴 근거 카드 칩(이름, 뜻 풀이, 버릇 낱말),
      * 근거 카드 말풍선 가운데 하나와 낱말이 겹쳐야 한다(겹치지 않으면 일반론 벌점). 실릴 마지막 한 줄(받아 둔 것, 아니면 이 응답에서 통과한 것)과 같은 펀치 표지를 되풀이하면 벌점이고,
-     * 판정 한 줄이나 마지막 한 줄과 똑같은 문장이면 떨어진다. 예시 문장을 그대로 옮기면 떨어진다.
+     * 판정 한 줄(이 응답의 것과 받아 둔 것)이나 마지막 한 줄과 똑같은 문장이면 떨어진다. 예시 문장을 그대로 옮기면 떨어지고, 대화에 없는 낱말([RoastBrief.inventedNounIn])은 무거운 벌점이다.
      */
     fun memoCheck(brief: RoastBrief, rules: RoastRules, context: ConclusionContext = ConclusionContext()): RoastCheck {
         val parts = checks(brief, rules, context)
@@ -162,7 +170,10 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
                 TextProblems.grounding(santaMemo, hero?.heroLineId?.let(brief::quoteOf), deckTexts(brief, context, hero)).toList() +
                 listOfNotNull(
                     final?.let { line -> rules.punchClashIn(line, santaMemo) }?.let { mark -> "마지막 한 줄과 같은 펀치($mark)를 되풀이했다" },
-                    "판정 한 줄이나 마지막 한 줄과 똑같은 문장이다".takeIf { TextProblems.sameText(santaMemo, final) || TextProblems.sameText(santaMemo, context.verdictLine) },
+                    "판정 한 줄이나 마지막 한 줄과 똑같은 문장이다".takeIf {
+                        TextProblems.sameText(santaMemo, final) || context.verdicts().any { verdict -> TextProblems.sameText(santaMemo, verdict) }
+                    },
+                    brief.inventedNounIn(santaMemo, rules)?.let { noun -> "${EvidenceDraft.INVENTED_SCENE}($noun, 대화·칩에 나온 것으로 쓴다)" },
                 ),
         )
     }
@@ -236,6 +247,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         heroChipKey == null -> "hero_chip_key가 없다".takeIf { brief.facts.size() > 0 }
         !brief.hasFact(heroChipKey) -> "없는 hero_chip_key($heroChipKey)"
         heroChipKey == ThanksFactSpec.KEY -> "고마워 칩(${ThanksFactSpec.KEY})은 hero_chip_key로 쓰지 않는다"
+        brief.chipOf(heroChipKey)?.isFewTimes() == true -> "횟수 적은 칩($heroChipKey)은 hero_chip_key로 쓰지 않는다"
         else -> null
     }
 
@@ -261,12 +273,11 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         private const val HERO_CHIP_KEY = "hero_chip_key"
         private const val FINAL_LINE = "final_line"
         private const val SANTA_MEMO = "santa_memo"
-        /** 마지막 한 줄을 판정에 묶는 낱말(선물·석탄·썰매·굴뚝·명단·순위·배송 시각 등). 이 낱말도 밈 펀치도 없으면 묘사로 끝난 결론이다. */
-        private val VERDICT_TIES = listOf(
-            "산타", "선물", "석탄", "썰매", "굴뚝", "명단", "장부", "통과", "탈락", "크리스마스", "이브", "배송", "도착", "탑승", "짐칸", "양말", "루돌프",
-            "판정", "컷", "순위", "등수", "내년", "연말", "포장", "착한 아이", "나쁜 아이",
-        )
-        private const val UNTIED_FINAL = "$FINAL_LINE: 마지막 한 줄이 판정과 묶지 않은 묘사다(대화 속 물건을 선물·석탄·썰매·순위·배송 시각과 묶어 판결로 끝낸다)"
+        /**
+         * 마지막 한 줄에 판정 말(구간 이름·구간 문구·컷·순위·선물 도착, [RoastBrief.verdictAnchorIn])이 없는 사유(벌점). 12차에서 '밈 펀치가 아니다'·'판정과 묶지 않은 묘사' 벌점을 이것으로 바꿨다.
+         * 두 벌점이 '선물 자루행' 한 꼴로 몰아, 10차 실측 마지막 한 줄 여섯 개가 모두 같은 끝말이었다.
+         */
+        private const val NO_VERDICT_WORD = "$FINAL_LINE: 판정 말이 없다(구간 이름·구간 문구·컷 거리·선물 도착 말 가운데 하나와 이 사람 버릇 낱말을 함께 쓴다)"
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(

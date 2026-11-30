@@ -89,7 +89,7 @@ class DeckWordingTest {
 
         val cards = evidenceOf(brief).mapIndexed { index, card -> if (index == 1) card + ("line" to "${card["line"]}".replace(".", "") + " 발사로 방이 굴러갔다.") else card }
         val checks = review(brief, validJson(brief, evidence = cards)).checks
-        assertTrue(checks.reasonsFor(listOf(EvidenceDrafts.FIELD)).any { reason -> reason.contains("앞 카드와 같은 낱말") }, checks.toList().toString())
+        assertTrue(checks.toList().flatMap(RoastCheck::reasons).any { reason -> reason.contains("앞 카드와 같은 낱말") }, checks.toList().toString())
     }
 
     @Test

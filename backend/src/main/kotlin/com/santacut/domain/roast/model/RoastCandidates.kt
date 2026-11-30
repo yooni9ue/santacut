@@ -18,7 +18,7 @@ object RoastCandidates {
         val frame = Frame(verdict.value, kept.conclusion.hero?.heroLineId, listOfNotNull(shippedVerdict) + kept.conclusion.texts())
         val evidence = pickEvidence(output.evidence, options, brief, rules, frame, kept.evidence)
         val passing = evidence.passing(evidence.checks(brief, rules, frame.verdictLine, frame.heroLineId, frame.texts))
-        val context = ConclusionContext(verdict.value, evidence, passing, kept.evidence, kept.conclusion)
+        val context = ConclusionContext(verdict.value, evidence, passing, kept.evidence, kept.conclusion, kept.verdict)
         return RoastOutput(verdict.value, evidence, pickConclusion(output.conclusion, options, brief, rules, context))
     }
 

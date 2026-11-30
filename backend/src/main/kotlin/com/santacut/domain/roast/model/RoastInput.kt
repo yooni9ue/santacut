@@ -28,6 +28,9 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 통계 칩만 대표로 띄우면 떨어진다. 본인 말풍선을 붙일 칩이 없으면 싣지 않는다.
  * @property chatType 대화 종류("1:1" 둘이 나눈 대화, "group" 여럿). 1:1이면 단톡·방·다들을 쓰지 않는다. 모르면 싣지 않는다.
  * @property participantCount 본인을 포함한 대화 참여자 수. 모르면 싣지 않는다.
+ * @property contexts 칩에 붙일 수 있는 줄 가운데 일부의 앞뒤 메시지(본인·상대, 가린 뒤, [LineContexts.toInput]). 줄 번호 → `상대 +26분|본문` 목록이다. 없으면 싣지 않는다.
+ * @property verdictWords 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말)
+ * @property frameHint 이 덱에 정해 준 요즘 밈 틀과 그 틀을 쓸 자리. 없으면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -51,4 +54,7 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("hero_quote_chip_key") val heroQuoteChipKey: String? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("chat_type") val chatType: String? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("participant_count") val participantCount: Int? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contexts: Map<String, List<String>> = emptyMap(),
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("verdict_words") val verdictWords: VerdictWords? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("frame_hint") val frameHint: FrameHint? = null,
 )

@@ -71,10 +71,19 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
      * 석탄 덱은 깎인 말과 살아남은 말이 적어도 한 장씩이고, 근거 카드는 모두 [MIN_CARDS]장 이상이다.
      * 항목 점수 칩은 이유·살아남은 말이면 높은 항목부터, 깎인 말이면 낮은 항목부터 쓴다. 문구는 대체 문장([fallback])이고, [avoidRoom]이면 방 효과 문구를 빼고 고른다.
      * 문구 후보는 시드 [seed] 자리부터 골라 덱마다 같은 항목 문구('존중 점수가 꼴찌 자리임')가 찍히지 않게 한다.
+     * [requireGiftCut]이 거짓이면 선물 덱에 깎인 말이 없어도 항목 점수 깎인 말을 채우지 않는다. 버릇 칩 깎인 말로 바꿀 수 없는 말풍선 없는 항목 점수 깎인 말을
+     * 저장할 때 일부러 뺀 덱([RoastContent.cutDropped], 12차)을 조회 때 다시 채우지 않으려는 것이다.
      */
-    fun completedFor(passed: Boolean, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean = false, seed: Int = 0): RoastEvidences {
+    fun completedFor(
+        passed: Boolean,
+        dimensions: ScoreComponents,
+        fallback: RoastFallback,
+        avoidRoom: Boolean = false,
+        seed: Int = 0,
+        requireGiftCut: Boolean = true,
+    ): RoastEvidences {
         val capped = RoastEvidences(EvidenceKind.entries.flatMap { kind -> values.filter { it.kind == kind }.take(limitOf(kind, passed)) })
-        val required = if (passed) listOf(EvidenceKind.REASON, EvidenceKind.CUT) else listOf(EvidenceKind.CUT, EvidenceKind.KEEP)
+        val required = if (passed) listOfNotNull(EvidenceKind.REASON, EvidenceKind.CUT.takeIf { requireGiftCut }) else listOf(EvidenceKind.CUT, EvidenceKind.KEEP)
         val withRequired = required.fold(capped) { cards, kind ->
             if (cards.countOf(kind) == 0) cards.withDimension(kind, dimensions, fallback, avoidRoom, seed) else cards
         }
