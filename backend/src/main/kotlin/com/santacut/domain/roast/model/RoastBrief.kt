@@ -98,14 +98,14 @@ class RoastBrief(
     }
 
     /**
-     * [text]에 든, 상대 메시지에서만 나온 이름 꼴 낱말(성으로 시작하는 세 글자, [RoastRules.bareFullNamesIn]). 본인 말·칩·덱 공용 낱말에 없는 이런 낱말은 상대 이름일 수 있어
+     * [text]에 든, 상대 메시지에서만 나온 이름 꼴 낱말(성으로 시작하는 세 글자, [RoastRules.bareFullNamesIn]. 창에서 이미 가린 것 포함, [LineContexts.hidesName]). 본인 말·칩·덱 공용 낱말에 없는 이런 낱말은 상대 이름일 수 있어
      * 근거 한 줄·칭호·마지막 한 줄·산타의 한마디 어디에도 쓰지 않는다. 없으면 null이다.
      */
     fun partnerNameIn(text: String, rules: RoastRules): String? {
         val partner = contexts.partnerTexts().joinToString(LINE_BREAK)
         if (partner.isEmpty()) return null
         val own = groundsFor(rules)
-        return rules.bareFullNamesIn(TextProblems.QUOTE.replace(text, SPACE)) { stem -> stem in own }.firstOrNull { stem -> stem in partner }
+        return rules.bareFullNamesIn(TextProblems.QUOTE.replace(text, SPACE)) { stem -> stem in own }.firstOrNull { stem -> stem in partner || contexts.hidesName(stem) }
     }
 
     /**

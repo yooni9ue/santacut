@@ -224,12 +224,26 @@ data class RoastRules(
             .distinct().toList()
 
     /**
+     * 상대 메시지 [text]에서 호칭·성 없이 부른 두 글자 이름('승우가 늦는대', '승우야'). 낱말 바로 뒤에 이름에 붙는 조사(가·는·이·도·랑·한테)가 있거나,
+     * 메시지 맨 앞이나 맨 끝에서 부르는 말(야·아)이 붙은 두 글자 낱말 가운데 본인 말에 없고([common]이 거짓) 흔한 말·규칙 낱말이 아닌 것이다.
+     * 창 안에서만 가리는 어림이라 흔한 말을 잘못 가려도 싸다(차단 목록에는 넣지 않는다). 조사 없이 쓴 두 글자 이름('승우 늦는대')은 찾지 못한다.
+     */
+    fun bareGivenNamesIn(text: String, common: (String) -> Boolean): List<String> {
+        val tokens = HANGUL_TOKEN.findAll(text).toList()
+        return tokens.mapIndexedNotNull { index, match ->
+            val edge = index == 0 || index == tokens.lastIndex
+            (GIVEN_NAME_PARTICLES.matchEntire(match.value) ?: VOCATIVE.matchEntire(match.value)?.takeIf { edge })?.groupValues?.get(1)
+        }.filter { stem -> stem.length == GIVEN_NAME && stem !in nameExceptions && !isOwnedWordForm(stem) && !common(stem) }.distinct()
+    }
+
+    /**
      * [token]이 이름이 아닌 흔한 말 꼴인지. 흔한 말 목록([nameLikeCommonWords]: 어차피, 이번주, 제대로)이거나, 규칙이 가진 낱말(덱 공용 낱말, 유행어, 시간대, 칭찬 낱말)이거나,
-     * 뒤의 조사를 떼면 그런 낱말인 꼴('선물을', '석탄은', '오늘은', '진짜로')이다.
+     * 뒤의 조사를 떼면 그런 낱말인 꼴('선물을', '석탄은', '오늘은', '진짜로')이다. 부르는 말 조사(아·야)는 이름 끝과 같아 떼지 않는다.
      */
     private fun isOwnedWordForm(token: String): Boolean {
         if (token in nameLikeCommonWords || token in ownedWords) return true
-        return particles.any { particle -> token.endsWith(particle) && token.dropLast(particle.length).let { stem -> stem.length >= MIN_OWNED_STEM && stem in ownedWords } }
+        return particles.filterNot(VOCATIVE_PARTICLES::contains)
+            .any { particle -> token.endsWith(particle) && token.dropLast(particle.length).let { stem -> stem.length >= MIN_OWNED_STEM && stem in ownedWords } }
     }
 
     /** 이름 꼴 검사에서 이름으로 치지 않는 규칙 낱말. */
@@ -576,8 +590,16 @@ data class RoastRules(
         private const val FULL_NAME = 3
         private const val MIN_OWNED_STEM = 2
 
-        /** 이 음절로 끝나는 세 글자 낱말은 이름보다 서술어·부사 꼴이라 이름으로 치지 않는다(고마워, 최고야, 조용히). */
-        private val NOT_NAME_ENDINGS = setOf('워', '요', '다', '해', '어', '아', '고', '게', '네', '야', '라', '니', '까', '함', '임', '음', '히', '로', '도', '만')
+        /** 부르는 말 조사. '박수아'처럼 이름 끝 음절과 같아, 떼고 남은 낱말이 흔한 말(박수)이어도 흔한 말 꼴로 치지 않는다. */
+        private val VOCATIVE_PARTICLES = setOf("아", "야")
+
+        /** 이 음절로 끝나는 세 글자 낱말은 이름이 거의 받지 않는 서술어·부사 끝이라 이름으로 치지 않는다(고마워, 조용히). 아·라·니·해로 끝나는 이름(김윤아, 박보라)은 가린다. */
+        private val NOT_NAME_ENDINGS = setOf('워', '요', '다', '게', '네', '까', '함', '임', '음', '히', '어')
+
+        /** 두 글자 이름 바로 뒤에 붙는 조사('승우가', '승우는', '승우한테'). 부르는 말(야·아)은 메시지 맨 앞이나 맨 끝에서만 본다. */
+        private val GIVEN_NAME_PARTICLES = Regex("^([가-힣]{2})(가|는|이|도|랑|한테)$")
+        private val VOCATIVE = Regex("^([가-힣]{2})(야|아)$")
+        private const val GIVEN_NAME = 2
         private val LOG_NUMERIC = Regex("[0-9０-９~.,% 자번개점분시초배]+")
         private val LOG_PART_SEPARATOR = Regex(",|→|·")
         private val TRAILING_MARKS = Regex("[\\s.,~…?!'\"‘’“”]+$")

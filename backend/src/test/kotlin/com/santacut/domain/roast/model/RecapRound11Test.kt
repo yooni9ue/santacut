@@ -91,6 +91,31 @@ class RecapRound11Test {
     }
 
     @Test
+    fun `아·라·니로 끝나는 성명과 조사 붙은 두 글자 이름은 창에서 가리고 작가 문장에 쓰면 이름 의심으로 떨어진다`() {
+        val masked = mutableListOf<String>()
+        val learned = mutableListOf<String>()
+        val windows = LineContexts.of(
+            listOf(message(0, "박보라 못 온대", PARTNER), message(1, "2분 만에 답 안하는거 보니 또 잠"), message(2, "승우가 늦는대", PARTNER)),
+            setOf(1), rules, null, "2분 만에 답 안하는거 보니 또 잠", masked, learned,
+        )
+        val window = windows.textsOf(1)
+
+        assertTrue(window.none { text -> "박보라" in text || "승우" in text }, window.toString())
+        assertTrue(windows.hidesName("박보라") && "박보라" !in masked && "승우" !in masked, "어림 이름은 차단 목록에 넣지 않는다: $masked")
+        val vocative = LineContexts.of(listOf(message(0, "김윤아 못 온대", PARTNER), message(1, "빨리 와")), setOf(1), rules, null, "", mutableListOf(), mutableListOf())
+        assertTrue(vocative.textsOf(1).none { text -> "김윤" in text }, "부르는 말 꼴 성명은 원래 가리기가 잡는다")
+        listOf("김윤아", "이지아", "박수아", "정유라", "박보라", "최하니", "김동해").forEach { name ->
+            assertEquals(listOf(name), rules.bareFullNamesIn("$name 못 온대") { false }, name)
+        }
+        val brief = RoastBrief(
+            GiftVerdict(GIFT), RoastFacts(emptyList()), RoastQuotes(emptyList()), RoastTopics.EMPTY,
+            RoastLines(listOf(RoastLine(1, NIGHT, "2분 만에 답 안하는거 보니 또 잠", emptyList()))), BlockedWords.EMPTY, contexts = windows,
+        )
+        val reasons = TextProblems.of("박보라 안 온다는 말에 또 잠 타령함. 출석부는 산타가 씀.", RoastTextKind.EVIDENCE_LINE, brief, rules).toList()
+        assertTrue(reasons.any { reason -> reason == "이름 의심(박보라)" && RoastSeverity.isHard(reason) }, reasons.toString())
+    }
+
+    @Test
     fun `앞뒤 창의 말은 로그 사유에서 가리고 카드 문장에 그대로 옮기면 말풍선 베낌이다`() {
         val windows = LineContexts.of(
             listOf(message(0, "토요일 다들 참가함?", PARTNER), message(1, "2분 만에 답 안하는거 보니 또 잠"), message(28, "안 잠 화장실", PARTNER)),
