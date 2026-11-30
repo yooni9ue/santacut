@@ -67,9 +67,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         return brief.inventedNounIn(punch, rules)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
     }
 
-    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창. */
+    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 본인 메시지(상대 말은 근거로 치지 않는다). */
     private fun numberSources(brief: RoastBrief, quote: String?): List<String> =
-        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId)
+        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId, selfOnly = true)
 
     /**
      * 시간대 낱말의 칩 근거. 말풍선을 붙인 카드는 칩이 아니라 그 말풍선을 실제로 보낸 시간대([RoastBrief.timeWordsOfLine])와 말풍선 글로만 잰다(12차).

@@ -45,20 +45,64 @@ class RecapRound11Test {
     }
 
     @Test
-    fun `앞뒤 창은 본인과 상대 메시지를 가려 싣고 작가 입력에 칩 줄의 창을 싣는다`() {
+    fun `앞뒤 창은 본인과 상대 메시지를 가려 싣고 작가 입력과 검증이 같은 앞뒤 두 개를 본다`() {
         val messages = listOf(
             message(0, "토요일 다들 참가함?", PARTNER), message(1, "저도요", PARTNER), message(2, "2분 만에 답 안하는거 보니 또 잠"),
             message(28, "안 잠 화장실", PARTNER), message(29, "빨리 와 몸풀어야 됨"), message(30, "사진"), message(31, "ㅇㅋ 간다", PARTNER),
         )
-        val contexts = LineContexts.of(messages, setOf(1), rules, null, mutableListOf())
+        val learned = mutableListOf<String>()
+        val contexts = LineContexts.of(messages, setOf(1), rules, rules.namePattern(listOf("도윤")), "", mutableListOf(), learned)
         val window = contexts.textsOf(1)
 
         assertTrue("안 잠 화장실" in window, window.toString())
         assertTrue(window.none { text -> "사진" == text })
         assertEquals(listOf("상대 -2분|토요일 다들 참가함?", "상대 -1분|저도요", "상대 +26분|안 잠 화장실", "본인 +27분|빨리 와 몸풀어야 됨"), contexts.toInput(listOf(1)).getValue("1"))
-        val brief = TestRoasts.brief(messages)
-        assertTrue(brief.contextTextsOf(1).contains("안 잠 화장실"), brief.contextTextsOf(1).toString())
-        assertNotNull(brief.input().verdictWords)
+        assertEquals(listOf("빨리 와 몸풀어야 됨"), contexts.textsOf(1, selfOnly = true))
+        assertTrue(learned.isEmpty())
+    }
+
+    @Test
+    fun `상대 메시지에서 배운 이름은 창과 본인 줄에서 모두 가리고 호칭 없는 성명도 가린다`() {
+        val messages = listOf(
+            message(0, "승우형 곧 온대", PARTNER), message(1, "빨리 와 몸풀어야 됨"), message(2, "박승우 경기 곧 시작", PARTNER),
+        )
+        val masked = mutableListOf<String>()
+        val learned = mutableListOf<String>()
+        val window = LineContexts.of(messages, setOf(1), rules, null, "빨리 와 몸풀어야 됨", masked, learned).textsOf(1)
+
+        assertTrue(window.none { text -> "승우" in text }, window.toString())
+        assertTrue("승우" in learned && "박승우" in learned, learned.toString())
+        val many = (0 until PPALRI_LINES).flatMap { day ->
+            listOf(
+                ScoringMessage(LocalDateTime.of(2026, 4, 1 + day, 20, 0), "승우형 곧 온대", PARTNER),
+                ScoringMessage(LocalDateTime.of(2026, 4, 1 + day, 20, 1), "빨리 와 몸풀어야 됨 $day 진짜 빨리"),
+                ScoringMessage(LocalDateTime.of(2026, 4, 1 + day, 20, 2), "승우 늦는대", PARTNER),
+            )
+        } + ScoringMessage(LocalDateTime.of(2026, 5, 1, 21, 0), "승우 오면 바로 시작함")
+        val brief = TestRoasts.brief(many)
+        val input = brief.inputText(TestRoasts.mapper)
+
+        assertFalse("승우" in input, "작가 입력 어디에도 배운 이름이 남지 않는다")
+        assertNotNull(brief.blockedIn("승우 늦음"))
+    }
+
+    @Test
+    fun `앞뒤 창의 말은 로그 사유에서 가리고 카드 문장에 그대로 옮기면 말풍선 베낌이다`() {
+        val windows = LineContexts.of(
+            listOf(message(0, "토요일 다들 참가함?", PARTNER), message(1, "2분 만에 답 안하는거 보니 또 잠"), message(28, "안 잠 화장실", PARTNER)),
+            setOf(1), rules, null, "", mutableListOf(), mutableListOf(),
+        )
+        val brief = RoastBrief(
+            GiftVerdict(GIFT), RoastFacts(emptyList()), RoastQuotes(emptyList()), RoastTopics.EMPTY,
+            RoastLines(listOf(RoastLine(1, NIGHT, "2분 만에 답 안하는거 보니 또 잠", emptyList()))), BlockedWords.EMPTY, contexts = windows,
+        )
+        val checks = RoastChecks(listOf(RoastCheck("evidence[0]", listOf("line: 앞 카드와 같은 낱말(화장실)", "숫자 표현(세 번)", "line: 글자 수 57자(12~50자)"))))
+
+        val logged = checks.loggedReasons(brief, null, rules)
+        assertTrue(logged.none { reason -> "화장실" in reason }, logged.toString())
+        assertTrue(logged.any { reason -> "(12~50자)" in reason }, "숫자·단위 값은 남긴다: $logged")
+        assertTrue(RoastChecks(listOf(RoastCheck("evidence[0]", listOf("line: 앞 카드와 같은 낱말(화장실)")))).loggedReasons(brief).none { reason -> "화장실" in reason })
+        assertNotNull(brief.copiedIn("토요일 다들 참가함? 하고 단톡 깨움."))
     }
 
     @Test
@@ -101,6 +145,8 @@ class RecapRound11Test {
         assertNull(rules.numberIn("넷째 줄에서 또 레전드."))
         assertNull(rules.numberIn("오늘 밤 레전드 54000개 보낼 거야."))
         assertNotNull(rules.numberIn("오늘 밤 레전드 500개 보낼 거야."))
+        assertNotNull(rules.numberIn("레전드 5번 외침.", sources = listOf("53번")), "숫자는 통째로 같아야 받쳐 준다")
+        assertNull(rules.numberIn("레전드 53번 외침.", sources = listOf("53번")))
     }
 
     @Test
@@ -108,6 +154,7 @@ class RecapRound11Test {
         val arrow = { text: String -> TextProblems.of(text, RoastTextKind.EVIDENCE_LINE, nightowl, rules).toList() }
 
         assertFalse(arrow("프레임 고정에 붙인 '레전드' ← 이 부분 진짜 감동.").any { reason -> "화살표" in reason })
+        assertTrue(arrow("프레임 고정에 붙인 '← 이 부분' 레전드 감동.").any { reason -> "화살표" in reason }, "여는 따옴표 바로 뒤 화살표는 받지 않는다")
         assertTrue(arrow("프레임 고정에 레전드 남김. ← 이 부분 진짜 감동.").any { reason -> "화살표" in reason })
         assertNull(nightowl.copiedIn("샐러드에 '미쳤다' 붙인 거 감동."))
         assertNotNull(nightowl.copiedIn("크래미 샐러드는 미쳤다 마요네즈 넣음."))
@@ -124,6 +171,9 @@ class RecapRound11Test {
 
         assertTrue(timed.any { reason -> "시간대 잦음" in reason && RoastSeverity.isHard(reason) }, timed.toString())
         assertTrue(night.any { reason -> "칩이 말하지 않는 시간대(새벽)" in reason }, night.toString())
+        assertTrue(TextProblems.frequencyClaims("택시마다 화이팅 외침. 기사님도 응원받음.", rules, RoastChip("'화이팅'", "18번")).toList().isEmpty())
+        val peak = TextProblems.frequencyClaims("밤 아홉 시마다 화이팅. 알림이 먼저 출근함.", rules, RoastChip("평균 답장", "3시간"), timeSources = listOf("평균 답장", "3시간"))
+        assertTrue(peak.toList().any { reason -> "시간대 잦음" in reason }, "3시간은 시각이 아니다")
     }
 
     @Test
@@ -161,6 +211,9 @@ class RecapRound11Test {
 
         assertEquals(listOf("evidence[0]"), checks.failedFieldsIn(listOf(EvidenceDrafts.FIELD)))
         assertEquals(listOf("verdict_line", "evidence[0]"), checks.failedFieldsIn(null))
+        val deck = RoastChecks(listOf(RoastCheck(RoastChecks.DECK_FIELD, listOf("유행어는 덱 전체에 3개까지(4개)")), RoastCheck(RoastChecks.JSON_FIELD, listOf("JSON으로 읽을 수 없다"))))
+        assertEquals(listOf(RoastChecks.DECK_FIELD, RoastChecks.JSON_FIELD), deck.failedFieldsIn(listOf(EvidenceDrafts.FIELD)))
+        assertFalse(RoastChip("평균 길이", "3분").isFewTimes(), "횟수 적은 칩은 '번'으로 센 칩만이다")
     }
 
     @Test
@@ -203,5 +256,6 @@ class RecapRound11Test {
         private const val REJEONDEU = "phrase_rejeondeu"
         private const val PARTNER = "상대"
         private val NIGHT: LocalDateTime = LocalDateTime.of(2026, 3, 4, 2, 30)
+        private const val PPALRI_LINES = 20
     }
 }

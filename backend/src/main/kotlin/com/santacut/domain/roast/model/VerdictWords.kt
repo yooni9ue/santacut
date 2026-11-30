@@ -11,7 +11,7 @@ import com.santacut.domain.analysis.model.GiftVerdict
  * @property band 구간 이름(굴뚝에 걸쳐서 통과)
  * @property bandDetail 컷 표에 찍히는 구간 문구(바지 걸렸는데 통과)
  * @property cut 컷 거리 말(컷 위로 아슬아슬)
- * @property delivery 선물 도착 말(크리스마스 새벽 선물 배송, 석탄 특송)
+ * @property delivery 선물 도착 말(크리스마스 선물 배송, 크리스마스 석탄 특송). 시간대 낱말은 넣지 않는다(도착 시각은 순위 계산 뒤 정해지고, 시간대 검사와 부딪힌다).
  */
 data class VerdictWords(
     val band: String,
@@ -40,7 +40,7 @@ data class VerdictWords(
 
         /** 구간 문구에 있어도 판결 말로 치지 않는 흔한 낱말 앞 두 글자. */
         private val WEAK_ANCHORS = setOf("통과", "선물", "산타", "이름", "보임", "걸렸", "문을", "열어", "출발", "실었")
-        private const val GIFT_DELIVERY = "크리스마스 새벽 선물 배송"
+        private const val GIFT_DELIVERY = "크리스마스 선물 배송"
         private const val COAL_DELIVERY = "크리스마스 석탄 특송"
         private const val ABOVE = "컷 위로 "
         private const val BELOW = "컷 아래로 "

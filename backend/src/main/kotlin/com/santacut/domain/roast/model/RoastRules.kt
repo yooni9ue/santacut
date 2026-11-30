@@ -196,13 +196,46 @@ data class RoastRules(
     /**
      * 허용 표현("한 해", "한마디", "넷째", "54000")을 뺀 뒤 처음 나온 숫자·수량·셈말 표현("세 번", "한 포대", "하나"). 없으면 null이다.
      * 고른 말풍선을 보낸 시 [sentHour]를 알면 그 시간대가 받쳐 주는 시각 말('새벽 두 시')은 빼고 본다([ClockPhrase]).
-     * 근거 글 [sources](칩 값, 고른 말풍선, 그 앞뒤 메시지)에 그대로 있는 숫자·셈말은 지어낸 수가 아니라 빼고 본다('프레임 144' 말풍선의 144).
+     * 근거 글 [sources](칩 값, 고른 말풍선, 그 앞뒤 본인 메시지)에 그대로 있는 숫자·셈말은 지어낸 수가 아니라 빼고 본다('프레임 144' 말풍선의 144).
+     * 숫자는 앞뒤에 다른 숫자가 붙지 않은 통째로 같아야 한다('53번' 칩이 '5번'을 받쳐 주지 않는다).
      */
     fun numberIn(text: String, sentHour: Int? = null, sources: List<String> = emptyList()): String? {
         val allowed = allowedNumbers.replace(ClockPhrase.withoutSupported(text, sentHour), "")
-        val stripped = DIGIT_RUN.replace(allowed) { run -> if (sources.any { source -> run.value in source }) "" else run.value }
-        return numbers.findAll(stripped).map { match -> match.value }.firstOrNull { found -> sources.none { source -> found in source } }
+        val stripped = DIGIT_RUN.replace(allowed) { run ->
+            val whole = Regex("(?<![0-9０-９,])" + Regex.escape(run.value) + "(?![0-9０-９,])")
+            if (sources.any(whole::containsMatchIn)) "" else run.value
+        }
+        return numbers.findAll(stripped).map { match -> match.value }
+            .firstOrNull { found -> DIGIT_RUN.containsMatchIn(found) || sources.none { source -> found in source } }
     }
+
+    /**
+     * 상대 메시지 [text]에서 호칭 없이 쓴 성+이름 세 글자 낱말('박승우', 뒤에 조사만 붙은 꼴 포함). 첫 글자가 흔한 성([nameSurnames])이고 흔한 말([nameExceptions])이 아니며
+     * 본인 말에 나온 적 없는 낱말([common]이 거짓)만 이름으로 본다. '이번주'처럼 성으로 시작하는 흔한 말은 본인도 쓰기 쉬워 거른다.
+     */
+    fun bareFullNamesIn(text: String, common: (String) -> Boolean): List<String> =
+        HANGUL_TOKEN.findAll(text).map { match -> match.value }
+            .map { token -> particles.sortedByDescending(String::length).firstOrNull { particle -> token.length > FULL_NAME && token.endsWith(particle) && token.length - particle.length == FULL_NAME }?.let { particle -> token.dropLast(particle.length) } ?: token }
+            .filter { stem -> stem.length == FULL_NAME && stem.first() in nameSurnames && stem !in nameExceptions && !common(stem) }
+            .distinct().toList()
+
+    /**
+     * 로그 사유의 값 [value]를 가리지 않고 남겨도 되는지. 한글이 없거나, 숫자·단위만이거나('12~45자'), 쉼표·화살표로 나눈 조각이 모두 규칙 목록의 낱말([logSafeWords]:
+     * 유행어·펀치 표지·닳은 밈·판결 끝말·시간대·칭찬·버릇 묘사 끝말·칭호 금지어 등)이면 참이다. 그 밖의 한글 값은 대화에서 온 낱말일 수 있어 가린다.
+     */
+    fun isLogSafe(value: String): Boolean {
+        val trimmed = value.trim()
+        if (HANGUL_TOKEN.find(trimmed) == null || LOG_NUMERIC.matches(trimmed)) return true
+        return trimmed.split(LOG_PART_SEPARATOR).map(String::trim).filter(String::isNotEmpty).all(logSafeWords::contains)
+    }
+
+    /** 로그 사유에 그대로 남겨도 되는 규칙 목록 낱말. */
+    private val logSafeWords: Set<String> = (
+        slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + slang.punchMarkers + slang.banned + verdictBannedMarks + verdictTails +
+            templateTails + wornTails + timeWords + evaluativeClosers + praiseWords + lazyBeatEndings + titleBannedEndings + titleBannedWords + repeatStems +
+            personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + titlePlaceEndings + inventedCompounds +
+            frequencyWords.filter { word -> word.all { character -> character in '가'..'힣' } } + listOf(labelSuffix)
+        ).toSet()
 
     /** 판정 한 줄 [text]에 쓴 닳은 밈([verdictBannedMarks]). 표기 흔들림('티원')도 맞춰 본다. 없으면 null이다. */
     fun verdictBannedIn(text: String): String? {
@@ -522,6 +555,9 @@ data class RoastRules(
 
         private val TRAILING_PERIOD = Regex("[\\s.]+$")
         private val DIGIT_RUN = Regex("[0-9０-９][0-9０-９,]*")
+        private const val FULL_NAME = 3
+        private val LOG_NUMERIC = Regex("[0-9０-９~.,% 자번개점분시초배]+")
+        private val LOG_PART_SEPARATOR = Regex(",|→|·")
         private val TRAILING_MARKS = Regex("[\\s.,~…?!'\"‘’“”]+$")
 
         /** 방 낱말 뒤에 붙어도 주어로 보는 조사·꼬리. */

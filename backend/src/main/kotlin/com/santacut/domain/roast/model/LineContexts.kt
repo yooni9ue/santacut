@@ -4,61 +4,99 @@ import com.santacut.domain.analysis.model.ScoringMessage
 import java.time.Duration
 
 /**
- * 작가에게 보낸 본인 줄마다 그 줄 앞뒤 [RADIUS]개 메시지(본인·상대, 가린 뒤). 리캡 12차(작가 프롬프트 16판)에서 더했다.
+ * 작가에게 앞뒤 창을 보내는 본인 줄마다 그 줄 앞뒤 [RADIUS]개 메시지(본인·상대, 가린 뒤). 리캡 12차(작가 프롬프트 16판)에서 더했다.
  * 10차 실측에서 작가가 말풍선 하나만 보고 장면('장부', '자취')을 지어내거나, 상대가 받아친 말('안 잠 화장실')을 모른 채 '칼같은 포착'이라 썼다.
- * 작가 입력에는 칩에 붙일 수 있는 줄 가운데 일부만 앞뒤 [INPUT_RADIUS]개씩 싣고([toInput]), 검증은 앞뒤 [RADIUS]개를 본다([textsOf]).
- * 상대 말은 이 창과 검증에만 쓰고 저장하지 않는다.
+ * 작가 입력([toInput])과 검증([textsOf])이 같은 앞뒤 [RADIUS]개를 본다. 상대 말은 이 창과 검증에만 쓰고 저장하지 않으며, 로그 사유에서도 가린다([containsBare]).
  */
 class LineContexts(private val values: Map<Int, List<ContextLine>>) {
-    /** [lineId]번 줄 앞뒤 [radius]개 메시지 본문. 없으면 빈 목록이다. */
-    fun textsOf(lineId: Int?, radius: Int = RADIUS): List<String> =
-        lineId?.let(values::get).orEmpty().filter { line -> kotlin.math.abs(line.offset) <= radius }.map(ContextLine::text)
+    /** [lineId]번 줄 앞뒤 메시지 본문. [selfOnly]면 본인 메시지만이다. 창이 없으면 빈 목록이다. */
+    fun textsOf(lineId: Int?, selfOnly: Boolean = false): List<String> =
+        lineId?.let(values::get).orEmpty().filter { line -> !selfOnly || line.self }.map(ContextLine::text)
 
-    /** 모든 줄의 앞뒤 메시지 본문(겹침 없음). 지어낸 낱말을 볼 때 대화 근거로 쓴다. */
-    fun allTexts(): List<String> = values.values.flatten().map(ContextLine::text).distinct()
+    /** 모든 창의 본인 메시지 본문(겹침 없음). 지어낸 낱말을 볼 때 대화 근거로 쓴다. 상대 말은 근거로 치지 않는다(상대 낱말이 카드에 실리지 않게 한다). */
+    fun selfTexts(): List<String> = values.values.flatten().filter(ContextLine::self).map(ContextLine::text).distinct()
 
-    /** 작가 입력에 싣는 앞뒤 창. 줄 [lineIds] 가운데 창이 있는 것을 [INPUT_RADIUS]개씩 `줄번호 → 줄 목록`으로 싣는다. */
+    /** 작가 입력에 싣는 앞뒤 창. 줄 [lineIds] 가운데 창이 있는 것을 `줄번호 → 줄 목록`으로 싣는다. */
     fun toInput(lineIds: Collection<Int>): Map<String, List<String>> = lineIds.distinct()
-        .mapNotNull { id -> values[id]?.filter { line -> kotlin.math.abs(line.offset) <= INPUT_RADIUS }?.takeIf(List<ContextLine>::isNotEmpty)?.let { lines -> id to lines } }
-        .associate { (id, lines) -> id.toString() to lines.map(ContextLine::toInputLine) }
+        .mapNotNull { id -> values[id]?.takeIf(List<ContextLine>::isNotEmpty)?.let { lines -> id.toString() to lines.map(ContextLine::toInputLine) } }
+        .toMap()
+
+    /** [text]가 어느 창 메시지에 띄어쓰기를 빼고 그대로 있는지. 로그 사유에서 상대 말을 가릴 때 쓴다. */
+    fun containsBare(text: String): Boolean {
+        val bare = text.replace(WHITESPACE, "")
+        return bare.isNotEmpty() && values.values.flatten().any { line -> bare in line.text.replace(WHITESPACE, "") }
+    }
+
+    /** [text]에서 [length]자 이상 이어져 어느 창 메시지에 그대로 있는 첫 구간. 상대 말이 카드 문장에 그대로 실리지 않게 한다. 없으면 null이다. */
+    fun sharedRun(text: String, length: Int): String? {
+        if (text.length < length) return null
+        val joined = values.values.flatten().joinToString(LINE_BREAK, transform = ContextLine::text)
+        return text.windowed(length).firstOrNull { window -> window.isNotBlank() && window in joined }
+    }
 
     companion object {
         val EMPTY = LineContexts(emptyMap())
 
-        /** 검증이 보는 앞뒤 메시지 수. */
-        const val RADIUS = 3
-
-        /** 작가 입력에 싣는 앞뒤 메시지 수. */
-        const val INPUT_RADIUS = 2
+        /** 작가 입력과 검증이 보는 앞뒤 메시지 수. */
+        const val RADIUS = 2
+        private val WHITESPACE = Regex("\\s+")
+        private const val LINE_BREAK = "\n"
 
         /**
          * 메시지 [messages](시각순)에서 본인 줄 번호 [numbers]마다 앞뒤 창을 만든다. 줄 번호는 [RoastLines.of]와 같게 자리표시가 아닌 본인 메시지 순번이다.
-         * 본문은 [rules]로 가리고 이름 줄기 [names]로 다시 가린다. 가린 낱말은 [masked]에 더한다(검증 차단 목록). 자리표시와 빈 메시지는 건너뛴다.
+         * 본문은 [rules]로 가리고 이름 줄기 패턴 [names]로 다시 가린다. 상대 메시지는 성으로 시작하는 세 글자 낱말 가운데 본인 말([ownText])에 없는 것도 이름으로 가린다
+         * ([RoastRules.bareFullNamesIn], '박승우 경기 곧 시작'). 가린 낱말은 [masked]에, 새로 배운 이름 줄기는 [learned]에 더한다(본인 줄도 다시 가리게 한다).
          */
-        fun of(messages: List<ScoringMessage>, numbers: Set<Int>, rules: RoastRules, names: MaskPattern?, masked: MutableList<String>): LineContexts {
+        fun of(
+            messages: List<ScoringMessage>,
+            numbers: Set<Int>,
+            rules: RoastRules,
+            names: MaskPattern?,
+            ownText: String,
+            masked: MutableList<String>,
+            learned: MutableList<String>,
+        ): LineContexts {
             val selfIndices = messages.indices.filter { index -> messages[index].isSelf() && !messages[index].isPlaceholder() }
             val values = numbers.mapNotNull { number ->
                 val center = selfIndices.getOrNull(number - 1) ?: return@mapNotNull null
-                number to (neighbors(messages, center, -1) + neighbors(messages, center, 1)).map { (offset, index) ->
-                    lineOf(messages[center], messages[index], offset, rules, names, masked)
-                }.sortedBy(ContextLine::offset)
+                val before = neighbors(messages, center, BACKWARD)
+                val after = neighbors(messages, center, FORWARD)
+                val lines = before.mapIndexed { order, index -> lineOf(messages[center], messages[index], -(order + 1), rules, names, ownText, masked, learned) } +
+                    after.mapIndexed { order, index -> lineOf(messages[center], messages[index], order + 1, rules, names, ownText, masked, learned) }
+                number to lines.sortedBy(ContextLine::offset)
             }.toMap()
             return LineContexts(values)
         }
 
-        /** [center] 앞([step] -1)이나 뒤([step] 1)로 자리표시·빈 메시지를 건너뛴 [RADIUS]개 메시지의 (자리, 순번). */
-        private fun neighbors(messages: List<ScoringMessage>, center: Int, step: Int): List<Pair<Int, Int>> =
+        private const val BACKWARD = -1
+        private const val FORWARD = 1
+
+        /** [center] 앞([step] -1)이나 뒤([step] 1)로 자리표시·빈 메시지를 건너뛴 [RADIUS]개 메시지 순번(가까운 것부터). */
+        private fun neighbors(messages: List<ScoringMessage>, center: Int, step: Int): List<Int> =
             generateSequence(center + step) { index -> index + step }
                 .takeWhile { index -> index in messages.indices }
                 .filter { index -> !messages[index].isPlaceholder() && messages[index].normalizedText().isNotBlank() }
                 .take(RADIUS)
-                .mapIndexed { order, index -> (order + 1) * step to index }
                 .toList()
 
-        private fun lineOf(center: ScoringMessage, message: ScoringMessage, offset: Int, rules: RoastRules, names: MaskPattern?, masked: MutableList<String>): ContextLine {
+        private fun lineOf(
+            center: ScoringMessage,
+            message: ScoringMessage,
+            offset: Int,
+            rules: RoastRules,
+            names: MaskPattern?,
+            ownText: String,
+            masked: MutableList<String>,
+            learned: MutableList<String>,
+        ): ContextLine {
             val scrubbed = rules.scrub(message.normalizedText())
             masked += scrubbed.masked + scrubbed.names
-            val text = names?.maskIn(scrubbed.text, masked) ?: scrubbed.text
+            learned += scrubbed.names
+            val renamed = names?.maskIn(scrubbed.text, masked) ?: scrubbed.text
+            val fullNames = if (message.isSelf()) emptyList() else rules.bareFullNamesIn(renamed) { stem -> stem in ownText }
+            masked += fullNames
+            learned += fullNames
+            val text = rules.namePattern(fullNames)?.maskIn(renamed, mutableListOf()) ?: renamed
             return ContextLine(message.isSelf(), offset, Duration.between(center.localTime, message.localTime).toMinutes(), ContextLine.clipped(text))
         }
     }

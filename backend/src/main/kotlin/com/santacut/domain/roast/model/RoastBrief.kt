@@ -82,8 +82,8 @@ class RoastBrief(
     private fun contextLineIds(): List<Int> =
         facts.keys().flatMap { key -> quoteLinesOf(key).take(CONTEXT_LINES_PER_CHIP) }.distinct().take(MAX_CONTEXT_LINES)
 
-    /** [lineId]번 줄 앞뒤 [LineContexts.RADIUS]개 메시지 본문(가린 뒤). 근거 한 줄의 숫자·다른 말풍선 엮기 검사가 이 창을 근거로 쓴다. */
-    fun contextTextsOf(lineId: Int?): List<String> = contexts.textsOf(lineId)
+    /** [lineId]번 줄 앞뒤 [LineContexts.RADIUS]개 메시지 본문(가린 뒤, [selfOnly]면 본인 메시지만). 다른 말풍선 엮기는 창 전체, 숫자 근거는 본인 메시지만 본다. */
+    fun contextTextsOf(lineId: Int?, selfOnly: Boolean = false): List<String> = contexts.textsOf(lineId, selfOnly)
 
     /**
      * [text](근거 한 줄, 칭호, 마지막 한 줄, 산타의 한마디)에 든, 대화 어디에도 없는 내용 명사. 10차 실측에서 작가가 말풍선 하나만 보고 '장부', '자취', '자물쇠 멘트'를 지어냈다.
@@ -107,13 +107,23 @@ class RoastBrief(
         return rest != null && isGrounded(rest, grounds, rules)
     }
 
-    /** 지어낸 낱말을 볼 근거 글: 보낸 본인 줄, 말풍선 표시, 앞뒤 창, 칩 글, 인용 후보, 허용 유행어 표기, 펀치 표지, 판정 말을 줄바꿈으로 이은 것. */
-    private fun groundsFor(rules: RoastRules): String {
+    /**
+     * 지어낸 낱말을 볼 근거 글: 보낸 본인 줄, 말풍선 표시, 앞뒤 창의 본인 메시지, 칩 글(이름, 값, 뜻 풀이, 버릇 낱말), 화제 후보, 인용 후보, 허용 유행어 표기, 펀치 표지,
+     * 정해 준 판정·펀치 틀, 판정 말을 줄바꿈으로 이은 것. 상대 메시지는 근거로 치지 않는다(상대 말의 낱말·이름이 카드에 실리지 않게 한다). 입력 하나에 한 번만 만든다(규칙은 앱에 하나다).
+     */
+    private fun groundsFor(rules: RoastRules): String = groundsCache ?: buildGrounds(rules).also { built -> groundsCache = built }
+
+    private fun buildGrounds(rules: RoastRules): String {
         val words = verdictWords()
-        val chips = facts.toList().flatMap { fact -> listOf(fact.chip.label, fact.meaning) + fact.topics }
-        return (lines.texts() + lineQuotes.texts() + contexts.allTexts() + chips + quotes.toList() + slang.toList().map(SlangWord::word) +
-            rules.slang.punchMarkers + listOf(words.band, words.bandDetail, words.cut, words.delivery)).joinToString(LINE_BREAK)
+        val chips = facts.toList().flatMap { fact -> listOf(fact.chip.label, fact.chip.value, fact.meaning) + fact.topics }
+        val templates = listOfNotNull(verdictPunch?.template) + suggestedPunches.hints()
+        return (lines.texts() + lineQuotes.texts() + contexts.selfTexts() + chips + topics.toList().flatMap(RoastTopic::candidates) + quotes.toList() +
+            slang.toList().map(SlangWord::word) + rules.slang.punchMarkers + templates + listOf(words.band, words.bandDetail, words.cut, words.delivery)).joinToString(LINE_BREAK)
     }
+
+    /** [groundsFor]가 만든 근거 글. 입력 하나는 작업 하나 안에서만 쓰인다. */
+    @Volatile
+    private var groundsCache: String? = null
 
     /** 마지막 한 줄 [text]에 든 판정 말([VerdictWords.anchorIn]). 없으면 null이다. */
     fun verdictAnchorIn(text: String): String? = verdictWords().anchorIn(text)
@@ -637,14 +647,14 @@ class RoastBrief(
     /**
      * [text]가 본인 말풍선(가린 뒤)에서 [COPIED_LENGTH]자 이상 그대로 베낀 첫 구간. 따옴표 없이 옮겨 쓴 인용을 막는다. 없으면 null이다.
      * 따옴표 안의 [SHORT_QUOTE]자 이하 조각(입버릇 인용, '○○' ← 이 부분 진짜 감동)은 베낀 글자로 세지 않는다(12차: 밈 틀이 말풍선 베낌으로 떨어졌다).
-     * 따옴표 밖에서 입버릇을 품은 채 말풍선을 이어 옮긴 구간은 그대로 베낌이다.
+     * 따옴표 밖에서 입버릇을 품은 채 말풍선을 이어 옮긴 구간은 그대로 베낌이다. 앞뒤 창의 메시지(상대 말 포함)를 옮긴 구간도 베낌이다(상대 말이 저장되는 카드에 실리지 않게 한다).
      */
     fun copiedIn(text: String): String? {
         val bare = TextProblems.QUOTE.replace(text) { match ->
             val inner = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
             if (inner.length <= SHORT_QUOTE) COPY_FILL.repeat(match.value.length) else match.value
         }
-        return lines.sharedRun(bare, COPIED_LENGTH)
+        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedRun(bare, COPIED_LENGTH)
     }
 
     /**
@@ -655,9 +665,9 @@ class RoastBrief(
         .firstOrNull { stem -> stem in title }
 
     /**
-     * [text]가 본인 말(보낸 줄, 말풍선 표시)에 띄어쓰기를 빼고 그대로 있거나 차단 낱말을 품는지. 로그에 남길 검증 사유에서 대화 원문을 가릴 때 쓴다.
+     * [text]가 본인 말(보낸 줄, 말풍선 표시)이나 앞뒤 창 메시지(상대 말 포함)에 띄어쓰기를 빼고 그대로 있거나 차단 낱말을 품는지. 로그에 남길 검증 사유에서 대화 원문을 가릴 때 쓴다.
      */
-    fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || blocked.foundIn(text) != null ||
+    fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || contexts.containsBare(text) || blocked.foundIn(text) != null ||
         blocked.foundIn(text.replace(WHITESPACE, "")) != null
 
     /** [word]를 본인이 말풍선에서 실제로 쓴 적이 있는지. 외모 단정어처럼 본인 말에 있을 때만 쓰는 낱말을 볼 때 쓴다. */
@@ -680,6 +690,12 @@ class RoastBrief(
      * 항목 점수로 정한 슬롯 [base]를 본인 말 [lineCount]줄과 실제로 놓을 수 있는 칩 수([placeableSupply])로 다시 줄인 입력. 말수 적은 사람([lowVolume])이면
      * 근거 카드를 [LOW_VOLUME_CARDS]장까지만 둔다(얇은 칩으로 억지 카드를 찍지 않는다). 통계 카드 슬롯은 말풍선이 필요 없어 칩 수로만 줄인다.
      */
+    /** 앞뒤 창 [windows]를 단 입력. 창에서 가린 낱말 [masked]는 출력 차단 목록에 더한다. */
+    private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
+        verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
+        verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frameHint, hidesVerdictTemplate,
+    )
+
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
         val cap = if (lowVolume) LOW_VOLUME_CARDS else RoastSlots.MAX_CARDS
         val written = base.limitedTo(lineCount, placeableSupply()).cappedAt(cap)
@@ -869,12 +885,27 @@ class RoastBrief(
             participants: ParticipantNames = ParticipantNames.EMPTY,
             seed: Int = 0,
             speakerCount: Int? = null,
+        ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, relearned = false)
+
+        /**
+         * [compose]의 몸통. 앞뒤 창은 작가에게 보낼 줄([contextLineIds])만 가린다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
+         * 그 이름을 참여자 이름에 더해 한 번 더 조립한다([relearned]). 본인 줄·말풍선 표시·다른 창에 같은 이름이 호칭 없이 나와도 가리게 하려는 것이다(RoastLines.of의 두 번 가리기와 같은 뜻).
+         */
+        private fun composeWith(
+            messages: List<ScoringMessage>,
+            stats: DossierStats?,
+            verdict: GiftVerdict,
+            dimensions: ScoreComponents,
+            catalog: RoastCatalog,
+            dossier: DossierCatalog,
+            participants: ParticipantNames,
+            seed: Int,
+            speakerCount: Int?,
+            relearned: Boolean,
         ): RoastBrief {
             val all = RoastLines.of(messages, catalog.rules, participants)
             val sent = all.trimmed(CHARS_PER_ACT)
             val lineQuotes = sent.quotes(catalog.rules.quotePattern(all.quoteWords() + participants.toList()))
-            val contextMasked = mutableListOf<String>()
-            val contexts = LineContexts.of(messages, sent.numbers(), catalog.rules, catalog.rules.namePattern(all.quoteWords() + participants.toList()), contextMasked)
             val verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules)
             val refreshed = stats?.refreshedBy(dossier.phrases)
             val drawnFacts = refreshed?.let { stats -> RoastFacts.of(stats, dossier, catalog, seed) } ?: RoastFacts.EMPTY
@@ -893,7 +924,7 @@ class RoastBrief(
                 refreshed?.let { counted -> RoastQuotes.of(counted, catalog.rules) } ?: RoastQuotes.EMPTY,
                 refreshed?.let { counted -> RoastTopics.of(counted, dossier.topics, catalog.rules.excludedTopics) } ?: RoastTopics.EMPTY,
                 sent,
-                all.blockedWords().plus(participants.toList() + contextMasked),
+                all.blockedWords().plus(participants.toList()),
                 catalog.rules.slang.allowed,
                 slots.limitedTo(lineQuotes.usableCount(), supply),
                 lineQuotes,
@@ -912,11 +943,18 @@ class RoastBrief(
                 refreshed?.let { counted -> isShortReplier(counted, dossier) } ?: false,
                 partners,
                 dimensions,
-                contexts = contexts,
                 frameHint = catalog.rules.frameHintFor(seed),
                 hidesVerdictTemplate = verdictPunch?.let { punch -> punch.isWorn(catalog.rules) || catalog.rules.verdictBannedIn(punch.template) != null } == true,
-            )
-            return draft.withSlots(slots, lineQuotes.usableCount(), lowVolume)
+            ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
+            val masked = mutableListOf<String>()
+            val learned = mutableListOf<String>()
+            val names = catalog.rules.namePattern(all.quoteWords() + participants.toList())
+            val contexts = LineContexts.of(messages, draft.contextLineIds().toSet(), catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
+            val fresh = learned.distinct().filterNot(participants.toList()::contains)
+            if (fresh.isNotEmpty() && !relearned) {
+                return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, relearned = true)
+            }
+            return draft.withContexts(contexts, masked)
         }
 
         /** 짧은 답 비율 백분위가 [SHORT_REPLY_PERCENTILE] 이상이거나 'ㅇㅇ'이 본인 글 메시지의 [OO_SHARE] 이상인지. 'ㅇㅇ만 치는 애' 유형의 근거다. */

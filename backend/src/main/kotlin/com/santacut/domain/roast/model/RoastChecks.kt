@@ -20,10 +20,12 @@ class RoastChecks(private val values: List<RoastCheck>) {
     fun failedFields(): List<String> = values.filterNot(RoastCheck::passed).map(RoastCheck::field)
 
     /**
-     * 맡긴 묶음 [requested](고쳐 쓰기 요청의 빈 필드) 안에서 떨어진 필드 이름. null이면(첫 호출) 모두다. 고쳐 쓰기 응답은 맡지 않은 필드를 비워 내므로
+     * 맡긴 묶음 [requested](고쳐 쓰기 요청의 빈 필드) 안에서 떨어진 필드 이름. null이면(첫 호출) 모두다. JSON 꼴과 덱 전체(유행어 상한) 사유는 늘 남긴다. 고쳐 쓰기 응답은 맡지 않은 필드를 비워 내므로
      * 그 필드는 떨어진 것으로 로그에 남기지 않는다(10차 실측 로그가 빈 판정 한 줄·칭호를 떨어진 필드로 셌다).
      */
-    fun failedFieldsIn(requested: List<String>?): List<String> = failedFields().filter { field -> requested == null || requested.any { wanted -> isIn(field, wanted) } }
+    fun failedFieldsIn(requested: List<String>?): List<String> = failedFields().filter { field ->
+        requested == null || field in ALWAYS_LOGGED || requested.any { wanted -> isIn(field, wanted) }
+    }
 
     /** [fields](verdict_line, evidence 같은 묶음 이름) 가운데 떨어진 필드의 사유. `evidence[2] line: 숫자 표현(세 번)`처럼 필드 이름을 앞에 붙인다. */
     fun reasonsFor(fields: List<String>): List<String> = values
@@ -34,8 +36,8 @@ class RoastChecks(private val values: List<RoastCheck>) {
      * 로그에 남길 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이지만, 괄호·따옴표 안에 본인 말이나 차단 낱말([RoastBrief.echoesChat])이
      * 든 조각은 [MASK]로 가리고, 사유 하나는 [MAX_LOGGED_REASON]자에서 자른다. 대화 원문이 로그에 남지 않게 한다.
      */
-    fun loggedReasons(brief: RoastBrief, requested: List<String>? = null): List<String> =
-        reasonsFor(failedFieldsIn(requested)).map { reason -> maskedReason(reason, brief) }
+    fun loggedReasons(brief: RoastBrief, requested: List<String>? = null, rules: RoastRules? = null): List<String> =
+        reasonsFor(failedFieldsIn(requested)).map { reason -> maskedReason(reason, brief, rules) }
 
     private fun isIn(check: RoastCheck, field: String): Boolean = isIn(check.field, field)
 
@@ -64,6 +66,9 @@ class RoastChecks(private val values: List<RoastCheck>) {
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
+
+        /** 고쳐 쓰기 호출에서도 늘 로그에 남기는 필드(JSON 꼴, 덱 전체 유행어 상한). */
+        private val ALWAYS_LOGGED = setOf(JSON_FIELD, DECK_FIELD)
         private val WRAPPING = Regex("^['\"‘’“”]+|['\"‘’“”]+$")
 
         /**
@@ -71,22 +76,27 @@ class RoastChecks(private val values: List<RoastCheck>) {
          * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각 전체를 늘 가린다(값 안의 쉼표에서 가르지 않는다).
          * 그 밖의 사유는 조각 전체가 본인 말이면 전체를 가리고, 아니면 마지막 쉼표([HINT_SEPARATOR]) 뒤 고침 힌트를 뗀 앞 값이 본인 말일 때 그 값만 가린다.
          */
-        private fun maskedReason(reason: String, brief: RoastBrief): String {
+        private fun maskedReason(reason: String, brief: RoastBrief, rules: RoastRules?): String {
             val always = ALWAYS_MASKED.any(reason::contains)
             val masked = EMBEDDED.replace(reason) { match ->
                 val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
-                maskedPartOf(raw, always, brief)?.let { part -> match.value.replace(part, MASK) } ?: match.value
+                maskedPartOf(raw, always, brief, rules)?.let { part -> match.value.replace(part, MASK) } ?: match.value
             }
             return if (masked.length <= MAX_LOGGED_REASON) masked else masked.take(MAX_LOGGED_REASON) + ELLIPSIS
         }
 
-        /** 조각 [raw]에서 가릴 부분. 늘 가리는 사유거나 조각 전체가 본인 말이면 전체, 힌트를 뗀 앞 값만 본인 말이면 그 값이고, 가릴 것이 없으면 null이다. */
-        private fun maskedPartOf(raw: String, always: Boolean, brief: RoastBrief): String? {
+        /**
+         * 조각 [raw]에서 가릴 부분. 늘 가리는 사유거나 조각 전체가 대화 말(본인 말, 앞뒤 창의 상대 말)이면 전체, 힌트를 뗀 앞 값만 대화 말이면 그 값이고, 가릴 것이 없으면 null이다.
+         * 규칙 [rules]를 주면(운영 로그) 대화 말과 겹치지 않아도 규칙 목록에 없는 한글 값은 모두 가린다([RoastRules.isLogSafe]). 대화 낱말이 작가 문장을 거쳐 로그에 새지 않게 한다.
+         */
+        private fun maskedPartOf(raw: String, always: Boolean, brief: RoastBrief, rules: RoastRules?): String? {
             val whole = WRAPPING.replace(raw, "")
             if (whole.isBlank()) return null
             if (always || brief.echoesChat(whole)) return raw
             val head = raw.substringBeforeLast(HINT_SEPARATOR, "")
-            return head.takeIf { value -> WRAPPING.replace(value, "").isNotBlank() && brief.echoesChat(WRAPPING.replace(value, "")) }
+            val value = WRAPPING.replace(head.ifEmpty { raw }, "")
+            val unsafe = value.isNotBlank() && (brief.echoesChat(value) || (rules != null && !rules.isLogSafe(value)))
+            return head.ifEmpty { raw }.takeIf { unsafe }
         }
 
         /** JSON으로 읽을 수 없는 응답의 검증 결과. */

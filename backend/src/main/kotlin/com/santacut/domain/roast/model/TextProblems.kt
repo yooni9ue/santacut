@@ -50,12 +50,17 @@ class TextProblems(private val values: List<String>) {
         private const val ARROW_FRAME = "← 이 부분 진짜 감동"
         private const val STRAY_ARROW = "화살표는 작은따옴표 인용 바로 뒤에만 쓴다('○○' ← 이 부분 진짜 감동)"
 
-        /** 따옴표 인용 바로 뒤(끝 마침표·공백은 건너뛴다)의 화살표. 화살표는 이 자리에서만 쓴다. */
-        private val QUOTED_ARROW = Regex("['’\"”][.\\s]*←")
+        /** 화살표 앞에서 건너뛰는 끝 마침표·공백. */
+        private val BEFORE_ARROW = Regex("[.\\s]+$")
 
-        /** 시간대에 붙인 잦음 말('아침 여덟 시마다', '새벽마다'). 그 시간대를 말하는 칩이 받쳐 줄 때만 쓴다. */
-        private val TIMED_FREQUENCY = Regex("(시|새벽|아침|점심|저녁|밤|오전|오후|주말|평일|출근길|퇴근길)마다")
+        /** 시간대에 붙인 잦음 말('아침 여덟 시마다', '새벽마다'). 시는 숫자·셈말 시각 뒤에만 본다('택시마다', '도시마다'는 아니다). */
+        private val TIMED_FREQUENCY = Regex(
+            "(?:(?:[0-9]+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) ?(시)|(?<![가-힣])(새벽|아침|점심|저녁|밤|오전|오후|주말|평일|출근길|퇴근길))마다",
+        )
         private const val HOUR_MARK = "시"
+
+        /** 칩 글이 시각을 말하는 꼴('8시', '21시'). '3시간'은 시각이 아니다. */
+        private val HOUR_VALUE = Regex("[0-9]+시(?!간)")
         private const val ABSTRACT_TITLE = "칭호가 추상 명사로 끝난다(고마움·즐거움 대신 사람을 부르는 말로 쓴다)"
 
         /** 산타가 하는 말이라 본인 말투를 막는 문장 종류. */
@@ -300,8 +305,8 @@ class TextProblems(private val values: List<String>) {
         private fun timedFrequencyIn(text: String, chip: RoastChip?, timeSources: List<String>): String? {
             val found = TIMED_FREQUENCY.find(TextProblems.QUOTE.replace(text, "")) ?: return null
             if (chip == null) return null
-            val word = found.groupValues[1]
-            val supported = timeSources.any { source -> if (word == HOUR_MARK) source.contains(HOUR_MARK) && source.any(Char::isDigit) else word in source }
+            val word = found.groupValues[1].ifEmpty { found.groupValues[2] }
+            val supported = timeSources.any { source -> if (word == HOUR_MARK) HOUR_VALUE.containsMatchIn(source) else word in source }
             return found.value.takeUnless { supported }
         }
 
@@ -395,6 +400,14 @@ class TextProblems(private val values: List<String>) {
                     "판정 한 줄을 그대로 옮긴 라벨($stem)".takeIf { inVerdict },
                 ),
             )
+        }
+
+        /**
+         * [text]에 따옴표 인용 바로 뒤가 아닌 화살표가 있는지. 화살표 앞(끝 마침표·공백을 뗀 글)이 닫힌 따옴표 인용으로 끝나야 한다. 여는 따옴표 바로 뒤의 화살표는 받지 않는다.
+         */
+        private fun strayArrowIn(text: String): Boolean = text.indices.filter { index -> text[index] == ARROW }.any { index ->
+            val before = BEFORE_ARROW.replace(text.substring(0, index), "")
+            QUOTE.findAll(before).none { quote -> quote.range.last == before.lastIndex }
         }
 
         private fun labelStemOf(label: String, suffix: String): String = label.trim().removeSuffix(suffix).replace(SPACE, "")
@@ -557,7 +570,7 @@ class TextProblems(private val values: List<String>) {
             rules.personalityIn(text)?.let { found -> "인격 단정어($found, 놀림은 행동에만 한다)" },
             rules.stockPhraseIn(text)?.let { found -> "예시 상투 문구($found)" },
             EVALUATIVE_CLOSE.takeIf { kind in CLOSING_KINDS && rules.evaluativeCloserIn(text) != null },
-            STRAY_ARROW.takeIf { text.count { character -> character == ARROW } > QUOTED_ARROW.findAll(text).count() },
+            STRAY_ARROW.takeIf { strayArrowIn(text) },
             rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())

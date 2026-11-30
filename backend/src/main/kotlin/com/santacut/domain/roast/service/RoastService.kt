@@ -221,7 +221,7 @@ class RoastService(
      * 무엇이 대체 문장을 부르는지 운영 로그로 보려는 것이다. 떨어진 필드가 없으면 남기지 않는다. 고쳐 쓰기 호출은 맡긴 필드 [requested]의 사유만 남긴다.
      */
     private fun logReasons(call: Int, brief: RoastBrief, review: RoastReview, requested: List<String>?) {
-        val reasons = review.checks.loggedReasons(brief, requested)
+        val reasons = review.checks.loggedReasons(brief, requested, catalog.rules)
         if (reasons.isEmpty()) return
         logger.info("팩폭 작가 {}번째 호출 떨어진 사유 {}개: {}", call, reasons.size, reasons)
     }
