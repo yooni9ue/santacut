@@ -140,6 +140,8 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
                 heroLineId != null && draft.lineId == heroLineId && brief.slots.total() <= RoastEvidences.MIN_CARDS
             },
             "앞 근거와 같은 chip_key(${draft.chipKey})".takeIf { values.any { kept -> kept.chipKey == draft.chipKey } },
+            "$LABEL: 앞 카드와 똑같은 라벨을 다시 썼다".takeIf { values.any { kept -> TextProblems.sameText(draft.label, kept.label) } },
+            "$LINE: 앞 카드와 똑같은 한 줄을 다시 썼다".takeIf { values.any { kept -> TextProblems.sameText(draft.line, kept.line) } },
             oppositeTopicProblem(draft, brief),
             sameThemeProblem(draft, brief),
             roomPunchProblem(draft, rules),

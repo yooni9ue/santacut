@@ -67,18 +67,28 @@ class RoastSheet(
      * 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 빈 필드마다 그 필드가 직전 응답 [review]에서 떨어진 사유(받지 않은 사유 포함, 앞 [MAX_REPAIR_REASONS]개)를 싣고,
      * 근거 카드는 빈 종류마다 더 채울 수와 그 종류에 쓸 수 있는 칩·맞는 줄(받아 둔 칩·줄 제외)을, 대표는 대표로 쓸 수 있는 칩·맞는 줄을 싣는다.
      */
-    fun repairFor(review: RoastReview, brief: RoastBrief): RoastRepair = brief.repair(missingFields().flatMap { field -> repairFieldsOf(field, review, brief) }, kept())
+    fun repairFor(review: RoastReview, brief: RoastBrief): RoastRepair {
+        val parts = missingFields().flatMap { field -> repairFieldsOf(field, review, brief) }
+        return brief.repair(parts.map(RepairPart::field), parts.flatMap(RepairPart::chips).distinctBy(RepairChip::chipKey), kept())
+    }
 
-    private fun repairFieldsOf(field: String, review: RoastReview, brief: RoastBrief): List<RepairField> {
+    private fun repairFieldsOf(field: String, review: RoastReview, brief: RoastBrief): List<RepairPart> {
         val failed = (review.checks.reasonsFor(listOf(field)) + rejections.filter { reason -> reason.startsWith(field) }).take(MAX_REPAIR_REASONS)
         val usedLines = evidence.lineIds() + setOfNotNull(conclusion.hero?.heroLineId)
         return when (field) {
             EvidenceDrafts.FIELD -> EvidenceKind.entries.mapNotNull { kind ->
                 val gap = brief.slots.countOf(kind) - evidence.countOf(kind)
-                RepairField(field, kind.key, gap, failed, repairChipsOf(kind, gap, brief, usedLines)).takeIf { gap > 0 }
+                RepairPart.of(RepairField(field, kind.key, gap, failed), repairChipsOf(kind, gap, brief, usedLines)).takeIf { gap > 0 }
             }
-            ConclusionDraft.HERO_FIELD -> listOf(RepairField(field, failed = failed, chips = brief.repairChips(null, emptySet(), evidence.lineIds())))
-            else -> listOf(RepairField(field, failed = failed))
+            ConclusionDraft.HERO_FIELD -> listOf(RepairPart.of(RepairField(field, failed = failed), brief.repairChips(null, emptySet(), evidence.lineIds())))
+            else -> listOf(RepairPart(RepairField(field, failed = failed), emptyList()))
+        }
+    }
+
+    /** 고쳐 쓰기 빈 필드 하나와 그 필드가 쓸 칩. 칩은 요청 맨 위에 모아 한 번만 싣고 필드는 key로 가리킨다. */
+    private class RepairPart(val field: RepairField, val chips: List<RepairChip>) {
+        companion object {
+            fun of(field: RepairField, chips: List<RepairChip>): RepairPart = RepairPart(field.copy(chipKeys = chips.map(RepairChip::chipKey)), chips)
         }
     }
 
@@ -228,6 +238,6 @@ class RoastSheet(
         private const val SPACE = " "
 
         /** 고쳐 쓰기 요청에서 필드마다 싣는 떨어진 사유 수 상한(입력 토큰 상한). */
-        private const val MAX_REPAIR_REASONS = 8
+        private const val MAX_REPAIR_REASONS = 4
     }
 }

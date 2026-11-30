@@ -70,11 +70,23 @@ class RoastServiceRepairTest {
         val model = ScriptedChatModel(listOf(FIRST))
         serviceOf(model).ask(brief, prompt) { }
 
-        assertEquals(RoastModelProperties().maxCalls(), model.userTexts.size)
+        assertEquals(MAX_CALLS, model.userTexts.size)
+        assertEquals(MAX_CALLS, RoastModelProperties().maxCalls())
+    }
+
+    @Test
+    fun `고쳐 쓰기 응답을 JSON으로 읽지 못하면 세 번째 호출은 전체 입력을 다시 보낸다`() {
+        val model = ScriptedChatModel(listOf(FIRST, "읽을 수 없는 답", REPAIR))
+        serviceOf(model).ask(brief, prompt) { }
+
+        assertTrue("\"task\":\"repair\"" in model.userTexts[1], model.userTexts[1])
+        assertTrue("\"transcript\"" in model.userTexts[2], model.userTexts[2])
+        assertEquals(MAX_CALLS, model.userTexts.size)
     }
 
     companion object {
         private const val GIFT = 7600
+        private const val MAX_CALLS = 3
         private const val KIND = "kind_words_density"
 
         /** 판정 한 줄 후보가 모두 숫자 표현으로 떨어지는 첫 응답(15판 후보 배열). */

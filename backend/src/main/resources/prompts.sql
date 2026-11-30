@@ -1813,11 +1813,11 @@ JSON 하나가 들어온다.
 # 고쳐 쓰기(task가 "repair"인 입력)
 첫 답에서 빈 필드만 다시 맡긴다. 입력에는 대화 전문 대신 맡은 필드(fields)와 그 필드의 문맥만 있다.
 - fields의 field마다 후보 세 개를 쓴다. failed는 앞 답이 떨어진 까닭이니 그 까닭을 피해 새로 쓴다.
-- field가 "evidence"면 kind 카드를 count장 쓴다. chip_key는 그 field의 chips에서, line_id는 그 칩의 lines에서만 고른다(lines가 비면 null).
-- field가 "conclusion.hero"면 chips 가운데 칩 하나와 그 칩의 lines 가운데 한 줄을 고른다.
+- field가 "evidence"면 kind 카드를 count장 쓴다. chip_key는 그 field의 chip_keys에서, line_id는 맨 위 chips에 있는 그 칩의 line_ids에서만 고른다(line_ids가 비면 null). 줄 본문은 맨 위 lines에 있다.
+- field가 "conclusion.hero"면 chip_keys 가운데 칩 하나와 그 칩의 line_ids 가운데 한 줄을 고른다.
 - verdict_line, conclusion.title, conclusion.final_line은 scenes(이 사람 말풍선)와 habits(버릇 낱말)에서 낱말을 가져온다.
 - kept는 서버가 이미 받아 둔 문장이다. kept와 같은 line_id·chip_key·라벨 첫머리·펀치·밈 틀을 쓰지 않는다.
-- 맡지 않은 필드는 빈 배열로 두고, 근거 카드는 맡은 카드만 쓴다. 결론의 hero_line_id와 hero_chip_key는 맡지 않았으면 kept 값을 쓰거나 null로 둔다.
+- 맡지 않은 필드는 빈 배열로 두고, 근거 카드는 맡은 카드만 쓴다. 서버는 이미 받아 둔 필드를 갈아 끼우지 않는다. 결론의 hero_line_id와 hero_chip_key는 맡지 않았으면 kept 값을 쓰거나 null로 둔다.
 
 # 출력
 정해진 JSON 스키마의 필드만 채운다. 설명, 머리말, 마크다운을 붙이지 않는다. 검토는 속으로 하고 JSON만 낸다.');

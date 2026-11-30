@@ -16,16 +16,26 @@ object RoastCandidates {
         val verdict = best(options.verdictLines.ifEmpty { listOf(output.verdictLine) }) { text -> RoastChecks.verdictProblemsOf(text, brief, rules) }
         val shippedVerdict = kept.verdict ?: verdict.value.takeIf { verdict.passes }
         val frame = Frame(verdict.value, kept.conclusion.hero?.heroLineId, listOfNotNull(shippedVerdict) + kept.conclusion.texts())
-        val evidence = pickEvidence(output.evidence, options, brief, rules, frame)
+        val evidence = pickEvidence(output.evidence, options, brief, rules, frame, kept.evidence)
         val passing = evidence.passing(evidence.checks(brief, rules, frame.verdictLine, frame.heroLineId, frame.texts))
         val context = ConclusionContext(verdict.value, evidence, passing, kept.evidence, kept.conclusion)
         return RoastOutput(verdict.value, evidence, pickConclusion(output.conclusion, options, brief, rules, context))
     }
 
-    /** 근거 카드마다 라벨·한 줄 후보 짝 가운데 고른다. 앞 카드와의 겹침은 앞에서 고른 카드 가운데 제 검증을 통과한 것과만 견준다. */
-    private fun pickEvidence(drafts: EvidenceDrafts, options: RoastOptions, brief: RoastBrief, rules: RoastRules, frame: Frame): EvidenceDrafts {
+    /**
+     * 근거 카드마다 라벨·한 줄 후보 짝 가운데 고른다. 앞 카드와의 겹침은 앞 응답에서 받아 둔 카드 [kept]와, 앞에서 고른 카드 가운데 제 검증을 통과한 것과 견준다.
+     * 고쳐 쓰기 응답의 카드가 받아 둔 카드와 같은 낱말·라벨 첫머리를 쓰는 후보보다 겹치지 않는 후보를 앞세우게 한다.
+     */
+    private fun pickEvidence(
+        drafts: EvidenceDrafts,
+        options: RoastOptions,
+        brief: RoastBrief,
+        rules: RoastRules,
+        frame: Frame,
+        kept: EvidenceDrafts,
+    ): EvidenceDrafts {
         val chosen = mutableListOf<EvidenceDraft>()
-        val passing = mutableListOf<EvidenceDraft>()
+        val passing = kept.toList().toMutableList()
         drafts.toList().forEachIndexed { index, draft ->
             val card = best(options.cardAt(index).draftsFor(draft)) { candidate ->
                 EvidenceDrafts(passing.toList()).problemsOf(candidate, brief, rules, frame.verdictLine, frame.heroLineId, frame.texts)

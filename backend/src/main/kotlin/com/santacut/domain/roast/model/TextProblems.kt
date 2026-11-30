@@ -242,6 +242,17 @@ class TextProblems(private val values: List<String>) {
          * 작가 문장 [text]가 예시 문장(프롬프트 예시, 서버 대체 문장, 유행어 예문, [RoastBrief.isExample])을 그대로 옮겼는지.
          * 대체 문장 자체는 서버가 쓰는 문장이라 이 검사를 하지 않고, 작가 응답 필드에만 쓴다.
          */
+        /**
+         * 두 문장이 띄어쓰기와 문장부호만 다른 같은 문장인지. 빈 문장은 같다고 보지 않는다. 덱 안에서 같은 문장을 두 자리에 싣는 것은 떨어뜨리는 사유다
+         * (비슷한 말 되풀이는 벌점 규칙이다).
+         */
+        fun sameText(first: String, second: String?): Boolean {
+            val bare = first.replace(NON_TEXT, "")
+            return bare.isNotEmpty() && second != null && bare == second.replace(NON_TEXT, "")
+        }
+
+        private val NON_TEXT = Regex("[\\s.,~…?!'\"‘’“”]")
+
         fun copiedExample(text: String, brief: RoastBrief): TextProblems = TextProblems(listOfNotNull(COPIED_EXAMPLE.takeIf { brief.isExample(text) }))
 
         /**
@@ -548,9 +559,9 @@ class TextProblems(private val values: List<String>) {
 
         /**
          * 판정 한 줄만의 검사. 판정 한 줄은 버릇 낱말이나 이 사람 대화의 구체 낱말([RoastBrief.concreteWordIn]) 가운데 하나만 있으면 구간만 되읽은 것이 아니다.
-     * 14판은 구체 낱말(물건·일·장소)을 넣으라 시키면서 검사는 버릇 낱말만 쳐서 '회비 정산 끝'처럼 시킨 대로 쓴 판정 한 줄이 9차 실측에서 아홉 번 떨어졌다.
-     * 정해 준 판정 틀([RoastBrief.verdictPunch])은 구간 말투 힌트라 꼭 쓰지 않아도 되지만, 쓰면 틀보다 박자를 덧붙이지 않는다. 판정 자리를 입버릇 하나로 채우거나('출발 줴줴이야~') 비우면 안 되며,
-         * 고마워 칩이 있을 때 고맙다는 말로 판정을 이끌지 않는다('감사 품절. L을 가져가.'). 틀보다 박자를 덧붙여도('선물? 아뇨아뇨아뇨. 축하해 덕분이다.') 떨어진다.
+         * 14판은 구체 낱말(물건·일·장소)을 넣으라 시키면서 검사는 버릇 낱말만 쳐서 '회비 정산 끝'처럼 시킨 대로 쓴 판정 한 줄이 9차 실측에서 아홉 번 떨어졌다.
+         * 정해 준 판정 틀([RoastBrief.verdictPunch])은 구간 말투 힌트라 꼭 쓰지 않아도 되지만, 쓰면 틀보다 박자를 덧붙이지 않는다. 판정 자리를 입버릇 하나로 채우거나('출발 줴줴이야~') 비우지 않고,
+         * 고마워 칩이 있을 때 고맙다는 말로 판정을 이끌지 않는다('감사 품절. L을 가져가.'). 이 판정 한 줄 사유는 모두 벌점([RoastSeverity.SOFT])이라 떨어뜨리지 않고 후보 고르기에서만 밀린다.
          */
         private fun verdictProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules): List<String> {
             if (kind != RoastTextKind.VERDICT_LINE) return emptyList()

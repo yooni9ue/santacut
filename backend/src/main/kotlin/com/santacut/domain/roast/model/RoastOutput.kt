@@ -2,7 +2,10 @@ package com.santacut.domain.roast.model
 
 import tools.jackson.databind.JsonNode
 
-/** 작가 응답 JSON(작가 프롬프트 5판 스키마)을 읽은 값. 빠진 필드는 빈 문자열·빈 목록이라 검증에서 떨어진다. */
+/**
+ * 작가 응답 JSON(리캡 덱 스키마)을 읽은 값. 15판처럼 필드마다 후보 배열이 오면 첫 후보를 담고(후보 고르기는 [RoastCandidates]), 14판까지처럼 한 문자열이 오면 그 문자열을 담는다.
+ * 빠진 필드는 빈 문자열·빈 목록이라 검증에서 떨어진다.
+ */
 class RoastOutput(
     val verdictLine: String,
     val evidence: EvidenceDrafts,

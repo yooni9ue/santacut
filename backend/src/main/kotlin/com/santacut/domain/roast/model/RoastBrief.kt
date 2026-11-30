@@ -343,11 +343,12 @@ class RoastBrief(
     fun fittingLines(key: String): List<Int> = lineQuotes.usableIds().filter { lineId -> quoteFits(key, lineId) }
 
     /**
-     * 빈 필드 [fields]만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 받아 둔 문장 [kept]를 싣고, 결론·판정 한 줄이 짚을 장면으로 받아 둔 카드와 대표 칩의 말풍선을 [MAX_SCENES]개까지 싣는다.
+     * 빈 필드 [fields]만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 필드들이 쓸 칩 [chips]와 그 칩에 맞는 줄 본문을 한 번만 싣고, 받아 둔 문장 [kept]를 싣고, 결론·판정 한 줄이 짚을 장면으로 받아 둔 카드와 대표 칩의 말풍선을 [MAX_SCENES]개까지 싣는다.
      */
-    fun repair(fields: List<RepairField>, kept: RoastKept): RoastRepair = RoastRepair(
-        REPAIR_TASK, verdict.key(), verdict.grade().name, verdict.grade().temperature, foreignMarks.toList(), quotes, fields, kept,
-        scenesFor(kept), facts.habitTexts().distinct(), chatType(), signatureKey(), heroKey(), slang.hints(),
+    fun repair(fields: List<RepairField>, chips: List<RepairChip>, kept: RoastKept): RoastRepair = RoastRepair(
+        REPAIR_TASK, verdict.key(), verdict.grade().name, verdict.grade().temperature, foreignMarks.toList(), quotes, fields, chips,
+        chips.flatMap(RepairChip::lineIds).distinct().mapNotNull { id -> quoteOf(id)?.let { text -> RepairLine(id, text) } }, kept,
+        scenesFor(kept), facts.habitTexts().distinct(), chatType(), signatureKey(), heroKey(), slang.hints().keys.toList(),
     )
 
     /**
@@ -358,10 +359,9 @@ class RoastBrief(
         .filter { fact -> fact.key !in usedChips && (if (kind == null) fact.key != ThanksFactSpec.KEY else fact.direction.allows(kind)) }
         .map { fact ->
             val lines = quoteLinesOf(fact.key).filterNot(usedLines::contains).take(MAX_REPAIR_LINES)
-                .mapNotNull { id -> quoteOf(id)?.let { text -> RepairLine(id, text) } }
             RepairChip(fact.key, fact.chip.label, fact.direction.kindKeys() ?: EvidenceKind.entries.map(EvidenceKind::key), lines, true.takeIf { fact.chip.isLowCount() })
         }
-        .filter { chip -> chip.lines.isNotEmpty() || quoteRuleOf(chip.chipKey) == QuoteRule.NONE }
+        .filter { chip -> chip.lineIds.isNotEmpty() || quoteRuleOf(chip.chipKey) == QuoteRule.NONE }
 
     /** 고쳐 쓰기 요청에 싣는 장면: 받아 둔 카드·대표 말풍선, 모자라면 대표 칩([heroKey], 없으면 대표 사실 칩)의 맞는 줄. */
     private fun scenesFor(kept: RoastKept): List<String> {
@@ -622,7 +622,7 @@ class RoastBrief(
 
         /** 고쳐 쓰기 요청에서 칩마다 싣는 맞는 줄 수 상한과 장면 수 상한(입력 토큰 상한). */
         private const val MAX_REPAIR_LINES = 6
-        private const val MAX_SCENES = 6
+        private const val MAX_SCENES = 4
         private const val SATURDAY = 6
         private const val WEEKEND_WORD = "주말"
         private const val WEEKDAY_WORD = "평일"
