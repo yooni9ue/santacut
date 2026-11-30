@@ -56,7 +56,7 @@ class RecapRound11Test {
 
         assertTrue("안 잠 화장실" in window, window.toString())
         assertTrue(window.none { text -> "사진" == text })
-        assertEquals(listOf("상대 -2분|토요일 다들 참가함?", "상대 -1분|저도요", "상대 +26분|안 잠 화장실", "본인 +27분|빨리 와 몸풀어야 됨"), contexts.toInput(listOf(1)).getValue("1"))
+        assertEquals(listOf("[다른 사람] -2분|토요일 다들 참가함?", "[다른 사람] -1분|저도요", "[다른 사람] +26분|안 잠 화장실", "[본인] +27분|빨리 와 몸풀어야 됨"), contexts.toInput(listOf(1)).getValue("1"))
         assertEquals(listOf("빨리 와 몸풀어야 됨"), contexts.textsOf(1, selfOnly = true))
         assertTrue(learned.isEmpty())
     }
@@ -148,14 +148,13 @@ class RecapRound11Test {
     }
 
     @Test
-    fun `마지막 한 줄은 판정 말이 없거나 자루행으로 끝나면 벌점이고 밈 펀치가 아니라는 벌점은 없다`() {
+    fun `마지막 한 줄은 순위·도착 말이 없거나 자루행으로 끝나면 벌점이고 밈 펀치가 아니라는 벌점은 없다`() {
         val worn = finalReasons("크래미 사진 들고 선물 자루행.")
-        val anchored = finalReasons("크래미 사진 들고 썰매 탑승 완료.")
+        val anchored = finalReasons("크래미 사진 들고 선물 배송 출발.")
 
-        assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason } && worn.any { reason -> "판정 말이 없다" in reason }, worn.toString())
+        assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason } && worn.any { reason -> "순위 자리나 도착 말이 빠졌다" in reason }, worn.toString())
         assertTrue(RoastSeverity.penaltyOf(worn) > RoastSeverity.penaltyOf(anchored) + 3, "$worn / $anchored")
         assertTrue((worn + anchored).none { reason -> "밈 펀치가 아니다" in reason || "판정과 묶지 않은" in reason })
-        assertNotNull(nightowl.verdictAnchorIn("레전드 값으로 컷 위로 넉넉."))
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.santacut.domain.analysis.model.GiftGrade
  * @property evidence 근거 카드 종류 key([EvidenceKind.key])별 기본 대체 라벨과 한 줄
  * @property chips 칩 key(또는 머리말)별·근거 종류별 대체 라벨과 한 줄
  * @property quoted 말풍선을 붙인 대체 카드의 근거 종류 key별 한 줄 틀. [CopyTemplates.PHRASE] 자리에 그 말풍선의 구체 낱말을 넣어 말풍선을 짚고 놀린다([quotedLineOf]).
+ * @property nitpick 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말 라벨과 한 줄(작가 프롬프트 17판). [CopyTemplates.PHRASE] 자리에 그 칩의 입버릇 표기를 넣는다. 없으면 깎인 말을 뺀다.
  * @property memos 대체 산타의 한마디 후보. [CopyTemplates.PHRASE] 자리에 대표 버릇 이름을 넣는 틀과, 버릇을 모를 때 쓰는 고정 문장이다.
  */
 data class RoastFallback(
@@ -19,13 +20,16 @@ data class RoastFallback(
     val chips: ChipCopies = ChipCopies.EMPTY,
     val memos: CopyTemplates = CopyTemplates.EMPTY,
     val quoted: Map<String, CopyTemplates> = emptyMap(),
+    val nitpick: EvidenceCopy? = null,
 ) {
     /**
      * 말풍선을 붙인 [kind] 대체 카드의 한 줄. 그 말풍선의 구체 낱말 [word]를 틀에 넣은 문장 가운데 [index] 자리부터 돌려 덱의 다른 한 줄 [deckLines]와 같지 않고
      * [accepts](떨어뜨리는 검증 사유가 없는지)를 통과하는 첫 문장이다. 틀은 산타 쪽 반응만 말하고 말풍선이 낳은 결과는 지어내지 않는다.
      * 9차 실측의 대체 카드는 칩만 되읽어('ㅋ 밀도가 방 공기를 살렸음') 붙인 말풍선과 따로 놀았다. 틀이 없거나 모두 걸리면 null이다.
+     * [word]가 깨끗한 명사가 아니면([isCleanSlotWord]) 틀을 채우지 않고 null이다(작가 프롬프트 17판(12차)에서 고쳤다: 11차 실측에서 '400장 중에'의 '중에'가 들어가 '중에 꺼낸 말풍선은'이 나갔다).
      */
     fun quotedLineOf(kind: EvidenceKind, word: String, index: Int, deckLines: List<String>, accepts: (String) -> Boolean = { true }): String? {
+        if (!isCleanSlotWord(word)) return null
         val lines = quoted[kind.key]?.toList().orEmpty().filter { template -> CopyTemplates.PHRASE in template }
             .map { template -> template.replace(CopyTemplates.PHRASE, word) }
             .filter { line -> line.codePointCount(0, line.length) <= RoastTextKind.EVIDENCE_LINE.maxLength && line !in deckLines && accepts(line) }
@@ -126,6 +130,37 @@ data class RoastFallback(
     fun allTexts(): List<String> = allBandTexts() + evidence.values.flatMap(EvidenceCopy::plainTexts) + chips.plainTexts() + memos.plainTexts()
 
     companion object {
+        /**
+         * 틀 빈칸([CopyTemplates.PHRASE])에 넣어도 되는 깨끗한 명사인지. 한글 [MIN_SLOT_WORD]~[MAX_SLOT_WORD]자이고, 의존 명사('중', '때', '거')나
+         * 그 뒤에 조사가 붙은 조각('중에', '때는'), 조사로 시작하는 조각('에서', '한테'), 문장 끝말('~다', '~요')이 아니어야 한다.
+         * 빈 값이나 공백·기호가 든 값도 받지 않는다. 대체 문장이 조사나 조각으로 시작하지 않게 한다.
+         */
+        fun isCleanSlotWord(word: String): Boolean {
+            if (!SLOT_WORD.matches(word) || word in BOUND_NOUNS) return false
+            if (LEADING_PARTICLES.any(word::startsWith) || word.last() in SENTENCE_ENDINGS) return false
+            val stem = word.dropLast(1)
+            return !(word.last() in TRAILING_PARTICLES && (stem.length < MIN_SLOT_WORD || stem in BOUND_NOUNS))
+        }
+
+        private const val MIN_SLOT_WORD = 2
+        private const val MAX_SLOT_WORD = 6
+        private val SLOT_WORD = Regex("[가-힣]{$MIN_SLOT_WORD,$MAX_SLOT_WORD}")
+
+        /** 홀로 서지 못하는 의존 명사와 가리키는 말. 틀 빈칸에 넣으면 '중 꺼낸 말풍선'처럼 조각이 된다. */
+        private val BOUND_NOUNS = setOf(
+            "중", "때", "것", "거", "게", "데", "뿐", "쯤", "번", "개", "명", "수", "줄", "듯", "적", "김", "채", "만큼", "동안", "정도", "다음", "이후",
+            "이전", "사이", "대신", "이거", "그거", "저거", "여기", "거기", "저기", "누구", "무엇", "이번", "저번", "요번",
+        )
+
+        /** 낱말 끝에 붙는 한 글자 조사. 떼고 남은 줄기가 한 글자이거나 의존 명사면 조각이다. */
+        private val TRAILING_PARTICLES = setOf('에', '을', '를', '은', '는', '이', '가', '도', '만', '로', '의', '와', '과', '랑', '서')
+
+        /** 조사로 시작하는 조각의 머리. */
+        private val LEADING_PARTICLES = listOf("에서", "에게", "한테", "으로", "부터", "까지", "처럼", "보다", "이랑", "하고")
+
+        /** 문장 끝말. 이것으로 끝나면 명사가 아니라 말풍선 문장 조각이다. */
+        private val SENTENCE_ENDINGS = setOf('다', '요', '냐', '니', '죠', '네', '까')
+
         /** 시드를 문구 순번에 더하기 전에 줄이는 폭. 순번과 더해도 넘치지 않게 한다. */
         private const val SEED_SPREAD = 1_000_003
 

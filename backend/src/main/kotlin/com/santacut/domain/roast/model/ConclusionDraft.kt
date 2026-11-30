@@ -25,14 +25,38 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
      * 마지막 한 줄이 덱의 버릇을 말하면 받는다.
      */
     fun checks(brief: RoastBrief, rules: RoastRules, context: ConclusionContext = ConclusionContext()): List<RoastCheck> {
-        val heroProblems = heroProblems(brief, context)
+        val heroProblems = heroProblems(brief, rules, context)
         val hero = shippedHero(context, heroProblems)
         val titleProblems = titleProblems(brief, rules, context, hero)
         val title = context.keptConclusion.title ?: title.takeIf { titleProblems.none(RoastSeverity::isHard) }
         return listOf(
             RoastCheck(TITLE_FIELD, titleProblems),
             RoastCheck(HERO_FIELD, heroProblems),
-            RoastCheck(FINAL_LINE_FIELD, finalLineProblems(brief, rules, context, hero, title)),
+            RoastCheck(FINAL_LINE_FIELD, rankSlotProblems() + withRankStandIn().finalLineProblems(brief, rules, context, hero, title)),
+        )
+    }
+
+    /**
+     * 순위 자리([RANK_SLOT])를 검사용 대신 말([RANK_STAND_IN])로 바꾼 결론. 순위는 작가가 쓴 뒤 순위 계산에서 정해져 조회 때 채운다
+     * ([withRank], [com.santacut.application.roast.result.RecapConclusionCard]). 검사는 순위 자리를 순위 말로 보고 잰다.
+     */
+    private fun withRankStandIn(): ConclusionDraft = copy(finalLine = finalLine.replace(RANK_SLOT, RANK_STAND_IN))
+
+    /**
+     * 순위 자리([RANK_SLOT])를 채운 뒤 말이 깨지는 사유(떨어진다, 작가 프롬프트 17판). 자리 바로 앞에 순위 말('전국', 'N명 중')을 쓰면 '전국 전국 3등'이 되고,
+     * 자리 바로 뒤에 한글(등, 위, 조사)을 붙이면 '참가자 4명 중 2등등', '…2등로'가 된다. 자리는 한 번만 쓴다.
+     * 가장 긴 순위 말([LONGEST_RANK])로 채운 길이가 [MAX_RANKED_LENGTH]자를 넘어도 떨어진다(프론트는 순위를 채운 마지막 한 줄을 30자까지 두 줄로 찍는다). 순위 자리가 없으면 비었다.
+     */
+    /** 순위 자리를 가장 긴 순위 말([LONGEST_RANK])로 채운 글자 수. */
+    private fun filledLength(): Int = finalLine.replace(RANK_SLOT, LONGEST_RANK).let { filled -> filled.codePointCount(0, filled.length) }
+
+    private fun rankSlotProblems(): List<String> {
+        if (RANK_SLOT !in finalLine) return emptyList()
+        return listOfNotNull(
+            "$FINAL_LINE: 순위 자리를 두 번 넘게 썼다(${RANK_SLOT}은 한 번만 쓴다)".takeIf { finalLine.split(RANK_SLOT).size > 2 },
+            "$FINAL_LINE: 순위 자리 앞에 순위 말을 붙였다(전국·몇 명 중은 서버가 채운다)".takeIf { RANK_PREFIX.containsMatchIn(finalLine) },
+            "$FINAL_LINE: 순위 자리 뒤에 한글을 바로 붙였다(띄어 쓰거나 확정·찍음 같은 말을 띄어 붙인다)".takeIf { RANK_SUFFIX.containsMatchIn(finalLine) },
+            filledLength().takeIf { length -> length > MAX_RANKED_LENGTH }?.let { length -> "$FINAL_LINE: 순위를 채우면 글자 수 ${length}자(${MAX_RANKED_LENGTH}자까지)" },
         )
     }
 
@@ -52,8 +76,9 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
     private fun shippedHero(context: ConclusionContext, heroProblems: List<String>): ConclusionDraft? =
         context.keptConclusion.hero ?: this.takeIf { heroProblems.none(RoastSeverity::isHard) }
 
-    private fun heroProblems(brief: RoastBrief, context: ConclusionContext): List<String> = listOfNotNull(
+    private fun heroProblems(brief: RoastBrief, rules: RoastRules, context: ConclusionContext): List<String> = listOfNotNull(
         heroLineProblem(brief),
+        heroLineId?.let(brief::quoteOf)?.takeIf(rules::isBlandGreeting)?.let { "대표 말이 밋밋한 인사말이다(짧고 이 사람다운 말풍선을 고른다)" },
         heroChipProblem(brief),
         heroRepeatProblem(brief, context.evidence, context.kept),
         heroFitProblem(brief),
@@ -86,9 +111,12 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             titleTemplateProblem(brief, rules, shippedTitle),
             brief.joinedFactsIn(finalLine, rules)?.let { pair -> "$FINAL_LINE: ${EvidenceDraft.JOINED}($pair, 한 말풍선의 일만 쓴다)" },
             "$FINAL_LINE: 판정 한 줄과 똑같은 문장이다".takeIf { context.verdicts().any { verdict -> TextProblems.sameText(finalLine, verdict) } },
-            NO_VERDICT_WORD.takeIf { finalLine.isNotBlank() && brief.verdictAnchorIn(finalLine) == null },
-            rules.verdictTailIn(finalLine)?.let { tail -> "$FINAL_LINE: 닳은 판결 끝말($tail, 덱마다 찍힌 끝말 대신 구간·컷·선물 도착 말로 맺는다)" },
-            brief.inventedNounIn(finalLine, rules)?.let { noun -> "$FINAL_LINE: ${EvidenceDraft.INVENTED_SCENE}($noun, 대화·칩·판정 말에 나온 것으로 맺는다)" },
+            NO_RANK_OR_DELIVERY.takeIf { finalLine.isNotBlank() && RANK_OR_DELIVERY.none(finalLine::contains) },
+            RoastChecks.bandLabelProblem(finalLine, brief)?.let { reason -> "$FINAL_LINE: $reason" },
+            heroWordProblem(brief, hero, quote),
+            sharedVerdictWords(context.shippedVerdict(), heroStems(brief, hero, quote))?.let { shared -> "$FINAL_LINE: $SHARED_WITH_VERDICT($shared, 판정 한 줄과 다른 낱말로 맺는다)" },
+            rules.verdictTailIn(finalLine)?.let { tail -> "$FINAL_LINE: 닳은 판결 끝말($tail, 덱마다 찍힌 끝말 대신 순위나 선물 도착 말로 맺는다)" },
+            brief.inventedNounIn(finalLine, rules)?.let { noun -> "$FINAL_LINE: ${EvidenceDraft.INVENTED}($noun, 본인 말풍선·칩 낱말로 맺는다)" },
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
             TextProblems.templateTail(finalLine, brief, rules).labeled(FINAL_LINE) +
@@ -97,6 +125,39 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             TextProblems.particles(finalLine, listOfNotNull(title, context.keptConclusion.title)).labeled(FINAL_LINE) +
             finalGrounding(brief, rules, context, hero, quote).labeled(FINAL_LINE)
     }
+
+    /**
+     * 마지막 한 줄에 대표 버릇 낱말이 없는 사유(무거운 벌점, 작가 프롬프트 17판). 실릴 대표 칩(대표가 대체되면 대체 대표가 될 칩)의 글이나 대표 말풍선 [quote]와 낱말이 하나는 겹쳐야 한다.
+     * 대표 칩을 모르면 보지 않는다.
+     */
+    private fun heroWordProblem(brief: RoastBrief, hero: ConclusionDraft?, quote: String?): String? {
+        if (finalLine.isBlank()) return null
+        val chip = (if (hero == null) fallbackHeroKey(brief) else hero.heroChipKey?.takeUnless(String::isBlank)) ?: return null
+        val grounded = TextProblems.grounding(finalLine, quote, brief.chipTextsOf(chip)).toList().isEmpty()
+        return "$FINAL_LINE: 대표 버릇 낱말이 빠졌다(대표 칩이나 대표 말풍선의 낱말을 하나 넣는다)".takeUnless { grounded }
+    }
+
+    /**
+     * 마지막 한 줄이 실릴 판정 한 줄 [verdictLine]과 함께 쓴 내용 낱말(앞 두 글자, 산타 낱말·기능어·흔한 부사([SHARED_EXEMPT_STEMS]), 대표 버릇 낱말 [heroStems], 따옴표 인용 제외)이 [MAX_SHARED_WITH_VERDICT]개를 넘으면 그 낱말들.
+     * 11차 실측 '구장비 재촉하다 굴뚝에 바지 걸림.' 뒤 '구장비 재촉하며 컷 위로 아슬아슬.'처럼 덱을 같은 말로 두 번 닫았다. 아니면 null이다.
+     */
+    private fun sharedVerdictWords(verdictLine: String?, heroStems: Set<String>): String? {
+        if (verdictLine.isNullOrBlank() || finalLine.isBlank()) return null
+        val shared = contentStemsOf(finalLine).intersect(contentStemsOf(verdictLine)) - heroStems
+        return shared.takeIf { stems -> stems.size > MAX_SHARED_WITH_VERDICT }?.joinToString(MIDDLE_DOT)
+    }
+
+    /** 대표 칩 글과 대표 말풍선 [quote]의 낱말 앞 두 글자. 마지막 한 줄은 대표 버릇 낱말을 품어야 하므로 판정 한 줄과 겹쳐도 세지 않는다. */
+    private fun heroStems(brief: RoastBrief, hero: ConclusionDraft?, quote: String?): Set<String> {
+        val chip = (if (hero == null) fallbackHeroKey(brief) else hero.heroChipKey?.takeUnless(String::isBlank))
+        val texts = chip?.let(brief::chipTextsOf).orEmpty() + listOfNotNull(quote) + listOfNotNull(chip?.let(brief::phraseOf))
+        return texts.flatMap { text -> HANGUL_RUN.findAll(text).map { match -> match.value.take(STEM) }.toList() }.toSet()
+    }
+
+    private fun contentStemsOf(text: String): Set<String> =
+        HANGUL_RUN.findAll(TextProblems.QUOTE.replace(text, SPACE)).map { match -> match.value.take(STEM) }
+            .filterNot { stem -> stem in SHARED_EXEMPT_STEMS }
+            .toSet()
 
     /**
      * 마지막 한 줄의 근거 겹침. 이 사람 대화의 구체 낱말([RoastBrief.concreteWordIn]: 약봉투, 고기국수, 파티룸)을 짚었으면 덱 칩·말풍선과 낱말이 겹치지 않아도 받는다.
@@ -273,11 +334,58 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         private const val HERO_CHIP_KEY = "hero_chip_key"
         private const val FINAL_LINE = "final_line"
         private const val SANTA_MEMO = "santa_memo"
+
         /**
-         * 마지막 한 줄에 판정 말(구간 이름·구간 문구·컷·순위·선물 도착, [RoastBrief.verdictAnchorIn])이 없는 사유(벌점). 12차에서 '밈 펀치가 아니다'·'판정과 묶지 않은 묘사' 벌점을 이것으로 바꿨다.
-         * 두 벌점이 '선물 자루행' 한 꼴로 몰아, 10차 실측 마지막 한 줄 여섯 개가 모두 같은 끝말이었다.
+         * 마지막 한 줄에 쓰는 순위 자리. 작가가 쓸 때는 순위를 모르고(순위는 작가 뒤에 계산한다), 조회 때 서버가 `참가자 4명 중 2등`·`전국 3등`처럼
+         * 상단 순위 표시(rank_label)와 같은 순위로 채운다([withRank]). 작가 프롬프트 17판(12차)에서 더했다.
          */
-        private const val NO_VERDICT_WORD = "$FINAL_LINE: 판정 말이 없다(구간 이름·구간 문구·컷 거리·선물 도착 말 가운데 하나와 이 사람 버릇 낱말을 함께 쓴다)"
+        const val RANK_SLOT = "{rank}"
+
+        /** 검사할 때 순위 자리 대신 넣는 말. 순위 말([RANK_OR_DELIVERY]의 등수)로 치이고 숫자·알파벳 검사에 걸리지 않는다. */
+        private const val RANK_STAND_IN = "전국 등수"
+
+        /** 순위 자리를 채울 수 있는 가장 긴 순위 말 꼴(참가자 100명 아래). 채운 마지막 한 줄 길이를 이것으로 잰다. */
+        private const val LONGEST_RANK = "참가자 99명 중 99등"
+
+        /** 순위를 채운 마지막 한 줄의 글자 수 상한(API 가이드의 final_line 30자 안팎). */
+        private const val MAX_RANKED_LENGTH = 30
+
+        /** 순위 자리 바로 앞의 순위 말('전국', '참가자', '4명 중'). */
+        private val RANK_PREFIX = Regex("(?:전국|참가자|명\\s*중)\\s*\\{rank}")
+
+        /** 순위 자리 바로 뒤에 붙인 한글(등, 위, 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). */
+        private val RANK_SUFFIX = Regex("\\{rank}(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
+
+        /** 마지막 한 줄이 판결에 묶였다고 보는 순위·선물 도착 말. 순위 자리는 [RANK_STAND_IN]으로 바꿔 등수로 센다. */
+        private val RANK_OR_DELIVERY = listOf("등수", "배송", "특송", "도착")
+
+        /**
+         * 마지막 한 줄에 순위 자리([RANK_SLOT])나 선물 도착 말이 없는 사유(무거운 벌점, 작가 프롬프트 17판). 16판의 판정 말 벌점은 구간 이름도 받아 11차 실측 마지막 한 줄 셋이
+         * '썰매 탑승 완료'를 되읽었다. 구간 이름은 이제 떨어지고([RoastBrief.bandLabelIn]) 순위나 선물 도착 말로 맺는다.
+         */
+        private const val NO_RANK_OR_DELIVERY = "$FINAL_LINE: 순위 자리나 도착 말이 빠졌다($RANK_SLOT 자리나 verdict_words.delivery 말 가운데 하나와 대표 버릇 낱말을 함께 쓴다)"
+
+        /** 판정 한 줄과 마지막 한 줄이 함께 써도 되는 내용 낱말 수. 이보다 많으면 떨어진다. */
+        private const val MAX_SHARED_WITH_VERDICT = 1
+
+        /** 판정 한 줄과 낱말을 많이 겹친 마지막 한 줄 사유. 값이 대화 낱말이라 로그에서 늘 가린다([RoastChecks]). */
+        const val SHARED_WITH_VERDICT = "판정 한 줄과 낱말 둘 이상이 겹친다"
+        private val HANGUL_RUN = Regex("[가-힣]{2,}")
+        private const val STEM = 2
+        private const val SPACE = " "
+        private const val MIDDLE_DOT = "·"
+
+        /** 판정 한 줄과 마지막 한 줄이 함께 써도 겹친 것으로 치지 않는 낱말 앞 두 글자: 산타·판정 낱말과 기능어. */
+        private val SHARED_EXEMPT_STEMS = setOf(
+            "산타", "선물", "석탄", "굴뚝", "썰매", "배송", "특송", "도착", "크리", "명단", "장부", "확정", "통과", "등수", "전국", "올해", "덕에", "덕분", "때문", "하다", "하며", "하고",
+            "진짜", "정말", "계속", "맨날", "매일", "매번", "바로", "다시", "결국", "완전", "너무", "아주", "또다", "자꾸", "남발", "연발", "폭탄", "연타", "마다",
+        )
+
+        /**
+         * 저장한 마지막 한 줄 [finalLine]의 순위 자리([RANK_SLOT])를 순위 말 [rank]로 채운 문장. 순위 자리가 없으면 그대로다.
+         * 조회 때 순위 계산 결과로 채워 결론 카드 순위가 상단 순위 표시와 늘 같게 한다.
+         */
+        fun withRank(finalLine: String, rank: String): String = finalLine.replace(RANK_SLOT, rank)
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(

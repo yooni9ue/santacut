@@ -90,8 +90,9 @@ class RecapRound10Test {
 
     @Test
     fun `친구 같은 흔한 말은 금지어가 아니고 재심 같은 판정 번복 말은 그대로 막는다`() {
-        listOf("친구", "모두", "우리", "남들", "상대", "추억").forEach { word -> assertNull(rules.bannedIn("모임 $word 챙김."), word) }
+        listOf("친구", "모두", "우리", "남들", "추억").forEach { word -> assertNull(rules.bannedIn("모임 $word 챙김."), word) }
         assertNotNull(rules.bannedIn("재심 요청함."))
+        assertNotNull(rules.bannedIn("모임 상대 챙김."), "작가 프롬프트 17판(12차)부터 '상대'는 카드 문장에 쓰지 않는다")
     }
 
     @Test

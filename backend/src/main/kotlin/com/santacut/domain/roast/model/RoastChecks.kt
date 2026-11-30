@@ -62,7 +62,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private val EMBEDDED = Regex("\\(((?:[^()]|\\([^()]*\\))*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE)
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE, ConclusionDraft.SHARED_WITH_VERDICT)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
@@ -149,11 +149,21 @@ class RoastChecks(private val values: List<RoastCheck>) {
             )
         }
 
-        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
+        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨와 구간 문구 되읽기는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
         fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
             TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
                 TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList() +
-                listOfNotNull(rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" })
+                listOfNotNull(
+                    rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" },
+                    bandLabelProblem(text, brief),
+                )
+
+        /**
+         * 작가가 쓴 판정 한 줄·마지막 한 줄이 구간 이름·구간 문구('썰매 탑승 완료')를 그대로 옮긴 사유(떨어진다, 작가 프롬프트 17판, [RoastBrief.bandLabelIn]).
+         * 판정 칸과 컷 표에 이미 크게 찍히는 말이다. 서버 대체 문장은 구간 고정 문장이라 보지 않는다. 없으면 null이다.
+         */
+        fun bandLabelProblem(text: String, brief: RoastBrief): String? =
+            brief.bandLabelIn(text)?.let { found -> "판정 칸 구간 문구를 그대로 옮겼다($found, 판정 칸에 이미 찍힌다. 이 사람 버릇으로 새로 쓴다)" }
 
         private fun deckCheck(output: RoastOutput, rules: RoastRules): RoastCheck {
             val count = output.slangCount(rules)

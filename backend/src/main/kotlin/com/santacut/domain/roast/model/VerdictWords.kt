@@ -1,6 +1,5 @@
 package com.santacut.domain.roast.model
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.santacut.domain.analysis.model.GiftVerdict
 
@@ -19,27 +18,7 @@ data class VerdictWords(
     val cut: String,
     val delivery: String,
 ) {
-    /** [text]에 든 판정 말(구간 이름·구간 문구의 두 글자 이상 낱말, 컷·순위·배송 낱말). 마지막 한 줄이 판결에 묶였는지 볼 때 쓴다. 없으면 null이다. */
-    fun anchorIn(text: String): String? {
-        val bare = TextProblems.QUOTE.replace(text, " ")
-        return anchors().firstOrNull { anchor -> anchor in bare }
-    }
-
-    /** 판정 말 낱말. 구간 이름·구간 문구의 두 글자 이상 낱말과 늘 쓰는 컷·순위·배송 낱말([GENERAL_ANCHORS])이다. */
-    @JsonIgnore
-    fun anchors(): List<String> =
-        (listOf(band, bandDetail, delivery).flatMap { words -> HANGUL_RUN.findAll(words).map { match -> match.value.take(STEM) }.toList() } + GENERAL_ANCHORS)
-            .filterNot(WEAK_ANCHORS::contains).distinct()
-
     companion object {
-        private val HANGUL_RUN = Regex("[가-힣]{2,}")
-        private const val STEM = 2
-
-        /** 구간과 상관없이 판결에 묶는 낱말: 컷 거리, 순위, 선물 도착. */
-        private val GENERAL_ANCHORS = listOf("컷", "커트라인", "순위", "등수", "배송", "도착", "이브", "크리스마스", "특송", "굴뚝", "짐칸", "명단")
-
-        /** 구간 문구에 있어도 판결 말로 치지 않는 흔한 낱말 앞 두 글자. */
-        private val WEAK_ANCHORS = setOf("통과", "선물", "산타", "이름", "보임", "걸렸", "문을", "열어", "출발", "실었")
         private const val GIFT_DELIVERY = "크리스마스 선물 배송"
         private const val COAL_DELIVERY = "크리스마스 석탄 특송"
         private const val ABOVE = "컷 위로 "

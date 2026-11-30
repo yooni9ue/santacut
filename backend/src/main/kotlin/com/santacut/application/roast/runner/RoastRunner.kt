@@ -6,6 +6,7 @@ import com.santacut.domain.analysis.model.ModelUsage
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.global.exception.SantaCutException
+import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
 import com.santacut.domain.roast.model.RoastDraft
@@ -42,13 +43,29 @@ class RoastRunner(
         if (!roastService.isEnabled()) return fallback(job, hundredths, dimensions, dossier, seed)
         return try {
             val prompt = promptService.latest(PromptName.ROAST)
+            val editor = editorPrompt(job)
             val brief = roastService.brief(job, hundredths, dimensions, dossier, seed)
-            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, record) }
+            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, editor, record) }
             roastService.draft(brief, sheet, prompt)
         } catch (exception: Exception) {
             val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
             logger.warn("분석 작업 {} 팩폭 작가 실패, 대체 문장으로 채운다: {}", job.id, reason)
             fallback(job, hundredths, dimensions, dossier, seed)
+        }
+    }
+
+    /**
+     * 편집 프롬프트(작가 프롬프트 17판과 함께 쓰는 roast-editor). 편집이 꺼져 있으면 읽지 않고 null이다. 읽다 실패해도(프롬프트 없음, DB 오류) null이고,
+     * 작가는 편집 없이 첫 응답 후보를 서버 규칙으로만 고른다. 편집 프롬프트 때문에 작가 전체가 대체 문장으로 넘어가지 않게 한다.
+     */
+    private fun editorPrompt(job: AnalysisJob): Prompt? {
+        if (!roastService.isEditorEnabled()) return null
+        return try {
+            promptService.latest(PromptName.ROAST_EDITOR)
+        } catch (exception: Exception) {
+            val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
+            logger.warn("분석 작업 {} 편집 프롬프트를 읽지 못해 편집 없이 쓴다: {}", job.id, reason)
+            null
         }
     }
 

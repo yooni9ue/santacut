@@ -76,13 +76,13 @@ class RecapBandWordingTest {
     }
 
     @Test
-    fun `회귀 - 구간 이름을 되풀이하거나 왕·장인으로 끝나는 칭호는 떨어진다`() {
+    fun `회귀 - 구간 이름을 되풀이하거나 장인으로 끝나는 칭호는 걸리고 왕 끝은 받는다`() {
         val offList = briefOf(OFF_LIST, roasterFacts(), ROASTER_LINES)
         val coal = briefOf(COAL, roasterFacts(), ROASTER_LINES)
 
         assertTrue(titleProblems("명단 실종자", offList).contains("구간 이름을 되풀이한 칭호(명단 실종)"))
-        assertTrue(titleProblems("재촉 왕", coal).contains("칭호 끝말 금지(왕)"))
-        assertTrue(titleProblems("단답 왕", coal).contains("칭호 끝말 금지(왕)"))
+        assertFalse(titleProblems("재촉 왕", coal).contains("칭호 끝말 금지(왕)"), "작가 프롬프트 17판(12차)부터 '왕'은 띄어 쓰든 붙여 쓰든 받는다")
+        assertFalse(titleProblems("단답왕", coal).contains("칭호 끝말 금지(왕)"))
         assertTrue(titleProblems("뭐임 장인", coal).contains("칭호 끝말 금지(장인)"))
         assertEquals(emptyList(), titleProblems("옷 감별사", coal))
     }

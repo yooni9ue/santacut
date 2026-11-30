@@ -55,11 +55,17 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property appearanceWords 외모·성별을 단정하는 말(훈남, 미녀 등). 본인 말풍선에 그 말이 있을 때만 쓴다.
  * @property inventedCompounds 지어낸 합성어 꼴(선제시, 의사물음 등). 칭호·라벨·판정 한 줄이 말이 안 되는 합성어를 만들지 않게 한다.
  * @property toneExemptPatterns 금지 말투 검사에서 빼는 밈 틀 정규식(후기 말투 '~지만 또 ~입니다'). 그 틀 안의 합쇼체만 허용한다.
- * @property frameHints 덱마다 시드로 하나 정해 주는 요즘 밈 틀과 쓸 자리([frameHintFor]). 덱마다 같은 틀에 몰리지 않게 한다(작가 프롬프트 16판).
+ * @property frameHints 요즘 밈 틀과 쓸 자리, 유행 단계. 덱마다 지금 도는 틀을 시드로 골라 자리마다 정해 준다([currentFramesFor], 작가 프롬프트 17판).
  * @property verdictBannedMarks 판정 한 줄에 쓰지 못하는 닳은 밈(티~원, 딸깍, 통과야~, 아뇨아뇨아뇨). 10차 실측 판정 한 줄이 이 밈에 기대 같은 농담이 찍혔다.
  * @property verdictTails 마지막 한 줄 판결 끝말 가족(자루행, 자루로 등). 10차 실측 마지막 한 줄 여섯 개가 모두 이 끝말이었다. 쓰면 벌점이 크다.
  * @property deckWords 대화에 없어도 지어낸 낱말로 치지 않는 덱 공용 낱말과 흔한 말(산타, 선물, 자루, 썰매, 컷, 점수 등). [RoastBrief.inventedNounIn]이 쓴다.
  * @property nameLikeCommonWords 성으로 시작하는 세 글자지만 이름이 아닌 흔한 말(어차피, 이번주, 제대로 등). 상대 메시지의 호칭 없는 성명 가리기([bareFullNamesIn])가 거른다.
+ * @property denialFeelings 부인 꼬리표('~한 건 아님')가 부인하면 안 되는 본인 마음 낱말(감동, 다정, 고마워서 등). 마음이 드러난 장면에서 이 마음을 부인하면 떨어진다([deniedFeelingIn]).
+ * @property affectMarks 말풍선에 마음이 드러났다고 보는 표지(고마, 최고, ㅠ, 축하 등)
+ * @property negativeJudgements 앞뒤 메시지에 근거가 있을 때만 쓰는 부정 판단 꼴 정규식('무시함', '말 안 들음', '모른 척'). 11차 실측 '상대 의견 무시함'처럼 근거 없이 단정했다.
+ * 낱말 꼴까지 맞춰 '씹다'(먹는 말) 같은 흔한 말을 잘못 막지 않는다.
+ * @property blandGreetings 대표 말로 띄우기엔 밋밋한 인사말(새해 복, 메리 크리스마스, 잘 자 등)
+ * @property honorificTalkWords 짧은 답 칩 카드가 말하면 안 되는 말투 이야기(존댓말, 반말 등). 짧은 답 카드는 짧게 끊은 답 자체를 짚는다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
@@ -115,6 +121,11 @@ data class RoastRules(
     @JsonProperty("deck_words") val deckWords: List<String> = emptyList(),
     @JsonProperty("habit_stopwords") val habitStopwords: List<String> = emptyList(),
     @JsonProperty("name_like_common_words") val nameLikeCommonWords: List<String> = emptyList(),
+    @JsonProperty("denial_feelings") val denialFeelings: List<String> = emptyList(),
+    @JsonProperty("affect_marks") val affectMarks: List<String> = emptyList(),
+    @JsonProperty("negative_judgements") val negativeJudgements: List<String> = emptyList(),
+    @JsonProperty("bland_greetings") val blandGreetings: List<String> = emptyList(),
+    @JsonProperty("honorific_talk_words") val honorificTalkWords: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -151,6 +162,7 @@ data class RoastRules(
     private val appearances = Regex(alternation(appearanceWords))
     private val compounds = Regex(alternation(inventedCompounds))
     private val toneExempt = Regex(alternationOfPatterns(toneExemptPatterns))
+    private val negatives = Regex(alternationOfPatterns(negativeJudgements))
 
     /**
      * 작가 입력용으로 가린 본문. 호칭·부르는 말에서 떼어 낸 이름 줄기('현규형'의 '현규')는
@@ -279,7 +291,43 @@ data class RoastRules(
     fun verdictTailIn(text: String): String? = verdictTails.firstOrNull { tail -> tail in text }
 
     /** 시드 [seed]로 정한 이 덱의 밈 틀 힌트. 힌트 목록이 비면 null이다. */
-    fun frameHintFor(seed: Int): FrameHint? = frameHints.takeIf(List<FrameHint>::isNotEmpty)?.let { hints -> hints[Math.floorMod(seed, hints.size)] }
+    /**
+     * 덱마다 정해 줄 요즘 밈 틀 후보: 지금 도는 틀([FrameHint.isCurrent], Tier A·B)을 시드 [seed] 자리부터 돌린 순서. 같은 틀이 덱마다 같은 자리에 몰리지 않게 한다.
+     * 어느 자리에 몇 개를 줄지는 [RoastAngles]가 정한다.
+     */
+    fun currentFramesFor(seed: Int): List<FrameHint> {
+        val current = frameHints.filter(FrameHint::isCurrent)
+        if (current.isEmpty()) return current
+        val start = Math.floorMod(seed, current.size)
+        return current.drop(start) + current.take(start)
+    }
+
+    /**
+     * [text]의 부인 꼬리표('감동받은 건 아님', '좋아서 그런 건 아니었음', '감동한 것은 아님')가 든 박자에 본인 마음 낱말([denialFeelings])이 있으면 그 낱말과 꼬리표.
+     * 마음 낱말은 꼬리표 바로 앞이 아니어도 그 박자 어디든 본다. 산타나 보는 사람의 태도를 부인한 박자('산타가 감동한 건 아님')는 빼고 본다. 없으면 null이다.
+     */
+    fun deniedFeelingIn(text: String): String? = TextProblems.beatsOf(text, this).asSequence()
+        .filterNot { beat -> OBSERVERS.any(beat::contains) }
+        .filter { beat -> DENIAL.containsMatchIn(beat) }
+        .firstNotNullOfOrNull { beat -> denialFeelings.firstOrNull(beat::contains)?.let { feeling -> "$feeling, ${DENIAL.find(beat)?.value}" } }
+
+    /** [text]에 부인 꼬리표('~한 건 아님', '~ 건 아님')가 있는지. 덱에 두 번 넘게 쓰면 벌점이다. */
+    fun hasDenialTag(text: String): Boolean = DENIAL.containsMatchIn(text)
+
+    /** [text]에 마음이 드러난 표지([affectMarks])가 있는지. */
+    fun hasAffect(text: String): Boolean = affectMarks.any(text::contains)
+
+    /** [text]에 처음 나온 부정 판단 꼴([negativeJudgements]). 없으면 null이다. */
+    fun negativeJudgementIn(text: String): String? = negatives.find(TextProblems.QUOTE.replace(text, SPACE))?.value
+
+    /** [text]가 부정 판단 꼴([negativeJudgements])을 품었는지. 고른 말풍선과 앞뒤 창에 같은 꼴이 있으면 근거가 있는 것이다. */
+    fun hasNegativeJudgement(text: String): Boolean = negatives.containsMatchIn(text)
+
+    /** [text]가 밋밋한 인사말([blandGreetings])을 품었는지. */
+    fun isBlandGreeting(text: String): Boolean = blandGreetings.any(text::contains)
+
+    /** [text]에 처음 나온 말투 이야기 낱말([honorificTalkWords]). 없으면 null이다. */
+    fun honorificTalkIn(text: String): String? = honorificTalkWords.firstOrNull(text::contains)
 
     /** 입버릇 표기 [display]가 버릇 칩으로 쓰지 않는 기능어([habitStopwords])인지. */
     fun isHabitStopword(display: String): Boolean = display.trim().trimEnd('?', '~', '.') in habitStopwords
@@ -546,6 +594,11 @@ data class RoastRules(
         Regex("(($stem)(?:${alternation(suffixes)}))((?:$particleGroup)?)")
 
     companion object {
+        /** 부인 꼬리표 꼴: '건 아님', '게 아님', '것은 아님', '건 아니었음'. */
+        private val DENIAL = Regex("(?:건|게|것은|거는)\\s*아니(?:었|었음|었다|다|야|에요)?|(?:건|게|것은|거는)\\s*아님")
+
+        /** 부인 꼬리표가 이 사람 마음이 아니라 보는 사람의 태도를 부인할 때 쓰는 주어. */
+        private val OBSERVERS = listOf("산타", "남들", "보는 사람", "구경꾼")
         private const val SYNONYM_PAIR = 2
         private const val MIDDLE_DOT = "·"
 

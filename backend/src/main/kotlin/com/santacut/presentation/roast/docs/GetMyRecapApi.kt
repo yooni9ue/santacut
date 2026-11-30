@@ -21,7 +21,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "top_percent는 순위 계산 참가자가 100명보다 적으면 null이고, 그때 상단 바는 '전국 N등'만 씁니다. " +
         "cards는 순서가 고정입니다. 선물 덱: VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. 석탄 덱: VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION. " +
         "근거 카드(REASON, CUT, KEEP)의 quote는 서버가 본인 말에서 이름을 가리고 20자에서 자른 말풍선이고, null이면 칩을 크게 찍는 통계 카드입니다. 상대 말은 싣지 않습니다. " +
-        "AI 문장(verdict_line, label, line, title, final_line, santa_memo)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다. 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. " +
+        "AI 문장(verdict_line, label, line, title, final_line, santa_memo)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다. 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. 다만 결론 final_line의 순위 자리는 서버가 rank_label과 같은 순위로 채웁니다. " +
         "옛 작가 프롬프트로 만든 결과도 통계 카드와 구간별 대체 결론으로 바꿔 돌려줍니다. " +
         "결과가 아직 없으면 RESULT_NOT_FOUND, 이 기능 전에 받은 결과라 카드 문장이 없으면 RECAP_NOT_FOUND입니다.",
     tags = ["Results"],

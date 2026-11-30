@@ -61,7 +61,7 @@ class RoastRewriteTest {
         val cards = evidenceOf(brief)
         val broken = cards.mapIndexed { index, card -> if (index == 1) card + ("line" to "물음표를 세 번 보냈다.") else card }
         val sheet = RoastSheet.EMPTY.absorb(review(brief, validJson(brief, evidence = broken)), brief, rules)
-        val repeating = cards[0] + ("label" to "재방송상")
+        val repeating = cards[0] + ("label" to "물음표재방송상")
         val second = review(brief, validJson(brief, evidence = listOf(repeating)))
 
         val after = sheet.absorb(second, brief, rules)
