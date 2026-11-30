@@ -106,7 +106,7 @@ export const GroupTypes: React.FC<ReelProps> = ({ guides, teaser }) => {
         ))}
         <TransitionSeries.Transition presentation={wipe({ direction: "from-left" })} timing={t} />
         <TransitionSeries.Sequence durationInFrames={D[D.length - 1]}>
-          <EndCard headline={["너는 어느 유형?", "댓글로 자수 ㄱ"]} size={118} teaser={teaser} />
+          <EndCard headline={["너는 어느 유형?", "댓글로 자수해"]} size={118} teaser={teaser} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
       <Sfx at={0} name="thud" volume={0.6} />

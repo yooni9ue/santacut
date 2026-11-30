@@ -109,7 +109,7 @@ const Second: React.FC = () => {
 };
 
 // 1위: ㅋ가 화면을 채운다
-const rainK = Array.from({ length: 34 }).map((_, i) => ({ x: 70 + ((i * 263) % 790), y: 740 + ((i * 151) % 420), r: ((i * 37) % 50) - 25, s: 58 + ((i * 29) % 60), at: HIT + 2 + ((i * 7) % 30) }));
+const rainK = Array.from({ length: 34 }).map((_, i) => ({ x: 70 + ((i * 337) % 790), y: 740 + ((i * 151) % 420), r: ((i * 37) % 50) - 25, s: 58 + ((i * 29) % 60), at: HIT + 2 + ((i * 7) % 30) }));
 const First: React.FC = () => {
   const frame = useCurrentFrame();
   return (
