@@ -9,7 +9,7 @@ import { ResultExtras } from "./result-extras";
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
 
-const top = { width: 1080, height: 1920, score_text: "72.40", rank: 48213, top_percent: 38 };
+const top = { width: 1080, height: 1920, score_text: "72.40", rank: 48213, rank_label: "전국 48213등 · 상위 38%", top_percent: 38 };
 const bands = [["PREMIUM", "굴뚝 프리패스", "90+"], ["GIFT_DEPARTED", "썰매 탑승 완료", "75~89"], ["SCRAPED_THROUGH", "굴뚝에 걸쳐서 통과", "65~74"], ["ONE_STEP_SHORT", "굴뚝 앞 유턴", "55~64"], ["OFF_LIST", "명단에 없음", "50~54"], ["COAL", "석탄 당첨", "≤49"]]
   .map(([code, label, range]) => ({ code, label, range, current: code === "SCRAPED_THROUGH" }));
 const cards: RecapCard[] = [
@@ -48,10 +48,10 @@ test("every v9 card shows the rank bar, its kicker and server text without a mil
 });
 
 test("a small ranked population without top_percent shows only the national rank", async () => {
-  const small = { ...recap, top_percent: null, cards: cards.map(({ top_percent: _omit, ...card }) => card) } as RecapResponse;
+  const small = { ...recap, top_percent: null, cards: cards.map(card => ({ ...card, top_percent: null, rank_label: "참가자 4명 중 2등" })) } as RecapResponse;
   renderDeck(small);
   const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(deck).getByText("전국 48213등")).toBeInTheDocument();
+  expect(within(deck).getByText("참가자 4명 중 2등")).toBeInTheDocument();
   expect(within(deck).queryByText(/상위 undefined/)).not.toBeInTheDocument();
 });
 

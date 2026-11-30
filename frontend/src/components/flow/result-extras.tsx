@@ -189,6 +189,12 @@ function RecapQuote({ quote, chip }: { quote: string | null; chip: string | null
   return <><p className="flow-recap-bubble">{quote}</p>{chip && <p className="flow-recap-chip">{chip}</p>}</>;
 }
 
+function recapRankLabel(card: RecapCard): string {
+  if (card.rank_label) return card.rank_label;
+  if (card.rank == null) return "순위 계산 중";
+  return card.top_percent == null ? `전국 ${card.rank}등` : `전국 ${card.rank}등 · 상위 ${card.top_percent}%`;
+}
+
 function RecapContent({ card }: { card: RecapCard }) {
   switch (card.kind) {
     case "VERDICT": return <>
@@ -223,7 +229,7 @@ function RecapContent({ card }: { card: RecapCard }) {
       <span className="flow-recap-badge">{card.verdict}</span>
       <h3 className="flow-recap-band">{card.grade}</h3>
       <p className="flow-recap-title">{card.title} · {card.archetype_name}</p>
-      <span className="flow-recap-rank-chip">{card.rank_label ?? "곧 나올 등수"}</span>
+      <span className="flow-recap-rank-chip">{recapRankLabel(card)}</span>
       <RecapQuote quote={card.hero_quote} chip={card.hero_chip_text} />
       <p className="flow-recap-line">{card.final_line}</p>
       <div className="flow-recap-chips"><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span>{card.top_percent != null && <span>상위 {card.top_percent}%</span>}{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}</div>
@@ -242,7 +248,7 @@ function DossierContent({ scene }: { scene: DossierScene }) {
 function RecapFace({ card, skin }: { card: RecapCard; skin: string }) {
   const withArt = card.kind !== "CUTLINE" && card.kind !== "CONCLUSION";
   return <>
-    <div className="flow-recap-card-top"><span>산타컷</span><span className={card.rank_label ? undefined : "is-pending"}>{card.rank_label ?? "곧 나올 등수"}</span></div>
+    <div className="flow-recap-card-top"><span>산타컷</span><span className={card.rank_label ? undefined : "is-pending"}>{recapRankLabel(card)}</span></div>
     <p className="flow-recap-kicker">{recapCardName(card)}</p>
     <div className="flow-recap-copy"><RecapContent card={card} /></div>
     {withArt && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
