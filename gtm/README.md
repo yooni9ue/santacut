@@ -6,6 +6,8 @@
 
 ## 문서 목록
 
+**진행 현황은 [STATUS.md](STATUS.md)에서 먼저 본다.** 관문(D1~D5, G1~G5), 업무 흐름, 막힌 일, 결정 기록을 매일 갱신한다. AdSense 프론트 연동 조건은 [`docs/development/adsense-guide.md`](../docs/development/adsense-guide.md)에 있다.
+
 | 파일 | 내용 | 주 담당 에이전트 |
 | --- | --- | --- |
 | [01-positioning.md](01-positioning.md) | 한 줄 피치, 페르소나, 인사이트, 경쟁·유사 서비스, 톤, 금지 주장 | marketing-lead |
@@ -15,6 +17,7 @@
 | [05-december-calendar.md](05-december-calendar.md) | 11/30~12/25 주간·일간 행동, 12/24·12/25 시간표, 체크포인트 | marketing-lead |
 | [06-measurement.md](06-measurement.md) | UTM 규칙, 기존 데이터, 측정 공백, 대시보드, 일일 판독 | marketing-growth-analyst |
 | [07-risk-and-compliance.md](07-risk-and-compliance.md) | 개인정보 사실 확인표, 안심 문구, 미성년자, 표기법, 위기 대응 | marketing-lead |
+| [08-adsense-monetization.md](08-adsense-monetization.md) | AdSense 광고 위치·금지 경로, RPM 추정, 업로드당 수익 대 AI 비용, Meta 랜딩 영향, 코호트 테스트, 중단 기준 | marketing-lead, marketing-growth-analyst |
 | [skills.md](skills.md) | 추천 스킬·에이전트, 설치 명령(실행 안 함) | marketing-lead |
 | [../.agents/product-marketing.md](../.agents/product-marketing.md) | marketingskills 스킬이 읽는 제품 맥락 요약 | marketing-lead |
 
@@ -40,7 +43,7 @@
 4. **브랜드 계정 오가닉(보조)**: 리빌 릴스, 샘플 카드, 신뢰 콘텐츠, 리포스트 허브.
 5. **Meta 광고(관문 통과 시)**: 브로드 18~34, 소형은 광고세트 하나에 소재 4~5개.
 
-**타임라인**: Day-0 관문 → 100명 소프트 런칭 → W1 런칭·훅 검증 → W2 챌린지·단톡방 루프 → W3 전환 확장·카운트다운 → W4 12/24 밤 피크(22시 광고 중지, 0시 마감) → 12/25 선물 도착 순간·확정 랭킹 → 12/31 종료. 운영 공개가 늦어질 때의 일정은 05 문서에 있다.
+**타임라인**: Day-0 관문 → 소프트 런칭(관문·안정성 확인, 순위는 첫날부터 노출) → W1 런칭·훅 검증 → W2 챌린지·단톡방 루프 → W3 전환 확장·카운트다운 → W4 12/24 밤 피크(22시 광고 중지, 0시 마감) → 12/25 선물 도착 순간·확정 랭킹 → 12/31 종료. 운영 공개가 늦어질 때의 일정은 05 문서에 있다.
 
 **통합 예산(가정, KRW, VAT 별도)**
 
