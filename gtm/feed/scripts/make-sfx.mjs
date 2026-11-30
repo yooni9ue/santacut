@@ -114,6 +114,31 @@ const fail = () => {
   });
 };
 
+// 두구두구: 스네어 잡음을 점점 빠르게 굴림(1.3초, 끝에 커짐)
+const roll = () => {
+  let hp = 0;
+  let prev = 0;
+  const len = 1.3;
+  return make(len, (t) => {
+    const rate = 14 + 16 * (t / len);
+    const local = (t * rate) % 1 / rate;
+    const n = rnd();
+    hp = 0.7 * (hp + n - prev);
+    prev = n;
+    const body = Math.sin(2 * Math.PI * 210 * local) * Math.exp(-local * 60) * 0.35;
+    return (hp * 0.9 + body) * Math.exp(-local * 45) * (0.45 + 0.55 * (t / len));
+  });
+};
+
+// 숫자 올라가는 삑: 짧은 사각파 블립
+const blip = () => {
+  let ph = 0;
+  return make(0.045, (t) => {
+    ph += (2 * Math.PI * 1560) / SR;
+    return (Math.sign(Math.sin(ph)) * 0.22 + Math.sin(ph) * 0.3) * Math.exp(-t * 70) * Math.min(1, t * 900);
+  });
+};
+
 // 배경 비트: 120BPM(박당 15프레임 @30fps), 킥 + 하이햇 + 썰매 방울 + 원곡 없는 짧은 종 패턴
 const bed = () => {
   const bpm = 120;
@@ -140,6 +165,6 @@ const bed = () => {
   });
 };
 
-const sounds = { thud, whoosh, pop, flip, tick, ding, fail, bed };
+const sounds = { thud, whoosh, pop, flip, tick, ding, fail, roll, blip, bed };
 for (const [name, fn] of Object.entries(sounds)) writeWav(name, fn());
 console.log(`sfx -> ${out}`);

@@ -31,7 +31,7 @@ export const usePop = (delay = 0, damping = 12) => {
 export const fade = (frame: number, from: number, to: number) => interpolate(frame, [from, to], [0, 1], clamp);
 
 // 효과음. 소리는 scripts/make-sfx.mjs가 합성한 것만 쓴다.
-export type SfxName = "thud" | "whoosh" | "pop" | "flip" | "tick" | "ding" | "fail";
+export type SfxName = "thud" | "whoosh" | "pop" | "flip" | "tick" | "ding" | "fail" | "roll" | "blip";
 export const Sfx: React.FC<{ at: number; name: SfxName; volume?: number }> = ({ at, name, volume = 0.8 }) => (
   <Sequence from={Math.max(0, Math.round(at))} durationInFrames={45} layout="none">
     <Html5Audio src={staticFile(`sfx/${name}.wav`)} volume={volume} />

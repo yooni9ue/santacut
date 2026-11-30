@@ -48,7 +48,7 @@ for (const r of reels) {
     composition,
     serveUrl,
     codec: "h264",
-    crf: 20,
+    crf: r.crf ?? 20,
     pixelFormat: "yuv420p",
     colorSpace: "bt709",
     audioCodec: "aac",
