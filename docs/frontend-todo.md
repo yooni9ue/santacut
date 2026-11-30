@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-11-30**
+마지막 갱신 **2026-11-30**(코드 대조 반영)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -9,6 +9,7 @@
 - **항목 추가**: 백엔드·GTM PR이 프론트 작업을 만들면, 그 PR 안에서 이 문서에 항목을 추가하고 맨 위 「마지막 갱신」 날짜를 바꾼다.
 - **항목 형식**: 무엇을 / 왜(근거 PR·문서) / 어디(파일·경로·API 필드) / 기한·관련 관문 / 상태 체크박스.
 - **끝냈을 때**: 프론트가 끝내면 체크박스를 `[x]`로 바꾸고 날짜와 PR 번호를 붙인 뒤 「완료」 절로 옮긴다.
+- **상태를 바꾸는 곳은 이 문서 하나다.** API 가이드 체크리스트는 계약 요구사항 목록이고 이 문서를 링크한다. 두 곳에서 따로 체크해 어긋나지 않게, 진행 상태는 여기서만 바꾼다.
 - **관문**: D1~D5는 Day-0 관문(모든 채널 공통, [GTM 05](../gtm/05-december-calendar.md) 0절), G1~G5는 광고 관문([GTM 03](../gtm/03-meta-ads-plan.md) 0절)이다. 진행 현황은 [GTM STATUS](../gtm/STATUS.md)에 있다.
 - **"백엔드 PR 머지 후"** 표시는 백엔드 변경이 아직 `develop`에 들어오지 않았다는 뜻이다. 머지되면 표시를 지운다.
 
@@ -35,8 +36,11 @@
 
 - [ ] **순위를 항상 보여 준다(오너 규칙)**
   - 무엇을: 참가자 수와 상관없이 모든 카드(상단 바, 판정 카드, 산타컷 표 칩, 결론 카드)에 순위를 찍는다. 순위 글은 화면에서 `전국 {rank}등 · 상위 {top_percent}%`로 직접 만들지 말고 서버의 `rank_label`을 그대로 찍는다. 참가자 100명 미만이면 `top_percent`가 `null`이고 `rank_label`은 `참가자 N명 중 M등`으로 온다. 순위를 숨기는 분기나 순위 없는 변형을 두지 않는다.
-  - 왜: 오너 결정(2026-11-30, [GTM STATUS 결정 기록](../gtm/STATUS.md)). API 가이드 체크리스트의 「작은 모집단 순위 표시」 항목. 같은 체크리스트의 「산타컷 표 아래 순위 칩」「결론 카드 산타의 한마디」 항목에 남은 `전국 {rank}등 · 상위 {top_percent}%` 형식 대신 `rank_label`을 쓴다.
-  - 어디: `GET /v1/me/recap`의 `VERDICT`·`CUTLINE`·`CONCLUSION` 카드, 상단 바. 필드 `rank_label`, `rank`, `top_percent`
+  - 왜: 오너 결정(2026-11-30, [GTM STATUS 결정 기록](../gtm/STATUS.md)). API 가이드 체크리스트 「작은 모집단 순위 표시」「산타컷 표 아래 순위 칩」 항목과 7절 그리는 규칙.
+  - 어디:
+    - `frontend/src/components/flow/result-extras.tsx:242` 상단 바: 지금 `전국 {rank}등`을 손으로 만든다. 작은 방에서는 `참가자 4명 중 2등` 대신 `전국 2등`으로 읽힌다. `rank_label`로 바꾸고, `rank == null`일 때의 "순위 계산 중" 글 대신 스켈레톤을 둔다.
+    - `frontend/src/components/flow/result-extras.tsx:226` 결론 카드 칩: `top_percent`가 있을 때만 `상위 N%` 칩을 찍고 순위 칩이 없다. `rank_label` 칩을 더한다.
+    - API: `GET /v1/me/recap`의 `VERDICT`·`CUTLINE`·`CONCLUSION` 카드, 필드 `rank_label`, `rank`, `top_percent`
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
   - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(석탄 덱은 `delivery_label`이 `null`이니 대체 문구). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
@@ -66,18 +70,21 @@
   - 왜: 연령 확인 절차가 없다. 만 14세 미만 개인정보 처리에는 법정대리인 동의가 필요하다. 근거: [GTM 07 §4](../gtm/07-risk-and-compliance.md), GTM 06 B3
   - 어디: 시작 화면(`/start`) 또는 참가 등록(`/join`)
   - 기한: 12/4(법률 검토와 함께)
-- [ ] **API 가이드 체크리스트의 남은 화면 작업**: 아래는 [API 가이드 체크리스트](api/frontend-api-guide.md#프론트-반영-체크리스트-백엔드-계약-요구사항)에 미체크로 남은 항목이다. 세부 규칙은 가이드를 본다. 실제 반영 여부는 [화면 안내](../frontend/docs/screens.md)와 대조해 체크한다.
-  - [ ] 쿠키·CSRF(`credentials`, `X-XSRF-TOKEN`)
-  - [ ] 분석 제출 `Idempotency-Key`, `503 UPLOAD_BUSY`·`429 CLIENT_RATE_LIMITED` 처리
-  - [ ] 리캡이 없는 사용자 재업로드 안내(`recap_available`, `404 RECAP_NOT_FOUND`)
-  - [ ] 인스타 스토리 이미지 저장·공유(9:16 PNG, Web Share API)
-  - [ ] 카카오톡 공유 버튼(Kakao JS SDK, `POST /v1/shares`의 `url`)
-  - [ ] 랭킹 화면(`eta_date`, `409 RANKING_SNAPSHOT_CHANGED`)
-  - [ ] 순위 반영 대기와 리캡 먼저 보여 주기(`RANKING_PENDING`)
-  - [ ] 근거 칩 `chip_text` 그대로 찍기
-  - [ ] 친구 소환 문구 `friend_call`(참가자별로 달라짐, 고정 문구로 비교하지 않음)
-  - [ ] 공유 링크 `include_quote` 토글
-  - [ ] 리캡 문구 v3(등급 이름·공유 문구, 유형 이름 2개)
+- [ ] **API 가이드 체크리스트의 남은 화면 작업**: [API 가이드 체크리스트](api/frontend-api-guide.md#프론트-반영-체크리스트-백엔드-계약-요구사항)의 미체크 항목을 코드와 대조했다(2026-11-30). 세부 규칙은 가이드를 본다.
+  - 남은 작업
+    - [ ] 순위 대기: 지금 프론트는 `ranking_pending`을 읽지 않고 `rank == null`로 대기를 판단한다(`result-extras.tsx`). 응답의 `ranking_pending`으로 다시 부르기를 멈추게 고친다. 가이드에서 완료로 적혀 있던 항목을 다시 열었다
+    - [ ] 쿠키·CSRF: 쓰기 요청의 `X-XSRF-TOKEN`(가이드 2·3절). `lib/api.ts`에 CSRF 처리 코드가 있으니 모든 쓰기 경로에 붙는지 확인하고 닫는다
+    - [ ] 업로드 혼잡 `503 UPLOAD_BUSY`(`Retry-After` 10초) 때 같은 `Idempotency-Key`로 다시 보내기
+    - [ ] 랭킹 `409 RANKING_SNAPSHOT_CHANGED` 때 목록을 비우고 첫 페이지부터 다시 읽기
+    - [ ] 공유 링크 `include_quote` 켜기·끄기 토글(지금 `lib/results.ts`는 `include_quote: false`만 보낸다)
+    - [ ] 리캡 문구 v3(등급 이름·공유 문구, 유형 이름 2개) 반영 확인
+  - 코드 있음 — FE 확인 필요(동작을 확인하면 체크하고 「완료」로 옮긴다)
+    - [ ] 분석 제출 `Idempotency-Key` 헤더(`lib/analyses.ts`)
+    - [ ] 근거 칩 `chip_text`, 친구 소환 문구 `friend_call`(`result-extras.tsx`)
+    - [ ] 랭킹 행 `eta_date`(`lib/rankings.ts`)
+    - [ ] 리캡이 없는 사용자 재업로드 안내 `recap_available`(`screens.tsx`)
+    - [ ] 인스타 스토리 이미지 공유 `navigator.share`, 카카오톡 공유(`result-share.tsx`)
+    - [ ] 산타 조서 화면(`result-extras.tsx`의 조서 장면, `lib/results.ts`)
 
 ## 개선(P2)
 
@@ -90,15 +97,14 @@
   - 기한: 문안 초안 12/3, 배포 12/5
 - [ ] **내 데이터 삭제 화면**
   - 왜: 서버에 `DELETE /v1/me`가 있지만 프론트 화면이 없다. 화면이 생기기 전에는 마케팅에서 "언제든 삭제 가능"이라고 말하지 않는다. 근거: [GTM 07 §1](../gtm/07-risk-and-compliance.md), [API 가이드 5절 「내 데이터 삭제」](api/frontend-api-guide.md)
-- [ ] **산타 조서 화면**(`GET /v1/me/dossier`), **내 결과 화면 새 필드**(`GET /v1/me/result`): API 가이드 체크리스트 「산타 조서 화면」「내 결과 화면」
+- [ ] **내 결과 화면 새 필드**(`GET /v1/me/result`): API 가이드 체크리스트 「내 결과 화면」. 산타 조서는 P1 「코드 있음」 목록에서 확인한다
 - [ ] **오류·한도 안내**: 지역 변경 한도(`429 REGION_CHANGE_LIMITED`, `REGION_CHANGE_SEASON_LIMIT`), 참가 등록 한도(`429 CLIENT_RATE_LIMITED`의 `retry_at`), `413 REQUEST_TOO_LARGE`. `/v1/admin/**`는 화면과 타입 생성에서 뺀다(API 가이드 체크리스트 해당 항목, 8·9절)
 
 ## 완료
 
-API 가이드 체크리스트에서 이미 체크된 항목이다.
+API 가이드 체크리스트에서 이미 체크된 항목이다. 「순위 대기 중 리캡 다시 부르기」는 프론트가 `ranking_pending`을 읽지 않아 P1로 다시 옮겼다.
 
 - [x] 심사 완료 뒤 결과 화면 이동(`내 결과 보기` 버튼)
 - [x] 리캡 v9 덱 새 카드 그리기(`VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`)
 - [x] "농담 빼고 보기" 토글 지우기
-- [x] 순위 대기 중 리캡 다시 부르기(`ranking_pending`)
 - [x] "순위 집계 전" 문구 지우기
