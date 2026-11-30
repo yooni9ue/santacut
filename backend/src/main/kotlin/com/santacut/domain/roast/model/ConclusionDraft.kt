@@ -350,11 +350,11 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         /** 순위를 채운 마지막 한 줄의 글자 수 상한(API 가이드의 final_line 30자 안팎). */
         private const val MAX_RANKED_LENGTH = 30
 
-        /** 순위 자리 바로 앞의 순위 말('전국', '4명 중'). */
-        private val RANK_PREFIX = Regex("(?:전국|명\\s*중)\\s*\\{rank}")
+        /** 순위 자리 바로 앞의 순위 말('전국', '참가자', '4명 중'). */
+        private val RANK_PREFIX = Regex("(?:전국|참가자|명\\s*중)\\s*\\{rank}")
 
-        /** 순위 자리 바로 뒤에 붙인 한글(등, 위, 조사). */
-        private val RANK_SUFFIX = Regex("\\{rank}[가-힣]")
+        /** 순위 자리 바로 뒤에 붙인 한글(등, 위, 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). */
+        private val RANK_SUFFIX = Regex("\\{rank}(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
 
         /** 마지막 한 줄이 판결에 묶였다고 보는 순위·선물 도착 말. 순위 자리는 [RANK_STAND_IN]으로 바꿔 등수로 센다. */
         private val RANK_OR_DELIVERY = listOf("등수", "배송", "특송", "도착")

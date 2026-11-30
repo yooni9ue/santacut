@@ -219,6 +219,24 @@ class RecapRound12Test {
         assertTrue(hard("'고마워' 남발로 {rank}로 직행.").any { reason -> "뒤에 한글" in reason })
         assertTrue(hard("'고마워' 남발로 {rank}등 확정.").any { reason -> "뒤에 한글" in reason })
         assertTrue(hard("'고마워' 폭탄 퇴근길 마중 끝에 {rank} 확정.").any { reason -> "순위를 채우면" in reason })
+        assertTrue(hard("'고마워' 남발로 참가자 {rank} 확정.").any { reason -> "앞에 순위 말" in reason })
+        assertTrue(hard("'고마워' 남발로 {rank} 등 확정.").any { reason -> "뒤에 한글" in reason })
+        assertTrue(hard("'고마워' 남발로 {rank} 위 확정.").any { reason -> "뒤에 한글" in reason })
+        assertTrue(hard("'고마워' 남발로 {rank} 위로감 받음.").none { reason -> "뒤에 한글" in reason }, "띄어 쓴 다른 낱말의 '위'는 잡지 않는다")
+    }
+
+    /**
+     * 글자 수 경계: 작가 글 상한(마지막 한 줄 22자)은 순위 자리를 검사용 대신 말 '전국 등수'(5자)로 바꿔 잰다. 가장 긴 순위 말 '참가자 99명 중 99등'(13자)으로 채우면
+     * 22 - 5 + 13 = 30자라 채운 길이 상한(30자) 안이다. 작가 글 상한을 지킨 순위 자리 줄은 채운 길이로 떨어지지 않는다.
+     */
+    @Test
+    fun `작가 글 상한을 지킨 순위 자리 줄은 가장 긴 순위로 채워도 30자 안이다`() {
+        val writerMax = RoastTextKind.FINAL_LINE.maxLength
+        assertTrue(writerMax - STAND_IN.length + LONGEST_RANK.length <= MAX_RANKED_LENGTH)
+        val line = "'고마워' 남발 끝에 {rank} 확정함."
+
+        assertEquals(writerMax, line.replace("{rank}", STAND_IN).length, "작가 글 상한에 꼭 맞는 줄")
+        assertTrue(finalReasons(line).none { reason -> "순위를 채우면" in reason }, finalReasons(line).toString())
     }
 
     @Test
@@ -259,6 +277,11 @@ class RecapRound12Test {
         private const val PARTNER = "상대"
         private const val SEED = 7
         private const val HEAVY = 5
+
+        /** 검사할 때 순위 자리 대신 넣는 말, 가장 긴 순위 말, 채운 길이 상한([ConclusionDraft]의 비공개 상수와 같은 값). */
+        private const val STAND_IN = "전국 등수"
+        private const val LONGEST_RANK = "참가자 99명 중 99등"
+        private const val MAX_RANKED_LENGTH = 30
         private const val PPALRI_LINES = 30
         private const val MINUTES_PER_DAY = 1_440L
     }

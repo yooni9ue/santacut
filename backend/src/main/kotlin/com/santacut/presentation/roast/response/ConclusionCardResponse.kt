@@ -59,7 +59,7 @@ data class ConclusionCardResponse(
     @field:Schema(description = "대표 칩 글자. 없으면 null입니다.", nullable = true)
     val heroChipText: String?,
     @field:JsonProperty("final_line")
-    @field:Schema(description = "마지막 한 줄. 작가 글은 22자 이하이고, 순위 자리가 있으면 서버가 rank_label과 같은 순위(예: 참가자 4명 중 2등, 전국 3등)로 채워 30자 안팎까지 길어질 수 있습니다. 순위 반영 전에는 곧 나올 등수이 들어갑니다.")
+    @field:Schema(description = "마지막 한 줄. 작가 글은 22자 이하이고, 순위 자리가 있으면 서버가 rank_label과 같은 순위(예: 참가자 4명 중 2등, 전국 3등)로 채워 30자 안팎까지 길어질 수 있습니다. 순위 반영 전에는 곧 나올 등수가 들어갑니다.")
     val finalLine: String,
     @field:JsonProperty("santa_memo")
     @field:Schema(
