@@ -212,6 +212,7 @@ class RoastFacts(private val values: List<RoastFact>) {
         /**
          * 입버릇 사실 후보. 특이도(보통 사람보다 몇 배 튀는지, 점수 상한 없이)가 큰 순서다. 같은 점수로 묶인 입버릇 가운데 대표 입버릇을 가린다.
          * 본인이 가장 많이 친 입버릇(인용할 수 없는 말까지 모두 견준 1위)은 칩 아래 비교 문구를 순위로 쓴다.
+         * 또·그·좀·아 같은 기능어([RoastRules.habitStopwords])는 버릇이 아니라 버릇 칩으로 쓰지 않는다(10차 실측 '또' 칩).
          */
         private fun phraseFacts(stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): RoastFacts {
             val tallies = (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList()).distinctBy(PhraseTally::key)
@@ -223,6 +224,7 @@ class RoastFacts(private val values: List<RoastFact>) {
             tallies
                 .filter { tally -> catalog.rules.isQuotable(tally.key, tally.display) }
                 .filterNot { tally -> catalog.rules.isCutFiller(tally.display) && catalog.phrase.directionOf(tally.key) != ChipDirection.GOOD }
+                .filterNot { tally -> catalog.rules.isHabitStopword(tally.display) }
                 .mapNotNull { tally -> dossier.phrases.find(tally.key)?.let { entry -> tally to entry } }
                 .sortedByDescending { (tally, entry) -> entry.specificity(tally.count, stats.textCount()) }
                 .mapNotNull { (tally, entry) ->

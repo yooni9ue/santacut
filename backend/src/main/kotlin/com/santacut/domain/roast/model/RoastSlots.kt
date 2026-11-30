@@ -35,6 +35,20 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
         return RoastSlots(0, (cut - over).coerceAtLeast(minOf(cut, 1)), keep).cappedKeep(max)
     }
 
+    /**
+     * 근거 카드가 [min]장보다 적으면 판정의 주 카드(선물 덱은 이유, 모자라면 깎인 말, 석탄 덱은 깎인 말)를 늘려 [min]장으로 맞춘 수. 종류마다 상한은 넘지 않는다.
+     * 늘린 자리는 [limitedTo]가 실제로 놓을 수 있는 칩·줄 수로 다시 줄이므로, 칩이 넉넉한 사람만 근거 카드가 [min]장이 된다(10차 실측 nightowl이 두 장으로 끝났다).
+     */
+    fun raisedTo(min: Int): RoastSlots {
+        val gap = min - total()
+        if (gap <= 0) return this
+        if (reason > 0) {
+            val reasons = minOf(MAX_GIFT_REASONS, reason + gap)
+            return copy(reason = reasons, cut = minOf(MAX_GIFT_CUTS, cut + (gap - (reasons - reason))))
+        }
+        return copy(cut = minOf(MAX_COAL_CUTS, cut + gap))
+    }
+
     /** 이유·깎인 말을 한 장까지 줄이고도 [max]장을 넘으면 살아남은 말을 줄인 수. */
     private fun cappedKeep(max: Int): RoastSlots = copy(keep = (keep - (total() - max)).coerceAtLeast(0).coerceAtMost(keep))
 

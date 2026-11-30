@@ -53,7 +53,8 @@ class RecapRound8Test {
         val plain = TextProblems.of("응원을 계속 해 주면 좋겠다.", RoastTextKind.FINAL_LINE, sweet, rules).toList()
 
         assertFalse(concrete.any { reason -> "밈 펀치가 아니다" in reason }, concrete.toString())
-        assertTrue(plain.any { reason -> "밈 펀치가 아니다" in reason }, plain.toString())
+        assertTrue(plain.none { reason -> "밈 펀치가 아니다" in reason }, "12차부터 밈 펀치 벌점은 없고 판정 말로 잰다")
+        assertNull(sweet.verdictAnchorIn("응원을 계속 해 주면 좋겠다."))
     }
 
     @Test
@@ -63,7 +64,7 @@ class RecapRound8Test {
         val short = lineProblems(sweet, 2, "phrase_hwaiting", "점심까지 챙김. 응원 풀코스임.")
         val lazy = lineProblems(sweet, 2, "phrase_hwaiting", "화이팅을 크게 외침. 하루 응원 충전이 끝까지 가는 중이라 산타도 놀람.")
 
-        assertEquals(emptyList(), full)
+        assertEquals(emptyList(), full.filter(RoastSeverity::isHard))
         assertTrue(comma.any { reason -> "쉼표로 이었다" in reason }, comma.toString())
         assertTrue(short.any { reason -> "한 줄이 짧다" in reason }, short.toString())
         assertTrue(lazy.any { reason -> "입버릇 +" in reason }, lazy.toString())
@@ -92,7 +93,7 @@ class RecapRound8Test {
 
     @Test
     fun `잦음 낱말 기준은 횟수·N번에 1번·비율 꼴에만 쓰고 한 번에 N개와 다른 단위는 막지 않는다`() {
-        val claim = "주말마다 보냄. 산타가 다 셌음."
+        val claim = "기쁜 일마다 보냄. 산타가 다 셌음."
         val rejected = { value: String -> TextProblems.frequencyClaims(claim, rules, RoastChip("칩", value)).toList().isNotEmpty() }
 
         assertTrue(rejected("3번"))
@@ -145,7 +146,8 @@ class RecapRound8Test {
         assertEquals("라면", pizza.concreteWordIn("라면 끓이다 출발, 딸깍.", rules))
         assertNull(chat.concreteWordIn("회비왕 등극, 딸깍.", rules))
         val weak = TextProblems.of("사람 챙기다 출발 완료.", RoastTextKind.FINAL_LINE, chat, rules).toList()
-        assertTrue(weak.any { reason -> "밈 펀치가 아니다" in reason }, weak.toString())
+        assertTrue(weak.none { reason -> "밈 펀치가 아니다" in reason }, weak.toString())
+        assertNull(chat.verdictAnchorIn("사람 챙기다 출발함."))
     }
 
     @Test

@@ -33,7 +33,7 @@ class RoastResponseSchemaTest {
     fun `세 묶음과 근거·결론의 키를 모두 필수로 요구하고 농담 빼고 보기 필드는 없다`() {
         assertEquals(listOf("verdict_line_options", "evidence", "conclusion"), schema.required().orElseThrow())
         assertEquals(
-            listOf("kind", "line_id", "chip_key", "label_options", "line_options"),
+            listOf("kind", "line_id", "chip_key", "angle", "label_options", "line_options"),
             properties.getValue("evidence").items().orElseThrow().required().orElseThrow(),
         )
         assertEquals(

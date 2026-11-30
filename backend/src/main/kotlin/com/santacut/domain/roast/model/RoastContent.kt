@@ -21,6 +21,8 @@ import com.santacut.domain.analysis.model.ScoreComponents
  * @property shortReplier 짧은 답이나 'ㅇㅇ'이 넉넉히 많다는 근거가 있으면 true다([RoastBrief.shortReplier]). 'ㅇㅇ만 치는 애' 유형은 이 근거가 있을 때만 붙인다.
  * 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
  * @property groupChat 여럿이 나눈 대화면 true, 둘이 나눈 대화(1:1)면 false다. 결론 카드 친구 소환 문구를 대화 종류에 맞춘다. 모르거나 이 필드 전에 저장한 결과면 null이다.
+ * @property cutDropped 선물 덱에서 말풍선 없는 항목 점수 깎인 말을 바꿀 버릇 칩이 없어 일부러 뺐으면 true다(12차, [RoastBrief.finishedDeck]). 조회 때 깎인 말을 다시 채우지 않는다.
+ * 그 밖에는 null이라 저장하지 않는다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastContent(
@@ -34,6 +36,8 @@ data class RoastContent(
     @JsonProperty("short_replier") val shortReplier: Boolean? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("group_chat") val groupChat: Boolean? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("cut_dropped") val cutDropped: Boolean? = null,
 ) {
     /** 'ㅇㅇ만 치는 애' 유형의 근거가 있는지. */
     fun isShortReplier(): Boolean = shortReplier == true
@@ -60,7 +64,8 @@ data class RoastContent(
         val conclusion = current.conclusion?.let { found ->
             found.withMemo { RoastText(fallback.memoOf(found.heroChipKey, found.heroChip, MEMO_SEED, listOfNotNull(found.heroChip?.label)), RoastSource.FALLBACK) }
         }
-        return current.copy(evidence = current.evidence.completedFor(gift.passed, dimensions, fallback), conclusion = conclusion, legacyPairs = null)
+        val evidence = current.evidence.completedFor(gift.passed, dimensions, fallback, requireGiftCut = cutDropped != true)
+        return current.copy(evidence = evidence, conclusion = conclusion, legacyPairs = null)
     }
 
     private fun upgraded(gift: GiftVerdict, fallback: RoastFallback): RoastContent {

@@ -31,12 +31,15 @@ data class RoastChip(
      * 몇 번 치긴 했지만 횟수가 적은 칩인지([isLowCount]이고 0번이 아니다). 이런 버릇으로 점수를 깎았다고 하면 억울한 놀림이라 깎인 말 대체 카드와 본인 말 깎인 말 칩으로 쓰지 않는다.
      * 한 번도 안 한 '고마워' 0번은 늘 그렇다는 뜻이라 빼지 않는다.
      */
-    fun isFewTimes(): Boolean = isLowCount() && (count() ?: 0) > 0
+    fun isFewTimes(): Boolean = isLowCount() && (count() ?: 0) > 0 && value.trim().endsWith(TIMES_UNIT)
 
     companion object {
         /** 횟수 칩이 이보다 적으면 적은 횟수 문구를 쓴다. */
         const val LOW_COUNT = 5
         private const val EVERY = "번에"
+
+        /** 횟수 칩 값의 단위. 횟수 적은 칩([isFewTimes])은 이 단위로 센 칩('4번')만이다('3분', '2.1개'는 횟수가 아니다). */
+        private const val TIMES_UNIT = "번"
         private val LEADING_NUMBER = Regex("^[0-9][0-9,]*")
         private const val COMMA = ","
         private val QUOTED = Regex("'([^']+)'")

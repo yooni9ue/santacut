@@ -204,7 +204,8 @@ class RecapRuleHarnessTest {
 
     /** 필드 단위 결과 묶음. 규칙별 적중 수와 대체 문장 비율을 낸다. */
     private class Report(private val units: List<Unit>) {
-        fun fallbackRate(): Double = units.count { unit -> unit.reasons.isNotEmpty() }.toDouble() / units.size
+        /** 대체 문장 비율. 리캡 11차(15판)부터 벌점 사유는 떨어뜨리지 않으므로 떨어뜨리는 사유([RoastSeverity.HARD])가 있는 필드만 센다. */
+        fun fallbackRate(): Double = units.count { unit -> unit.reasons.any(RoastSeverity::isHard) }.toDouble() / units.size
 
         fun table(title: String): String {
             val hits = units.flatMap { unit -> unit.reasons.map(::ruleOf).distinct() }.groupingBy { rule -> rule }.eachCount()
@@ -212,7 +213,8 @@ class RecapRuleHarnessTest {
                 .joinToString("\n") { (rule, count) -> "| $rule | $count | ${percent(count)} |" }
             val failures = units.filter { unit -> unit.reasons.isNotEmpty() }
                 .joinToString("\n") { unit -> "  - ${unit.name}: ${unit.reasons.joinToString(" / ")}" }
-            return "\n## $title: 필드 ${units.size}개, 대체 ${units.count { unit -> unit.reasons.isNotEmpty() }}개(${percent(units.count { it.reasons.isNotEmpty() })})\n" +
+            val hard = units.count { unit -> unit.reasons.any(RoastSeverity::isHard) }
+            return "\n## $title: 필드 ${units.size}개, 대체 ${hard}개(${percent(hard)}), 사유 있는 필드 ${units.count { it.reasons.isNotEmpty() }}개\n" +
                 "| 규칙 | 적중 | 비율 |\n|---|---|---|\n$rows\n$failures"
         }
 
@@ -672,7 +674,7 @@ class RecapRuleHarnessTest {
         /** 13판이 노리는 응답: 판정 한 줄·마지막 한 줄은 이 사람 대화의 구체 낱말로 찌르고, 근거 한 줄은 구체 관찰과 펀치를 마침표로 끊은 30~45자 두 문장이다. */
         private val V13 = listOf(
             Sample(
-                ORGANIZER, "회비 공지에 물음표까지, 딸깍.",
+                ORGANIZER, "회비 공지에 물음표까지 얹음.",
                 listOf(
                     Card(REASON, 4, KIND, "정산알림상", "회비 정리 공지 끝에도 고마워를 얹었음. 총무가 감사 인사까지 겸업하는 중."),
                     Card(REASON, 2, QUESTION, "날짜투표상", "토요일 약속 잡으려고 가능한지부터 물었음. 달력 앱보다 일 잘하는 사람이 등장함."),
@@ -681,7 +683,7 @@ class RecapRuleHarnessTest {
                 "회비 총무", 1, KIND, "입금 확인까지 끝, 총무 연임 확정.", "입금 확인에도 고마워 붙이는 총무, 내년 회비도 맡김.",
             ),
             Sample(
-                PUSHER, "치킨 걸고 ㄱㄱ 싣고 출발, 티~원.",
+                PUSHER, "치킨 걸고 ㄱㄱ 싣고 출발함.",
                 listOf(
                     Card(REASON, 1, "phrase_gogo", "치킨소집상", "저녁 모임에 치킨까지 쏜다며 'ㄱㄱ' 외쳤음. 지갑이 먼저 출석 체크함."),
                     Card(CUT, 2, "phrase_ppalri", "재촉마왕상", "몸풀어야 된다며 '빨리'로 출석 부름. 느긋하게 오던 사람 전부 뛰는 중."),
@@ -698,7 +700,7 @@ class RecapRuleHarnessTest {
                 "축하 선착순", 3, "phrase_chukhahae", "올해 너는 '축하' 대박이야~", "말은 짧아도 '축하'는 꼭 챙기는 타입, 산타 장부에 박제함.",
             ),
             Sample(
-                ROASTER, "자신감 보고 뭐임 들고 겨우 통과야~",
+                ROASTER, "자신감 보고 뭐임 들고 겨우 통과함.",
                 listOf(
                     Card(REASON, 1, KIND, "생일전달상", "막내 생일 축하를 대신 전해 달라고 했음. 챙기는 건 본인이 다 챙기는 중."),
                     Card(REASON, 2, LAUGH, "웃음첨가상", "이번 달 얘기에도 ㅋ부터 꼬박 붙였음. 놀리는 쪽이 더 신난 각."),
@@ -708,7 +710,7 @@ class RecapRuleHarnessTest {
                 "노답 심사위원", 5, "phrase_nodap", "막내 생일까지 노답 판정 끝.", "'노답' 판정은 그만 내리고 내년엔 '뭐임' 리액션만 남기셈.",
             ),
             Sample(
-                SWEET, "모의면접 화이팅으로 출발, 딸깍.",
+                SWEET, "모의면접 화이팅으로 출발함.",
                 listOf(
                     Card(REASON, 1, KIND, "칭찬배송상", "자기 최고야를 인사처럼 배송했음. 듣는 쪽 광대가 하루 종일 승천 중."),
                     Card(REASON, 2, "phrase_hwaiting", "점심응원상", "화이팅 뒤에 점심 꼭 챙기라는 말까지 붙였음. 응원에 식단 관리 옵션 추가됨."),
@@ -716,7 +718,7 @@ class RecapRuleHarnessTest {
                 "면접 응원단", 4, "phrase_hwaiting", "면접 전날 화이팅 배송 완료.", "'화이팅' 한마디로 면접까지 끌고 간 사람, 산타도 응원함.",
             ),
             Sample(
-                NIGHTOWL, "샐러드에 '미쳤'이 문제냐고? 아뇨아뇨아뇨.",
+                NIGHTOWL, "샐러드에 '미쳤'이 문제냐고? 그게 맞음.",
                 listOf(
                     Card(REASON, 4, "phrase_rejeondeu", "감탄도장상", "오늘 경기 끝나자마자 '레전드' 도장 찍었음. 하이라이트 편집자 자리 예약함."),
                     Card(CUT, 3, "phrase_michyeotda", "야식감탄상", "새벽 라면 앞에서 '미쳤' 터뜨렸음. 위장보다 감탄사가 먼저 깨어 있음."),
@@ -727,7 +729,7 @@ class RecapRuleHarnessTest {
 
         /** 모델이 낼 법하지만 규칙 취지대로 떨어져야 하는 근거 한 줄과 기대 사유. 12판까지의 숫자·시간대·인용·라벨 규칙과 13판 새 규칙의 반례를 함께 둔다. */
         private val INTENT_LINES = listOf(
-            LooseLine(ORGANIZER, CUT, 5, "phrase_giyeok_q", "약속조르기상", "'ㄱ?' 한 글자로 약속 잡음. 답은 강제로 정해 버리는 중임.", "숫자 표현"),
+            LooseLine(ORGANIZER, CUT, 5, "phrase_giyeok_q", "약속조르기상", "'ㄱ?' 세 글자로 약속 잡음. 답은 강제로 정해 버리는 중임.", "숫자 표현"),
             LooseLine(PUSHER, REASON, 4, "phrase_gogo", "피시방소집상", "피시방 'ㄱㄱ'로 새벽에 소집함. 아무도 못 자고 출석하는 중임.", "시간대"),
             LooseLine(PUSHER, CUT, 3, "phrase_ppalri", "독촉연타상", "'빨리빨리'로 위치 추적함. 다들 뛰다가 숨이 넘어가는 중임.", "목록 밖 인용"),
             LooseLine(ROASTER, REASON, 6, "phrase_mwoim", "옷평가상", "옷 하나에도 뭐임 소리 냄. 패션 심사가 바로 시작된 각.", "숫자 표현"),

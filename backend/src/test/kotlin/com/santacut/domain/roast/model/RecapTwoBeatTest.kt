@@ -60,11 +60,11 @@ class RecapTwoBeatTest {
     }
 
     @Test
-    fun `근거 한 줄은 마흔다섯 자까지 쓰고 마흔여섯 자부터 떨어진다`() {
-        val long = "약속 잡을 때마다 물음표를 쏟아붓는 중임. 산타 답장 큐가 꽉 차서 오늘은 마감했음."
+    fun `근거 한 줄은 쉰 자까지 쓰고 쉰한 자부터 떨어진다`() {
+        val long = "약속 잡을 때마다 물음표를 쏟아붓는 중임. 산타 답장 큐가 꽉 차서 오늘은 일찍 마감했음 진짜로."
         assertTrue(long.length > RoastTextKind.EVIDENCE_LINE.maxLength)
         assertTrue(lineProblems(long, question.key).any { reason -> reason.startsWith("line: 글자 수") })
-        assertEquals(45, RoastTextKind.EVIDENCE_LINE.maxLength)
+        assertEquals(50, RoastTextKind.EVIDENCE_LINE.maxLength)
     }
 
     @Test

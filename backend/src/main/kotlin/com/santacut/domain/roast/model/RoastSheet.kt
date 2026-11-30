@@ -119,6 +119,7 @@ class RoastSheet(
      * 항목 점수를 알면 근거 카드를 덱에 실을 꼴([RoastEvidences.completedFor])로 미리 채워 저장한다. 저장한 내용과 리캡이 보여 주는 내용이 어긋나지 않게 한다
      * (예전에는 선물 덱의 빈 깎인 말 자리를 조회 때만 항목 점수 카드로 채워 저장본에는 없는 카드가 떴다).
      * 저장할 내용에는 'ㅇㅇ만 치는 애' 유형의 근거([RoastBrief.shortReplier])와 대화 종류([RoastBrief.isGroupChat])를 싣는다.
+     * 말풍선 없는 항목 점수 깎인 말을 뺀 선물 덱이면 그 표시([RoastContent.cutDropped])도 싣는다.
      */
     fun toContent(brief: RoastBrief, fallback: RoastFallback, rules: RoastRules): RoastContent {
         val grade = brief.verdict.grade()
@@ -152,6 +153,7 @@ class RoastSheet(
             ),
             shortReplier = brief.shortReplier.takeIf { replier -> replier },
             groupChat = brief.isGroupChat(),
+            cutDropped = true.takeIf { brief.verdict.passed && completed.countOf(EvidenceKind.CUT) > 0 && cards.countOf(EvidenceKind.CUT) == 0 },
         )
     }
 

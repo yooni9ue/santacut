@@ -115,6 +115,7 @@ object TestRoastAnswers {
         val marker = brief.verdictPunch?.marker ?: "딸깍"
         val key = brief.signatureKey() ?: brief.facts.keys().firstOrNull()
         val habit = key?.let { chipKey -> chipWordOf(brief, chipKey) } ?: "장부"
+        if (TestRoasts.catalog.rules.verdictBannedIn(marker) != null) return "${concreteOf(brief)} $habit 결산."
         return "${concreteOf(brief)} $habit 결산, ${PUNCH_WORDS[marker] ?: marker}"
     }
 

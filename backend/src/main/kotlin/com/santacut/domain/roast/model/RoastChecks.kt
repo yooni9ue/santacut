@@ -19,6 +19,14 @@ class RoastChecks(private val values: List<RoastCheck>) {
     /** 떨어진 필드 이름. 로그에 이 이름과 수를 남긴다. */
     fun failedFields(): List<String> = values.filterNot(RoastCheck::passed).map(RoastCheck::field)
 
+    /**
+     * 맡긴 묶음 [requested](고쳐 쓰기 요청의 빈 필드) 안에서 떨어진 필드 이름. null이면(첫 호출) 모두다. JSON 꼴과 덱 전체(유행어 상한) 사유는 늘 남긴다. 고쳐 쓰기 응답은 맡지 않은 필드를 비워 내므로
+     * 그 필드는 떨어진 것으로 로그에 남기지 않는다(10차 실측 로그가 빈 판정 한 줄·칭호를 떨어진 필드로 셌다).
+     */
+    fun failedFieldsIn(requested: List<String>?): List<String> = failedFields().filter { field ->
+        requested == null || field in ALWAYS_LOGGED || requested.any { wanted -> isIn(field, wanted) }
+    }
+
     /** [fields](verdict_line, evidence 같은 묶음 이름) 가운데 떨어진 필드의 사유. `evidence[2] line: 숫자 표현(세 번)`처럼 필드 이름을 앞에 붙인다. */
     fun reasonsFor(fields: List<String>): List<String> = values
         .filter { check -> !check.passed && fields.any { field -> isIn(check, field) } }
@@ -28,10 +36,13 @@ class RoastChecks(private val values: List<RoastCheck>) {
      * 로그에 남길 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이지만, 괄호·따옴표 안에 본인 말이나 차단 낱말([RoastBrief.echoesChat])이
      * 든 조각은 [MASK]로 가리고, 사유 하나는 [MAX_LOGGED_REASON]자에서 자른다. 대화 원문이 로그에 남지 않게 한다.
      */
-    fun loggedReasons(brief: RoastBrief): List<String> = reasonsFor(failedFields()).map { reason -> maskedReason(reason, brief) }
+    fun loggedReasons(brief: RoastBrief, requested: List<String>? = null, rules: RoastRules? = null): List<String> =
+        reasonsFor(failedFieldsIn(requested)).map { reason -> maskedReason(reason, brief, rules) }
 
-    private fun isIn(check: RoastCheck, field: String): Boolean =
-        check.field == field || check.field.startsWith("$field[") || check.field.startsWith("$field$PART_SEPARATOR")
+    private fun isIn(check: RoastCheck, field: String): Boolean = isIn(check.field, field)
+
+    private fun isIn(name: String, field: String): Boolean =
+        name == field || name.startsWith("$field[") || name.startsWith("$field$PART_SEPARATOR")
 
     companion object {
         const val JSON_FIELD = "json"
@@ -48,13 +59,18 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private const val ELLIPSIS = "…"
 
         /** 사유 안에서 값을 감싸는 괄호·따옴표 조각(작은·큰따옴표, 둥근 따옴표). 이 안의 글이 본인 말이면 가린다. */
-        private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
+        private val EMBEDDED = Regex("\\(((?:[^()]|\\([^()]*\\))*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED)
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
+        private const val OPEN_PAREN = '('
+        private const val CLOSE_PAREN = ')'
+
+        /** 고쳐 쓰기 호출에서도 늘 로그에 남기는 필드(JSON 꼴, 덱 전체 유행어 상한). */
+        private val ALWAYS_LOGGED = setOf(JSON_FIELD, DECK_FIELD)
         private val WRAPPING = Regex("^['\"‘’“”]+|['\"‘’“”]+$")
 
         /**
@@ -62,22 +78,41 @@ class RoastChecks(private val values: List<RoastCheck>) {
          * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각 전체를 늘 가린다(값 안의 쉼표에서 가르지 않는다).
          * 그 밖의 사유는 조각 전체가 본인 말이면 전체를 가리고, 아니면 마지막 쉼표([HINT_SEPARATOR]) 뒤 고침 힌트를 뗀 앞 값이 본인 말일 때 그 값만 가린다.
          */
-        private fun maskedReason(reason: String, brief: RoastBrief): String {
+        private fun maskedReason(reason: String, brief: RoastBrief, rules: RoastRules?): String {
             val always = ALWAYS_MASKED.any(reason::contains)
+            if (always) return clipped(wholeValueMasked(reason))
             val masked = EMBEDDED.replace(reason) { match ->
                 val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
-                maskedPartOf(raw, always, brief)?.let { part -> match.value.replace(part, MASK) } ?: match.value
+                maskedPartOf(raw, always, brief, rules)?.let { part -> match.value.replace(part, MASK) } ?: match.value
             }
-            return if (masked.length <= MAX_LOGGED_REASON) masked else masked.take(MAX_LOGGED_REASON) + ELLIPSIS
+            return clipped(masked)
         }
 
-        /** 조각 [raw]에서 가릴 부분. 늘 가리는 사유거나 조각 전체가 본인 말이면 전체, 힌트를 뗀 앞 값만 본인 말이면 그 값이고, 가릴 것이 없으면 null이다. */
-        private fun maskedPartOf(raw: String, always: Boolean, brief: RoastBrief): String? {
+        private fun clipped(text: String): String = if (text.length <= MAX_LOGGED_REASON) text else text.take(MAX_LOGGED_REASON) + ELLIPSIS
+
+        /**
+         * 늘 가리는 사유([ALWAYS_MASKED])의 값 전체를 가린 사유. 첫 여는 괄호부터 마지막 닫는 괄호까지를 '(○○)'로 바꾼다. 값 안에 가린 표기('(숫자)', '(이름)')가 겹쳐 있어도
+         * 원문 조각이 새지 않게 한다(12차 리뷰: '말풍선 베낌((숫자)분 만에 답 안)'). 괄호가 없으면 따옴표 조각을 가린다.
+         */
+        private fun wholeValueMasked(reason: String): String {
+            val open = reason.indexOf(OPEN_PAREN)
+            val close = reason.lastIndexOf(CLOSE_PAREN)
+            if (open < 0 || close <= open) return EMBEDDED.replace(reason) { match -> match.value.first() + MASK + match.value.last() }
+            return reason.substring(0, open) + OPEN_PAREN + MASK + CLOSE_PAREN + reason.substring(close + 1)
+        }
+
+        /**
+         * 조각 [raw]에서 가릴 부분. 늘 가리는 사유거나 조각 전체가 대화 말(본인 말, 앞뒤 창의 상대 말)이면 전체, 힌트를 뗀 앞 값만 대화 말이면 그 값이고, 가릴 것이 없으면 null이다.
+         * 규칙 [rules]를 주면(운영 로그) 대화 말과 겹치지 않아도 규칙 목록에 없는 한글 값은 모두 가린다([RoastRules.isLogSafe]). 대화 낱말이 작가 문장을 거쳐 로그에 새지 않게 한다.
+         */
+        private fun maskedPartOf(raw: String, always: Boolean, brief: RoastBrief, rules: RoastRules?): String? {
             val whole = WRAPPING.replace(raw, "")
             if (whole.isBlank()) return null
             if (always || brief.echoesChat(whole)) return raw
             val head = raw.substringBeforeLast(HINT_SEPARATOR, "")
-            return head.takeIf { value -> WRAPPING.replace(value, "").isNotBlank() && brief.echoesChat(WRAPPING.replace(value, "")) }
+            val value = WRAPPING.replace(head.ifEmpty { raw }, "")
+            val unsafe = value.isNotBlank() && (brief.echoesChat(value) || (rules != null && !rules.isLogSafe(value)))
+            return head.ifEmpty { raw }.takeIf { unsafe }
         }
 
         /** JSON으로 읽을 수 없는 응답의 검증 결과. */
@@ -103,7 +138,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
             val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.none(RoastSeverity::isHard) }
             val frameTexts = listOfNotNull(shippedVerdict) + keptConclusion.texts()
             val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId, frameTexts)
-            val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion)
+            val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion, keptVerdict)
             return RoastChecks(
                 listOf(
                     RoastCheck(VERDICT_LINE_FIELD, verdictProblems),
@@ -114,10 +149,11 @@ class RoastChecks(private val values: List<RoastCheck>) {
             )
         }
 
-        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
+        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
         fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
             TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList()
+                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList() +
+                listOfNotNull(rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" })
 
         private fun deckCheck(output: RoastOutput, rules: RoastRules): RoastCheck {
             val count = output.slangCount(rules)
