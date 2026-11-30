@@ -47,7 +47,7 @@ const Hook: React.FC = () => {
   );
 };
 
-// 한 달에 하나씩 지나가는 내 말풍선. 11월에 '고…'가 나와서 숫자가 1로 흔들렸다가 '고구마'로 끝난다.
+// 한 달에 하나씩 지나가는 내 말풍선. 연말(달 칸이 11→12월로 넘어갈 때)에 '고…'가 나와서 숫자가 1로 흔들렸다가 '고구마'로 끝난다.
 const months = [
   "ㅇㅋ",
   "ㄱㄱ",
@@ -61,7 +61,7 @@ const months = [
   "알아서 해",
 ];
 const MONTH_STEP = 9;
-const NEAR = 10 + 10 * MONTH_STEP; // 11월: 고…
+const NEAR = 10 + 10 * MONTH_STEP; // 연말: 고…
 const FULL = NEAR + 22; // 고구마 완성
 const Scan: React.FC = () => {
   const frame = useCurrentFrame();

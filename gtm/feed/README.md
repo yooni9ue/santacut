@@ -44,6 +44,7 @@ python scripts/contact-sheet.py     # QA 스틸을 릴스별 한 장으로(qa/sh
 node scripts/render-all.mjs teaser  # 티저만 다시 만들기(git 제외 파일)
 npm run studio                      # 브라우저 미리보기(Remotion Studio)
 npm run typecheck
+npm run check:chips                 # 칩 글자·비교 문구를 서버 규칙과 대조(화면·게시 시트). 실패하면 render도 멈춤
 ```
 
 `render`, `stills`, `studio`는 먼저 `npm run assets`를 돈다. 폰트를 `public/fonts/`에 복사하고 효과음을 `public/sfx/`에 합성한다. 둘 다 만들어지는 파일이라 git에 넣지 않는다.

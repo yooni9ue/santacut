@@ -82,14 +82,27 @@ export const REEL_CHIPS = {
   "R7": thanksChip(2318),
 };
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const reelsDir = join(fileURLToPath(import.meta.url), "..", "..", "src", "reels");
-  const src = readdirSync(reelsDir).map((f) => readFileSync(join(reelsDir, f), "utf8")).join("\n");
-  let bad = 0;
+/** 칩 글자·비교 문구가 src/reels/*.tsx와 posts/r<N>-*.md 모두에 있는지 검사한다. 빠진 항목 목록을 돌려준다. */
+export const checkChips = () => {
+  const here = join(fileURLToPath(import.meta.url), "..", "..");
+  const read = (dir, pick) => readdirSync(join(here, dir)).filter(pick).map((f) => readFileSync(join(here, dir, f), "utf8")).join("\n");
+  const src = read(join("src", "reels"), () => true);
+  const missing = [];
   for (const [k, c] of Object.entries(REEL_CHIPS)) {
-    const miss = [c.text, c.note].filter((t) => !src.includes(t) && !src.includes(t.replace("2,318", "${TOTAL")));
-    if (miss.length) bad++;
-    console.log(`${miss.length ? "MISSING" : "ok     "} ${k}: ${c.text} | ${c.note}`);
+    const reel = k.split(" ")[0].toLowerCase(); // "R5 1위" → r5
+    const post = read("posts", (f) => f.startsWith(`${reel}-`));
+    for (const t of [c.text, c.note]) {
+      if (!src.includes(t)) missing.push(`${k}: 화면(src/reels)에 "${t}" 없음`);
+      if (!post.includes(t)) missing.push(`${k}: 게시 시트(posts/${reel}-*.md)에 "${t}" 없음`);
+    }
   }
-  process.exit(bad ? 1 : 0);
+  return missing;
+};
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  for (const [k, c] of Object.entries(REEL_CHIPS)) console.log(`${k}: ${c.text} | ${c.note}`);
+  const missing = checkChips();
+  for (const m of missing) console.error(`MISSING ${m}`);
+  console.log(missing.length ? `칩 검사 실패 ${missing.length}건` : "칩 검사 통과");
+  process.exit(missing.length ? 1 : 0);
 }

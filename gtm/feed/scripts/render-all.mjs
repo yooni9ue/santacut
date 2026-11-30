@@ -6,6 +6,14 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { makeBundle, reels, root } from "./shared.mjs";
+import { checkChips } from "./chips.mjs";
+
+// 칩 글자가 서버 규칙(scripts/chips.mjs)과 다르면 렌더하지 않는다.
+const chipErrors = checkChips();
+if (chipErrors.length) {
+  for (const m of chipErrors) console.error(`칩 검사 실패: ${m}`);
+  process.exit(1);
+}
 
 const ffmpeg = join(root, "node_modules", "@remotion", "compositor-win32-x64-msvc", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 
