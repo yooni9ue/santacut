@@ -8,7 +8,8 @@
     "studio": "npm run assets && remotion studio src/index.ts",
     "render": "npm run assets && node scripts/render-all.mjs",
     "stills": "npm run assets && node scripts/qa-stills.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:chips": "node scripts/chips.mjs"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.547",

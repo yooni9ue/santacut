@@ -6,11 +6,20 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { makeBundle, reels, root } from "./shared.mjs";
+import { checkChips } from "./chips.mjs";
+
+// 칩 글자가 서버 규칙(scripts/chips.mjs)과 다르면 렌더하지 않는다.
+const chipErrors = checkChips();
+if (chipErrors.length) {
+  for (const m of chipErrors) console.error(`칩 검사 실패: ${m}`);
+  process.exit(1);
+}
 
 const ffmpeg = join(root, "node_modules", "@remotion", "compositor-win32-x64-msvc", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 
 const loudnorm = (src, dst, seconds) => {
-  const target = "I=-16:TP=-1.5:LRA=11";
+  // AAC 인코딩이 피크를 1dB쯤 올려서 목표 true peak를 -3으로 둔다. 결과는 약 -16.5 LUFS, true peak -1.5dB 이하.
+  const target = "I=-16:TP=-3:LRA=11";
   const pass1 = spawnSync(ffmpeg, ["-hide_banner", "-i", src, "-af", `loudnorm=${target}:print_format=json`, "-vn", "-f", "null", "-"], { encoding: "utf8" });
   const m = JSON.parse(pass1.stderr.slice(pass1.stderr.lastIndexOf("{"), pass1.stderr.lastIndexOf("}") + 1));
   const af = `loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
@@ -48,15 +57,19 @@ for (const r of reels) {
     composition,
     serveUrl,
     codec: "h264",
-    crf: 20,
+    crf: r.crf ?? 20,
     pixelFormat: "yuv420p",
     colorSpace: "bt709",
     audioCodec: "aac",
     audioBitrate: "320k",
     outputLocation: raw,
   });
-  loudnorm(raw, mp4, composition.durationInFrames / composition.fps);
+  // 한 번 돌리면 큰 쾅 소리 때문에 true peak가 목표를 넘는 일이 있어 정규화를 두 번 한다(둘째는 소리만 다시 인코딩).
+  const mid = join(out, `${r.id}.mid.mp4`);
+  loudnorm(raw, mid, composition.durationInFrames / composition.fps);
+  loudnorm(mid, mp4, composition.durationInFrames / composition.fps);
   rmSync(raw);
+  rmSync(mid);
   await renderStill({ composition, serveUrl, output: join(out, `${r.id}-cover.png`), frame: r.cover });
   const mb = (statSync(mp4).size / 1024 / 1024).toFixed(2);
   const lv = levels(mp4);

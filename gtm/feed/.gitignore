@@ -7,3 +7,7 @@ qa/
 public/sfx/
 qa-old/
 *.raw.mp4
+*.mid.mp4
+# 티저는 render-all이 로컬에서 만든다(용량 때문에 git 제외)
+renders/*-teaser.mp4
+renders/*-teaser-cover.png
