@@ -30,6 +30,15 @@ class RoastClientTest {
     }
 
     @Test
+    fun `편집 호출은 편집 전용 생각 수준과 편집 응답 스키마로 보낸다`() {
+        roastClient.edit(SYSTEM_PROMPT, USER_TEXT)
+
+        val options = chatModel.lastPrompt?.options as GoogleGenAiChatOptions
+        assertEquals(GoogleGenAiThinkingLevel.MEDIUM, options.thinkingLevel)
+        assertEquals(RoastEditSchema.JSON, options.responseSchema)
+    }
+
+    @Test
     fun `응답 사용량의 생각 토큰과 캐시 읽기 토큰을 그대로 옮긴다`() {
         chatModel.usage = GoogleGenAiUsage.from(
             GenerateContentResponseUsageMetadata.builder()

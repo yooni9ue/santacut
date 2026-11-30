@@ -15,6 +15,8 @@ import java.time.Duration
  * @property callTimeout 호출 하나의 시간 상한. 실제 HTTP 상한은 채점과 같은 클라이언트 설정이고, 작업 리스는 둘 중 긴 값으로 잡는다.
  * @property maxRewrites 첫 호출 뒤에 더 부르는 최대 횟수(0~[MAX_REWRITES]). 편집 호출([editorEnabled])과 빈 필드 고쳐 쓰기 호출이 이 몫을 함께 쓴다. 호출은 많아야 1 + 이 값이다.
  * @property editorEnabled 첫 호출 뒤 편집 호출을 부르는지(작가 프롬프트 17판). 켜면 기본값에서 호출은 첫 호출, 편집, 고쳐 쓰기 한 번으로 많아야 세 번이다.
+ * @property editorThinkingLevel 편집 호출에만 쓰는 생각 수준(13차, MINIMAL·LOW·MEDIUM·HIGH). 편집이 점검표를 따라 둘째 문장을 다시 쓰게 작가 호출보다 한 단계 높게 둔다.
+ *   비면 [thinkingLevel]을 쓴다. 생각 토큰은 출력 단가로 청구된다.
  * @property estimatedOutputTokens 호출 전 비용 예약에 쓰는 호출 한 번의 어림 출력 토큰 수. 작가 프롬프트 15판은 문장 필드마다 후보 두세 개를 받아
  *   14판 실측 출력(약 400토큰)의 세 배 안팎에 JSON 키와 생각 토큰 여유를 더한 값이다. 출력 상한([maxOutputTokens])으로 예약하면 실제 출력의 예닐곱 배를 잡는다.
  *   실제 사용량 기록은 이 값과 상관없이 응답 메타데이터로 한다.
@@ -32,6 +34,7 @@ data class RoastModelProperties(
     val callTimeout: Duration = DEFAULT_CALL_TIMEOUT,
     val maxRewrites: Int = DEFAULT_MAX_REWRITES,
     val editorEnabled: Boolean = DEFAULT_EDITOR_ENABLED,
+    val editorThinkingLevel: String = DEFAULT_EDITOR_THINKING_LEVEL,
     val estimatedOutputTokens: Int = DEFAULT_ESTIMATED_OUTPUT_TOKENS,
     val inputUsdPerMillionTokens: BigDecimal = DEFAULT_INPUT_USD,
     val cachedInputUsdPerMillionTokens: BigDecimal = DEFAULT_CACHED_INPUT_USD,
@@ -46,7 +49,13 @@ data class RoastModelProperties(
         require(thinkingLevel.isBlank() || thinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $thinkingLevel"
         }
+        require(editorThinkingLevel.isBlank() || editorThinkingLevel in THINKING_LEVELS) {
+            "santacut.ai.roast.editor-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $editorThinkingLevel"
+        }
     }
+
+    /** 편집 호출의 생각 수준. [editorThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
+    fun editThinkingLevel(): String = editorThinkingLevel.ifBlank { thinkingLevel }
 
     /** 작업 하나가 작가를 부르는 최대 횟수. */
     fun maxCalls(): Int = 1 + maxRewrites
@@ -58,6 +67,7 @@ data class RoastModelProperties(
         private const val DEFAULT_THINKING_LEVEL = "LOW"
         private const val DEFAULT_MAX_REWRITES = 2
         private const val DEFAULT_EDITOR_ENABLED = true
+        private const val DEFAULT_EDITOR_THINKING_LEVEL = "MEDIUM"
 
         /** 고쳐 쓰기 호출 수 상한. 작가 호출은 첫 호출을 더해 많아야 세 번이다(비용 예약과 작업 리스가 이 수를 믿는다). */
         const val MAX_REWRITES = 2
