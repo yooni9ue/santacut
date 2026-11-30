@@ -185,6 +185,25 @@ class RecapRound13Test {
         assertTrue("\"frame_menu\"" in TestRoasts.mapper.writeValueAsString(TestRoasts.brief(swimMessages()).input()))
     }
 
+    @Test
+    fun `깎인 말이 없는 덱은 놓을 버릇이 셋 이상이면 굳이 깎자면 한 장을 더한다`() {
+        val brief = briefOf(
+            GIFT, listOf(phrase("gaja", "가자", "27번"), phrase("heok", "헉", "9번"), phrase("ppalri", "빨리", "33번")),
+            listOf("내일 아침 수영 가자 일곱 시 반", "헉 수영복 놓고 옴 큰일남", "다들 헬스 가자 오늘은 하체", "빨리 와 진짜 늦음 큰일"),
+            RoastSlots(2, 0, 0), quotes = listOf("가자"), transcript = true,
+        )
+        val reasons = listOf(
+            RoastEvidence(EvidenceKind.REASON, 1, GAJA, null, "내일 아침 수영 가자 일곱 시 반", "수영소집상", "아침 수영 일정을 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.", RoastSource.AI),
+            RoastEvidence(EvidenceKind.REASON, 2, HEOK, null, "헉 수영복 놓고 옴 큰일남", "헉수영상", "수영 가는 날 수영복을 놓고 나타남. 산타는 대여점부터 찾는 중임.", RoastSource.AI),
+        )
+        val deck = brief.finishedDeck(RoastEvidences(reasons), TestRoasts.catalog.fallback)
+
+        val cut = deck.toList().single { card -> card.kind == EvidenceKind.CUT }
+        assertEquals("phrase_ppalri", cut.chipKey)
+        assertEquals(4, cut.lineId)
+        assertEquals(3, deck.size())
+    }
+
     private fun swimMessages(): List<ScoringMessage> = listOf(message(0, "오늘 빨리 모여 하체 하는 날"), message(1, "아니 어제도 하체였잖아", PARTNER)) +
         (1..GYM_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
 

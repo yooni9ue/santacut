@@ -642,8 +642,24 @@ class RoastBrief(
      */
     fun finishedDeck(cards: RoastEvidences, fallback: RoastFallback, heroLine: Int? = null, heroChip: String? = null): RoastEvidences {
         val reserved = setOfNotNull(heroLine)
-        return withQuotes(withSignature(withoutBareDimensionCut(withPhraseCut(cards, fallback, reserved), fallback, reserved), fallback, reserved, heroChip), reserved)
+        val deck = withQuotes(withSignature(withoutBareDimensionCut(withPhraseCut(cards, fallback, reserved), fallback, reserved), fallback, reserved, heroChip), reserved)
+        return withNitpickCut(deck, fallback, reserved)
     }
+
+    /**
+     * 깎인 말이 한 장도 없는 덱에 '굳이 깎자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
+     * 붙일 칩·줄이 없으면 그대로다. 12차 실측 선물 덱 둘이 이유 카드 두 장으로만 나가 놀림이 하나도 없었다.
+     */
+    private fun withNitpickCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
+        if (cards.countOf(EvidenceKind.CUT) > 0 || placeableTopicCount() < MIN_WRITTEN_CARDS) return cards
+        val nitpick = nitpickCard(cards, null, fallback, reserved) ?: return cards
+        return RoastEvidences(cards.toList() + nitpick).inDeckOrder()
+    }
+
+    /** 근거 카드로 놓을 수 있는 버릇 묶음 수: 고마워 칩·횟수 적은 칩을 빼고, 말풍선 없이 쓰거나 맞는 본인 줄이 있는 칩의 버릇([RoastFact.topic]) 수다. */
+    private fun placeableTopicCount(): Int = facts.toList()
+        .filter { fact -> fact.key != ThanksFactSpec.KEY && !fact.chip.isFewTimes() && (quoteRuleOf(fact.key) == QuoteRule.NONE || fittingLines(fact.key).isNotEmpty()) }
+        .map(RoastFact::topic).distinct().size
 
     /**
      * 선물 덱의 깎인 말이 말풍선 없는 항목 점수 카드뿐이면 깎인 말에 쓸 수 있는 다른 버릇 칩(입버릇·지표, 고마워 칩과 횟수 적은 칩 제외)에 말풍선을 붙인 카드로 바꾸고,
@@ -668,7 +684,7 @@ class RoastBrief(
      * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외, 버릇 칩이 없으면 13차부터 중립 칩도)에 맞는 본인 말풍선을 붙이고,
      * 한 줄과 라벨은 트집 문구([RoastFallback.nitpick])로 쓴다. 11차 실측 sweet 덱은 깎인 말이 빠져 놀림이 하나도 없었다. 붙일 칩·줄이 없으면 null이다.
      */
-    private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
+    private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence?, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
         val copy = fallback.nitpick ?: return null
         val base = facts.toList().sortedBy { fact -> !fact.direction.isEvidence() }.asSequence()
             .filter { fact -> fact.key != ThanksFactSpec.KEY && !fact.chip.isFewTimes() && fact.key !in cards.chipKeys() }
@@ -712,10 +728,10 @@ class RoastBrief(
         cards.toList().filter { card -> card != replacing }.any { card -> sharesHabit(key, null, card.chipKey, card.quote) }
 
     /**
-     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드. 아직 쓰지 않은 그 칩 조건의 본인 줄(대표 말 줄 [reserved] 밖)을 붙인다.
+     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드([replacing]이 null이면 덱에 더할 카드). 아직 쓰지 않은 그 칩 조건의 본인 줄(대표 말 줄 [reserved] 밖)을 붙인다.
      * 붙일 줄이 없으면 말풍선 없는 입버릇 카드가 근거로 얇으니 null이다(바꾸지 않는다).
      */
-    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
+    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence?, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
         val fact = facts.chipFacts().find(key) ?: return null
         val others = cards.toList().filter { card -> card != replacing }
         val lineId = freeLineFor(key, others, kind, reserved) ?: return null
