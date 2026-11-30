@@ -54,6 +54,11 @@ export const Shake: React.FC<{ at: number[]; children: React.ReactNode; power?: 
   return <AbsoluteFill style={{ transform: `translate(${x}px, ${y}px)` }}>{children}</AbsoluteFill>;
 };
 
+// 릴스마다 다른 첫 장면 배경색(그리드에서 네 편이 똑같아 보이지 않게).
+export const HookBg: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
+  <AbsoluteFill style={{ background: color }}>{children}</AbsoluteFill>
+);
+
 // 화면 펀치 인(첫 장면 강조).
 export const PunchIn: React.FC<{ children: React.ReactNode; from?: number; to?: number; dur?: number }> = ({ children, from = 1.12, to = 1, dur = 14 }) => {
   const frame = useCurrentFrame();
@@ -102,7 +107,7 @@ export const Paper: React.FC<{ children: React.ReactNode; guides?: boolean; teas
     <Snow />
     {children}
     {band ? <BrandBand teaser={teaser} /> : null}
-    <Html5Audio src={staticFile("sfx/bed.wav")} volume={0.32} />
+    <Html5Audio src={staticFile("sfx/bed.wav")} volume={0.6} />
     {guides ? <SafeGuides /> : null}
   </AbsoluteFill>
 );
@@ -126,7 +131,7 @@ export const Logo: React.FC<{ size?: number; light?: boolean; style?: React.CSSP
 );
 
 // 단어가 하나씩 쾅쾅 박히는 키네틱 자막. words: [줄][단어], red는 빨강 줄 번호.
-export const Slam: React.FC<{ lines: string[][]; red?: number[]; top: number; size?: number; delay?: number; gap?: number }> = ({ lines, red = [], top, size = 150, delay = 0, gap = 5 }) => {
+export const Slam: React.FC<{ lines: string[][]; red?: number[]; top: number; size?: number; delay?: number; gap?: number; ink?: string; accent?: string }> = ({ lines, red = [], top, size = 150, delay = 0, gap = 5, ink = C.ink, accent = C.red }) => {
   const frame = useCurrentFrame();
   let k = 0;
   return (
@@ -148,7 +153,7 @@ export const Slam: React.FC<{ lines: string[][]; red?: number[]; top: number; si
                   fontWeight: 700,
                   fontSize: size,
                   letterSpacing: -size * 0.04,
-                  color: red.includes(li) ? C.red : C.ink,
+                  color: red.includes(li) ? accent : ink,
                   transform: `scale(${s}) rotate(${rot}deg)`,
                   opacity: t < 0 ? 0 : 1,
                 }}
@@ -173,7 +178,8 @@ export const BigCaption: React.FC<{
   stagger?: number;
   left?: number;
   right?: number;
-}> = ({ lines, red = [], top, size = 132, delay = 0, stagger = 4, left = SAFE.side, right = SAFE.side }) => {
+  ink?: string;
+}> = ({ lines, red = [], top, size = 132, delay = 0, stagger = 4, left = SAFE.side, right = SAFE.side, ink = C.ink }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
@@ -189,7 +195,7 @@ export const BigCaption: React.FC<{
               fontSize: size,
               lineHeight: 1.1,
               letterSpacing: -size * 0.035,
-              color: red.includes(i) ? C.red : C.ink,
+              color: red.includes(i) ? C.red : ink,
               transform: `translateY(${(1 - p) * 60}px) scale(${0.85 + p * 0.15})`,
               opacity: Math.min(1, p * 1.4),
               whiteSpace: "nowrap",
@@ -380,9 +386,9 @@ export const Gift: React.FC<{ size?: number }> = ({ size = 200 }) => (
   </svg>
 );
 
-export const Coal: React.FC<{ size?: number }> = ({ size = 200 }) => (
+export const Coal: React.FC<{ size?: number; stroke?: string }> = ({ size = 200, stroke = C.ink }) => (
   <svg width={size} height={size} viewBox="0 0 120 120" fill="none">
-    <path d="M18 78c-6-20 8-36 24-38 6-16 30-20 40-6 16-2 28 12 24 30 8 10 2 30-16 30H34c-12 0-18-6-16-16Z" fill={C.coal} stroke={C.ink} strokeWidth="4" />
+    <path d="M18 78c-6-20 8-36 24-38 6-16 30-20 40-6 16-2 28 12 24 30 8 10 2 30-16 30H34c-12 0-18-6-16-16Z" fill={C.coal} stroke={stroke} strokeWidth="4" />
     <path d="M44 62l10-6m18 2 12 4m-40 22 14-4" stroke="#6a6a6a" strokeWidth="4" strokeLinecap="round" />
   </svg>
 );
@@ -450,8 +456,8 @@ export const EndCard: React.FC<{ headline: string[]; cta?: string; teaser?: bool
           {teaser ? "12월, 산타가\n단톡방 심사하러 옴" : cta}
         </div>
       </div>
-      {note ? <SubCaption text={note} top={1060} delay={6} size={38} color={C.ink} /> : null}
-      <div style={{ position: "absolute", top: note ? 1140 : 1090, left: SAFE.side, right: SAFE.side, textAlign: "center", fontSize: 34, fontWeight: 700, color: "#555", lineHeight: 1.5, opacity: fade(frame, 4, 10) }}>
+      {note && !teaser ? <SubCaption text={note} top={1060} delay={6} size={38} color={C.ink} /> : null}
+      <div style={{ position: "absolute", top: note && !teaser ? 1140 : 1090, left: SAFE.side, right: SAFE.side, textAlign: "center", fontSize: 34, fontWeight: 700, color: "#555", lineHeight: 1.5, opacity: fade(frame, 4, 10) }}>
         상대 이름은 가려서 보내요
         <br />
         채점이 끝나면 대화 내용은 지워요

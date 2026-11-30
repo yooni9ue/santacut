@@ -4,37 +4,41 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, Bubble, Chip, clamp, Coal, EndCard, ExampleTag, fade, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, VerdictCard } from "../components";
+import { BigCaption, Bubble, Chip, clamp, Coal, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, VerdictCard } from "../components";
 
 // R2. 판정 리빌(플레이북 #2): "석탄 당첨됨. 사유: 고마워 0번"
 // 등장인물: 도토리 82.10(썰매 탑승 완료), 나 41.30(석탄 당첨). 한 순위 계산(참가자 약 400명) 안의 숫자다.
-const D = [60, 110, 120, 140, 150, 110];
+const D = [60, 80, 120, 140, 140, 110];
 const { starts, total } = timeline(D);
 export const COAL_FRAMES = total;
 
 const Hook: React.FC = () => {
   const frame = useCurrentFrame();
-  const y = interpolate(frame, [8, 18], [-1500, 0], { ...clamp, easing: (t) => t * t });
+  // 석탄은 옆에서 굴러 들어온다(위에서 떨어지면 훅 자막을 가린다).
+  const x = interpolate(frame, [4, 16], [900, 0], { ...clamp, easing: (t) => t * t });
+  const spin = interpolate(frame, [4, 16], [220, 0], clamp);
   return (
-    <Shake at={[18]} power={24}>
-      <PunchIn>
-        <Slam lines={[["석탄", "당첨됨"]]} red={[0]} top={320} size={170} delay={-10} gap={6} />
-        <BigCaption lines={["사유: 고마워 0번"]} top={540} size={112} delay={-6} />
-        <div style={{ position: "absolute", top: 820, width: W, display: "flex", justifyContent: "center", transform: `translateY(${y}px) rotate(${frame < 18 ? -20 : Math.sin(frame) * 2}deg)` }}>
-          <Coal size={500} />
-        </div>
-      </PunchIn>
-    </Shake>
+    <HookBg color={C.ink}>
+      <Shake at={[16]} power={24}>
+        <PunchIn>
+          <Slam lines={[["석탄", "당첨됨"]]} red={[0]} top={320} size={170} delay={-10} gap={6} ink="#fff" />
+          <BigCaption lines={["사유: 고마워 0번"]} top={540} size={112} delay={-6} ink="#fff" />
+          <div style={{ position: "absolute", top: 820, width: W, display: "flex", justifyContent: "center", transform: `translateX(${x}px) rotate(${frame < 16 ? spin : Math.sin(frame) * 2}deg)` }}>
+            <Coal size={500} stroke="#fff" />
+          </div>
+        </PunchIn>
+      </Shake>
+    </HookBg>
   );
 };
 
 const GiftScene: React.FC = () => (
-  <Shake at={[24]} power={12}>
+  <Shake at={[18]} power={12}>
     <BigCaption lines={["도토리 82.10점"]} top={290} size={112} />
     <div style={{ position: "absolute", top: 460, width: W, display: "flex", justifyContent: "center" }}>
-      <VerdictCard kind="good" nickname="도토리" score="82.10" grade="썰매 탑승 완료" stamp="선물 실었다" rank="전국 12등 · 상위 3%" delivery="12월 25일 새벽 1:07" delay={2} stampDelay={24} />
+      <VerdictCard kind="good" nickname="도토리" score="82.10" grade="썰매 탑승 완료" stamp="선물 실었다" rank="전국 12등 · 상위 3%" delivery="12월 25일 새벽 1:07" delay={2} stampDelay={18} />
     </div>
-    <Highlight text="분명 불법적인 일을 하고 있을 것" top={1210} delay={46} size={60} />
+    <Highlight text="분명 불법적인 일을 하고 있을 것" top={1210} delay={30} size={60} />
   </Shake>
 );
 
@@ -67,7 +71,7 @@ const Evidence: React.FC = () => {
           <ExampleTag />
         </div>
         <div style={{ marginTop: 22, marginRight: 40 }}>
-          <Bubble text="그건 ○○이 알아서 해" delay={4} size={48} />
+          <Bubble text="그건 ○○이 알아서 해" mine delay={4} size={48} />
         </div>
         <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 60, color: C.red, opacity: fade(frame, 22, 28), marginTop: -4, marginLeft: 20, letterSpacing: -1 }}>↑ 이 부분 진짜 감동</div>
         <div style={{ marginTop: 22, display: "flex", flexDirection: "column", gap: 18 }}>
@@ -167,14 +171,14 @@ export const CoalVsGift: React.FC<ReelProps> = ({ guides, teaser }) => {
         </TransitionSeries.Sequence>
       </TransitionSeries>
       <Sfx at={0} name="pop" volume={0.5} />
-      <Sfx at={6} name="whoosh" volume={0.6} />
-      <Sfx at={18} name="thud" />
+      <Sfx at={4} name="whoosh" volume={0.6} />
+      <Sfx at={16} name="thud" />
       <Sfx at={10} name="pop" volume={0.4} />
       {starts.slice(1).map((s, i) => (
         <Sfx key={`w${i}`} at={s - 2} name="whoosh" volume={0.55} />
       ))}
-      <Sfx at={starts[1] + 24} name="thud" volume={0.8} />
-      <Sfx at={starts[1] + 26} name="ding" volume={0.45} />
+      <Sfx at={starts[1] + 18} name="thud" volume={0.8} />
+      <Sfx at={starts[1] + 20} name="ding" volume={0.45} />
       <Sfx at={starts[2] + 22} name="thud" volume={0.9} />
       <Sfx at={starts[2] + 34} name="thud" volume={0.9} />
       <Sfx at={starts[2] + 38} name="fail" volume={0.55} />

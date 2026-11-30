@@ -6,3 +6,4 @@ qa/
 *.log
 public/sfx/
 qa-old/
+*.raw.mp4

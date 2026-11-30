@@ -43,7 +43,7 @@ const make = (sec, fn) => {
   return a;
 };
 
-// 도장 쾅: 낮은 사인 하강 + 짧은 잡음
+// 도장 쾅: 낮은 사인 하강 + 150~400Hz 몸통 + 2~4kHz 딸깍(폰 스피커에서도 들리게)
 const thud = () => {
   let ph = 0;
   let lp = 0;
@@ -51,7 +51,10 @@ const thud = () => {
     const f = 40 + 70 * Math.exp(-t * 18);
     ph += (2 * Math.PI * f) / SR;
     lp += (rnd() - lp) * 0.08;
-    return Math.sin(ph) * Math.exp(-t * 9) * 0.95 + lp * 3 * Math.exp(-t * 60);
+    const sub = Math.sin(ph) * Math.exp(-t * 9) * 0.6;
+    const body = (Math.sin(2 * Math.PI * 190 * t) * 0.7 + Math.sin(2 * Math.PI * 320 * t) * 0.4) * Math.exp(-t * 16);
+    const click = Math.sin(2 * Math.PI * 3000 * t) * Math.exp(-t * 180) * 0.5 + rnd() * Math.exp(-t * 220) * 0.6;
+    return (sub + body + click + lp * 2 * Math.exp(-t * 60)) * 0.9;
   });
 };
 
@@ -120,7 +123,10 @@ const bed = () => {
   return make(len, (t) => {
     const b = t / beat;
     const inBeat = (b % 1) * beat;
-    const kick = Math.sin(2 * Math.PI * (45 + 80 * Math.exp(-inBeat * 30)) * inBeat) * Math.exp(-inBeat * 10) * 0.55;
+    const kick =
+      Math.sin(2 * Math.PI * (45 + 80 * Math.exp(-inBeat * 30)) * inBeat) * Math.exp(-inBeat * 10) * 0.45 +
+      Math.sin(2 * Math.PI * 170 * inBeat) * Math.exp(-inBeat * 22) * 0.35 +
+      Math.sin(2 * Math.PI * 2800 * inBeat) * Math.exp(-inBeat * 250) * 0.18;
     const half = ((b + 0.5) % 1) * beat;
     const hat = rnd() * Math.exp(-half * 70) * 0.18;
     const q = ((b * 4) % 1) * (beat / 4);
@@ -128,7 +134,7 @@ const bed = () => {
     const eighth = Math.floor(b * 2) % notes.length;
     const te = ((b * 2) % 1) * (beat / 2);
     const f = notes[eighth];
-    const bell = f ? (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-te * 7) * 0.12 : 0;
+    const bell = f ? (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-te * 7) * 0.16 : 0;
     const fadeOut = Math.min(1, (len - t) * 2);
     return (kick + hat + jingle + bell) * fadeOut;
   });

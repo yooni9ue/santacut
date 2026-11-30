@@ -25,6 +25,8 @@ export const Root: React.FC = () => (
     ))}
     <Composition id="r4-countdown-d7" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: false, daysLeft: 7 }} />
     <Composition id="r4-countdown-d7-teaser" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: true, daysLeft: 7 }} />
+    <Composition id="r4-countdown-d3" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: false, daysLeft: 3 }} />
+    <Composition id="r4-countdown-dday" component={Countdown} durationInFrames={COUNTDOWN_FRAMES} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: false, daysLeft: 0 }} />
     <Still id="grid-cover" component={GridCover} width={1080} height={1350} />
   </>
 );

@@ -4,34 +4,36 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, Bubble, clamp, EndCard, ExampleTag, fade, Highlight, Paper, PunchIn, ReelProps, Santa, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop } from "../components";
+import { BigCaption, Bubble, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Santa, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop } from "../components";
 import { ProductScreen } from "../ProductScreen";
 
 // R1. 런칭 릴스(플레이북 #1): "산타가 우리 단톡방 다 읽음"
-const D = [60, 130, 110, 150, 70, 110];
+const D = [60, 130, 110, 110, 90, 110];
 const { starts, total } = timeline(D);
 export const SANTA_READ_FRAMES = total;
 
 const chat: Array<{ name?: string; text: string; mine?: boolean }> = [
   { name: "감자", text: "연말 모임 언제 함??" },
-  { name: "도토리", text: "ㅋㅋㅋㅋㅋㅋㅋ" },
+  { text: "ㅇㅇ", mine: true },
   { name: "민트", text: "작년에도 이 얘기 함" },
   { text: "ㅇㅇ", mine: true },
-  { name: "감자", text: "고마워 한 번만 해 봐" },
-  { text: "ㅋ", mine: true },
+  { name: "도토리", text: "답장은 ㅇㅇ인데 결국 다 옴ㅋㅋ" },
+  { text: "ㅇㅇ", mine: true },
 ];
 
 const Hook: React.FC = () => {
-  const santaP = usePop(16, 10);
+  const santaP = usePop(-4, 10);
   return (
+    <HookBg color={C.red}>
     <Shake at={[6]}>
       <PunchIn>
-        <Slam lines={[["산타가"], ["우리", "단톡방"], ["다", "읽음"]]} red={[2]} top={330} size={150} delay={-14} gap={5} />
+        <Slam lines={[["산타가"], ["우리", "단톡방"], ["다", "읽음"]]} red={[2]} top={330} size={150} delay={-14} gap={5} ink="#fff" accent={C.ink} />
         <div style={{ position: "absolute", top: 860 + (1 - santaP) * 1100, width: W, display: "flex", justifyContent: "center" }}>
           <Santa width={600} />
         </div>
       </PunchIn>
     </Shake>
+    </HookBg>
   );
 };
 
@@ -87,22 +89,32 @@ const Judging: React.FC = () => {
   );
 };
 
-const Screen: React.FC = () => (
-  <AbsoluteFill>
+const SWIPE = 56;
+const Screen: React.FC = () => {
+  const frame = useCurrentFrame();
+  const chip = interpolate(frame, [SWIPE + 4, SWIPE + 9, SWIPE + 13], [1.7, 0.94, 1], clamp);
+  return (
+  <Shake at={[SWIPE + 9]} power={12}>
     <div style={{ position: "absolute", top: 290, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
       <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 96, letterSpacing: -3 }}>실제로 이렇게 나옴</span>
       <ExampleTag text="예시 화면" />
     </div>
-    <div style={{ position: "absolute", top: 420, width: W, display: "flex", justifyContent: "center" }}>
+    <div style={{ position: "absolute", top: 400, width: W, display: "flex", justifyContent: "center", transform: "scale(1.4)", transformOrigin: "center top" }}>
       <ProductScreen
         delay={2}
-        swipeAt={86}
+        swipeAt={SWIPE}
         v={{ verdict: "착한 아이", grade: "굴뚝에 걸쳐서 통과", line: "답장은 늘 ㅇㅇ. 그래도 모임엔 다 나감.", score: "72.40", cut: "+7.40", day: "12월 25일", rank: "전국 97등 · 상위 25%" }}
         c={{ score: "72.40", rank: "전국 97등 · 상위 25%", current: 2, detail: "바지 걸렸는데 통과" }}
       />
     </div>
-  </AbsoluteFill>
-);
+    {frame >= SWIPE + 4 ? (
+      <div style={{ position: "absolute", top: 1180, width: W, display: "flex", justifyContent: "center" }}>
+        <div style={{ transform: `scale(${chip}) rotate(-3deg)`, background: C.ink, color: "#fff", borderRadius: 22, padding: "18px 40px", fontSize: 64, fontWeight: 900, letterSpacing: -2, boxShadow: `8px 10px 0 ${C.red}` }}>전국 97등 · 상위 25%</div>
+      </div>
+    ) : null}
+  </Shake>
+  );
+};
 
 const StampBeat: React.FC = () => (
   <Shake at={[6]} power={22}>
@@ -159,7 +171,8 @@ export const SantaReadGroupchat: React.FC<ReelProps> = ({ guides, teaser }) => {
         <Sfx key={`t${i}`} at={starts[2] + 10 + i * 6} name="tick" volume={0.5} />
       ))}
       <Sfx at={starts[2] + CROSS} name="ding" volume={0.6} />
-      <Sfx at={starts[3] + 86} name="flip" volume={0.8} />
+      <Sfx at={starts[3] + SWIPE} name="flip" volume={0.8} />
+      <Sfx at={starts[3] + SWIPE + 9} name="thud" volume={0.9} />
       <Sfx at={starts[4] + 6} name="thud" volume={0.95} />
       <Sfx at={starts[5] + 10} name="pop" volume={0.6} />
     </Paper>
