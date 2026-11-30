@@ -70,16 +70,47 @@ object RoastCandidates {
         drafts.toList().forEachIndexed { index, draft ->
             val field = EvidenceDrafts.fieldOf(index)
             val cardOptions = options.cardAt(index)
-            val candidates = cardOptions.copy(lines = preferences.ordered(field, cardOptions.lines.ifEmpty { listOf(draft.line) })).draftsFor(draft)
-            val card = best(candidates, { candidate -> preferences.rankOf(field, candidate.line) }) { candidate ->
+            val problems = { candidate: EvidenceDraft ->
                 EvidenceDrafts(passing.toList()).problemsOf(candidate, brief, rules, frame.verdictLine, frame.heroLineId, frame.texts)
             }
-            fields += FieldCandidates.ofCards(field, draft.chipKey, draft.lineId, card.all.mapIndexed { position, scored -> CandidateText(position, scored.value.line, scored.reasons) })
-            chosen += card.chosen.value
-            if (card.chosen.passes) passing += card.chosen.value
+            val rank = { candidate: EvidenceDraft -> preferences.rankOf(field, candidate.line) }
+            val pick = { base: EvidenceDraft -> best(cardOptions.copy(lines = preferences.ordered(field, cardOptions.lines.ifEmpty { listOf(base.line) })).draftsFor(base), rank, problems) }
+            val first = pick(draft)
+            val card = if (first.chosen.passes) first else rescued(first, draft, brief, passing, pick, problems)
+            val shown = card.chosen.value
+            fields += FieldCandidates.ofCards(field, shown.chipKey, shown.lineId, card.all.mapIndexed { position, scored -> CandidateText(position, scored.value.line, scored.reasons) })
+            chosen += shown
+            if (card.chosen.passes) passing += shown
         }
         return EvidenceDrafts(chosen)
     }
+
+    /**
+     * 모든 후보가 떨어진 근거 카드 [first]를 지우지 않고 살린 것(13차). 먼저 같은 말풍선에 맞는 다른 칩으로 바꿔 끼우고([RoastBrief.reassignableChips]:
+     * 깎인 말과 이유가 같은 버릇을 말하거나 앞 카드와 칩이 겹친 카드), 그래도 떨어지면 대화에 없는 낱말 하나만 걸린 후보에서 그 낱말이 든 어절을 뺀 문장([EvidenceDraft.withoutWord])을 다시 잰다.
+     * 살릴 수 없으면 [first] 그대로다. 받아 둔 카드 [passing]의 칩은 쓰지 않는다.
+     */
+    private fun rescued(
+        first: Ranked<EvidenceDraft>,
+        draft: EvidenceDraft,
+        brief: RoastBrief,
+        passing: List<EvidenceDraft>,
+        pick: (EvidenceDraft) -> Ranked<EvidenceDraft>,
+        problems: (EvidenceDraft) -> List<String>,
+    ): Ranked<EvidenceDraft> {
+        val swapped = brief.reassignableChips(draft, passing.map(EvidenceDraft::chipKey).toSet()).asSequence()
+            .map { key -> pick(draft.copy(chipKey = key)) }
+            .firstOrNull { ranked -> ranked.chosen.passes }
+        return swapped ?: trimmed(first, problems) ?: first
+    }
+
+    /** [card] 후보 가운데 대화에 없는 낱말 하나만 걸린 것에서 그 낱말 어절을 뺀 문장이 통과하면 그 문장을 고른 결과. 없으면 null이다. */
+    private fun trimmed(card: Ranked<EvidenceDraft>, problems: (EvidenceDraft) -> List<String>): Ranked<EvidenceDraft>? =
+        card.all.asSequence()
+            .mapNotNull { scored -> CandidateText(0, scored.value.line, scored.reasons).fixWord()?.let(scored.value::withoutWord) }
+            .map { candidate -> Scored(candidate, problems(candidate)) }
+            .firstOrNull { scored -> scored.passes }
+            ?.let { scored -> Ranked(card.all + scored, scored) }
 
     /** 칭호, 마지막 한 줄(고른 칭호와 함께), 산타의 한마디(고른 칭호·마지막 한 줄과 함께) 순서로 고른다. */
     private fun pickConclusion(

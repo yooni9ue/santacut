@@ -203,6 +203,17 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     /** 다시 쓰기 입력에 싣는 받아 둔 카드. */
     fun toKept(): KeptCard = KeptCard(kindKey, lineId, chipKey, label, line)
 
+    /**
+     * 한 줄에서 대화에 없는 낱말 [word]가 든 어절을 뺀 카드(13차, 서버가 카드를 지우지 않고 고쳐 살릴 때). 뺀 뒤 한 줄이 [MIN_WRITTEN_LINE]자보다 짧거나
+     * 낱말을 찾지 못하면 null이다. 뺀 문장도 모든 검증을 다시 거친다([RoastCandidates]).
+     */
+    fun withoutWord(word: String): EvidenceDraft? {
+        val tokens = line.split(SPACE)
+        val index = tokens.indexOfFirst { token -> word in token && !token.endsWith(PERIOD) }.takeIf { found -> found >= 0 } ?: return null
+        val trimmed = (tokens.take(index) + tokens.drop(index + 1)).joinToString(SPACE)
+        return copy(line = trimmed).takeIf { trimmed.codePointCount(0, trimmed.length) >= MIN_WRITTEN_LINE }
+    }
+
     /** 검증을 통과한 이 카드를 저장할 근거로 바꾼다. 말풍선과 칩은 [brief]에서 서버가 채운다. */
     fun toEvidence(brief: RoastBrief): RoastEvidence? {
         val kind = kind() ?: return null
@@ -236,6 +247,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         private const val MIN_RESTATED_WORDS = 2
         private const val STEM = 2
         private const val SPACE = " "
+        private const val PERIOD = "."
         private val HANGUL_RUN = Regex("[가-힣]{2,}")
         private val TRAILING = Regex("[\\s.,~…?!'\"‘’“”]+$")
     }

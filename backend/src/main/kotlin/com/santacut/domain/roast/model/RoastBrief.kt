@@ -269,6 +269,20 @@ class RoastBrief(
     /** [lineId]번 본인 줄을 보낸 시(0~23, 한국 시각). 보낸 시각을 모르면 null이다. 근거 한 줄의 시각 말을 받쳐 줄 때 쓴다([ClockPhrase]). */
     fun hourOfLine(lineId: Int?): Int? = lineId?.let(lineQuotes::lineOf)?.localTime?.hour
 
+    /**
+     * 떨어진 근거 카드 [draft]를 지우지 않고 바꿔 끼울 칩 key(13차). 그 카드 종류에 쓸 수 있고, 같은 말풍선(없으면 말풍선 없이 쓰는 칩)에 맞고,
+     * 덱이 이미 쓴 칩 [used]가 아니며, 고마워 칩·횟수 적은 칩이 아닌 칩이다. 입버릇 칩을 먼저 본다.
+     * 12차 실측에서 '깎인 말과 이유가 같은 버릇' 한 사유로 카드가 통째로 대체 문장이 됐다.
+     */
+    fun reassignableChips(draft: EvidenceDraft, used: Set<String>): List<String> {
+        val kind = draft.kind() ?: return emptyList()
+        return facts.toList()
+            .filter { fact -> fact.key != draft.chipKey && fact.key !in used && fact.key != ThanksFactSpec.KEY && fact.direction.allows(kind) && !fact.chip.isFewTimes() }
+            .filter { fact -> draft.lineId?.let { id -> quoteRuleOf(fact.key) != QuoteRule.NONE && quoteFits(fact.key, id) } ?: (quoteRuleOf(fact.key) == QuoteRule.NONE) }
+            .sortedBy { fact -> !fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) }
+            .map(RoastFact::key)
+    }
+
     /** 근거 카드가 쓴 줄 [taken] 밖에서 [key] 칩의 말풍선 조건에 맞는 본인 줄. 대표 말이 근거 카드 말풍선을 되풀이하지 않게 할 때 쓴다. 없으면 null이다. */
     fun freshHeroLine(key: String?, taken: Set<Int>, rules: RoastRules? = null): Int? =
         key?.takeIf { chip -> hasFact(chip) && quoteRuleOf(chip) != QuoteRule.NONE }?.let { chip ->
@@ -651,13 +665,13 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외)에 맞는 본인 말풍선을 붙이고,
+     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외, 버릇 칩이 없으면 13차부터 중립 칩도)에 맞는 본인 말풍선을 붙이고,
      * 한 줄과 라벨은 트집 문구([RoastFallback.nitpick])로 쓴다. 11차 실측 sweet 덱은 깎인 말이 빠져 놀림이 하나도 없었다. 붙일 칩·줄이 없으면 null이다.
      */
     private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
         val copy = fallback.nitpick ?: return null
-        val base = facts.toList().asSequence()
-            .filter { fact -> fact.key != ThanksFactSpec.KEY && fact.direction.isEvidence() && !fact.chip.isFewTimes() && fact.key !in cards.chipKeys() }
+        val base = facts.toList().sortedBy { fact -> !fact.direction.isEvidence() }.asSequence()
+            .filter { fact -> fact.key != ThanksFactSpec.KEY && !fact.chip.isFewTimes() && fact.key !in cards.chipKeys() }
             .firstNotNullOfOrNull { fact -> phraseCard(EvidenceKind.CUT, fact.key, cards, bare, fallback, reserved) } ?: return null
         val phrase = base.chip?.quotedPhrase()
         val deckLines = cards.toList().filter { card -> card != bare }.map(RoastEvidence::line)

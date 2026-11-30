@@ -131,6 +131,48 @@ class RecapRound13Test {
 
     private fun RoastLines.toInputLength(count: Int): Int = toActs().flatMap(RoastTranscriptAct::lines).takeLast(count).sumOf(String::length)
 
+    @Test
+    fun `칩과 맞지 않아 떨어질 카드는 같은 말풍선에 맞는 다른 칩으로 바꿔 끼워 살린다`() {
+        val brief = briefOf(
+            GIFT, listOf(phrase("gaja", "가자", "27번"), phrase("heok", "헉", "9번")),
+            listOf("내일 아침 수영 가자 일곱 시 반", "헉 수영복 놓고 옴 큰일남", "다들 헬스 가자 오늘은 하체"), RoastSlots(1, 1, 0), quotes = listOf("가자"), transcript = true,
+        )
+        val answer = answerOf(
+            card(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음."),
+            card(CUT, 2, GAJA, "헉수영상", "수영 가는 날 수영복을 놓고 나타남. 산타는 대여점부터 찾는 중임."),
+        )
+        val review = RoastReview.of(answer, brief, rules, TestRoasts.mapper)
+
+        val cut = checkNotNull(review.output).evidence.toList()[1]
+        assertEquals(HEOK, cut.chipKey, review.checks.toList().toString())
+        assertTrue(review.checks.passed(EvidenceDrafts.fieldOf(1)), review.checks.toList().toString())
+    }
+
+    @Test
+    fun `관찰 문장의 지어낸 낱말 하나만 걸린 카드는 그 어절을 빼고 다시 재서 살린다`() {
+        val trimmed = EvidenceDraft(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 요트처럼 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.").withoutWord("요트")
+        assertEquals("아침 수영 일정을 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.", trimmed?.line)
+        assertNull(EvidenceDraft(REASON, 1, GAJA, "수영소집상", "요트처럼 올림. 끝.").withoutWord("요트"))
+
+        val answer = answerOf(
+            card(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 요트처럼 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음."),
+            card(CUT, 2, HEOK, "헉수영상", "수영 가는 날 수영복을 놓고 나타남. 산타는 대여점부터 찾는 중임."),
+        )
+        val review = RoastReview.of(answer, gym, rules, TestRoasts.mapper)
+
+        assertEquals("아침 수영 일정을 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.", checkNotNull(review.output).evidence.toList()[0].line)
+    }
+
+    private fun card(kind: String, lineId: Int, chip: String, label: String, line: String): Map<String, Any> =
+        mapOf("kind" to kind, "line_id" to lineId, "chip_key" to chip, "label" to label, "line" to line)
+
+    private fun answerOf(vararg cards: Map<String, Any>): String = TestRoasts.mapper.writeValueAsString(
+        mapOf(
+            "verdict_line" to "수영 소집하다 산타까지 불러냄.", "evidence" to cards.toList(),
+            "conclusion" to mapOf("title" to "가자왕", "hero_line_id" to 3, "hero_chip_key" to GAJA, "final_line" to "{rank}도 본인 말론 '가자'.", "santa_memo" to "선물 두고 감. 답장은 '가자' 하나면 됨."),
+        ),
+    )
+
     private fun quoteReasons(text: String): List<String> =
         TextProblems.of(text, RoastTextKind.VERDICT_LINE, gym, rules).toList().filter { reason -> "인용" in reason }
 
@@ -145,6 +187,8 @@ class RecapRound13Test {
         private const val GIFT = 8120
         private const val REASON = "reason"
         private const val GAJA = "phrase_gaja"
+        private const val HEOK = "phrase_heok"
+        private const val CUT = "cut"
         private const val GYM_LINES = 24
         private const val TRIM_LINES = 8
         private const val MINUTES_PER_DAY = 1_440L
