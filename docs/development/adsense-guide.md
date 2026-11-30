@@ -100,7 +100,7 @@ google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
   - 수집 사업자: Google LLC / 도구: Google AdSense 쿠키·광고 식별자 / 목적: 광고 게재와 맞춤 광고 / 항목: 방문 페이지, 광고 노출·클릭 기록, 기기·브라우저 정보, IP 주소
   - 거부 방법: Google 광고 설정(https://adssettings.google.com), 브라우저 쿠키 차단
   - 국외 이전 여부(이미 Gemini 국외 이전 항목이 법률 검토 대상이다. GTM 07 6절)
-- GA4(이미 있음), Meta Pixel(N2)과 함께 한 번에 고지한다(GTM 06 N8). GA4가 처리방침 없이 이미 켜져 있으므로 처리방침 페이지(GTM 06 N10)는 운영 공개 전에 만든다.
+- GA4(이미 있음), Meta Pixel(N2)과 함께 한 번에 고지한다(GTM 06 N8). GA4가 처리방침 없이 이미 켜져 있으므로 처리방침 페이지는 Day-0 관문 D5(GTM 05 0절, 06 N10, 기한 12/3)로 둔다.
 - 신뢰와 미성년자 문제(연령 확인 없음, GTM 06 B3) 때문에 맞춤 광고를 끄고 비맞춤 광고만 내보내는 안을 검토한다(GTM 08 0절). 설정 위치와 RPM 영향은 승인 뒤 AdSense 화면에서 확인한다.
 - 참고 보도: https://m.boannews.com/html/detail.html?idx=129433 (작성지침 개정), https://www.etoday.co.kr/news/view/2327015 (맞춤형 광고 행태정보 정책 방안, 2024-01-31). 원문은 개인정보보호위원회 누리집 「법령·정책」에서 내려받아 확인한다.
 

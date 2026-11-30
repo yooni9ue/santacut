@@ -88,7 +88,7 @@ FROM ai_usage_days WHERE usage_date >= '2026-12-01' ORDER BY usage_date;
 | --- | --- | --- | --- | --- |
 | B1 | **동의 화면 문구 수정**(`screens.tsx:127` "선택한 본인 화자의 메시지만 분석해요." → 상대 메시지도 `상대`로 바꿔 Gemini에 보낸다는 사실) | Day-0 관문 D2. 제품 차단 이슈 | FE 팀 | 12/1 |
 | B2 | 운영 AI 한도·크레딧 증액 | Day-0 관문 D4, 광고 관문 G2-a | 운영 담당 | 12/1 |
-| N8 | 쿠키·추적 고지 반영(처리방침) | N1·N2의 전제 | 운영 책임자 + 법률 검토 | 12/2 |
+| N8 | 쿠키·추적 고지 반영(처리방침) | N1·N2의 전제, Day-0 관문 D5 | 운영 책임자 + 법률 검토 | 12/3(D5) |
 | N1 | GA4 맞춤 이벤트(UI 기획 §8 이름): `start_clicked`, `source_selected`, `guide_opened`, `file_selected`, `file_validation_failed`, `participant_created`, `analysis_requested`, `analysis_succeeded`, `analysis_failed`, `result_viewed`, `share_opened`, `share_link_created` | 퍼널 단계별 전환 | FE 팀 | 12/3 |
 | N7 | `QUEUED` 적체·AI 한도 사용률 알림(운영 로그 또는 간단한 관리 지표) | 광고 예산 상한 판단(03 문서 G2) | BE 팀 | 12/3 |
 | N3 | `/s/{token}` 방문 집계(서버 측 카운트 또는 접근 로그 집계) | 공유 루프·k-factor 측정 | BE 팀 | 12/4 |
@@ -98,7 +98,7 @@ FROM ai_usage_days WHERE usage_date >= '2026-12-01' ORDER BY usage_date;
 | N6 | 공유 링크 삭제 시 집계용 카운터 유지(행 삭제와 별개) | 생성 수 과소 집계 방지 | BE 팀 | 12/11 |
 | N9 | 릴스 댓글 키워드 → DM 링크 자동화 도구 연결 | 릴스 유입 측정 | `marketing-instagram-content` | 12/2 |
 | B3 | 이용 연령 고지 또는 연령 확인 | 07 문서 4절 | FE 팀 + 법률 검토 | 12/4 |
-| N10 | **개인정보 처리방침·이용약관 페이지 신설**(지금 프론트에 없다). GA4가 이미 처리방침 없이 켜져 있으므로 운영 공개(D1)보다 먼저 한다. 제3자 광고 쿠키(Google AdSense) 고지, 행태정보 수집 도구·사업자·항목·거부 방법 포함. N8의 고지가 실릴 자리다 | N8, D1 전 선행, AdSense 승인 전제(08 문서 7절) | 운영 책임자 + 법률 검토, FE 팀 | D1 전(12/1) |
+| N10 | **개인정보 처리방침·이용약관 페이지 신설**(지금 프론트에 없다). GA4가 이미 처리방침 없이 켜져 있어 Day-0 관문 D5로 둔다(05 문서 0절). 제3자 광고 쿠키(Google AdSense) 고지, 행태정보 수집 도구·사업자·항목·거부 방법 포함. N8의 고지가 실릴 자리다 | Day-0 관문 D5, N8, AdSense 승인 전제(08 문서 7절) | 운영 책임자 + 법률 검토, FE 팀 | 12/3(D5) |
 | N11 | `frontend/public/ads.txt`, `/ranking`·콘텐츠 페이지 수동 광고 슬롯, `ads_on`/`ads_off` 코호트 배정과 GA4 `ads_cohort` 매개변수, 유료 첫 유입 브라우저의 영구 `ads_off`(G5). **N5에 의존한다** | 08 문서 5절 테스트, 광고 관문 G5 | FE 팀(`docs/development/adsense-guide.md`) | AdSense 승인 뒤(N5 완료 후) |
 
 ## 4. 대시보드 지표

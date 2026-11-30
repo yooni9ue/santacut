@@ -6,7 +6,7 @@
 
 ## 문서 목록
 
-**진행 현황은 [STATUS.md](STATUS.md)에서 먼저 본다.** 관문(D1~D4, G1~G5), 업무 흐름, 막힌 일, 결정 기록을 매일 갱신한다. AdSense 프론트 연동 조건은 [`docs/development/adsense-guide.md`](../docs/development/adsense-guide.md)에 있다.
+**진행 현황은 [STATUS.md](STATUS.md)에서 먼저 본다.** 관문(D1~D5, G1~G5), 업무 흐름, 막힌 일, 결정 기록을 매일 갱신한다. AdSense 프론트 연동 조건은 [`docs/development/adsense-guide.md`](../docs/development/adsense-guide.md)에 있다.
 
 | 파일 | 내용 | 주 담당 에이전트 |
 | --- | --- | --- |
