@@ -106,6 +106,52 @@ class RecapRuleHarnessTest {
         assertTrue(server.values.all(List<String>::isNotEmpty))
     }
 
+    @Test
+    fun `9차 실측에서 떨어진 필드를 15판 후보로 다시 돌리면 떨어지는 필드가 줄고 지어낸 수·말풍선 베끼기는 그대로 떨어진다`() {
+        val units = R9_REPLAY.map { replay -> replay to replay.candidates.map { text -> replayProblems(replay, text) } }
+        val single = units.count { (_, reasons) -> reasons.first().isNotEmpty() }
+        val firstHard = units.count { (_, reasons) -> reasons.first().any(RoastSeverity::isHard) }
+        val candidates = units.count { (_, reasons) -> reasons.all { candidate -> candidate.any(RoastSeverity::isHard) } }
+        println("\n## 9차 실측 떨어진 필드 다시 돌리기: 필드 ${units.size}개")
+        println("| 정책 | 떨어진 필드 | 비율 |\n|---|---|---|")
+        println("| 14판(후보 하나, 모든 사유가 떨어뜨림) | $single | ${rate(single, units.size)} |")
+        println("| 나눔만(후보 하나, 사실·안전 사유만 떨어뜨림) | $firstHard | ${rate(firstHard, units.size)} |")
+        println("| 15판(후보 셋, 사실·안전 사유만 떨어뜨림) | $candidates | ${rate(candidates, units.size)} |")
+        units.filter { (_, reasons) -> reasons.all { candidate -> candidate.any(RoastSeverity::isHard) } }
+            .forEach { (replay, reasons) -> println("  - ${replay.persona} ${replay.field}: ${reasons.map(RoastSeverity::hardOf)}") }
+
+        assertTrue(candidates < firstHard && firstHard < single, "$single → $firstHard → $candidates")
+        R9_HARD.forEach { replay ->
+            val reasons = replayProblems(replay, replay.candidates.first())
+            assertTrue(reasons.any { reason -> RoastSeverity.isHard(reason) && checkNotNull(replay.expected) in reason }, "${replay.candidates.first()} → $reasons")
+        }
+    }
+
+    @Test
+    fun `8차 실측 작가 문장은 사실·안전 사유로만 가르면 떨어지는 비율이 줄고 판정관 좋은 예는 그대로 통과한다`() {
+        val reasons = REAL_R8.map { real -> real to realProblems(real) }
+        val any = reasons.count { (_, found) -> found.isNotEmpty() }
+        val hard = reasons.count { (_, found) -> found.any(RoastSeverity::isHard) }
+        println("\n## 8차 실측 작가 문장 ${reasons.size}개: 모든 사유 ${any}개(${rate(any, reasons.size)}) → 사실·안전 사유 ${hard}개(${rate(hard, reasons.size)})")
+        reasons.filter { (_, found) -> found.any(RoastSeverity::isHard) }.forEach { (real, found) -> println("  - ${real.persona} ${real.text}: ${RoastSeverity.hardOf(found)}") }
+
+        assertTrue(hard < any, "$any → $hard")
+        R8_GOOD.forEach { text -> assertTrue(reasons.first { (real, _) -> real.text == text }.second.none(RoastSeverity::isHard), text) }
+    }
+
+    /** 다시 돌린 필드 후보 [text]의 검증 사유. 근거 카드는 카드 검사, 결론은 문장 검사와 예시 베끼기, 판정 한 줄은 판정 한 줄 검사([RoastChecks.verdictProblemsOf])다. */
+    private fun replayProblems(replay: Replay, text: String): List<String> {
+        val brief = PERSONAS.getValue(replay.persona).brief
+        return when (replay.kind) {
+            LINE -> EvidenceDraft(replay.cardKind, replay.lineId, replay.chipKey, replay.label, text).problems(brief, rules)
+            LABEL -> EvidenceDraft(replay.cardKind, replay.lineId, replay.chipKey, text, replay.line).problems(brief, rules).filter { reason -> reason.startsWith("label") }
+            VERDICT -> RoastChecks.verdictProblemsOf(text, brief, rules)
+            else -> TextProblems.of(text, replay.kind, brief, rules).toList() + TextProblems.copiedExample(text, brief).toList()
+        }
+    }
+
+    private fun rate(count: Int, total: Int): String = "%.1f%%".format(count * PERCENT / total)
+
     /** 실측 문장의 문장 검사 사유. 칭찬 카드 한 줄은 근거 카드 검사처럼 둘째 박자의 칭찬 평가 끝말도 본다. */
     private fun realProblems(real: Real): List<String> =
         TextProblems.of(real.text, real.kind, PERSONAS.getValue(real.persona).brief, rules).toList() + listOfNotNull(
@@ -135,6 +181,23 @@ class RecapRuleHarnessTest {
 
     /** 8차 실측 작가 문장 하나. [praise]면 이유·살아남은 말 한 줄이고, [flagged]가 있으면 14판 규칙이 그 사유로 떨어뜨려야 하는 판정관 지적 문장이다. */
     private data class Real(val persona: String, val kind: RoastTextKind, val text: String, val praise: Boolean = false, val flagged: String? = null)
+
+    /**
+     * 9차 실측(작가 프롬프트 14판)에서 떨어진 필드 하나를 15판처럼 후보 셋으로 다시 쓴 것. 첫 후보는 실측 로그(r9-writer.log)의 사유를 그대로 일으키게 지은 문장이고,
+     * 둘째·셋째는 15판이 바라는 다른 각도의 후보다. 실측 원문은 남기지 않아 합성 대화 말풍선으로 지었다. [expected]가 있으면 첫 후보가 그 사유로 늘 떨어져야 한다.
+     */
+    private data class Replay(
+        val persona: String,
+        val field: String,
+        val kind: RoastTextKind,
+        val candidates: List<String>,
+        val cardKind: String = REASON,
+        val lineId: Int? = null,
+        val chipKey: String = "",
+        val label: String = "",
+        val line: String = "",
+        val expected: String? = null,
+    )
 
     /** 필드 하나의 검증 결과. */
     private data class Unit(val name: String, val reasons: List<String>)
@@ -353,6 +416,90 @@ class RecapRuleHarnessTest {
             Real(SWEET, FINAL, "약봉투 챙기며 고마워 연발함.", flagged = "버릇 묘사로 끝난다"),
             Real(SWEET, MEMO, "올해 내내 건넨 다정한 인사가 마음을 따뜻하게 함.", flagged = "칭찬 평가"),
         )
+
+        /** 9차 실측 로그의 떨어진 필드를 15판 후보 셋으로 다시 쓴 표본(페르소나마다 로그 순서: organizer, pusher, sweet, nightowl, roaster, quietish). */
+        private val R9_REPLAY: List<Replay> by lazy {
+            listOf(
+                Replay(ORGANIZER, "santa_memo", MEMO, listOf("회비 정리해서 올릴게 다들 고마워 하던 한 해임.", "회비 정리는 산타 장부보다 꼼꼼했음.", "입금 확인마다 고마워 붙이던 총무, 내년도 연임 확정.")),
+                Replay(ORGANIZER, "conclusion.title", TITLE, listOf("다정한 일꾼", "고마워 총무", "회비 지킴이")),
+                Replay(ORGANIZER, "evidence[0] label", LABEL, listOf("입금확인상", "감사남발상", "정산인사상"), lineId = 1, chipKey = KIND, line = "입금 확인하자마자 고맙다고 모임방에 박음. 감사 인사로 정산 독촉 덮어 버림."),
+                Replay(ORGANIZER, "evidence[1] line", LINE, listOf(
+                    "회비 정리 공지에 물음표를 붙여 확인함. 답 안 하면 다음 공지가 또 옴.",
+                    "토요일 가능한지 물음표 달아 다시 물음. 일정표가 물음표로 도배됨.",
+                    "모임 날짜 정할 때 물음표부터 꺼냄. 답장 없으면 물음표가 하나 더 붙음.",
+                ), lineId = 4, chipKey = QUESTION, label = "물음표소집상", expected = "말풍선이 칩과 맞지 않는다"),
+                Replay(ORGANIZER, "evidence[2] line", LINE, listOf(
+                    "주말마다 ㄱ? 세 번씩 보내며 소집함. 답 없으면 저녁까지 또 보냄.",
+                    "토요일 저녁 일정에 ㄱ? 붙여 던짐. 답 없으면 장소부터 정해 버림.",
+                    "토요일 저녁 ㄱ? 하나로 소집 끝냄. 반대 의견은 접수 마감임.",
+                ), cardKind = CUT, lineId = 5, chipKey = "phrase_giyeok_q", label = "초성소집상", expected = "숫자 표현"),
+                Replay(PUSHER, "verdict_line", VERDICT, listOf("올해 선물 확정임.", "치킨 쏜다며 썰매 탑승.", "피시방 소집하다 선물 확정.")),
+                Replay(PUSHER, "verdict_line", VERDICT, listOf("올해도 무사히 출발, 티~원.", "빨리빨리 들고 선물 확정.", "치킨 걸고 선물 확정함.")),
+                Replay(PUSHER, "conclusion.title", TITLE, listOf("새벽축구전문선수", "새벽 소집러", "ㄱㄱ 소집러")),
+                Replay(PUSHER, "evidence[0] line", LINE, listOf(
+                    "피시방 가자고 친구들한테 두 번 보냄. 답 없으면 혼자 감.",
+                    "오늘 피시방 ㄱㄱ 하실 분 모집함. 혼자 자리 잡고 기다리는 중임.",
+                    "피시방 소집을 ㄱㄱ로 끝냄. 답장 오기 전에 이미 출발함.",
+                ), lineId = 4, chipKey = "phrase_gogo", label = "피시방소집상"),
+                Replay(PUSHER, "evidence[0] line", LINE, listOf(
+                    "피시방 가자고 친구들 불러 모음. 치킨까지 쏘겠다고 약속.",
+                    "피시방 ㄱㄱ 공지로 친구 소집함. 치킨은 쏜다는 말만 남음.",
+                    "피시방 가자고 친구 불러 모음. 자리 맡느라 혼자 먼저 도착함.",
+                ), lineId = 4, chipKey = "phrase_gogo", label = "피시방소집상"),
+                Replay(PUSHER, "evidence[1] label", LABEL, listOf("재촉독촉상", "빨리호출상", "도착재촉상"), cardKind = CUT, lineId = 2, chipKey = "phrase_ppalri", line = "몸풀어야 된다며 빨리 오라고 부름. 경기 전부터 다리가 풀리는 중."),
+                Replay(SWEET, "santa_memo", MEMO, listOf("화이팅 배달하다 석탄 피한 한 해임.", "모의면접까지 고마워로 채운 한 해임.", "화이팅 배달은 산타가 수첩에 따로 적어 둠."), expected = null),
+                Replay(SWEET, "conclusion.title", TITLE, listOf("모의면접응원단장", "고마워 정산왕", "화이팅 배달부")),
+                Replay(SWEET, "evidence[1] label", LABEL, listOf("하루화이팅상", "응원배달상", "점심챙김상"), lineId = 2, chipKey = "phrase_hwaiting", line = "아침 인사에 화이팅부터 붙여 보냄. 점심 메뉴까지 챙기다 응원이 길어짐."),
+                Replay(NIGHTOWL, "verdict_line", VERDICT, listOf("올해 선물은 받았음.", "크래미 샐러드 들고 선물 확정.", "라면 끓이다 선물 확정함.")),
+                Replay(NIGHTOWL, "evidence[0] line", LINE, listOf(
+                    "이거 레전드 아니냐 진짜 하고 경기 봄. 반응속도만 프로급임.",
+                    "경기 끝날 때마다 레전드부터 외침. 반응속도만 프로급임.",
+                    "오늘 경기 보더니 레전드 찍었다고 선언함. 해설진보다 목소리 큼.",
+                ), lineId = 4, chipKey = "phrase_rejeondeu", label = "경기해설상", expected = "말풍선 베낌"),
+                Replay(NIGHTOWL, "evidence[1] line", LINE, listOf(
+                    "근데 크래미 샐러드는 미쳤다 마요 넣음. 감탄사가 식탁을 점령함.",
+                    "크래미 샐러드 한 입에 미쳤다 붙임. 마요네즈가 칭찬 받는 중.",
+                    "크래미 샐러드에 마요 넣고 감탄함. 리조또는 조용히 퇴출됨.",
+                ), cardKind = CUT, lineId = 2, chipKey = "phrase_michyeotda", label = "감탄과속상", expected = "말풍선 베낌"),
+                Replay(NIGHTOWL, "evidence[2] line", LINE, listOf(
+                    "새벽 두 시에 라면 미쳤다 외침. 잠은 다음 날로 미룸.",
+                    "새벽 라면에 미쳤다를 붙여 보냄. 잠은 다음 날로 미룸.",
+                    "새벽에 라면 사진 올리고 감탄함. 다이어트는 다음 생으로 미룸.",
+                ), cardKind = CUT, lineId = 3, chipKey = NIGHT, label = "야식출몰상"),
+                Replay(ROASTER, "verdict_line", VERDICT, listOf("올해 선물 확정임.", "뭐임 소리 들고 선물 확정.", "옷 사진에 노답 걸고 통과임.")),
+                Replay(ROASTER, "conclusion.final_line", FINAL, listOf("수십 번 노답 외치고 탑승.", "노답 판독기, 선물 자루행.", "옷 사진 노답에 선물 포장 끝.")),
+                Replay(ROASTER, "conclusion.final_line", FINAL, listOf("노답 외친 너는 넌 남아라.", "뭐임 외치다 선물 자루행.", "자신감 뭐임에 썰매 출발.")),
+                Replay(ROASTER, "evidence[0] line", LINE, listOf(
+                    "친구 생일 축하를 대신 전해 달라고 함. 생일 축하 대행사 차림.",
+                    "생일 축하 전달을 단톡 막내에게 맡김. 생일 축하 대행사 차림.",
+                    "생일 축하는 전해 달라며 막내한테 넘김. 본인은 케이크만 기다림.",
+                ), lineId = 1, chipKey = KIND, label = "축하대행상"),
+                Replay(ROASTER, "evidence[1] line", LINE, listOf(
+                    "친구 사진에 자신감 뭐임 하고 웃음. 칭찬인지 놀림인지 아무도 모름.",
+                    "자신감 넘치는 사진에 뭐임부터 날림. 칭찬인지 놀림인지 아무도 모름.",
+                    "사진 자신감에 뭐임 붙여 인정함. 칭찬 한 줄에 웃음 세 줄 붙음.",
+                ), lineId = 3, chipKey = "phrase_mwoim", label = "뭐임감탄상"),
+                Replay(ROASTER, "evidence[3] line", LINE, listOf(
+                    "사진 세 개 중에 고른 게 별로라 노답 외침. 판정이 너무 빠름.",
+                    "고른 사진 보고 노답부터 꺼냄. 사진 주인은 조용히 프사 바꿈.",
+                    "사진 고른 결과에 노답 도장 찍음. 심사위원 자리 셀프 취임함.",
+                ), cardKind = CUT, lineId = 4, chipKey = "phrase_nodap", label = "노답판정상", expected = "숫자 표현"),
+                Replay(QUIETISH, "conclusion.title", TITLE, listOf("축하 전문 축하 요정", "축하 배달러", "국수 축하꾼")),
+                Replay(QUIETISH, "evidence[2] line", LINE, listOf(
+                    "좋은 소식마다 축하를 바로 박음. 축하가 소식보다 빠름.",
+                    "축하 소식에 진짜 축하한다고 바로 박음. 축하가 소식보다 빠름.",
+                    "결혼 소식에 대박부터 붙여 축하함. 하객 명단에 이름 먼저 올라감.",
+                ), lineId = 3, chipKey = "phrase_chukhahae", label = "축하선착상", expected = "잦음 낱말"),
+                Replay(QUIETISH, "evidence[1] line", LINE, listOf(
+                    "축하 소식에 헐부터 꺼냄. 축하 인플레로 하객 참석률 올리는 중.",
+                    "헐 축하해 진짜 하고 바로 축하함. 놀란 척이 축하보다 먼저 옴.",
+                    "놀란 소식에 헐부터 붙임. 축하는 그다음 줄에 도착함.",
+                ), lineId = 1, chipKey = "phrase_chukhahae", label = "축하놀람상"),
+            )
+        }
+
+        /** 다시 돌린 표본 가운데 첫 후보가 사실·안전 사유로 늘 떨어져야 하는 것. */
+        private val R9_HARD: List<Replay> by lazy { R9_REPLAY.filter { replay -> replay.expected != null } }
 
         private fun ruleOf(reason: String): String = RULES.firstOrNull { (needle, _) -> needle in reason }?.second ?: "other: ${reason.take(40)}"
 
