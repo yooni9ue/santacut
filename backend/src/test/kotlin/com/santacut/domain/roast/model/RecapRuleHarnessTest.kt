@@ -667,7 +667,7 @@ class RecapRuleHarnessTest {
                     Card(REASON, 4, "phrase_rejeondeu", "감탄도장상", "경기마다 '레전드' 도장 쾅. 단톡 하이라이트 담당임."),
                     Card(CUT, 3, "phrase_michyeotda", "야식감탄상", "라면 하나에도 '미쳤' 터짐. 단톡 볼륨 최대 중."),
                 ),
-                "'레전드' 감별사", 1, "phrase_rejeondeu", "올해 너는 '레전드'야~", "'레전드' 도장 찍는 손이 쉬질 않음. 내년 장면도 산타가 기대함.",
+                "'레전드' 감별사", 1, "phrase_rejeondeu", "올해 너는 '레전드'야~", "'레전드' 도장 찍는 손이 안 쉼. 내년 장면도 산타가 기대함.",
             ),
         )
 
@@ -688,7 +688,7 @@ class RecapRuleHarnessTest {
                     Card(REASON, 1, "phrase_gogo", "치킨소집상", "저녁 모임에 치킨까지 쏜다며 'ㄱㄱ' 외쳤음. 지갑이 먼저 출석 체크함."),
                     Card(CUT, 2, "phrase_ppalri", "재촉마왕상", "몸풀어야 된다며 '빨리'로 출석 부름. 느긋하게 오던 사람 전부 뛰는 중."),
                 ),
-                "ㄱㄱ 소집꾼", 4, "phrase_gogo", "피시방 소집 끝에 {rank}, 치킨은 덤.", "'ㄱㄱ' 한마디면 피시방 자리 다 차는 거 산타도 앎.",
+                "ㄱㄱ 소집꾼", 4, "phrase_gogo", "피시방 소집 끝에 {rank}.", "'ㄱㄱ' 한마디면 피시방 자리 다 차는 거 산타도 앎.",
             ),
             Sample(
                 QUIETISH, "말은 짧아도 '축하' 대박으로 통과.",
@@ -715,7 +715,7 @@ class RecapRuleHarnessTest {
                     Card(REASON, 1, KIND, "칭찬배송상", "자기 최고야를 인사처럼 배송했음. 듣는 쪽 광대가 하루 종일 승천 중."),
                     Card(REASON, 2, "phrase_hwaiting", "점심응원상", "화이팅 뒤에 점심 꼭 챙기라는 말까지 붙였음. 응원에 식단 관리 옵션 추가됨."),
                 ),
-                "면접 응원단", 4, "phrase_hwaiting", "면접 전날 화이팅 보내고 {rank}.", "'화이팅' 한마디로 면접까지 끌고 간 사람, 산타도 응원함.",
+                "화이팅 응원단", 4, "phrase_hwaiting", "면접 전날 화이팅 보내고 {rank}.", "'화이팅' 한마디로 면접까지 끌고 간 사람, 산타도 응원함.",
             ),
             Sample(
                 NIGHTOWL, "샐러드에 '미쳤'이 문제냐고? 그게 맞음.",
@@ -723,7 +723,7 @@ class RecapRuleHarnessTest {
                     Card(REASON, 4, "phrase_rejeondeu", "감탄도장상", "오늘 경기 끝나자마자 '레전드' 도장 찍었음. 하이라이트 편집자 자리 예약함."),
                     Card(CUT, 3, "phrase_michyeotda", "야식감탄상", "새벽 라면 앞에서 '미쳤' 터뜨렸음. 위장보다 감탄사가 먼저 깨어 있음."),
                 ),
-                "'레전드' 감별사", 1, "phrase_rejeondeu", "{rank}도 본인 말론 경기 '레전드'.", "'레전드' 도장 찍는 손이 쉬질 않음. 내년 경기도 산타가 기대함.",
+                "'레전드' 감별사", 1, "phrase_rejeondeu", "{rank}도 본인 말론 경기 '레전드'.", "'레전드' 도장 찍는 손이 안 쉼. 내년 경기도 산타가 기대함.",
             ),
         )
 
@@ -745,18 +745,18 @@ class RecapRuleHarnessTest {
         /** 13판 꼴로 쓴 결론 조각(칭호·대표·마지막 한 줄·산타의 한마디). 마지막 한 줄은 구체 낱말로 찌르거나 slang 표기를 쓴다. */
         private val LOOSE_CONCLUSIONS = listOf(
             LooseConclusion(ORGANIZER, "입금 총무", 1, KIND, "입금 확인 끝에 {rank}도 총무.", "입금 확인마다 고마워 붙이는 총무, 내년 회비도 맡김."),
-            LooseConclusion(ORGANIZER, "물음표 조율러", 2, QUESTION, "토요일 가능 여부 묻다 {rank}.", "날짜 물어보는 물음표만 모아도 달력 꽉 참."),
+            LooseConclusion(ORGANIZER, "물음표 조율러", 2, QUESTION, "토요일 가능 여부 묻다 {rank}.", "날짜 물어보는 물음표만 모아도 일정표 꽉 참."),
             LooseConclusion(ORGANIZER, "고마워 총무", 4, KIND, "회비 정리 공지 끝에 {rank}.", "회비 정리하고 고맙다는 말까지 얹는 총무, 산타가 기억함."),
-            LooseConclusion(PUSHER, "ㄱㄱ 소집꾼", 4, "phrase_gogo", "피시방 소집하다 {rank}, 치킨은 덤.", "'ㄱㄱ' 한마디면 다들 모이는 거 산타도 앎."),
-            LooseConclusion(PUSHER, "치킨 소집러", 1, "phrase_gogo", "치킨 쏜다는 말에 {rank} 출석.", "치킨 걸고 'ㄱㄱ' 외치는 추진력, 내년 모임도 부탁함."),
+            LooseConclusion(PUSHER, "ㄱㄱ 소집꾼", 4, "phrase_gogo", "피시방 소집하다 {rank}.", "'ㄱㄱ' 한마디면 다들 모이는 거 산타도 앎."),
+            LooseConclusion(PUSHER, "치킨 ㄱㄱ러", 1, "phrase_gogo", "치킨 쏜다는 말에 {rank} 출석.", "치킨 걸고 'ㄱㄱ' 외치는 추진력, 내년 모임도 부탁함."),
             LooseConclusion(QUIETISH, "축하 선착순", 3, "phrase_chukhahae", "{rank}도 소감은 '축하' 한마디.", "'축하'만큼은 제일 먼저 꽂는 타입, 산타가 다 봤음."),
             LooseConclusion(QUIETISH, "박수 담당", 1, "phrase_chukhahae", "{rank}. 소감은 '축하' 한마디.", "짧게 말해도 '축하'는 꼭 챙김. 그 박수 산타한테도 들렸음."),
             LooseConclusion(ROASTER, "노답 심사위원", 5, "phrase_nodap", "막내 생일에도 '노답' 치고 {rank}.", "'노답' 판정은 그만, 내년엔 '뭐임' 리액션만 남기셈."),
             LooseConclusion(ROASTER, "뭐임 리액터", 3, "phrase_mwoim", "자신감 보고 '뭐임' 치다 {rank}.", "'뭐임' 한마디로 대화 살리는 리액션, 산타도 따라 함."),
-            LooseConclusion(SWEET, "면접 응원단", 4, "phrase_hwaiting", "면접 전날 화이팅 보내고 {rank}.", "'화이팅' 한마디로 면접까지 끌고 간 사람, 산타도 응원함."),
-            LooseConclusion(SWEET, "응원 배송러", 2, "phrase_hwaiting", "면접 응원 보내고 {rank} 찍음.", "점심까지 챙기는 '화이팅', 산타한테도 하나 보내 주셈."),
-            LooseConclusion(NIGHTOWL, "'레전드' 감별사", 4, "phrase_rejeondeu", "{rank}도 본인 말론 경기 '레전드'.", "'레전드' 도장 찍는 손이 쉬질 않음. 산타 장면도 찍어 주셈."),
-            LooseConclusion(NIGHTOWL, "감탄 제조기", 1, "phrase_rejeondeu", "크래미에도 '레전드' 치고 {rank}.", "장면마다 '레전드' 붙이는 감탄 센스, 산타가 인정함."),
+            LooseConclusion(SWEET, "화이팅 응원단", 4, "phrase_hwaiting", "면접 전날 화이팅 보내고 {rank}.", "'화이팅' 한마디로 면접까지 끌고 간 사람, 산타도 응원함."),
+            LooseConclusion(SWEET, "화이팅 배송러", 2, "phrase_hwaiting", "면접 응원 보내고 {rank} 찍음.", "점심까지 챙기는 '화이팅', 산타한테도 하나 보내 주셈."),
+            LooseConclusion(NIGHTOWL, "'레전드' 감별사", 4, "phrase_rejeondeu", "{rank}도 본인 말론 경기 '레전드'.", "'레전드' 도장 찍는 손이 안 쉼. 산타 장면도 찍어 주셈."),
+            LooseConclusion(NIGHTOWL, "레전드 제조기", 1, "phrase_rejeondeu", "크래미에도 '레전드' 치고 {rank}.", "장면마다 '레전드' 붙이는 감탄 센스, 산타가 인정함."),
         )
 
         /** 낱장으로 본 그럴듯한 13판 근거 한 줄. 구체 관찰과 펀치를 마침표로 끊은 두 문장이다. */

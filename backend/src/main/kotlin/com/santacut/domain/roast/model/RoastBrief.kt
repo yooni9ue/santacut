@@ -845,6 +845,38 @@ class RoastBrief(
     fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || contexts.containsBare(text) || blocked.foundIn(text) != null ||
         blocked.foundIn(text.replace(WHITESPACE, "")) != null
 
+    /**
+     * [text]가 아무도 답하지 않았다고 말하는데(조용, 아무도 답, 읽씹 등) 대화가 그렇지 않을 때 그 말(13차). 말풍선 [lineId]가 있으면 그 줄 뒤 창에 다른 사람 답이 있을 때,
+     * 없으면(판정 한 줄·결론) 뒤 창이 있는 줄의 절반 넘게 다른 사람이 답했을 때다. 12차 실측 '구장비 재촉에 단톡 조용함'은 11분 안에 세 명이 답한 장면이었다. 없으면 null이다.
+     */
+    fun silenceClaimIn(text: String, rules: RoastRules, lineId: Int? = null): String? {
+        val word = rules.silenceWordIn(text) ?: return null
+        val answered = if (lineId != null) contexts.repliedAfter(lineId) else contexts.replyShare() > HALF
+        return word.takeIf { answered }
+    }
+
+    /**
+     * [text]가 서로 다른 날 보낸 본인 말풍선의 구체 낱말을 한 장면으로 엮었을 때 그 낱말 짝(13차, 산타의 한마디). 구체 낱말([concreteWordsIn])이 둘 넘는데
+     * 모두 나오는 날이 없으면 그 짝이다. 없으면 null이다.
+     */
+    fun crossDayFactsIn(text: String, rules: RoastRules): String? {
+        val words = concreteWordsIn(text, rules)
+        if (words.size < 2 || lines.sameDayHas(words, NOUN_PARTICLES)) return null
+        return words.take(2).joinToString(JOINED_SEPARATOR)
+    }
+
+    /**
+     * 결론 칭호 [title]이 대표 칩 [heroChip](없으면 [heroKey], 대표 사실 칩)의 버릇 낱말이나 대표 말풍선 [heroQuote]와 낱말을 하나도 나누지 않는지(13차).
+     * 12차 실측 칭호 '정산왕'은 대표 칩('빨리')과 상관없었다. 대표 칩을 모르면 보지 않는다.
+     */
+    fun titleMissesHero(title: String, heroChip: String?, heroQuote: String?): Boolean {
+        val key = heroChip?.takeIf(::hasFact) ?: heroKey() ?: signatureKey() ?: return false
+        val phrase = phraseOf(key)
+        if (phrase != null && phrase.replace(SPACE, "") in title.replace(SPACE, "")) return false
+        val texts = chipTextsOf(key) + listOfNotNull(phrase, heroQuote)
+        return TextProblems.grounding(title, null, texts).toList().isNotEmpty() && !TextProblems.sharesStem(title, texts)
+    }
+
     /** 한글만 남긴 구간 [run]이 본인 줄이나 앞뒤 창 메시지에 그대로 있는지. 예시 문장과 겹친 구간이 이 사람 대화의 말이면 베낀 것이 아니다(13차). */
     fun sharesChatRun(run: String): Boolean = lines.containsBare(run) || contexts.containsBare(run)
 
@@ -928,6 +960,7 @@ class RoastBrief(
 
         /** 작가 입력에 앞뒤 창을 싣는 줄 수: 칩마다 앞 몇 줄, 모두 몇 줄까지(입력 토큰 상한). */
         private const val CONTEXT_LINES_PER_CHIP = 3
+        private const val HALF = 0.5
 
         /** 칩 숫자 표시([HookFlag.CHIP_NUMBER])를 붙이는 입버릇 칩 횟수 하한. 이만큼 친 말은 칩 숫자 자체가 펀치가 된다('그 한마디를 올해 18번 함'). */
         private const val STRONG_CHIP_COUNT = 10

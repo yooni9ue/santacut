@@ -19,6 +19,16 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
     /** [lineId]번 줄 창의 상대 메시지 본문. 고른 말풍선 카드는 상대 반응의 낱말을 근거로 써도 된다(이름 꼴은 창에서 이미 가렸다). */
     fun partnerTextsOf(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filterNot(ContextLine::self).map(ContextLine::text)
 
+    /** [lineId]번 줄 뒤 창에 다른 사람 메시지가 있는지(그 말에 누가 답했는지, 13차). 창이 없으면 거짓이다. */
+    fun repliedAfter(lineId: Int?): Boolean = lineId?.let(values::get).orEmpty().any { line -> !line.self && line.offset > 0 }
+
+    /** 뒤 창이 있는 줄 가운데 다른 사람이 답한 줄의 비율(13차). 뒤 창이 하나도 없으면 0이다. 덱 전체 문장의 '조용함' 같은 말을 잰다. */
+    fun replyShare(): Double {
+        val answered = values.values.filter { lines -> lines.any { line -> line.offset > 0 } }
+        if (answered.isEmpty()) return 0.0
+        return answered.count { lines -> lines.any { line -> !line.self && line.offset > 0 } }.toDouble() / answered.size
+    }
+
     /** 모든 창의 상대 메시지 본문. 상대에게서만 나온 이름 꼴 낱말을 찾을 때 쓴다. */
     fun partnerTexts(): List<String> = values.values.flatten().filterNot(ContextLine::self).map(ContextLine::text).distinct()
 

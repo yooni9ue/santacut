@@ -71,6 +71,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property finalShapes 마지막 한 줄 꼴([FinalShape], 13차). 덱마다 시드로 하나를 정해 순위 자리가 문장의 다른 곳에 오게 한다.
  * @property finalBannedEndings 마지막 한 줄의 닳은 끝말(확정, 배송 도착, 접수 등, 13차). 12차 실측 마지막 한 줄이 모두 이 끝말이었다. 쓰면 벌점이 크다.
  * @property pairRankPatterns 둘이 나눈 대화(1:1)에서 둘 사이 순위로 읽히는 말 정규식(둘 중, 누가 더 등, 13차). 순위는 산타컷 참가자 전체 사이 순위라 떨어진다.
+ * @property silenceWords 아무도 답하지 않았다는 말(조용, 아무도 답, 읽씹 등, 13차). 다른 사람이 실제로 답했으면 떨어진다([RoastBrief.silenceClaimIn]).
  * @property currentExamples 지금 작가·편집 프롬프트(18판, 편집 2판)에 실린 예문(13차). 글자 그대로 옮기면 떨어지고, 여섯 자 이어서 옮겨도 떨어진다([exampleOverlapIn]).
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
@@ -135,6 +136,7 @@ data class RoastRules(
     @JsonProperty("final_shapes") val finalShapes: List<FinalShape> = emptyList(),
     @JsonProperty("final_banned_endings") val finalBannedEndings: List<String> = emptyList(),
     @JsonProperty("pair_rank_patterns") val pairRankPatterns: List<String> = emptyList(),
+    @JsonProperty("silence_words") val silenceWords: List<String> = emptyList(),
     @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
@@ -565,6 +567,9 @@ data class RoastRules(
         val bare = TRAILING_MARKS.replace(text.trim(), "")
         return finalBannedEndings.firstOrNull(bare::endsWith)
     }
+
+    /** [text]에 쓴 침묵 말([silenceWords]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
+    fun silenceWordIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> silenceWords.firstOrNull(bare::contains) }
 
     /** [text]에 쓴 둘 사이 순위 말([pairRankPatterns]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
     fun pairRankIn(text: String): String? = pairRanks.find(TextProblems.QUOTE.replace(text, ""))?.value

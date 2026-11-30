@@ -93,6 +93,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             titlePairProblem(brief, rules, context),
             brief.fewTimesWordIn(title)?.let { word -> "$TITLE: 횟수 적은 칩 낱말($word)은 칭호에 쓰지 않는다" },
             brief.inventedNounIn(title, rules)?.let { noun -> "$TITLE: ${EvidenceDraft.INVENTED_SCENE}($noun, 대화·칩에 나온 버릇 낱말로 부른다)" },
+            TITLE_WITHOUT_HERO.takeIf { hero != null && title.isNotBlank() && brief.titleMissesHero(title, hero.heroChipKey, hero.heroLineId?.let(brief::quoteOf)) },
         ) +
             TextProblems.repeatedStem(title, context.evidence.labels() + context.kept.labels(), rules).labeled(TITLE) +
             TextProblems.copiedExample(title, brief).labeled(TITLE) +
@@ -118,6 +119,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             sharedVerdictWords(context.shippedVerdict(), heroStems(brief, hero, quote))?.let { shared -> "$FINAL_LINE: $SHARED_WITH_VERDICT($shared, 판정 한 줄과 다른 낱말로 맺는다)" },
             rules.verdictTailIn(finalLine)?.let { tail -> "$FINAL_LINE: 닳은 판결 끝말($tail, 덱마다 찍힌 끝말 대신 순위나 선물 도착 말로 맺는다)" },
             brief.inventedNounIn(finalLine, rules)?.let { noun -> "$FINAL_LINE: ${EvidenceDraft.INVENTED}($noun, 본인 말풍선·칩 낱말로 맺는다)" },
+            brief.silenceClaimIn(finalLine, rules)?.let { word -> "$FINAL_LINE: ${EvidenceDraft.SILENCE}($word)" },
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
             TextProblems.copiedExampleRun(finalLine.replace(RANK_STAND_IN, SPACE), brief, rules).labeled(FINAL_LINE) +
@@ -236,9 +238,23 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
                     "판정 한 줄이나 마지막 한 줄과 똑같은 문장이다".takeIf {
                         TextProblems.sameText(santaMemo, final) || context.verdicts().any { verdict -> TextProblems.sameText(santaMemo, verdict) }
                     },
-                    brief.inventedNounIn(santaMemo, rules)?.let { noun -> "${EvidenceDraft.INVENTED_SCENE}($noun, 대화·칩에 나온 것으로 쓴다)" },
+                    memoInventedProblem(brief, rules),
+                    brief.silenceClaimIn(santaMemo, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
+                    brief.crossDayFactsIn(santaMemo, rules)?.let { pair -> "다른 날 장면을 한마디에 엮었다($pair, 한 장면만 쓴다)" },
                 ),
         )
+    }
+
+    /**
+     * 산타의 한마디의 대화에 없는 낱말 사유(13차). 첫 문장에 지어낸 낱말이 있으면 떨어지고, 둘째 문장은 비유 낱말 하나를 받으며 둘째부터 무거운 벌점이다(근거 카드와 같은 기준).
+     * 12차 실측 한마디가 남의 덱 예시에서 '정산 독촉'을 끌어왔다.
+     */
+    private fun memoInventedProblem(brief: RoastBrief, rules: RoastRules): String? {
+        val beats = TextProblems.beatsOf(santaMemo, rules)
+        brief.inventedNounIn(beats.firstOrNull() ?: santaMemo, rules)?.let { noun -> return "${EvidenceDraft.INVENTED}($noun, 이 사람 말풍선·칩에 나온 일로 쓴다)" }
+        val rest = beats.drop(1).joinToString(SPACE)
+        val metaphor = brief.inventedNounIn(rest, rules) ?: return null
+        return brief.inventedNounIn(rest.replace(metaphor, SPACE), rules)?.let { noun -> "${EvidenceDraft.INVENTED_SCENE}($noun, 비유 낱말은 하나까지)" }
     }
 
     /** 산타의 한마디 유행어 수. 한마디를 받을 때만 덱 전체 유행어에 센다. */
@@ -398,6 +414,9 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             return reasons.none(RoastSeverity::isHard)
         }
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
+
+        /** 칭호에 대표 칩 버릇 낱말이 없는 사유(떨어진다, 13차, [RoastBrief.titleMissesHero]). */
+        private const val TITLE_WITHOUT_HERO = "title: 칭호에 대표 버릇 낱말이 없다(대표 칩이나 대표 말풍선의 낱말을 넣어 부른다)"
 
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(
             RoastJson.textOf(node, TITLE), RoastJson.intOf(node, HERO_LINE_ID),

@@ -45,6 +45,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             inventedProblem(brief, rules),
             deniedFeelingProblem(brief, rules, quote),
             negativeJudgementProblem(brief, rules, quote),
+            brief.silenceClaimIn(line, rules, lineId)?.let { word -> "$LINE: $SILENCE($word)" },
             honorificTalkProblem(brief, rules),
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
@@ -234,6 +235,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
         /** 서로 다른 말풍선의 구체 낱말을 한 장면으로 엮은 사유(벌점, [RoastBrief.joinedFactsIn]). */
         const val JOINED = "다른 말풍선의 일을 한 장면에 엮었다"
+
+        /** 다른 사람이 답했는데 아무도 답하지 않았다고 쓴 사유(떨어진다, 13차, [RoastBrief.silenceClaimIn]). */
+        const val SILENCE = "다른 사람이 답한 장면을 조용하다고 했다"
 
         /** 대화·앞뒤 창·칩 어디에도 없는 낱말을 쓴 사유(떨어진다, [RoastBrief.inventedNounIn]). */
         const val INVENTED = "대화에 없는 낱말"

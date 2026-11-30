@@ -57,6 +57,12 @@ class RoastLines(private val values: List<RoastLine>) {
         HANGUL_WORD.findAll(line.text).any { match -> match.value == word || (match.value.startsWith(word) && match.value.removePrefix(word) in particles) }
     }
 
+    /** [words]가 모두 같은 날 보낸 줄들에 낱말째로(뒤에 조사 [particles]만 붙은 꼴 포함) 나오는 날이 있는지(13차, 산타의 한마디가 다른 날 장면을 엮지 않게 한다). */
+    fun sameDayHas(words: List<String>, particles: List<String>): Boolean = values.groupBy(RoastLine::sentDate).values.any { day ->
+        val tokens = day.flatMap { line -> HANGUL_WORD.findAll(line.text).map { match -> match.value }.toList() }
+        words.all { word -> tokens.any { token -> token == word || (token.startsWith(word) && token.removePrefix(word) in particles) } }
+    }
+
     /** [words]가 모두 한 줄에 낱말째로(뒤에 조사 [particles]만 붙은 꼴 포함) 함께 있는 줄이 있는지. */
     fun sameLineHas(words: List<String>, particles: List<String>): Boolean = values.any { line ->
         val tokens = HANGUL_WORD.findAll(line.text).map { match -> match.value }.toList()

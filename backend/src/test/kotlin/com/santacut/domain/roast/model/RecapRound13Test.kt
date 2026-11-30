@@ -242,6 +242,46 @@ class RecapRound13Test {
         assertTrue(texts.none { text -> rules.pairRankIn(text) != null }, texts.toString())
     }
 
+    @Test
+    fun `판정 한 줄에 이 사람 대화에 없는 일을 넣으면 떨어진다`() {
+        val reasons = RoastChecks.verdictProblemsOf("정산 독촉으로 수영 소집함.", gym, rules)
+        assertTrue(reasons.any { reason -> "${EvidenceDraft.INVENTED}(정산" in reason && RoastSeverity.isHard(reason) }, reasons.toString())
+        assertTrue(RoastChecks.verdictProblemsOf("'가자'로 수영 소집함.", gym, rules).none(RoastSeverity::isHard))
+    }
+
+    @Test
+    fun `다른 사람이 곧바로 답한 장면을 조용하다고 쓰면 떨어진다`() {
+        val messages = (0 until GYM_LINES).flatMap { day ->
+            listOf(message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day"), message(day * MINUTES_PER_DAY + 2, "가는 중 오분만", PARTNER))
+        }
+        val brief = TestRoasts.brief(messages)
+        val verdict = RoastChecks.verdictProblemsOf("'빨리' 재촉에 단톡 조용함.", brief, rules)
+        assertTrue(verdict.any { reason -> EvidenceDraft.SILENCE in reason && RoastSeverity.isHard(reason) }, verdict.toString())
+        assertNull(brief.silenceClaimIn("'빨리' 재촉에 다들 달려옴.", rules))
+        assertNull(gym.silenceClaimIn("수영 공지에 단톡 조용함.", rules), "창이 없으면 침묵을 따지지 않는다")
+    }
+
+    @Test
+    fun `칭호에 대표 칩 버릇 낱말이 없으면 떨어진다`() {
+        val missing = ConclusionDraft("수영왕", 3, GAJA, "{rank}도 본인 말론 '가자'.").checks(gym, rules).first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
+        assertTrue(missing.any { reason -> "칭호에 대표 버릇 낱말이 없다" in reason && RoastSeverity.isHard(reason) }, missing.toString())
+        val named = ConclusionDraft("가자 소집왕", 3, GAJA, "{rank}도 본인 말론 '가자'.").checks(gym, rules).first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
+        assertTrue(named.none { reason -> "칭호에 대표 버릇 낱말이 없다" in reason }, named.toString())
+    }
+
+    @Test
+    fun `산타의 한마디가 다른 날 말풍선의 일을 엮으면 떨어지고 첫 문장의 지어낸 낱말도 떨어진다`() {
+        val days = listOf(LocalDateTime.of(2026, 3, 2, 21, 0), LocalDateTime.of(2026, 5, 9, 21, 0), LocalDateTime.of(2026, 8, 1, 21, 0))
+        val brief = briefOf(
+            GIFT, listOf(phrase("gaja", "가자", "27번")), listOf("내일 아침 수영 가자 일곱 시 반", "헉 수영복 놓고 옴 큰일남", "다들 헬스 가자 오늘은 하체"),
+            RoastSlots(2, 1, 0), quotes = listOf("가자"), transcript = true, times = days,
+        )
+        val crossed = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 본인 말론 '가자'.", "수영복 챙기고 헬스까지 '가자'로 끝냄.").memoCheck(brief, rules).reasons
+        assertTrue(crossed.any { reason -> "다른 날 장면을" in reason && RoastSeverity.isHard(reason) }, crossed.toString())
+        val invented = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 본인 말론 '가자'.", "요트 타러도 '가자'부터 칠 사람.").memoCheck(brief, rules).reasons
+        assertTrue(invented.any { reason -> "${EvidenceDraft.INVENTED}(요트" in reason && RoastSeverity.isHard(reason) }, invented.toString())
+    }
+
     private fun card(kind: String, lineId: Int, chip: String, label: String, line: String): Map<String, Any> =
         mapOf("kind" to kind, "line_id" to lineId, "chip_key" to chip, "label" to label, "line" to line)
 
