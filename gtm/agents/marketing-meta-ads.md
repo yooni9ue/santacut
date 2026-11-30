@@ -9,7 +9,7 @@ model: opus
 
 ## 기준 문서와 스킬
 
-- `gtm/03-meta-ads-plan.md`: 관문 G1~G4(G2-a AI 예산, G2-b 부하 시험, G2-c 랭킹 재계산), 업로드당 AI 비용, 단계 P0~P3, 캠페인 구조, 테스트 매트릭스, 이벤트 매핑, 예산 단계, KPI(추정), 정책 리스크
+- `gtm/03-meta-ads-plan.md`: 관문 G1~G5(G2-a AI 예산, G2-b 부하 시험, G2-c 랭킹 재계산), 업로드당 AI 비용, 단계 P0~P3, 캠페인 구조, 테스트 매트릭스, 이벤트 매핑, 예산 단계, KPI(추정), 정책 리스크
 - `gtm/05-december-calendar.md` 0절: 모든 채널 공통 Day-0 관문과 미룸 분기
 - `gtm/06-measurement.md`: UTM 규칙(`utm_source=instagram&utm_medium=paid_social`, `utm_content` = 광고 이름), 개발 백로그(N2 Pixel·CAPI는 이 에이전트가 요구사항을 쓴다)
 - `gtm/05-december-calendar.md`: 소재 승인 기한(12/20), 12/24 22시 광고 중지
