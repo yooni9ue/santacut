@@ -40,7 +40,7 @@ data class KeepCardResponse(
     val chipNote: String?,
     @field:Schema(description = "상 이름 꼴 라벨(8자 이하)", example = "판깔기상")
     val label: String,
-    @field:Schema(description = "한 줄(45자 이하, 숫자 없음). 관찰 한 문장과 펀치·결과 한 문장을 마침표로 끊은 두 문장입니다. 옛 결과는 32자 이하이거나 한 박자일 수 있습니다.")
+    @field:Schema(description = "한 줄(50자 이하, 숫자 없음). 관찰 한 문장과 펀치·결과 한 문장을 마침표로 끊은 두 문장입니다. 옛 결과는 32자 이하이거나 한 박자일 수 있습니다.")
     val line: String,
     @field:JsonProperty("dim_tag")
     @field:Schema(description = "영역 태그. 칩이 가리키는 항목에 '+'를 붙여 싣고, 이어 둔 항목이 없는 칩은 null입니다.", nullable = true, example = "공감 +")

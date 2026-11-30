@@ -38,21 +38,80 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             "이 칩($chipKey)은 말풍선 없이 쓴다(line_id를 null로)".takeIf { quoteless && lineId != null && brief.hasFact(chipKey) },
             shortLineProblem(),
             evaluativeProblem(rules),
-            brief.joinedFactsIn(line, rules, quote)?.let { pair -> "$LINE: $JOINED($pair, 고른 말풍선 하나의 일만 쓴다)" },
+            lazyPunchProblem(rules),
+            cutPraiseProblem(rules),
+            restatedQuoteProblem(rules, quote),
+            brief.joinedFactsIn(line, rules, quote, brief.contextTextsOf(lineId))?.let { pair -> "$LINE: $JOINED($pair, 고른 말풍선 하나의 일만 쓴다)" },
+            inventedProblem(brief, rules),
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
-            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId)).labeled(LINE) +
+            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote)).labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
-            TextProblems.timeClaims(line, rules, brief.chipTimeTextsOf(chipKey), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
-            TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey), habitsOf(brief)).labeled(LINE) +
+            TextProblems.timeClaims(line, rules, timeSourcesOf(brief), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
+            TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey), habitsOf(brief), brief.chipTimeTextsOf(chipKey)).labeled(LINE) +
             TextProblems.lazyBeat(line, rules, habitsOf(brief)).labeled(LINE)
     }
 
     /**
-     * 작가가 쓴 한 줄이 [MIN_WRITTEN_LINE]자보다 짧은 사유. 관찰(누가·무엇·언제·어떤 물건)과 펀치를 두 문장으로 꽉 채워 30~45자로 쓰게 한다.
+     * 대화에 없는 낱말([RoastBrief.inventedNounIn]) 사유. 첫 문장(관찰)은 이 사람에 대한 사실이라 떨어지고(10차 '자물쇠 멘트'), 둘째 문장(펀치)의 낱말은 비유일 수 있어
+     * 무거운 벌점이다('통장 털릴 지경'). 펀치의 지어낸 장면('새벽 자취 요리')은 대화에 있는 낱말로 쓴 후보에 밀린다.
+     */
+    private fun inventedProblem(brief: RoastBrief, rules: RoastRules): String? {
+        val beats = TextProblems.beatsOf(line, rules)
+        val observation = beats.firstOrNull() ?: line
+        brief.inventedNounIn(observation, rules)?.let { noun -> return "$LINE: $INVENTED($noun, 고른 말풍선과 그 앞뒤 메시지에 나온 것만 쓴다)" }
+        val punch = beats.drop(1).joinToString(SPACE)
+        return brief.inventedNounIn(punch, rules)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
+    }
+
+    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창. */
+    private fun numberSources(brief: RoastBrief, quote: String?): List<String> =
+        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId)
+
+    /**
+     * 시간대 낱말의 칩 근거. 말풍선을 붙인 카드는 칩이 아니라 그 말풍선을 실제로 보낸 시간대([RoastBrief.timeWordsOfLine])와 말풍선 글로만 잰다(12차).
+     * 말풍선이 없거나 보낸 때를 모르면 칩 글(이름, 값, 버릇 낱말)로 잰다.
+     */
+    private fun timeSourcesOf(brief: RoastBrief): List<String> = if (brief.timeWordsOfLine(lineId).isEmpty()) brief.chipTimeTextsOf(chipKey) else emptyList()
+
+    /**
+     * 둘째 박자(펀치)가 버릇 묘사 끝말([RoastRules.lazyBeatEndings]: 연발함, 남발함, 외침)로 끝나는 사유(무거운 벌점). '고맙다는 말만 연발함'은 칩을 한 번 더 말할 뿐 펀치가 아니다.
+     */
+    private fun lazyPunchProblem(rules: RoastRules): String? {
+        val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.lastOrNull() ?: return null
+        val last = TRAILING.replace(punch.trim(), "").substringAfterLast(SPACE)
+        return LAZY_PUNCH.takeIf { rules.lazyBeatEndings.any { ending -> last == ending || last.endsWith(ending) } }
+    }
+
+    /**
+     * 깎인 말 카드의 둘째 박자가 칭찬([RoastRules.sincerePraiseIn]: 끌어올림, 든든, 다정)인 사유. 깎인 말은 점수를 깎은 까닭이라 펀치에서 칭찬하면 카드가 뒤집힌다(10차 실측 '모두의 템포를 끌어올림').
+     * '핑계 하나는 완벽함'처럼 범위를 좁힌 비꼼과 유행어·밈 틀이 든 박자는 칭찬으로 보지 않는다.
+     */
+    private fun cutPraiseProblem(rules: RoastRules): String? {
+        if (kind() != EvidenceKind.CUT) return null
+        val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.lastOrNull() ?: return null
+        return rules.sincerePraiseIn(punch)?.let { word -> "$LINE: 깎인 말 둘째 박자가 칭찬이다($word, 놀림이나 그래서 벌어진 일로 깎는다)" }
+    }
+
+    /**
+     * 첫 문장이 고른 말풍선 [quote]의 낱말을 거의 그대로 다시 말하는 사유(벌점). 카드에 말풍선이 이미 떠 있어 첫 문장은 그 말이 나온 장면·대상·결과를 짚어야 한다.
+     * 첫 문장 내용 낱말(두 음절 이상) 가운데 절반 이상이 말풍선 낱말과 앞 두 글자가 같으면 되읽은 것이다. 낱말이 둘보다 적으면 보지 않는다.
+     */
+    private fun restatedQuoteProblem(rules: RoastRules, quote: String?): String? {
+        quote ?: return null
+        val first = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.first() ?: return null
+        val words = HANGUL_RUN.findAll(TextProblems.QUOTE.replace(first, SPACE)).map { match -> match.value }.toList()
+        if (words.size < MIN_RESTATED_WORDS) return null
+        val stems = HANGUL_RUN.findAll(quote).map { match -> match.value.take(STEM) }.toSet()
+        val shared = words.count { word -> word.take(STEM) in stems }
+        return RESTATED_QUOTE.takeIf { shared * 2 >= words.size && shared >= MIN_RESTATED_WORDS }
+    }
+
+    /**
+     * 작가가 쓴 한 줄이 [MIN_WRITTEN_LINE]자보다 짧은 사유. 관찰(누가·무엇·언제·어떤 물건)과 펀치를 두 문장으로 꽉 채워 30~50자로 쓰게 한다.
      * 글자 수 상한을 넘은 줄은 공통 검사([RoastTextKind.EVIDENCE_LINE])가 따로 떨어뜨린다.
      */
     private fun shortLineProblem(): String? {
@@ -61,13 +120,15 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     /**
-     * 이유·살아남은 말 카드의 둘째 박자가 칭찬 평가 끝말([RoastRules.evaluativeCloserIn]: 대단함, 매끄러움, 에너지가 됨)로 끝나는 사유.
-     * 깎인 말은 비꼬는 평가('착각이 대단함')가 놀림이라 보지 않는다.
+     * 이유·살아남은 말 카드의 둘째 박자가 칭찬만 하는 사유(무거운 벌점, [RoastSeverity.penaltyOf]). 칭찬 평가 끝말([RoastRules.evaluativeCloserIn]: 대단함, 매끄러움, 에너지가 됨)로 끝나거나
+     * 칭찬 낱말([RoastRules.sincerePraiseIn]: 따뜻함 폭발함, 진심임)로 칭찬하면 걸린다. 반전·부인 꼬리표('감격한 건 아님')·밈 틀이 든 박자는 놀림이라 보지 않는다.
+     * 깎인 말의 칭찬은 [cutPraiseProblem]이 떨어뜨린다. 12차: 10차 실측 사유 카드 둘째 박자가 '따뜻함 폭발함', '일정 잡기에 아주 진심임'처럼 칭찬으로 끝났다.
      */
     private fun evaluativeProblem(rules: RoastRules): String? {
         if (kind() != EvidenceKind.REASON && kind() != EvidenceKind.KEEP) return null
         val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.lastOrNull() ?: return null
-        return rules.evaluativeCloserIn(punch)?.let { "$LINE: ${TextProblems.EVALUATIVE_PUNCH}" }
+        val praise = rules.evaluativeCloserIn(punch) ?: rules.sincerePraiseIn(punch)
+        return praise?.let { "$LINE: ${TextProblems.EVALUATIVE_PUNCH}" }
     }
 
     /** 이 카드 칩의 버릇 낱말(칩 이름, 버릇 낱말, 입버릇 표기). 첫 박자가 칩을 되읽는지 볼 때 쓴다. */
@@ -115,7 +176,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     companion object {
-        /** 작가가 쓴 근거 한 줄의 글자 수 하한. 프롬프트는 30~45자를 바라고, 검증은 조금 짧은 줄까지 받아 대체 문장으로 너무 자주 넘어가지 않게 한다. */
+        /** 작가가 쓴 근거 한 줄의 글자 수 하한. 프롬프트는 30~50자를 바라고, 검증은 조금 짧은 줄까지 받아 대체 문장으로 너무 자주 넘어가지 않게 한다. */
         const val MIN_WRITTEN_LINE = 24
         private const val LABEL = "label"
         private const val LINE = "line"
@@ -124,5 +185,18 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
         /** 서로 다른 말풍선의 구체 낱말을 한 장면으로 엮은 사유(벌점, [RoastBrief.joinedFactsIn]). */
         const val JOINED = "다른 말풍선의 일을 한 장면에 엮었다"
+
+        /** 대화·앞뒤 창·칩 어디에도 없는 낱말을 쓴 사유(떨어진다, [RoastBrief.inventedNounIn]). */
+        const val INVENTED = "대화에 없는 낱말"
+
+        /** 펀치·마지막 한 줄·산타의 한마디에 대화에 없는 낱말을 쓴 사유(무거운 벌점). 비유일 수 있어 떨어뜨리지 않는다. */
+        const val INVENTED_SCENE = "지어낸 장면 낱말"
+        private const val LAZY_PUNCH = "line: 둘째 박자가 버릇 묘사로 끝난다(연발함·외침 대신 반전, '~한 건 아님' 꼬리표, 과장된 결과로 맺는다)"
+        private const val RESTATED_QUOTE = "line: 첫 문장이 말풍선을 다시 말한다(카드에 말풍선이 이미 뜬다. 그 말이 나온 장면·대상·결과를 짚는다)"
+        private const val MIN_RESTATED_WORDS = 2
+        private const val STEM = 2
+        private const val SPACE = " "
+        private val HANGUL_RUN = Regex("[가-힣]{2,}")
+        private val TRAILING = Regex("[\\s.,~…?!'\"‘’“”]+$")
     }
 }

@@ -46,8 +46,8 @@ class RoastRewriteTest {
     fun `받아 둔 판정 한 줄과 펀치가 겹친 결론도 펀치 되풀이는 벌점 규칙이라 받는다`() {
         val loose = TestRoasts.briefWithoutPunches(habitMessages())
         val word = chipWordOf(loose, heroOf(loose).second)
-        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "영상 $word 결산, 딸깍.", finalLine = "")), loose, rules)
-        val clashing = finalLineFor(loose, heroOf(loose).second, "").replace("요이~", "딸깍.")
+        val sheet = RoastSheet.EMPTY.absorb(review(loose, validJson(loose, verdictLine = "영상 $word 결산, 와졌어.", finalLine = "")), loose, rules)
+        val clashing = finalLineFor(loose, heroOf(loose).second, "").replace("요이~", "와졌어.")
         val second = review(loose, validJson(loose, verdictLine = "$word 판정 한 줄이다.", finalLine = clashing))
 
         val after = sheet.absorb(second, loose, rules)

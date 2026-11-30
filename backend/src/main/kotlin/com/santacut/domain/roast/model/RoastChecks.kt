@@ -19,6 +19,12 @@ class RoastChecks(private val values: List<RoastCheck>) {
     /** 떨어진 필드 이름. 로그에 이 이름과 수를 남긴다. */
     fun failedFields(): List<String> = values.filterNot(RoastCheck::passed).map(RoastCheck::field)
 
+    /**
+     * 맡긴 묶음 [requested](고쳐 쓰기 요청의 빈 필드) 안에서 떨어진 필드 이름. null이면(첫 호출) 모두다. 고쳐 쓰기 응답은 맡지 않은 필드를 비워 내므로
+     * 그 필드는 떨어진 것으로 로그에 남기지 않는다(10차 실측 로그가 빈 판정 한 줄·칭호를 떨어진 필드로 셌다).
+     */
+    fun failedFieldsIn(requested: List<String>?): List<String> = failedFields().filter { field -> requested == null || requested.any { wanted -> isIn(field, wanted) } }
+
     /** [fields](verdict_line, evidence 같은 묶음 이름) 가운데 떨어진 필드의 사유. `evidence[2] line: 숫자 표현(세 번)`처럼 필드 이름을 앞에 붙인다. */
     fun reasonsFor(fields: List<String>): List<String> = values
         .filter { check -> !check.passed && fields.any { field -> isIn(check, field) } }
@@ -28,10 +34,13 @@ class RoastChecks(private val values: List<RoastCheck>) {
      * 로그에 남길 떨어진 필드의 사유. 사유는 검증 문구와 작가 문장 조각이지만, 괄호·따옴표 안에 본인 말이나 차단 낱말([RoastBrief.echoesChat])이
      * 든 조각은 [MASK]로 가리고, 사유 하나는 [MAX_LOGGED_REASON]자에서 자른다. 대화 원문이 로그에 남지 않게 한다.
      */
-    fun loggedReasons(brief: RoastBrief): List<String> = reasonsFor(failedFields()).map { reason -> maskedReason(reason, brief) }
+    fun loggedReasons(brief: RoastBrief, requested: List<String>? = null): List<String> =
+        reasonsFor(failedFieldsIn(requested)).map { reason -> maskedReason(reason, brief) }
 
-    private fun isIn(check: RoastCheck, field: String): Boolean =
-        check.field == field || check.field.startsWith("$field[") || check.field.startsWith("$field$PART_SEPARATOR")
+    private fun isIn(check: RoastCheck, field: String): Boolean = isIn(check.field, field)
+
+    private fun isIn(name: String, field: String): Boolean =
+        name == field || name.startsWith("$field[") || name.startsWith("$field$PART_SEPARATOR")
 
     companion object {
         const val JSON_FIELD = "json"
@@ -51,7 +60,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private val EMBEDDED = Regex("\\(([^()]*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED)
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
@@ -103,7 +112,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
             val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.none(RoastSeverity::isHard) }
             val frameTexts = listOfNotNull(shippedVerdict) + keptConclusion.texts()
             val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId, frameTexts)
-            val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion)
+            val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion, keptVerdict)
             return RoastChecks(
                 listOf(
                     RoastCheck(VERDICT_LINE_FIELD, verdictProblems),
@@ -114,10 +123,11 @@ class RoastChecks(private val values: List<RoastCheck>) {
             )
         }
 
-        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
+        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
         fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
             TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList()
+                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList() +
+                listOfNotNull(rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" })
 
         private fun deckCheck(output: RoastOutput, rules: RoastRules): RoastCheck {
             val count = output.slangCount(rules)

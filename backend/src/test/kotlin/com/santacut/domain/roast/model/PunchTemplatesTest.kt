@@ -98,11 +98,11 @@ class PunchTemplatesTest {
     @Test
     fun `다른 응답에서 온 결론이 이미 받은 판정 한 줄과 펀치가 겹쳐도 벌점 규칙이라 받는다`() {
         val brief = TestRoasts.briefWithoutPunches(habitMessages())
-        val verdict = "영상 ${chipWordOf(brief, heroOf(brief).second)} 결산, 딸깍."
+        val verdict = "영상 ${chipWordOf(brief, heroOf(brief).second)} 결산, 와졌어."
         val first = review(brief, validJson(brief, verdictLine = verdict, finalLine = ""))
         val sheet = RoastSheet.EMPTY.absorb(first, brief, rules)
         assertEquals(listOf(ConclusionDraft.FINAL_LINE_FIELD), sheet.missingFields())
-        val clashingFinal = finalLineFor(brief, heroOf(brief).second, "").replace("요이~", "딸깍.")
+        val clashingFinal = finalLineFor(brief, heroOf(brief).second, "").replace("요이~", "와졌어.")
         val clashing = validJson(brief, verdictLine = "${chipWordOf(brief, heroOf(brief).second)} 판정 한 줄이다.", finalLine = clashingFinal)
 
         val after = sheet.absorb(review(brief, clashing), brief, rules)

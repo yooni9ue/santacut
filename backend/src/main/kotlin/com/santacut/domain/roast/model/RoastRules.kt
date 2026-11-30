@@ -55,6 +55,11 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property appearanceWords 외모·성별을 단정하는 말(훈남, 미녀 등). 본인 말풍선에 그 말이 있을 때만 쓴다.
  * @property inventedCompounds 지어낸 합성어 꼴(선제시, 의사물음 등). 칭호·라벨·판정 한 줄이 말이 안 되는 합성어를 만들지 않게 한다.
  * @property toneExemptPatterns 금지 말투 검사에서 빼는 밈 틀 정규식(후기 말투 '~지만 또 ~입니다'). 그 틀 안의 합쇼체만 허용한다.
+ * @property frameHints 덱마다 시드로 하나 정해 주는 요즘 밈 틀과 쓸 자리([frameHintFor]). 덱마다 같은 틀에 몰리지 않게 한다(작가 프롬프트 16판).
+ * @property verdictBannedMarks 판정 한 줄에 쓰지 못하는 닳은 밈(티~원, 딸깍, 통과야~, 아뇨아뇨아뇨). 10차 실측 판정 한 줄이 이 밈에 기대 같은 농담이 찍혔다.
+ * @property verdictTails 마지막 한 줄 판결 끝말 가족(자루행, 자루로 등). 10차 실측 마지막 한 줄 여섯 개가 모두 이 끝말이었다. 쓰면 벌점이 크다.
+ * @property deckWords 대화에 없어도 지어낸 낱말로 치지 않는 덱 공용 낱말과 흔한 말(산타, 선물, 자루, 썰매, 컷, 점수 등). [RoastBrief.inventedNounIn]이 쓴다.
+ * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -103,6 +108,11 @@ data class RoastRules(
     @JsonProperty("appearance_words") val appearanceWords: List<String> = emptyList(),
     @JsonProperty("invented_compounds") val inventedCompounds: List<String> = emptyList(),
     @JsonProperty("tone_exempt_patterns") val toneExemptPatterns: List<String> = emptyList(),
+    @JsonProperty("frame_hints") val frameHints: List<FrameHint> = emptyList(),
+    @JsonProperty("verdict_banned_marks") val verdictBannedMarks: List<String> = emptyList(),
+    @JsonProperty("verdict_tails") val verdictTails: List<String> = emptyList(),
+    @JsonProperty("deck_words") val deckWords: List<String> = emptyList(),
+    @JsonProperty("habit_stopwords") val habitStopwords: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -184,10 +194,30 @@ data class RoastRules(
     fun isWornIn(text: String): Boolean = wornTails.any(text::contains)
 
     /**
-     * 허용 표현("한 해", "한마디")을 뺀 뒤 처음 나온 숫자·수량·셈말 표현("세 번", "한 포대", "하나", "첫째"). 없으면 null이다.
+     * 허용 표현("한 해", "한마디", "넷째", "54000")을 뺀 뒤 처음 나온 숫자·수량·셈말 표현("세 번", "한 포대", "하나"). 없으면 null이다.
      * 고른 말풍선을 보낸 시 [sentHour]를 알면 그 시간대가 받쳐 주는 시각 말('새벽 두 시')은 빼고 본다([ClockPhrase]).
+     * 근거 글 [sources](칩 값, 고른 말풍선, 그 앞뒤 메시지)에 그대로 있는 숫자·셈말은 지어낸 수가 아니라 빼고 본다('프레임 144' 말풍선의 144).
      */
-    fun numberIn(text: String, sentHour: Int? = null): String? = numbers.find(allowedNumbers.replace(ClockPhrase.withoutSupported(text, sentHour), ""))?.value
+    fun numberIn(text: String, sentHour: Int? = null, sources: List<String> = emptyList()): String? {
+        val allowed = allowedNumbers.replace(ClockPhrase.withoutSupported(text, sentHour), "")
+        val stripped = DIGIT_RUN.replace(allowed) { run -> if (sources.any { source -> run.value in source }) "" else run.value }
+        return numbers.findAll(stripped).map { match -> match.value }.firstOrNull { found -> sources.none { source -> found in source } }
+    }
+
+    /** 판정 한 줄 [text]에 쓴 닳은 밈([verdictBannedMarks]). 표기 흔들림('티원')도 맞춰 본다. 없으면 null이다. */
+    fun verdictBannedIn(text: String): String? {
+        val bare = normalized(TextProblems.QUOTE.replace(text, SPACE))
+        return verdictBannedMarks.firstOrNull { mark -> normalized(mark) in bare }
+    }
+
+    /** 마지막 한 줄 [text]에 쓴 판결 끝말 가족([verdictTails]). 없으면 null이다. */
+    fun verdictTailIn(text: String): String? = verdictTails.firstOrNull { tail -> tail in text }
+
+    /** 시드 [seed]로 정한 이 덱의 밈 틀 힌트. 힌트 목록이 비면 null이다. */
+    fun frameHintFor(seed: Int): FrameHint? = frameHints.takeIf(List<FrameHint>::isNotEmpty)?.let { hints -> hints[Math.floorMod(seed, hints.size)] }
+
+    /** 입버릇 표기 [display]가 버릇 칩으로 쓰지 않는 기능어([habitStopwords])인지. */
+    fun isHabitStopword(display: String): Boolean = display.trim().trimEnd('?', '~', '.') in habitStopwords
 
     /** [slang]을 끼운 규칙. 앱이 뜰 때 rules.json과 slang.json을 합친다. */
     fun withSlang(slang: RoastSlang): RoastRules = copy(slang = slang)
@@ -298,6 +328,16 @@ data class RoastRules(
         val core = TRAILING_MARKS.replace(TextProblems.QUOTE.replace(beat.trim(), ""), "")
         if (LIMITING.containsMatchIn(core) || slangCountIn(core) > 0) return null
         return evaluativeClosers.firstOrNull { closer -> core.endsWith(closer) }
+    }
+
+    /**
+     * 박자 [beat]에서 칭찬하는 낱말([praiseWords]). 따옴표 인용은 보지 않고, 범위를 좁히는 비꼼([LIMITING], '핑계 하나는 완벽함')이나 유행어·밈 틀('~한 건 아님')이 든 박자는 놀림이라 null이다.
+     * 근거 카드 둘째 박자가 칭찬으로 끝나는지 볼 때 쓴다([EvidenceDraft]).
+     */
+    fun sincerePraiseIn(beat: String): String? {
+        val core = TextProblems.QUOTE.replace(beat.trim(), "")
+        if (LIMITING.containsMatchIn(core) || slangCountIn(core) > 0) return null
+        return praises.find(core)?.value
     }
 
     /**
@@ -481,6 +521,7 @@ data class RoastRules(
         private const val YOU_ARE_CANONICAL = "는 너야"
 
         private val TRAILING_PERIOD = Regex("[\\s.]+$")
+        private val DIGIT_RUN = Regex("[0-9０-９][0-9０-９,]*")
         private val TRAILING_MARKS = Regex("[\\s.,~…?!'\"‘’“”]+$")
 
         /** 방 낱말 뒤에 붙어도 주어로 보는 조사·꼬리. */

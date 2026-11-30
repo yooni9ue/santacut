@@ -29,7 +29,6 @@ class TextProblems(private val values: List<String>) {
         /** [sharesStem]이 견주는 낱말 앞 글자 수. */
         private const val STEM_LENGTH = 2
         private const val GENERIC = "일반론(말풍선·칩과 겹치는 낱말이 없다)"
-        private const val NOT_PUNCH = "밈 펀치가 아니다(slang 표기나 펀치 틀 표지가 없다)"
         private const val FLAT_ENDING = "끝이 밋밋하다(명사나 따옴표로 끝내지 말고 찌른다. ~함·~임·~각·~중 같은 밈 끝은 관찰 뒤 펀치 박자에서만 쓴다)"
         private const val DESCRIPTIVE_TITLE = "칭호가 서술형이다(밈형 명사구로 쓴다)"
         private const val COPIED_EXAMPLE = "예시 문장을 그대로 옮겼다(이 사람의 말풍선과 칩으로 새로 쓴다)"
@@ -49,7 +48,14 @@ class TextProblems(private val values: List<String>) {
         private const val DESCRIPTIVE_FINAL = "마지막 한 줄이 버릇 묘사로 끝난다(연발함·외침 대신 판정·구간과 묶은 선언이나 반전으로 찌른다)"
         private const val ARROW = '←'
         private const val ARROW_FRAME = "← 이 부분 진짜 감동"
-        private const val STRAY_ARROW = "화살표는 '← 이 부분 진짜 감동' 틀에서만 쓴다"
+        private const val STRAY_ARROW = "화살표는 작은따옴표 인용 바로 뒤에만 쓴다('○○' ← 이 부분 진짜 감동)"
+
+        /** 따옴표 인용 바로 뒤(끝 마침표·공백은 건너뛴다)의 화살표. 화살표는 이 자리에서만 쓴다. */
+        private val QUOTED_ARROW = Regex("['’\"”][.\\s]*←")
+
+        /** 시간대에 붙인 잦음 말('아침 여덟 시마다', '새벽마다'). 그 시간대를 말하는 칩이 받쳐 줄 때만 쓴다. */
+        private val TIMED_FREQUENCY = Regex("(시|새벽|아침|점심|저녁|밤|오전|오후|주말|평일|출근길|퇴근길)마다")
+        private const val HOUR_MARK = "시"
         private const val ABSTRACT_TITLE = "칭호가 추상 명사로 끝난다(고마움·즐거움 대신 사람을 부르는 말로 쓴다)"
 
         /** 산타가 하는 말이라 본인 말투를 막는 문장 종류. */
@@ -278,11 +284,25 @@ class TextProblems(private val values: List<String>) {
          * 'N번에 1번'에서 N이 [FREQUENT_EVERY] 이하이거나 비율이 [FREQUENT_PERCENT]% 이상일 때만 잦다고 말할 수 있다. '축하' 4번에 '기쁜 일마다 축하'라 쓰지 않게 한다.
          * 칩이 없으면 보지 않는다. 게으른 첫 박자('고마워 연발함.')는 박자 검사가 떨어뜨리므로 여기서 다시 세지 않는다.
          */
-        fun frequencyClaims(text: String, rules: RoastRules, chip: RoastChip?, habits: List<String> = emptyList()): TextProblems {
+        fun frequencyClaims(text: String, rules: RoastRules, chip: RoastChip?, habits: List<String> = emptyList(), timeSources: List<String> = emptyList()): TextProblems {
+            timedFrequencyIn(text, chip, timeSources)?.let { found -> return TextProblems(listOf("칩이 받쳐 주지 않는 시간대 잦음($found)")) }
             if (chip == null || isFrequent(chip)) return TextProblems(emptyList())
             val beats = beatsOf(text, rules)
             val checked = if (beats.size >= MIN_BEATS && rules.lazyBeatEndingIn(beats.first(), habits) != null) beats.drop(1).joinToString(SPACE) else text
             return TextProblems(listOfNotNull(rules.frequencyWordIn(checked)?.let { word -> "칩 횟수가 받쳐 주지 않는 잦음 낱말($word)" }))
+        }
+
+        /**
+         * [text]가 시간대에 붙인 잦음 말([TIMED_FREQUENCY], '아침 여덟 시마다')을 쓰는데 칩 글 [timeSources](칩 이름, 칩 값, 버릇 낱말)가 그 시간대를 말하지 않으면 그 말.
+         * 횟수가 넉넉한 입버릇 칩('화이팅' 18번)이라도 그 버릇이 아침마다였다는 뜻은 아니다(10차 실측 '아침 여덟 시마다'는 18번 가운데 여섯 번뿐이었다).
+         * '시마다'는 시각을 말하는 칩(피크타임 등, 이름이나 값에 '시')이 받쳐 줘야 한다. 칩이 없거나 받쳐 주면 null이다.
+         */
+        private fun timedFrequencyIn(text: String, chip: RoastChip?, timeSources: List<String>): String? {
+            val found = TIMED_FREQUENCY.find(TextProblems.QUOTE.replace(text, "")) ?: return null
+            if (chip == null) return null
+            val word = found.groupValues[1]
+            val supported = timeSources.any { source -> if (word == HOUR_MARK) source.contains(HOUR_MARK) && source.any(Char::isDigit) else word in source }
+            return found.value.takeUnless { supported }
         }
 
         /**
@@ -508,24 +528,24 @@ class TextProblems(private val values: List<String>) {
          * 금지어(영포티 말투 포함), 지어낸 유행어([RoastRules.inventedIn]), 가린 낱말(이름 등), 알파벳(허용 유행어 안 제외), 괄호 표기, 이름·사는 곳 의심, 목록 밖 인용,
          * 본인 말풍선을 길게 베낀 말, 입버릇 뒤 받침과 어긋난 조사([particles])를 본다. 라벨은 같은 뜻 말 짝([RoastRules.synonymPairIn]), 칭호는 곳·추상 명사 끝([RoastRules.titlePlaceIn])도 본다.
          * 다른 구간의 표현([RoastBrief.foreignMarkIn])은 판정 한 줄·칭호·마지막 한 줄에서 떨어진다. 예시 베끼기는 작가 문장에만 [copiedExample]로 본다.
-         * 근거 한 줄은 고른 말풍선을 보낸 시 [sentHour]가 받쳐 주는 시각 말('새벽 두 시')을 숫자로 보지 않는다([ClockPhrase]).
+         * 근거 한 줄은 고른 말풍선을 보낸 시 [sentHour]가 받쳐 주는 시각 말('새벽 두 시')을 숫자로 보지 않는다([ClockPhrase]). 근거 글 [numberSources](칩 값, 말풍선, 앞뒤 창)에 그대로 있는 수도
+         * 지어낸 수가 아니라 숫자로 보지 않는다. 화살표는 따옴표 인용 바로 뒤에만 쓴다. 12차부터 마지막 한 줄이 밈 펀치가 아니라는 벌점은 없다(판정 말 벌점으로 바꿨다, [ConclusionDraft]).
          * 판정 한 줄은 정해 준 판정 틀, 빈 판정 자리, 고마워 칩 말도 본다([verdictProblems]).
          */
-        fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int? = null): TextProblems =
+        fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int? = null, numberSources: List<String> = emptyList()): TextProblems =
             TextProblems(
-                wordingProblems(text, kind, brief, rules, sentHour) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
+                wordingProblems(text, kind, brief, rules, sentHour, numberSources) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
                     particles(text, brief.phraseTokens()).toList(),
             )
 
-        private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?): List<String> = listOfNotNull(
+        private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?, numberSources: List<String>): List<String> = listOfNotNull(
             kind.lengthProblemOf(text),
-            rules.numberIn(text, sentHour)?.let { found -> "숫자 표현($found)" },
+            rules.numberIn(text, sentHour, numberSources)?.let { found -> "숫자 표현($found)" },
             rules.toneIn(withoutPhrases(QUOTE.replace(text, ""), brief.facts.phrases()))?.let { found -> "금지 말투($found)" },
             rules.titleBannedIn(text)?.takeIf { kind == RoastTextKind.TITLE }?.let { found -> "칭호 금지어($found)" },
             rules.slangOverflowIn(text)?.let { found -> "유행어는 필드마다 하나까지($found)" },
             rules.wrongDirectionIn(text, brief.verdict.passed)?.let { found -> "판정과 어긋남($found)" },
             rules.flipIn(QUOTE.replace(text, ""))?.let { found -> "칭찬 뒤집기 말($found)" },
-            NOT_PUNCH.takeIf { kind == RoastTextKind.FINAL_LINE && !rules.isPunch(text) && brief.concreteWordIn(text, rules) == null },
             GROUP_WORD.takeIf { brief.isOneOnOne() && rules.groupWordIn(text) != null },
             rules.badCollocationIn(text)?.let { pair -> "어색한 말 짝($pair)" },
             FLAT_ENDING.takeIf { kind == RoastTextKind.EVIDENCE_LINE && isFlatEnding(text, rules, meme = beatsOf(text, rules).size >= MIN_BEATS) },
@@ -537,7 +557,7 @@ class TextProblems(private val values: List<String>) {
             rules.personalityIn(text)?.let { found -> "인격 단정어($found, 놀림은 행동에만 한다)" },
             rules.stockPhraseIn(text)?.let { found -> "예시 상투 문구($found)" },
             EVALUATIVE_CLOSE.takeIf { kind in CLOSING_KINDS && rules.evaluativeCloserIn(text) != null },
-            STRAY_ARROW.takeIf { text.count { character -> character == ARROW } > text.windowed(ARROW_FRAME.length).count { window -> window == ARROW_FRAME } },
+            STRAY_ARROW.takeIf { text.count { character -> character == ARROW } > QUOTED_ARROW.findAll(text).count() },
             rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())

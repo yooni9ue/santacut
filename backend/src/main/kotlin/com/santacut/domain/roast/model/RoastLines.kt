@@ -18,6 +18,12 @@ class RoastLines(private val values: List<RoastLine>) {
      */
     fun trimmed(charsPerAct: Int): RoastLines = RoastLines(DossierAct.entries.flatMap { act -> recentWithin(act, charsPerAct) })
 
+    /** 줄 번호 전체. 앞뒤 창([LineContexts])을 만들 줄을 고를 때 쓴다. */
+    fun numbers(): Set<Int> = values.map(RoastLine::number).toSet()
+
+    /** 줄 본문 전체(가린 뒤). 지어낸 낱말을 볼 때 대화 근거로 쓴다. */
+    fun texts(): List<String> = values.map(RoastLine::text)
+
     /** 가린 원래 낱말과 이름 줄기 전체(차단 목록). */
     fun blockedWords(): BlockedWords = BlockedWords(values.flatMap { line -> line.masked + line.names })
 
