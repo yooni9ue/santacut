@@ -23,6 +23,7 @@ for (const r of reels) {
     pixelFormat: "yuv420p",
     colorSpace: "bt709",
     audioCodec: "aac",
+    audioBitrate: "128k",
     outputLocation: mp4,
   });
   await renderStill({ composition, serveUrl, output: join(out, `${r.id}-cover.png`), frame: r.cover });

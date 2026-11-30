@@ -109,7 +109,7 @@ const Share: React.FC = () => (
   <AbsoluteFill>
     <Slam lines={[["3분", "뒤", "단톡방"]]} top={290} size={110} delay={0} gap={4} />
     <div style={{ position: "absolute", top: 450, left: SAFE.side, right: SAFE.side + 30 }}>
-      <Bubble mine size={38} maxWidth={760} delay={4} text="산타가 내 단톡방 읽고 석탄 보냄. 반품도 안 된대. 혼자 받긴 억울하다. 석탄 동기 구함. #산타컷 #석탄당첨" />
+      <Bubble mine size={38} maxWidth={760} delay={4} text={"산타가 내 단톡방 읽고 석탄 보냄. 반품도 안 된대. 혼자 받긴 억울하다. 석탄 동기 구함. #⁠산타컷 #⁠석탄당첨"} />
       <Bubble name="도토리" text="82.10점 받은 사람 등장" delay={20} />
       <Bubble name="민트" text="오늘 밤 석탄 54000개 받을 거야" delay={34} />
       <Bubble name="감자" text="잠깐 나도 내보내서 해 봄" delay={48} />
