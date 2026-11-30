@@ -62,10 +62,23 @@ class RoastChecksLogTest {
         val logged = checks.loggedReasons(brief)
 
         assertEquals(
-            listOf("verdict_line 말풍선을 거의 그대로 옮겼다(○○, 산타 말로 새로 쓴다)", "verdict_line 본인 말투다(○○, 산타가 이 사람에게 하는 말로 쓴다)"),
+            listOf("verdict_line 말풍선을 거의 그대로 옮겼다(○○)", "verdict_line 본인 말투다(○○, 산타가 이 사람에게 하는 말로 쓴다)"),
             logged,
         )
         assertFalse(logged.any { reason -> "몸풀어" in reason })
+    }
+
+    @Test
+    fun `회귀 - 늘 가리는 사유와 본인 말 따옴표 조각은 값 안에 쉼표가 있어도 통째로 가린다`() {
+        val chat = briefOf(GIFT, listOf(phrase("ppalri", "빨리", "41번")), listOf("아니, 그게 아니라 빨리 와", "빨리, 진짜 빨리 와"), RoastSlots(1, 1, 0))
+        val checks = RoastChecks(
+            listOf(RoastCheck("evidence[0]", listOf("line: 말풍선 베낌(아니, 그게 아니라)", "line: 앞 카드 문장과 겹친다 '빨리, 진짜 빨리'"))),
+        )
+
+        val logged = checks.loggedReasons(chat)
+
+        assertEquals(listOf("evidence[0] line: 말풍선 베낌(○○)", "evidence[0] line: 앞 카드 문장과 겹친다 '○○'"), logged)
+        assertFalse(logged.any { reason -> "그게" in reason || "진짜" in reason })
     }
 
     @Test

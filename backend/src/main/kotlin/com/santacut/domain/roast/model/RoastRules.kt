@@ -110,10 +110,11 @@ data class RoastRules(
     private val shortHonorifics = tokenRegex(STEM_TWO_OR_MORE, honorificShortSuffixes)
     private val numbers = Regex(alternationOfPatterns(numberPatterns))
     private val allowedNumbers = Regex(alternation(allowedNumberPhrases))
-    private val banned = Regex(alternationOfPatterns(listOf(alternation(bannedWords + slang.banned)) + slang.bannedPatterns))
+    private val banned = Regex(alternationOfPatterns(listOf(alternation(bannedWords + slang.banned + slang.dated)) + slang.bannedPatterns))
+    private val quotableBans = Regex(alternationOfPatterns(listOf(alternation(bannedWords + slang.banned)) + slang.bannedPatterns))
     private val slangStems = Regex(alternationOfPatterns(slang.allowed.countPatterns()))
     private val slangMatchers = slang.allowed.toList().map { word -> word.stem to Regex(word.countPattern()) }
-    private val slangBans = Regex(alternationOfPatterns(listOf(alternation(slang.banned)) + slang.bannedPatterns))
+    private val slangBans = Regex(alternationOfPatterns(listOf(alternation(slang.banned + slang.dated)) + slang.bannedPatterns))
     private val coreBans = Regex(alternation(bannedWords))
     private val punchMarkers = Regex(alternation(slang.punchMarkers))
     private val coalWrong = Regex(alternation(coalForbidden))
@@ -379,7 +380,15 @@ data class RoastRules(
     }
 
     /** [first]와 [second]가 함께 쓴 펀치 표지(같은 유행어나 같은 펀치 틀). 없으면 null이다. */
-    fun punchClashIn(first: String, second: String): String? = punchMarksIn(first).intersect(punchMarksIn(second)).firstOrNull()
+    fun punchClashIn(first: String, second: String): String? = punchFramesIn(first).intersect(punchFramesIn(second)).firstOrNull()
+
+    /**
+     * [text]에 쓴 펀치 표지의 정체: 허용 유행어·밈 틀은 그 줄기([SlangWord.stem]), 구간 펀치 틀 표지는 표지 글자다. 정규식 틀은 맞춘 글자가 달라도
+     * ('웃은 건 아님', '감동한 건 아님') 같은 틀로 본다. 판정 한 줄과 마지막 한 줄이 같은 펀치를 되풀이하는지 볼 때 쓴다.
+     */
+    private fun punchFramesIn(text: String): Set<String> = punchMarksIn(text).map { mark ->
+        slangMatchers.firstOrNull { (_, matcher) -> matcher.matches(mark) }?.first ?: mark
+    }.toSet()
 
     /**
      * [text]에 쓴 허용 유행어 수. 덱 전체 상한([RoastSlang.maxPerDeck])을 셀 때 쓴다.
@@ -392,12 +401,12 @@ data class RoastRules(
 
     /**
      * [phraseKey] 입버릇의 표기 [display]를 작가에게 인용 후보로 넘겨도 되는지. 입버릇 칩 후보도 이 기준으로 고른다.
-     * 대화 상대를 가리키는 금지어나 셈말을 품은 입버릇(몇 시 등)은 인용하면 검증에 떨어지므로 칩·대체 문구에도 싣지 않는다.
-     * 금지 유행어(억까 등)를 품은 입버릇은 따옴표 인용이 금지 검사에서 빠지므로 그 사람의 대표 입버릇 칩으로 남긴다.
+     * 금지어나 셈말을 품은 입버릇(킹받네, 몇 시 등)은 칩·대체 문구에도 싣지 않는다. 9차에 낡은 유행어로 옮긴 말([RoastSlang.dated]: 억까 등)을 품은
+     * 입버릇만은 따옴표 인용이 금지 검사에서 빠지므로 그 사람의 대표 입버릇 칩으로 남긴다.
      */
     fun isQuotable(phraseKey: String, display: String): Boolean =
         phraseKey !in unquotablePhrases && display.codePointCount(0, display.length) <= quotableMaxLength &&
-            !hasLatin(display) && !DIGITS.containsMatchIn(display) && coreBans.find(display) == null && numberIn(display) == null
+            !hasLatin(display) && !DIGITS.containsMatchIn(display) && quotableBans.find(display) == null && numberIn(display) == null
 
     /** 낱말 하나를 가린다. 이름 줄기를 모을 [names]가 없으면(출력 검사) 호칭 없이 부른 이름은 보지 않는다. */
     private fun maskToken(token: String, masked: MutableList<String>, names: MutableList<String>?): String {

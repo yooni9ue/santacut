@@ -205,6 +205,7 @@ class RecapRound9Test {
         assertFalse(TextProblems.of("롤드컵 우승까지 억까라 부르는 중.", RoastTextKind.SANTA_MEMO, said, rules).toList().any { reason -> "순위 자랑" in reason || "금지어" in reason })
         assertTrue(TextProblems.of("억까 소리 들고 썰매 등극.", RoastTextKind.FINAL_LINE, sweet, rules).toList().any { reason -> "순위 자랑" in reason })
         assertTrue(rules.isQuotable("eokka", "억까"))
+        assertFalse(rules.isQuotable("kingbat", "킹받네"))
     }
 
     @Test
@@ -217,6 +218,7 @@ class RecapRound9Test {
         assertFalse(checks[0].reasons.any { reason -> "같은 밈 틀" in reason }, checks.toString())
         assertEquals(0, rules.slangCountIn("내일은 내가 하겠어요 그건 아님 그 사람이 하겠어 말했다"))
         assertEquals(1, rules.slangCountIn("오늘은 일찍 자려고 하겠어. 새벽에 또 깸."))
+        assertEquals("건 아님", rules.punchClashIn("드립이 좀 웃김. 웃은 건 아님.", "응원이 좀 길었음. 감동한 건 아님."))
     }
 
     @Test

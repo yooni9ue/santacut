@@ -32,12 +32,13 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
      * 카드마다의 검증(필드 evidence[0]~). 앞 카드와 같은 line_id·chip_key를 다시 쓰거나, 앞 카드 한 줄의 낱말을 되풀이하거나,
      * 라벨 첫머리가 앞 라벨과 같거나 판정 한 줄 [verdictLine]을 옮긴 라벨이면 떨어진다. 짧은 덱에서는 받아 둔 대표 말 줄 [heroLineId]도 다시 쓰지 않는다.
      * 앞 카드는 제 검증([EvidenceDraft.problems])을 통과한 카드만 견준다. 떨어질 카드 때문에 멀쩡한 뒤 카드까지 떨어지지 않게 한다.
+     * 밈 틀 되풀이는 앞 카드와 실릴 덱 문장 [frameTexts](실릴 판정 한 줄, 받아 둔 결론 조각)에만 견준다.
      */
-    fun checks(brief: RoastBrief, rules: RoastRules, verdictLine: String = "", heroLineId: Int? = null): List<RoastCheck> {
+    fun checks(brief: RoastBrief, rules: RoastRules, verdictLine: String = "", heroLineId: Int? = null, frameTexts: List<String> = emptyList()): List<RoastCheck> {
         val problems = values.map { draft -> draft.problems(brief, rules) }
         return values.mapIndexed { index, draft ->
             val previous = values.take(index).filterIndexed { earlier, _ -> problems[earlier].isEmpty() }
-            RoastCheck(fieldOf(index), problems[index] + EvidenceDrafts(previous).duplicatesOf(draft, brief, rules, verdictLine, heroLineId))
+            RoastCheck(fieldOf(index), problems[index] + EvidenceDrafts(previous).duplicatesOf(draft, brief, rules, verdictLine, heroLineId, frameTexts))
         }
     }
 
@@ -122,7 +123,7 @@ class EvidenceDrafts(private val values: List<EvidenceDraft>) {
         rules: RoastRules,
         verdictLine: String,
         heroLineId: Int?,
-        deckTexts: List<String> = listOf(verdictLine),
+        deckTexts: List<String> = emptyList(),
     ): List<String> =
         listOfNotNull(
             "앞 근거와 같은 line_id(${draft.lineId})".takeIf { draft.lineId != null && values.any { kept -> kept.lineId == draft.lineId } },

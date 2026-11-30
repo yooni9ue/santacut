@@ -59,16 +59,25 @@ class RoastChecks(private val values: List<RoastCheck>) {
 
         /**
          * [reason]의 괄호·따옴표 조각 가운데 본인 말을 옮긴 것(띄어쓰기를 빼고 견준다)을 가리고 [MAX_LOGGED_REASON]자에서 자른다.
-         * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각을 늘 가린다. 괄호 안에서 값 뒤에 쉼표로 고침 힌트가 붙으면([HINT_SEPARATOR]) 앞의 값만 견주고 가린다.
+         * 값이 늘 원문이나 이름에서 오는 사유([ALWAYS_MASKED])는 조각 전체를 늘 가린다(값 안의 쉼표에서 가르지 않는다).
+         * 그 밖의 사유는 조각 전체가 본인 말이면 전체를 가리고, 아니면 마지막 쉼표([HINT_SEPARATOR]) 뒤 고침 힌트를 뗀 앞 값이 본인 말일 때 그 값만 가린다.
          */
         private fun maskedReason(reason: String, brief: RoastBrief): String {
             val always = ALWAYS_MASKED.any(reason::contains)
             val masked = EMBEDDED.replace(reason) { match ->
-                val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty().substringBefore(HINT_SEPARATOR)
-                val inner = WRAPPING.replace(raw, "")
-                if (inner.isNotBlank() && (always || brief.echoesChat(inner))) match.value.replace(raw, MASK) else match.value
+                val raw = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
+                maskedPartOf(raw, always, brief)?.let { part -> match.value.replace(part, MASK) } ?: match.value
             }
             return if (masked.length <= MAX_LOGGED_REASON) masked else masked.take(MAX_LOGGED_REASON) + ELLIPSIS
+        }
+
+        /** 조각 [raw]에서 가릴 부분. 늘 가리는 사유거나 조각 전체가 본인 말이면 전체, 힌트를 뗀 앞 값만 본인 말이면 그 값이고, 가릴 것이 없으면 null이다. */
+        private fun maskedPartOf(raw: String, always: Boolean, brief: RoastBrief): String? {
+            val whole = WRAPPING.replace(raw, "")
+            if (whole.isBlank()) return null
+            if (always || brief.echoesChat(whole)) return raw
+            val head = raw.substringBeforeLast(HINT_SEPARATOR, "")
+            return head.takeIf { value -> WRAPPING.replace(value, "").isNotBlank() && brief.echoesChat(WRAPPING.replace(value, "")) }
         }
 
         /** JSON으로 읽을 수 없는 응답의 검증 결과. */
@@ -79,7 +88,8 @@ class RoastChecks(private val values: List<RoastCheck>) {
          * 덱 전체 허용 유행어는 [RoastSlang.maxPerDeck]개까지다(필드 deck). 결론은 판정 한 줄·근거 카드와 함께 본다(펀치 되풀이, 다섯 장 덱의 대표 말 되풀이),
          * 근거 카드 라벨은 판정 한 줄을 옮기면 떨어진다. 결론은 칭호·대표·마지막 한 줄로 나눠([ConclusionDraft.checks]), 산타의 한마디(필드 santa_memo)는 따로 검사한다.
          * 대표 사실 칩과 덱 근거 겹침은 앞 응답에서 받아 둔 근거 카드 [kept]도 본다. 결론 조각끼리 걸린 검사는 받아 둔 결론 조각 [keptConclusion]과
-         * 이 응답에서 통과한 조각·카드처럼 실제로 실릴 것만 본다([ConclusionContext]).
+         * 이 응답에서 통과한 조각·카드처럼 실제로 실릴 것만 본다([ConclusionContext]). 근거 카드의 밈 틀 되풀이는 실릴 판정 한 줄(받아 둔 [keptVerdict],
+         * 없으면 이 응답에서 통과한 판정 한 줄)과 받아 둔 결론 조각에만 견준다.
          */
         fun of(
             output: RoastOutput,
@@ -87,16 +97,17 @@ class RoastChecks(private val values: List<RoastCheck>) {
             rules: RoastRules,
             kept: EvidenceDrafts = EvidenceDrafts.EMPTY,
             keptConclusion: ConclusionParts = ConclusionParts(),
+            keptVerdict: String? = null,
         ): RoastChecks {
-            val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId)
+            val verdictProblems = TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
+                TextProblems.copiedExample(output.verdictLine, brief).toList() + TextProblems.templateTail(output.verdictLine, brief, rules).toList()
+            val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.isEmpty() }
+            val frameTexts = listOfNotNull(shippedVerdict) + keptConclusion.texts()
+            val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId, frameTexts)
             val context = ConclusionContext(output.verdictLine, output.evidence, output.evidence.passing(cards), kept, keptConclusion)
             return RoastChecks(
                 listOf(
-                    RoastCheck(
-                        VERDICT_LINE_FIELD,
-                        TextProblems.of(output.verdictLine, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                            TextProblems.copiedExample(output.verdictLine, brief).toList() + TextProblems.templateTail(output.verdictLine, brief, rules).toList(),
-                    ),
+                    RoastCheck(VERDICT_LINE_FIELD, verdictProblems),
                     output.evidence.countCheck(brief),
                     output.conclusion.memoCheck(brief, rules, context),
                     deckCheck(output, rules),

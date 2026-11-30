@@ -48,6 +48,9 @@ class RoastSheet(
     /** 지금까지 받아 둔 근거 카드. 다시 쓰기 응답의 결론 검사가 대표 사실 칩을 이미 쓴 카드로 볼 때 쓴다. */
     fun keptEvidence(): EvidenceDrafts = evidence
 
+    /** 지금까지 받아 둔 판정 한 줄. 없으면 null이다. 다시 쓰기 응답의 근거 카드가 실릴 판정 한 줄과 같은 밈 틀을 쓰는지 볼 때 쓴다. */
+    fun keptVerdict(): String? = verdictLine
+
     /** 지금까지 받아 둔 결론 조각. 다시 쓰기 응답의 결론 조각이 실릴 대표·칭호·마지막 한 줄과 맞는지 볼 때 쓴다. */
     fun keptConclusion(): ConclusionParts = conclusion
 

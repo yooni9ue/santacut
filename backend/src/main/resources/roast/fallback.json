@@ -13,7 +13,7 @@
    "verdict_line": "썰매 좌석 확정, 딸깍 끝.",
    "plain_verdict_line": "썰매 좌석 확정임.",
    "title": "썰매 승객",
-   "final_line": "썰매 짐칸 예약, 딸깍으로 끝냄.",
+   "final_line": "선물 싣고 썰매 짐칸 예약 완료.",
    "plain_final_line": "썰매 짐칸 예약 마쳤음.",
    "plain_verdict_template": "{habit} 싣고 썰매 좌석 확정."
   },
