@@ -67,6 +67,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property blandGreetings 대표 말로 띄우기엔 밋밋한 인사말(새해 복, 메리 크리스마스, 잘 자 등)
  * @property honorificTalkWords 짧은 답 칩 카드가 말하면 안 되는 말투 이야기(존댓말, 반말 등). 짧은 답 카드는 짧게 끊은 답 자체를 짚는다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
+ * @property hookMarks 훅 줄 표시([HookFlag])를 가르는 표지 낱말(13차). 다른 사람이 뒤집은 답, 본인 말 어긋남, 바로 실행한 말을 어림한다.
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -126,6 +127,7 @@ data class RoastRules(
     @JsonProperty("negative_judgements") val negativeJudgements: List<String> = emptyList(),
     @JsonProperty("bland_greetings") val blandGreetings: List<String> = emptyList(),
     @JsonProperty("honorific_talk_words") val honorificTalkWords: List<String> = emptyList(),
+    @JsonProperty("hook_marks") val hookMarks: HookMarks = HookMarks.EMPTY,
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)

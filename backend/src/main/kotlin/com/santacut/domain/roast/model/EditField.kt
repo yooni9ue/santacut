@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
  * @property quote 근거 카드에 뜨는 말풍선(가린 뒤). 없으면 싣지 않는다.
  * @property contexts 그 말풍선의 앞뒤 창(`[다른 사람] +2분|본문`). 없으면 싣지 않는다.
  * @property frame 이 필드 B 각도에 정해 준 밈 틀. 없으면 싣지 않는다.
+ * @property hooks 근거 카드 말풍선의 훅 표시([HookFlag], 13차). 둘째 문장이 다음 답·본인 다음 말을 짚을 수 있는지 편집이 본다. 없으면 싣지 않는다.
  * @property options 고를 후보
  */
 data class EditField(
@@ -19,6 +20,7 @@ data class EditField(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contexts: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val frame: String? = null,
     val options: List<EditOption>,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val hooks: List<HookFlag> = emptyList(),
 ) {
     /** [index]번 후보 문장. 없으면 null이다. */
     fun textAt(index: Int?): String? = options.firstOrNull { option -> option.index == index }?.text

@@ -14,9 +14,17 @@ class RoastLines(private val values: List<RoastLine>) {
 
     /**
      * 막마다 [charsPerAct]자 안으로 줄인 목록. 막 안에서 최근 줄부터 담고 같은 본문은 한 번만 담는다(되풀이한 버릇은 사실 목록이 센다).
-     * 줄 순서는 원래 순번이다.
+     * 앞세울 줄 [priority](훅 표시 붙은 줄, 13차) 가운데 빠진 줄은 막마다 [charsPerAct]의 [PRIORITY_SHARE]만큼 더 담는다(최근 것부터). 줄 순서는 원래 순번이다.
      */
-    fun trimmed(charsPerAct: Int): RoastLines = RoastLines(DossierAct.entries.flatMap { act -> recentWithin(act, charsPerAct) })
+    fun trimmed(charsPerAct: Int, priority: Set<Int> = emptySet()): RoastLines = RoastLines(
+        DossierAct.entries.flatMap { act ->
+            val recent = recentWithin(act, charsPerAct) { true }
+            val taken = recent.map(RoastLine::number).toSet()
+            val texts = recent.map(RoastLine::text).toSet()
+            val extra = recentWithin(act, (charsPerAct * PRIORITY_SHARE).toInt()) { line -> line.number in priority && line.number !in taken && line.text !in texts }
+            (recent + extra).sortedBy(RoastLine::number)
+        },
+    )
 
     /** 줄 번호 전체. 앞뒤 창([LineContexts])을 만들 줄을 고를 때 쓴다. */
     fun numbers(): Set<Int> = values.map(RoastLine::number).toSet()
@@ -83,8 +91,8 @@ class RoastLines(private val values: List<RoastLine>) {
         RoastTranscriptAct(index + 1, act.monthsText(), values.filter { line -> line.act() == act }.map(RoastLine::toInputLine))
     }
 
-    private fun recentWithin(act: DossierAct, budget: Int): List<RoastLine> {
-        val recent = values.filter { line -> line.act() == act }.sortedByDescending(RoastLine::number).distinctBy(RoastLine::text)
+    private fun recentWithin(act: DossierAct, budget: Int, accepts: (RoastLine) -> Boolean): List<RoastLine> {
+        val recent = values.filter { line -> line.act() == act && accepts(line) }.sortedByDescending(RoastLine::number).distinctBy(RoastLine::text)
         val totals = recent.runningFold(0) { total, line -> total + line.inputLength() }.drop(1)
         return recent.filterIndexed { index, _ -> totals[index] <= budget }.sortedBy(RoastLine::number)
     }
@@ -98,6 +106,9 @@ class RoastLines(private val values: List<RoastLine>) {
 
         /** 본인 말풍선끼리 이 간격 안이면 연달아 보낸 묶음이다. 조서 집계(연달아 보내기)와 같은 기준이다. */
         private val BURST_GAP: Duration = Duration.ofMinutes(3)
+
+        /** 훅 표시 붙은 줄을 막마다 더 담는 몫(막 글자 수 상한에 대한 비율, 13차). 입력이 막마다 약 천 자 늘어난다. */
+        private const val PRIORITY_SHARE = 0.5
 
         /**
          * 메시지 [messages] 가운데 본인 글 메시지만 순번을 매겨 가린다. 빈 본문은 순번만 쓰고 넣지 않는다.

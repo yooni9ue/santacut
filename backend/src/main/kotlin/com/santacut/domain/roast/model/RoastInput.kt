@@ -31,6 +31,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property contexts 칩에 붙일 수 있는 줄 가운데 일부의 앞뒤 메시지(본인·상대, 가린 뒤, [LineContexts.toInput]). 줄 번호 → `상대 +26분|본문` 목록이다. 없으면 싣지 않는다.
  * @property verdictWords 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말)
  * @property angles 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles], 17판). 비면 싣지 않는다.
+ * @property hooks 칩 후보 줄 가운데 훅 표시([HookFlag])가 붙은 줄의 표시(13차, 줄 번호 → 표시 목록). 비면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -57,4 +58,5 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contexts: Map<String, List<String>> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("verdict_words") val verdictWords: VerdictWords? = null,
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val angles: RoastAngles = RoastAngles(emptyList()),
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val hooks: Map<String, List<HookFlag>> = emptyMap(),
 )

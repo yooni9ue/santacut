@@ -36,6 +36,7 @@ import kotlin.math.ceil
  * @property contexts 보낸 본인 줄마다의 앞뒤 메시지(본인·상대, 가린 뒤). 작가 입력에 일부를 싣고, 숫자·지어낸 낱말·다른 말풍선 엮기 검사의 근거로 쓴다.
  * @property frames 이 덱에 시드로 돌려 둔 지금 도는 밈 틀 후보([RoastRules.currentFramesFor]). 앞 세 개를 필드 자리마다 하나씩 정해 준다([angles]).
  * @property hidesVerdictTemplate 정해 준 판정 틀이 닳은 밈(티~원, 딸깍 등)을 써 작가에게 판정 틀을 보내지 않는지. 대체 판정 한 줄은 그대로 그 틀로 만든다.
+ * @property hooks 본인 줄마다의 훅 표시([LineHooks], 13차). 칩마다 표시 붙은 줄을 앞세우고 작가·편집 입력에 표시를 싣는다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -66,6 +67,7 @@ class RoastBrief(
     private val contexts: LineContexts = LineContexts.EMPTY,
     private val frames: List<FrameHint> = emptyList(),
     private val hidesVerdictTemplate: Boolean = false,
+    private val hooks: LineHooks = LineHooks.EMPTY,
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
@@ -74,11 +76,27 @@ class RoastBrief(
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null },
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
-            contexts.toInput(contextLineIds()), verdictWords(), angles(),
+            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds()),
         )
 
     /** 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles]). 근거 카드 수는 지금 슬롯 수를 따른다. 편집 호출([RoastEditRequest])도 같은 각도를 본다. */
     fun angles(): RoastAngles = RoastAngles.of(frames, slots.total())
+
+    /** 작가 입력 칩 후보에 실린 줄 번호(칩마다 앞 [RoastChipHints.MAX_LINES]줄). 훅 표시를 이 줄에만 싣는다. */
+    private fun hintedLineIds(): List<Int> = facts.keys().flatMap { key -> quoteLinesOf(key).take(RoastChipHints.MAX_LINES) }.distinct()
+
+    /** 훅 표시에 칩 숫자 표시를 더한 것. 횟수가 [STRONG_CHIP_COUNT]번 이상인 입버릇 칩에 맞는 줄은 칩 숫자를 펀치로 쓸 수 있다([HookFlag.CHIP_NUMBER]). */
+    private fun hookLines(): LineHooks = hookCache ?: hooks.withChipNumbers(strongChipLines()).also { built -> hookCache = built }
+
+    @Volatile
+    private var hookCache: LineHooks? = null
+
+    private fun strongChipLines(): Set<Int> = facts.toList()
+        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT }
+        .flatMap { fact -> fittingLines(fact.key) }.toSet()
+
+    /** [lineId]번 줄의 훅 표시(무게 큰 것부터, 칩 숫자 표시 포함). 편집 입력에 싣는다. 없으면 빈 목록이다. */
+    fun hooksOf(lineId: Int?): List<HookFlag> = hookLines().flagsOf(lineId)
 
     /** 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말). */
     fun verdictWords(): VerdictWords = VerdictWords.of(verdict)
@@ -484,7 +502,7 @@ class RoastBrief(
             options.takeIf(List<EditOption>::isNotEmpty)?.let {
                 EditField(
                     field.field, field.chipKey?.let(::chipOf)?.label, field.lineId?.let(::quoteOf),
-                    field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options,
+                    field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options, hooksOf(field.lineId),
                 )
             }
         }
@@ -525,8 +543,12 @@ class RoastBrief(
         return (keptLines + heroLines).distinct().take(MAX_SCENES).mapNotNull(::quoteOf)
     }
 
-    /** [key] 칩 카드에 붙여도 되는 본인 줄 번호. 말풍선 없이 쓰는 칩이면 빈 목록이다. 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]). */
-    fun quoteLinesOf(key: String): List<Int> = if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key)
+    /**
+     * [key] 칩 카드에 붙여도 되는 본인 줄 번호. 훅 표시 무게가 큰 줄을 앞세우고(13차), 같으면 보낸 순서다. 말풍선 없이 쓰는 칩이면 빈 목록이다.
+     * 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]).
+     */
+    fun quoteLinesOf(key: String): List<Int> =
+        if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key).sortedByDescending { id -> hookLines().weightOf(id) }
 
     /** 근거로 고를 수 있는(말풍선이 넉넉한) 본인 줄 수. */
     fun usableLineCount(): Int = lineQuotes.usableCount()
@@ -797,7 +819,7 @@ class RoastBrief(
     /** 앞뒤 창 [windows]를 단 입력. 창에서 가린 낱말 [masked]는 출력 차단 목록에 더한다. */
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
-        verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate,
+        verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -807,7 +829,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate,
+            hidesVerdictTemplate, hooks,
         )
     }
 
@@ -853,6 +875,9 @@ class RoastBrief(
 
         /** 작가 입력에 앞뒤 창을 싣는 줄 수: 칩마다 앞 몇 줄, 모두 몇 줄까지(입력 토큰 상한). */
         private const val CONTEXT_LINES_PER_CHIP = 3
+
+        /** 칩 숫자 표시([HookFlag.CHIP_NUMBER])를 붙이는 입버릇 칩 횟수 하한. 이만큼 친 말은 칩 숫자 자체가 펀치가 된다('그 한마디를 올해 18번 함'). */
+        private const val STRONG_CHIP_COUNT = 10
         private const val MAX_CONTEXT_LINES = 15
 
         /**
@@ -1020,7 +1045,8 @@ class RoastBrief(
             pass: Int,
         ): RoastBrief {
             val all = RoastLines.of(messages, catalog.rules, participants)
-            val sent = all.trimmed(CHARS_PER_ACT)
+            val hooks = LineContexts.hooksOf(messages, catalog.rules.hookMarks)
+            val sent = all.trimmed(CHARS_PER_ACT, hooks.flagged())
             val lineQuotes = sent.quotes(catalog.rules.quotePattern(all.quoteWords() + participants.toList()))
             val verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules)
             val refreshed = stats?.refreshedBy(dossier.phrases)
@@ -1061,6 +1087,7 @@ class RoastBrief(
                 dimensions,
                 frames = catalog.rules.currentFramesFor(seed),
                 hidesVerdictTemplate = verdictPunch?.let { punch -> punch.isWorn(catalog.rules) || catalog.rules.verdictBannedIn(punch.template) != null } == true,
+                hooks = hooks,
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()

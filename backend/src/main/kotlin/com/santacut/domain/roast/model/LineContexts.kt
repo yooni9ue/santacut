@@ -86,6 +86,32 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
             return LineContexts(values, hidden)
         }
 
+        /**
+         * 메시지 [messages](시각순)의 본인 줄마다 훅 표시([HookFlag], 13차). 줄 번호는 [of]와 같다. 앞뒤 창과 같은 장면 끊기로 본 바로 다음·바로 앞 메시지가
+         * 다른 사람의 뒤집는 답이면 [HookFlag.REPLY_FLIP], 본인의 어긋나는 말이면 [HookFlag.SELF_FLIP], 본인의 실행 말이면 [HookFlag.FOLLOW_THROUGH]이다.
+         * 표시만 남기고 본문은 남기지 않는다(가리기 전 원문을 보지만 표지 낱말만 찾는다).
+         */
+        fun hooksOf(messages: List<ScoringMessage>, marks: HookMarks): LineHooks {
+            val selfIndices = messages.indices.filter { index -> messages[index].isSelf() && !messages[index].isPlaceholder() }
+            val values = selfIndices.mapIndexedNotNull { order, center ->
+                val flags = flagsAt(messages, neighbors(messages, center, BACKWARD).firstOrNull(), neighbors(messages, center, FORWARD), marks)
+                (order + 1 to flags).takeIf { flags.isNotEmpty() }
+            }.toMap()
+            return LineHooks(values)
+        }
+
+        /** 앞 메시지 [previous]와 뒤 메시지들 [after](가까운 것부터)로 본 표시. 뒤집는 답은 뒤 창의 첫 다른 사람 메시지에서 본다. */
+        private fun flagsAt(messages: List<ScoringMessage>, previous: Int?, after: List<Int>, marks: HookMarks): Set<HookFlag> {
+            val next = after.firstOrNull()?.let(messages::get)
+            val reply = after.map(messages::get).firstOrNull { message -> !message.isSelf() }
+            val ownNeighbors = listOfNotNull(previous?.let(messages::get), next).filter(ScoringMessage::isSelf)
+            return setOfNotNull(
+                HookFlag.REPLY_FLIP.takeIf { reply != null && marks.flipsReply(reply.normalizedText()) },
+                HookFlag.SELF_FLIP.takeIf { ownNeighbors.any { message -> marks.flipsSelf(message.normalizedText()) } },
+                HookFlag.FOLLOW_THROUGH.takeIf { next != null && next.isSelf() && marks.followsThrough(next.normalizedText()) },
+            )
+        }
+
         /** 창을 만들며 모으는 것: 차단 목록에 넣을 가린 낱말 [masked], 다시 가릴 이름 줄기 [learned], 창 안에서만 가린 어림 성명 [hidden]. */
         private class Collected(val masked: MutableList<String>, val learned: MutableList<String>, val hidden: MutableSet<String>)
 

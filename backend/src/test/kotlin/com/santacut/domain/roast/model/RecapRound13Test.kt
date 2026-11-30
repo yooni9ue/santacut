@@ -88,6 +88,49 @@ class RecapRound13Test {
         assertNull(gym.inventedNounIn("수영 출석부에 고지서까지 붙임.", rules))
     }
 
+    @Test
+    fun `다른 사람이 뒤집은 말과 본인이 뒤집은 말과 바로 실행한 말에 훅 표시를 붙인다`() {
+        val messages = listOf(
+            message(0, "5분 안에 도착한다 진짜로"), message(1, "아직 집이라며", PARTNER),
+            message(30, "오늘 저녁은 샐러드만 먹음"), message(31, "아 근데 치킨 남은 거 있음"),
+            message(70, "회의실 내가 잡을게"), message(71, "방금 예약 완료"),
+            message(120, "다들 고생했어 오늘"),
+        )
+        val hooks = LineContexts.hooksOf(messages, rules.hookMarks)
+
+        assertEquals(listOf(HookFlag.REPLY_FLIP), hooks.flagsOf(1))
+        assertTrue(HookFlag.SELF_FLIP in hooks.flagsOf(2), hooks.flagsOf(2).toString())
+        assertTrue(HookFlag.FOLLOW_THROUGH in hooks.flagsOf(4), hooks.flagsOf(4).toString())
+        assertTrue(hooks.flagsOf(6).isEmpty())
+    }
+
+    @Test
+    fun `훅 표시 붙은 줄을 칩 줄 앞에 세우고 작가 입력과 편집 입력에 표시를 싣는다`() {
+        val messages = listOf(message(0, "오늘 빨리 모여 하체 하는 날"), message(1, "아니 어제도 하체였잖아", PARTNER)) +
+            (1..GYM_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
+        val brief = TestRoasts.brief(messages)
+        val key = checkNotNull(brief.facts.keys().firstOrNull { key -> brief.phraseOf(key) == "빨리" })
+
+        assertEquals(1, brief.quoteLinesOf(key).first(), brief.quoteLinesOf(key).toString())
+        assertEquals(listOf(HookFlag.REPLY_FLIP, HookFlag.CHIP_NUMBER), brief.hooksOf(1))
+        val json = TestRoasts.mapper.writeValueAsString(brief.input())
+        assertTrue("\"hooks\":{\"1\":[\"reply_flip\",\"chip_number\"]" in json, json.substringAfter("\"hooks\"").take(80))
+        val field = FieldCandidates("evidence[0]", listOf(CandidateText(0, "하체 하자고 소집함. 돌아온 답은 어제도 하체였다는 말임.", emptyList())), key, 1)
+        val edit = TestRoasts.mapper.writeValueAsString(checkNotNull(brief.editRequest(listOf(field), ConclusionDraft("", null, null, ""))))
+        assertTrue("\"hooks\":[\"reply_flip\",\"chip_number\"]" in edit, edit)
+    }
+
+    @Test
+    fun `막별 말풍선을 줄일 때 훅 표시 붙은 옛 줄을 덤 몫으로 더 담는다`() {
+        val lines = RoastLines((1..TRIM_LINES).map { number -> RoastLine(number, LocalDateTime.of(2026, 6, 12, 20, number), "가나다라 $number", emptyList()) })
+        val budget = lines.trimmed(Int.MAX_VALUE).toInputLength(2)
+
+        assertEquals(setOf(TRIM_LINES - 1, TRIM_LINES), lines.trimmed(budget).numbers())
+        assertEquals(setOf(1, TRIM_LINES - 1, TRIM_LINES), lines.trimmed(budget, setOf(1)).numbers())
+    }
+
+    private fun RoastLines.toInputLength(count: Int): Int = toActs().flatMap(RoastTranscriptAct::lines).takeLast(count).sumOf(String::length)
+
     private fun quoteReasons(text: String): List<String> =
         TextProblems.of(text, RoastTextKind.VERDICT_LINE, gym, rules).toList().filter { reason -> "인용" in reason }
 
@@ -102,5 +145,8 @@ class RecapRound13Test {
         private const val GIFT = 8120
         private const val REASON = "reason"
         private const val GAJA = "phrase_gaja"
+        private const val GYM_LINES = 24
+        private const val TRIM_LINES = 8
+        private const val MINUTES_PER_DAY = 1_440L
     }
 }
