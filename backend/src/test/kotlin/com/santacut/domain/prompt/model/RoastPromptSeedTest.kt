@@ -46,6 +46,7 @@ class RoastPromptSeedTest {
     private val thirteenth: String by lazy { contentOf(THIRTEENTH_HEAD) }
     private val fourteenth: String by lazy { contentOf(FOURTEENTH_HEAD) }
     private val fifteenth: String by lazy { contentOf(FIFTEENTH_HEAD) }
+    private val sixteenth: String by lazy { contentOf(SIXTEENTH_HEAD) }
 
     private fun contentOf(head: String): String {
         val start = sql.indexOf(head).also { index -> check(index >= 0) { "시드 없음: $head" } } + head.length
@@ -352,7 +353,7 @@ class RoastPromptSeedTest {
             .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
             .forEach { range -> assertTrue(thirteenth.contains(range), range) }
         listOf(
-            "30자에서 ${RoastTextKind.EVIDENCE_LINE.maxLength}자", "${EvidenceDraft.MIN_WRITTEN_LINE}자보다 짧으면", "chat_type", "participant_count", "둘이서",
+            "30자에서 45자", "${EvidenceDraft.MIN_WRITTEN_LINE}자보다 짧으면", "chat_type", "participant_count", "둘이서",
             "쉼표로 두 박자를 잇지 않는다", "연발함·남발함·외침·덧붙임", "한 장까지다", "칭찬을 놀림으로 비튼다", "10번 이상", "보낸 시가 그 시간대",
             "힌트", "구체 낱말", "같은 이야기", "보초는 서는 것", "음슴체 좋은 예", "음슴체 나쁜 예", "hero_quote_chip_key", "banned_marks", "santa_memo",
         ).forEach { rule -> assertTrue(thirteenth.contains(rule), rule) }
@@ -409,8 +410,35 @@ class RoastPromptSeedTest {
         assertFalse(Regex("(?<!')'(?!')").containsMatchIn(raw.replace("''", "")), "회귀 - 15판 본문의 작은따옴표는 모두 겹쳐 써야 시드 SQL이 깨지지 않는다")
     }
 
+    @Test
+    fun `16판은 앞뒤 메시지 창, 판정 말 마지막 한 줄, 둘째 박자 꼬리표, 밈 틀 힌트, 근거 50자를 알리고 구간 예문을 베끼기 목록에 넣으며 15판은 고치지 않는다`() {
+        listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
+            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .forEach { range -> assertTrue(sixteenth.contains(range), range) }
+        listOf(
+            "contexts", "verdict_words", "band_detail", "frame_hint", "angle", "30자에서 50자", "감격한 건 아님", "자루행", "티~원, 딸깍, 통과야~, 아뇨아뇨아뇨",
+            "'빨리' 독촉", "안 잠 화장실", "54000", "low_count 칩은 hero_chip_key와 title에 쓰지 않는다", "\"repair\"",
+        ).forEach { rule -> assertTrue(sixteenth.contains(rule), rule) }
+        assertFalse(sixteenth.contains("밈 펀치가 아니다"), "16판은 마지막 한 줄을 밈 펀치로 몰지 않는다")
+        val examples = TestRoasts.catalog.rules.promptExamples
+        val bandExamples = sixteenth.substringAfter("구간마다 쓰는 법").substringBefore("- santa_memo_options").lines().drop(1)
+            .filter { line -> line.isNotBlank() }
+            .flatMap { line -> line.substringAfter(": ").removePrefix("'").removeSuffix("'").split("', '") }
+        assertTrue(bandExamples.size >= MIN_BAND_EXAMPLES, bandExamples.toString())
+        bandExamples.forEach { example -> assertTrue(example in examples, "구간 예문은 베끼기 검사 목록에 있어야 한다: $example") }
+        val memeExamples = Regex("예: '(.+)'$", RegexOption.MULTILINE).findAll(sixteenth.substringAfter("# 요즘 밈 틀").substringBefore("# 말투"))
+            .map { match -> match.groupValues[1] }.toList()
+        memeExamples.forEach { example -> assertTrue(example in examples, "예문은 베끼기 검사 목록에 있어야 한다: $example") }
+        assertTrue(sql.indexOf(SIXTEENTH_HEAD) > sql.indexOf(FIFTEENTH_HEAD))
+        assertFalse(fifteenth.contains("verdict_words"), "15판은 고치지 않는다")
+        val raw = sql.substringAfter(SIXTEENTH_HEAD).substringBefore("');")
+        assertFalse(Regex("(?<!')'(?!')").containsMatchIn(raw.replace("''", "")), "회귀 - 16판 본문의 작은따옴표는 모두 겹쳐 써야 시드 SQL이 깨지지 않는다")
+    }
+
     companion object {
         private const val MIN_MEME_EXAMPLES = 8
+        private const val MIN_BAND_EXAMPLES = 18
+        private const val SIXTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0016','roast',16,'"
         private const val FIFTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0015','roast',15,'"
         private const val FOURTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0014','roast',14,'"
         private const val THIRTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0013','roast',13,'"
