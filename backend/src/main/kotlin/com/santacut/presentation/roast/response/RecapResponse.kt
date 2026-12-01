@@ -33,12 +33,12 @@ data class RecapResponse(
     val rankingPending: Boolean,
     @field:ArraySchema(
         arraySchema = Schema(
-            description = "카드 목록(순서 고정, 5~8장, 모두 1080x1920). 선물 덱: VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. " +
-                "석탄 덱: VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION.",
+            description = "카드 목록(순서 고정, 5~9장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS가 붙습니다. " +
+                "선물 덱: (NUMBERS), VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. 석탄 덱: (NUMBERS), VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION.",
         ),
         schema = Schema(
             oneOf = [
-                VerdictCardResponse::class, CutlineCardResponse::class, ReasonCardResponse::class, CutCardResponse::class,
+                NumbersCardResponse::class, VerdictCardResponse::class, CutlineCardResponse::class, ReasonCardResponse::class, CutCardResponse::class,
                 KeepCardResponse::class, ConclusionCardResponse::class,
             ],
         ),

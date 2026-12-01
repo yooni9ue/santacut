@@ -10,6 +10,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property charCount 글 메시지의 글자 수(코드 포인트, 이모지 하나가 한 글자)
  * @property activeDays 본인 메시지가 하나라도 있는 날 수(하루 경계 05:00)
  * @property busiestDay 메시지가 가장 많은 날의 개수와 그 달. 메시지가 없으면 null이다.
+ * @property longestStreakDays 본인 메시지를 하루도 빠짐없이 보낸 가장 긴 연속 일수(하루 경계 05:00). 이 값을 세기 전에 저장한 집계는 null이다.
+ *   새 필드를 더했을 뿐 기존 값의 규칙은 그대로라 집계 판([DossierStats.VERSION])은 올리지 않는다(올리면 옛 조서를 모두 못 읽는다).
  */
 data class VolumeStats(
     @JsonProperty("message_count") val messageCount: Int,
@@ -17,6 +19,7 @@ data class VolumeStats(
     @JsonProperty("char_count") val charCount: Int,
     @JsonProperty("active_days") val activeDays: Int,
     @JsonProperty("busiest_day") val busiestDay: BusiestDay?,
+    @JsonProperty("longest_streak_days") val longestStreakDays: Int? = null,
 ) {
     /** 사진·이모티콘 같은 자리표시와 빈 메시지의 비율(0~1). 메시지가 없으면 null이다. */
     fun mediaRatio(): Double? = if (messageCount == 0) null else DossierRatios.ratio(messageCount - textCount, messageCount)

@@ -26,7 +26,7 @@ data class RecapCutlineCard(
     override fun at(index: Int): RecapCard = copy(index = index)
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
-        index, RecapDeckKind.CUTLINE, scoreText, top.rank, top.topPercent, grade = grade, bandDetail = bandDetail, bands = bands.toDeckBands(),
+        index, RecapDeckKind.CUTLINE, scoreText, top.rank, top.topPercent, top.cardLabel(), grade = grade, bandDetail = bandDetail, bands = bands.toDeckBands(),
     )
 
     companion object {

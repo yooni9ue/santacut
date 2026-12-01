@@ -59,11 +59,11 @@ data class VerdictCardResponse(
     val deliveryLabel: String?,
     @field:JsonProperty("rank_label")
     @field:Schema(
-        description = "순위 표시(서버가 만든 글). 상위 비율이 있으면 '전국 3등 · 상위 12%', 상위 비율이 없는 작은 모집단(100명 아래)이면 '참가자 4명 중 2등', 참가자 수도 모르면 '전국 3등'입니다. 순위가 없으면(순위 반영 전) null입니다.",
-        nullable = true,
+        description = "순위 표시(서버가 만든 글, 모든 카드에 같은 값). 상위 비율이 있으면 '전국 3등 · 상위 12%', 상위 비율이 없는 작은 모집단(100명 아래)이면 '참가자 4명 중 2등', 참가자 수도 모르면 '전국 3등', " +
+            "순위 반영 전(ranking_pending)이면 '곧 나올 등수'입니다. 늘 있습니다.",
         example = "전국 3등 · 상위 12%",
     )
-    val rankLabel: String?,
+    override val rankLabel: String,
     @field:Schema(description = "도장 문구. 구간마다 다른 서버 상수입니다.", example = "겨우 실었다")
     val stamp: String,
 ) : RecapCardResponse {
@@ -73,7 +73,7 @@ data class VerdictCardResponse(
         fun from(card: RecapVerdictCard, top: RecapTopResult, scoreText: String): VerdictCardResponse = VerdictCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.verdict,
             card.passed, card.score, card.cut, card.cutDistance, card.cutDistanceValue, card.grade, card.gradeCode, card.verdictLine,
-            card.deliveryEta?.toString(), card.deliveryLabel, top.rankLabel(), card.stamp,
+            card.deliveryEta?.toString(), card.deliveryLabel, top.cardLabel(), card.stamp,
         )
     }
 }

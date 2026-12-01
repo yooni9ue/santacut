@@ -8,7 +8,7 @@ import java.math.BigDecimal
 /**
  * 서버가 정한 근거 카드 수. 작가 입력에 실어 그만큼만 쓰게 하고, 검증은 kind별 개수가 이 수와 같은지 본다.
  * 선물 덱은 선물 받는 이유([reason]) 최대 세 장과 점수 깎인 말([cut]) 한두 장, 석탄 덱은 점수 깎인 말 최대 세 장과 살아남은 말([keep]) 한 장이다.
- * 선물 덱도 놀림이 빠지지 않게 깎인 말을 늘 한 장 이상 둔다. 근거 카드는 [MAX_CARDS]장을 넘지 않아 덱이 여덟 장을 넘지 않는다.
+ * 선물 덱도 놀림이 빠지지 않게 깎인 말을 늘 한 장 이상 둔다. 근거 카드는 [MAX_CARDS]장을 넘지 않아 덱이 여덟 장(맨 앞 숫자 카드를 더하면 아홉 장)을 넘지 않는다.
  * 작가에게 보내기 전에 본인 말 줄 수와 방향별 칩 수로 줄인다([limitedTo]). 방향이 맞는 칩이 없는 자리는 만들지 않는다.
  */
 data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
@@ -91,7 +91,7 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
     companion object {
         val NONE = RoastSlots(0, 0, 0)
 
-        /** 근거 카드 상한. 판정·컷 표·결론 세 장과 합쳐 덱이 여덟 장을 넘지 않는다. */
+        /** 근거 카드 상한. 판정·컷 표·결론 세 장과 합쳐 여덟 장, 숫자 카드까지 아홉 장을 넘지 않는다. */
         const val MAX_CARDS = 5
         private const val MAX_GIFT_REASONS = 3
         private const val MIN_GIFT_CUTS = 1

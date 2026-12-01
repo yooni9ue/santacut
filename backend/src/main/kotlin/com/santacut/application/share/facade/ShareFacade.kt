@@ -94,8 +94,9 @@ class ShareFacade(
     private fun recapDeckOf(assessment: Assessment, snapshot: ResultSnapshot, profile: ResultProfile? = null): RecapDeck? {
         if (!roastService.exists(assessment.id)) return null
         return try {
-            val content = roastService.get(assessment, dossierService.findStats(assessment.id))
-            RecapResult.of(assessment, snapshot, profile ?: rankingService.findProfile(assessment, snapshot), content).toDeck()
+            val stats = dossierService.findStats(assessment.id)
+            val content = roastService.get(assessment, stats)
+            RecapResult.of(assessment, snapshot, profile ?: rankingService.findProfile(assessment, snapshot), content, roastService.numbersOf(stats)).toDeck()
         } catch (exception: RuntimeException) {
             logger.warn("공유 링크에 실을 리캡 카드를 만들지 못해 카드 없이 둔다: {}", exception.javaClass.simpleName)
             null

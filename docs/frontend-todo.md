@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-12-02**(IP 한도 프록시 비밀 헤더 추가)
+마지막 갱신 **2026-12-02**(IP 한도 프록시 비밀 헤더, 리캡 숫자 카드 `NUMBERS` 추가)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -71,7 +71,7 @@
   - 어디:
     - `frontend/src/components/flow/result-extras.tsx:242` 상단 바: 지금 `전국 {rank}등`을 손으로 만든다. 작은 방에서는 `참가자 4명 중 2등` 대신 `전국 2등`으로 읽힌다. `rank_label`로 바꾸고, `rank == null`일 때의 "순위 계산 중" 글 대신 스켈레톤을 둔다.
     - `frontend/src/components/flow/result-extras.tsx:226` 결론 카드 칩: `top_percent`가 있을 때만 `상위 N%` 칩을 찍고 순위 칩이 없다. `rank_label` 칩을 더한다.
-    - API: `GET /v1/me/recap`의 `VERDICT`·`CUTLINE`·`CONCLUSION` 카드, 필드 `rank_label`, `rank`, `top_percent`
+    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
   - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(석탄 덱은 `delivery_label`이 `null`이니 대체 문구). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
@@ -90,6 +90,21 @@
   - 왜: API 가이드 7절 결론 카드 `final_line` 설명(2026-11-30, 17판), 리캡 12차 PR
   - 어디: `CONCLUSION` 카드 `final_line`(`result-extras.tsx`의 결론 카드)
   - 기한: 공개 런칭 전(12/3)
+- [ ] **숫자 카드 `NUMBERS`를 두 박자로 그린다** (백엔드 PR 머지 후)
+  - 무엇을: 덱 맨 앞(`index` 0, `VERDICT` 앞)에 오는 숫자 카드를 그린다. 첫 박자에는 `teaser`("올해 단톡방에 보낸 말풍선은…")만 띄우고 약 1.2초 뒤 `big_value`("3,412개")가 별 터짐(스타버스트)이나 배지 모양 안에서 튀어나오듯 커진다. 이어서 `comparison`, `streak_line`, `santa_aside`를 차례로 보인다. 화면을 누르면 연출을 건너뛰고 마지막 상태로 간다. `prefers-reduced-motion: reduce`면 연출 없이 마지막 상태를 바로 그린다. 저장 PNG는 늘 마지막 상태(모든 글이 보이는 모습)로 뜬다.
+  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`·`streak_line`은 `null`일 수 있으니 그 줄만 비운다(보통보다 적게 보낸 사용자는 깎아내리지 않으려고 `comparison`이 늘 `null`이다). 숫자를 화면에서 다시 세거나 문구를 덧붙이지 않는다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙, 숨기지 않는다).
+  - 함께 고칠 것: `recapCardName`(`result-extras.tsx:168`)에 `NUMBERS` 키커(예: "올해의 숫자")를 더한다. 지금 코드는 모르는 종류를 건너뛰어 깨지지는 않지만, 그대로 두면 카드가 안 보이고 `VERDICT`가 `index` 1로 온다. 첫 카드를 `index === 0`이나 `kind === "VERDICT"`로 가정하는 곳(첫 장 이동, 진행 표시, e2e)이 있으면 고친다. 저장 이미지 장수("전체 N장")도 한 장 늘어난다. 저장 PNG 파일 이름은 `index`나 `kind`가 아니라 화면에 그린 배열 순서(1부터)로 매긴다. 그래야 건너뛴 카드가 있어도 이름에 빈 번호가 생기지 않는다.
+  - 왜·어디: YouTube Recap 2026처럼 숫자를 먼저 보여 주고 판정은 그다음에 둔다([디자인 문서 레퍼런스](../frontend/docs/design/result-recap.md#레퍼런스)). 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
+  - 기한: 공개 런칭 전(12/3)이 좋고, 늦어도 첫 리빌 릴스 촬영 전
+- [ ] **모든 카드와 저장 PNG에 브랜드·주소 꼬리표**
+  - 무엇을: 카드 아래쪽 한 줄 왼쪽에 "산타컷" 워드마크, 오른쪽에 `santacut.me`를 둔다. 화면 카드와 저장 PNG(현재 카드 저장, 전체 N장 저장) 모두에 넣는다. 캡처가 스토리로 돌아다녀도 어디서 왔는지 보이게 하려는 것이다. 주소는 운영 도메인 `santacut.me`로 고정하고 개발 서버 주소나 공유 토큰은 넣지 않는다.
+  - 지금 상태(코드 대조, 2026-12-02): `result-extras.tsx:251` 카드 위쪽 왼쪽에 "산타컷" 글자가 있고 아래쪽(`flow-recap-card-bottom`)에는 `SANTA CUT · CHRISTMAS 2026`만 있다. 주소는 어느 카드에도 없고 `result-share.tsx`의 공유 경로도 PNG에 주소를 넣지 않는다. 아래쪽 줄을 "산타컷 … santacut.me"로 바꾸는 일이 남았다.
+  - 어디: `frontend/src/components/flow/result-extras.tsx`의 `RecapFace`(`flow-recap-card-bottom`), 저장 PNG를 그리는 `renderCard`
+  - 기한: 공개 런칭 전(12/3)
+- [ ] **티저·비교 문구를 상자 캡션으로**
+  - 무엇을: `NUMBERS`의 `teaser`와 `comparison`을 진한 바탕에 밝은 글자(또는 그 반대) 상자 캡션으로 찍는다. 굵은 고딕에 위아래 여백을 넉넉히 두고 스토리 위에 올려도 읽히도록 명도 대비 4.5:1 이상을 지킨다. 근거 카드의 `chip_note`에도 같은 스타일을 쓸 수 있다. 다른 서비스의 로고·색 조합·서체는 따라 하지 않고 산타컷의 흰색·먹색·빨강 안에서 만든다.
+  - 어디: `frontend/src/components/flow/result-extras.tsx`의 카드 스타일
+  - 기한: `NUMBERS` 카드 작업과 함께
 - [ ] **첫 유입 UTM을 브라우저에 보관**
   - 무엇을: 첫 방문 URL의 UTM을 개인 식별 없이 브라우저에 남겨 `analysis_requested` 이벤트에 싣는다. 같은 값으로 유료 첫 유입(`utm_medium=paid_social`) 브라우저를 AdSense `ads_off`에 고정한다.
   - 왜: [GTM 06](../gtm/06-measurement.md) N5. AdSense 코호트(N11)와 광고 관문 G5가 이 항목에 의존한다
@@ -124,6 +139,10 @@
 
 ## 개선(P2)
 
+- [ ] **판정 카드 두 박자 공개**(선택)
+  - 무엇을: `VERDICT`도 숫자 카드처럼 첫 박자에 "산타의 판정은…"을 띄우고 약 1초 뒤 `verdict`(착한 아이·나쁜 아이)와 `stamp` 도장을 찍는다. 누르면 건너뛰고 `prefers-reduced-motion`이면 연출 없이 그린다. 저장 PNG는 마지막 상태다. "산타의 판정은…"은 숫자가 없는 화면 고정문이라 프론트가 둬도 된다.
+  - 왜: 숫자 카드와 같은 리듬으로 판정을 연다. 필수는 아니다.
+  - 어디: `result-extras.tsx`의 `VERDICT` 카드
 - [ ] **AdSense 연동**(승인 뒤)
   - 무엇을: `frontend/public/ads.txt`, 소유권 확인 메타 태그(루트 레이아웃 `metadata.other`의 `google-adsense-account`), `/ranking`·콘텐츠 페이지에만 수동 광고 단위, `ads_on`/`ads_off` 코호트와 GA4 `ads_cohort`. 유료 첫 유입 브라우저는 모든 경로에서 영구 `ads_off`(G5). 금지 경로 `/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`, 시즌 중(12/24까지) 랜딩 `/`도 금지.
   - 왜·어디: [AdSense 연동 가이드](development/adsense-guide.md) 8절 체크리스트, [GTM 08](../gtm/08-adsense-monetization.md), GTM 06 N11

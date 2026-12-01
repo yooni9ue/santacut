@@ -26,6 +26,13 @@ data class ConclusionCardResponse(
     @field:JsonProperty("top_percent")
     @field:Schema(description = "상단 바와 칩의 상위 비율(%). 순위가 없거나 참가자가 100명 아래면 null이고, 그때 상단 바는 순위(전국 N등)만 씁니다.", nullable = true)
     override val topPercent: Int?,
+    @field:JsonProperty("rank_label")
+    @field:Schema(
+        description = "상단 바 순위 표시(서버가 만든 글, 모든 카드에 같은 값). 상위 비율이 있으면 '전국 3등 · 상위 12%', 100명 아래 모집단이면 '참가자 4명 중 2등', " +
+            "참가자 수를 모르면 '전국 3등'이고, 순위 반영 전(ranking_pending)이면 '곧 나올 등수'입니다. 늘 있습니다.",
+        example = "전국 3등 · 상위 12%",
+    )
+    override val rankLabel: String,
     @field:Schema(description = "판정 큰 글자(배지)", example = "착한 아이")
     val verdict: String,
     @field:Schema(description = "선물이면 true입니다. GIFT는 금색, COAL은 석탄색으로 그립니다.")
@@ -79,7 +86,7 @@ data class ConclusionCardResponse(
         private const val KIND = "CONCLUSION"
 
         fun from(card: RecapConclusionCard, top: RecapTopResult, scoreText: String): ConclusionCardResponse = ConclusionCardResponse(
-            card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.verdict,
+            card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.verdict,
             card.passed, card.grade, card.gradeCode, card.bandTag, card.bandPosition, card.title, card.archetypeCode, card.archetypeName,
             card.archetypeSharePercent, card.heroQuote, card.heroChipText, card.finalLine, card.santaMemo, card.cutDistance,
             card.friendCall,

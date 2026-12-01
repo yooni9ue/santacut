@@ -42,6 +42,24 @@ class ShareDeckReaderTest {
     }
 
     @Test
+    fun `2판 덱 맨 앞의 숫자 카드는 첫 박자를 제목으로, 큰 숫자와 비교, 연속 한 줄, 산타 혼잣말을 그 아래 그린다`() {
+        val numbers = "{\"index\":0,\"kind\":\"NUMBERS\",\"scoreText\":\"73.73\",\"rank\":3,\"topPercent\":50,\"teaser\":\"올해 단톡방에 보낸 말풍선은…\"," +
+            "\"bigValue\":\"3,412개\",\"comparison\":\"남들의 2.3배\",\"streakLine\":\"최장 23일 연속 단톡 출근\",\"santaAside\":\"조용할 틈을 안 주는 타입 인정\"},"
+        val html = render(read(V2_JSON.replaceFirst("\"cards\":[", "\"cards\":[$numbers")))
+
+        assertTrue(html.contains("공유 당시 리캡 카드 <strong>4장</strong>"), html)
+        listOf("올해의 숫자", "<h3>올해 단톡방에 보낸 말풍선은…</h3>", "3,412개", "남들의 2.3배", "최장 23일 연속 단톡 출근", "조용할 틈을 안 주는 타입 인정")
+            .forEach { fragment -> assertTrue(html.contains(fragment), fragment) }
+    }
+
+    @Test
+    fun `저장한 순위 표시가 있으면 상단 바에 그대로 그린다`() {
+        val html = render(read(V2_JSON.replace(",\"topPercent\":50", ",\"topPercent\":50,\"rankLabel\":\"참가자 4명 중 3등\"")))
+
+        assertTrue(html.contains("<span class=\"card-rank\">참가자 4명 중 3등</span>"), html)
+    }
+
+    @Test
     fun `모르는 판은 예외 없이 null이라 요약 화면으로 보인다`() {
         assertNull(ShareDeckReader.read("{\"version\":99,\"skin\":\"GIFT\",\"cards\":[]}", mapper))
         assertNull(ShareDeckReader.read("{\"skin\":\"GIFT\"}", mapper))

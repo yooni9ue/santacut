@@ -33,6 +33,12 @@ data class RecapTopResult(val rank: Int?, val topPercent: Int?, val total: Long?
      */
     fun rankWording(): String = rankLabel()?.substringBefore(TOP_SEPARATOR) ?: PENDING_RANK
 
+    /**
+     * 모든 카드 상단 바에 찍는 순위 표시. 순위는 늘 보인다(오너 규칙). 순위가 있으면 [rankLabel], 순위 반영 전이면 [PENDING_RANK]라 null이 없다.
+     * 다시 조회해 순위가 들어오면 바뀐다.
+     */
+    fun cardLabel(): String = rankLabel() ?: PENDING_RANK
+
     companion object {
         /** 순위가 아직 없을 때 순위 자리에 넣는 말('곧 나올 등수 확정'). 순위가 들어오면 다시 조회해 채운다. */
         const val PENDING_RANK = "곧 나올 등수"

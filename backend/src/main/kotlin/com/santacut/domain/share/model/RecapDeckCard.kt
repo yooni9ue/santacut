@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
  *
  * @property rank 전국 순위. 공유할 때 순위가 없었으면 null이다.
  * @property topPercent 상위 비율(%). 순위가 없으면 null이다.
+ * @property rankLabel 상단 바 순위 표시(서버 글, 예: 전국 3등 · 상위 12%, 참가자 4명 중 2등). 이 필드 전에 공유했으면 null이고 그때는 [rank]로 그린다.
  * @property verdict 판정·결론 카드의 큰 글자(착한 아이, 나쁜 아이)
  * @property grade 판정·컷 표·결론 카드의 구간 이름
  * @property cutDistance 판정·결론 카드의 컷 거리 표시("+8.73")
@@ -34,6 +35,11 @@ import java.time.format.DateTimeFormatter
  * @property finalLine 결론 카드의 마지막 한 줄
  * @property santaMemo 결론 카드의 산타의 한마디. 이 필드 전에 공유했으면 null이다.
  * @property friendCall 결론 카드의 친구 소환 고정문
+ * @property teaser 숫자 카드의 첫 박자 문구
+ * @property bigValue 숫자 카드의 큰 숫자(예: 3,412개)
+ * @property comparison 숫자 카드의 보통 사람과의 비교. 견줄 근거가 없으면 null이다.
+ * @property streakLine 숫자 카드의 최장 연속 한 줄. 연속 일수를 세기 전 집계면 null이다.
+ * @property santaAside 숫자 카드의 산타 혼잣말
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -43,6 +49,7 @@ data class RecapDeckCard(
     val scoreText: String,
     val rank: Int? = null,
     val topPercent: Int? = null,
+    val rankLabel: String? = null,
     val verdict: String? = null,
     val passed: Boolean? = null,
     val grade: String? = null,
@@ -66,6 +73,11 @@ data class RecapDeckCard(
     val finalLine: String? = null,
     val santaMemo: String? = null,
     val friendCall: String? = null,
+    val teaser: String? = null,
+    val bigValue: String? = null,
+    val comparison: String? = null,
+    val streakLine: String? = null,
+    val santaAside: String? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }

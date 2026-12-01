@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 /** 조서 집계값을 항목마다 확인한다. 본인 메시지만 세고, 상대 메시지는 답장 간격과 묶음 경계에만 쓰는지도 본다. */
 class DossierMessagesTest {
     @Test
-    fun `메시지 수, 글 메시지 수, 글자 수, 활동일, 가장 바쁜 날은 본인 메시지로 하루 경계 05시로 센다`() {
+    fun `메시지 수, 글 메시지 수, 글자 수, 활동일, 가장 바쁜 날, 최장 연속 일수는 본인 메시지로 하루 경계 05시로 센다`() {
         val messages = listOf(
             self(at(3, 2, 10), "안녕"), self(at(3, 3, 4), "새벽"), self(at(3, 3, 10), "ㅎ"),
             partner(at(3, 3, 11), "상대가 아주 길게 보낸 말"),
@@ -25,7 +25,7 @@ class DossierMessagesTest {
 
         val volume = tally(messages).stats.volume
 
-        assertEquals(VolumeStats(3, 3, 5, 2, BusiestDay(2, 3)), volume)
+        assertEquals(VolumeStats(3, 3, 5, 2, BusiestDay(2, 3), 2), volume)
     }
 
     @Test
