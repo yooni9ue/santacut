@@ -675,6 +675,8 @@ class TextProblems(private val values: List<String>) {
 
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
             rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
+            rules.punitiveIn(text)?.let { found -> "벌주는 말($found, 컷 아래도 놀리되 벌주지 않는다)" },
+            rules.retiredFrameIn(text)?.let { found -> "은퇴한 밈 틀($found, 틀 없이 관찰과 대화 속 반전으로 쓴다)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
             rules.inventedCompoundIn(text)?.let { found -> "지어낸 합성어($found, 말이 되는 낱말로 쓴다)" },
             rules.appearanceWordIn(text)?.takeUnless(brief::saidInChat)?.let { found -> "외모·성별 단정어($found, 놀림은 행동에만 한다)" },

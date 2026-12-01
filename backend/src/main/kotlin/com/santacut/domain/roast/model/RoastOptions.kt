@@ -3,7 +3,7 @@ package com.santacut.domain.roast.model
 import tools.jackson.databind.JsonNode
 
 /**
- * 작가 응답의 문장 후보(작가 프롬프트 15판). 판정 한 줄, 근거 카드마다 라벨·한 줄, 칭호, 마지막 한 줄, 산타의 한마디를 두세 개씩 받는다.
+ * 작가 응답의 문장 후보(작가 프롬프트 15판). 판정 한 줄, 근거 카드마다 라벨·한 줄, 칭호, 마지막 한 줄, 산타의 한마디, 캐릭터 한 줄(19판)을 두세 개씩 받는다.
  * 필드마다 후보는 [MAX_OPTIONS]개까지만 본다(검사 비용 상한). 14판처럼 한 문자열만 온 필드는 후보 하나다([RoastJson.textsOf]).
  */
 class RoastOptions(
@@ -12,6 +12,7 @@ class RoastOptions(
     val titles: List<String>,
     val finalLines: List<String>,
     val memos: List<String>,
+    val personas: List<String> = emptyList(),
 ) {
     /** [index]번째 근거 카드의 후보. 없으면 빈 후보다. */
     fun cardAt(index: Int): EvidenceOptions = cards.getOrNull(index) ?: EvidenceOptions(emptyList(), emptyList())
@@ -28,6 +29,7 @@ class RoastOptions(
         private const val TITLE = "title"
         private const val FINAL_LINE = "final_line"
         private const val SANTA_MEMO = "santa_memo"
+        private const val PERSONA_LINE = "persona_line"
 
         fun from(node: JsonNode): RoastOptions {
             val conclusion = node.path(CONCLUSION)
@@ -37,6 +39,7 @@ class RoastOptions(
                 texts(conclusion, TITLE),
                 texts(conclusion, FINAL_LINE),
                 texts(conclusion, SANTA_MEMO),
+                texts(conclusion, PERSONA_LINE),
             )
         }
 

@@ -4,9 +4,16 @@ import tools.jackson.databind.JsonNode
 
 /**
  * 작가 응답의 결론 카드(conclusion). 빠진 문자열은 빈 문자열, 빠진 번호·key는 null로 읽는다.
- * 대표 말과 칩은 근거 카드에서 쓴 것을 다시 써도 된다.
+ * 대표 말과 칩은 근거 카드에서 쓴 것을 다시 써도 된다. [personaLine]은 캐릭터 카드 한 줄(작가 프롬프트 19판)이고, 그 전 판 응답에는 없어 빈 문자열이다.
  */
-data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChipKey: String?, val finalLine: String, val santaMemo: String = "") {
+data class ConclusionDraft(
+    val title: String,
+    val heroLineId: Int?,
+    val heroChipKey: String?,
+    val finalLine: String,
+    val santaMemo: String = "",
+    val personaLine: String = "",
+) {
     /**
      * 결론 검증을 칭호(필드 conclusion.title), 대표(conclusion.hero: 대표 말·대표 칩), 마지막 한 줄(conclusion.final_line)로 나눠 한 장씩 낸다.
      * 나눈 필드는 따로 받는다: 칭호만 떨어지면 칭호만 대체 문장이고, 대표와 마지막 한 줄은 작가 것을 쓴다. 필드끼리 걸린 규칙은 실제로 어긋난 필드만 떨어뜨린다.
@@ -120,6 +127,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             rules.verdictTailIn(finalLine)?.let { tail -> "$FINAL_LINE: 닳은 판결 끝말($tail, 덱마다 찍힌 끝말 대신 순위나 선물 도착 말로 맺는다)" },
             brief.inventedNounIn(finalLine, rules)?.let { noun -> "$FINAL_LINE: ${EvidenceDraft.INVENTED}($noun, 본인 말풍선·칩 낱말로 맺는다)" },
             brief.silenceClaimIn(finalLine, rules)?.let { word -> "$FINAL_LINE: ${EvidenceDraft.SILENCE}($word)" },
+            brief.restatedStatNumberIn(finalLine)?.let { number -> "$FINAL_LINE: $RESTATED_STAT($number, 순위와 버릇 낱말로 맺는다)" },
         ) +
             TextProblems.copiedExample(finalLine, brief).labeled(FINAL_LINE) +
             TextProblems.copiedExampleRun(finalLine.replace(RANK_STAND_IN, SPACE), brief, rules).labeled(FINAL_LINE) +
@@ -241,9 +249,42 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
                     memoInventedProblem(brief, rules),
                     brief.silenceClaimIn(santaMemo, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
                     brief.crossDayFactsIn(santaMemo, rules)?.let { pair -> "$CROSS_DAY($pair, 한 장면만 쓴다)" },
+                    brief.restatedStatNumberIn(santaMemo)?.let { number -> "$RESTATED_STAT($number, 기록 카드에 없는 장면으로 쓴다)" },
                 ),
         )
     }
+
+    /**
+     * 캐릭터 한 줄 검증(필드 persona_line, 작가 프롬프트 19판). 결론 조각과 따로 보고, 떨어지면 대체 문장 없이 비운다(캐릭터 카드는 칭호와 특징만 그린다).
+     * 공통 문장 검사([TextProblems.of], 숫자는 칩 값과 숫자·기록 카드 글에 있는 수만), 예시 베끼기, 대화에 없는 낱말(기록 카드 글의 낱말은 받는다),
+     * 조용함 단정, 다른 날 장면 엮기를 본다. 칭호처럼 이 사람의 버릇에 묶여야 한다: 실릴 대표 말풍선·대표 칩·근거 카드(칩·말풍선·라벨)나 기록 카드 글과
+     * 낱말 하나는 겹쳐야 한다(칭호는 8자 아래라 글자 수 하한이 칭호를 그대로 옮긴 한 줄을 막는다). 기록 카드 숫자를 다시 쓰면 벌점이다.
+     */
+    fun personaCheck(brief: RoastBrief, rules: RoastRules, context: ConclusionContext = ConclusionContext()): RoastCheck {
+        val parts = checks(brief, rules, context)
+        val hero = context.keptConclusion.hero ?: this.takeIf { parts.any { check -> check.field == HERO_FIELD && check.passed } }
+        val statTexts = brief.statTexts()
+        val grounds = deckTexts(brief, context, hero) + context.passing.labels() + context.kept.labels() + statTexts
+        val grounded = TextProblems.grounding(personaLine, hero?.heroLineId?.let(brief::quoteOf), grounds).toList().isEmpty()
+        return RoastCheck(
+            PERSONA_FIELD,
+            TextProblems.of(personaLine, RoastTextKind.PERSONA_LINE, brief, rules, numberSources = statTexts).toList() +
+                TextProblems.copiedExample(personaLine, brief).toList() + TextProblems.copiedExampleRun(personaLine, brief, rules).toList() +
+                listOfNotNull(
+                    PERSONA_UNGROUNDED.takeUnless { grounded || personaLine.isBlank() },
+                    brief.inventedNounIn(withoutStatWords(personaLine, statTexts), rules)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 칩·기록 카드에 나온 버릇으로 쓴다)" },
+                    brief.silenceClaimIn(personaLine, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
+                    brief.crossDayFactsIn(personaLine, rules)?.let { pair -> "$CROSS_DAY($pair, 한 장면만 쓴다)" },
+                    brief.restatedStatNumberIn(personaLine)?.let { number -> "$PERSONA_RESTATED($number)" },
+                ),
+        )
+    }
+
+    /** [text]에서 기록 카드 글 [statTexts]의 한글 낱말을 지운 것. 기록 카드가 찍는 말('금요일', '출석')은 대화에 없어도 지어낸 낱말이 아니다. */
+    private fun withoutStatWords(text: String, statTexts: List<String>): String =
+        statTexts.flatMap { stat -> HANGUL_RUN.findAll(stat).map { match -> match.value }.toList() }.distinct()
+            .sortedByDescending(String::length)
+            .fold(text) { rest, word -> rest.replace(word, SPACE) }
 
     /**
      * 산타의 한마디의 대화에 없는 낱말 사유(13차). 첫 문장에 지어낸 낱말이 있으면 떨어지고, 둘째 문장은 비유 낱말 하나를 받으며 둘째부터 무거운 벌점이다(근거 카드와 같은 기준).
@@ -347,11 +388,24 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
 
         /** 산타의 한마디 검증 필드. 결론 묶음과 따로 본다. */
         const val MEMO_FIELD = "santa_memo"
+
+        /** 캐릭터 한 줄 검증 필드(19판). 결론 묶음과 따로 보고, 떨어지면 대체 문장 없이 비운다. */
+        const val PERSONA_FIELD = "persona_line"
+
+        /** 숫자·기록 카드에 이미 찍힌 수를 마지막 한 줄·산타의 한마디가 되풀이한 사유(무거운 벌점, 19판). */
+        const val RESTATED_STAT = "기록 카드 숫자를 되풀이했다"
+
+        /** 캐릭터 한 줄이 기록 카드 수를 다시 쓴 사유(벌점, 19판). 캐릭터 카드 특징 칸이 이미 그 수를 찍는다. */
+        private const val PERSONA_RESTATED = "캐릭터 한 줄이 기록 카드 숫자를 다시 씀"
+
+        /** 캐릭터 한 줄이 이 사람의 버릇·기록과 낱말 하나도 겹치지 않는 사유(떨어진다, 19판). */
+        private const val PERSONA_UNGROUNDED = "캐릭터 한 줄이 이 사람의 버릇·기록과 겹치는 낱말이 없다(대표 버릇이나 기록 카드의 일을 엮어 부른다)"
         private const val TITLE = "title"
         private const val HERO_LINE_ID = "hero_line_id"
         private const val HERO_CHIP_KEY = "hero_chip_key"
         private const val FINAL_LINE = "final_line"
         private const val SANTA_MEMO = "santa_memo"
+        private const val PERSONA_LINE = "persona_line"
 
         /**
          * 마지막 한 줄에 쓰는 순위 자리. 작가가 쓸 때는 순위를 모르고(순위는 작가 뒤에 계산한다), 조회 때 서버가 `참가자 4명 중 2등`·`전국 3등`처럼
@@ -424,6 +478,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         fun from(node: JsonNode): ConclusionDraft = ConclusionDraft(
             RoastJson.textOf(node, TITLE), RoastJson.intOf(node, HERO_LINE_ID),
             RoastJson.textOf(node, HERO_CHIP_KEY).ifEmpty { null }, RoastJson.textOf(node, FINAL_LINE), RoastJson.textOf(node, SANTA_MEMO),
+            RoastJson.textOf(node, PERSONA_LINE),
         )
     }
 }

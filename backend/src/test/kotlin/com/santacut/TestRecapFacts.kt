@@ -18,6 +18,7 @@ import com.santacut.domain.roast.model.RoastLines
 import com.santacut.domain.roast.model.RoastQuotes
 import com.santacut.domain.roast.model.RoastSlots
 import com.santacut.domain.roast.model.RoastTopics
+import com.santacut.domain.roast.model.StatCardHints
 import com.santacut.domain.roast.model.ThanksFactSpec
 import java.time.LocalDateTime
 
@@ -77,6 +78,7 @@ object TestRecapFacts {
         transcript: Boolean = false,
         partners: Int? = null,
         times: List<LocalDateTime> = emptyList(),
+        statCards: StatCardHints = StatCardHints.EMPTY,
     ): RoastBrief {
         val verdict = GiftVerdict(hundredths)
         val punches = catalog.punch.candidatesFor(verdict, seed)
@@ -87,7 +89,7 @@ object TestRecapFacts {
             lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text, times.getOrNull(index)) }),
             statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = catalog.punch.fallbackCandidatesFor(verdict, seed, catalog.rules), suggestedPunches = punches.take(suggested), verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules),
             foreignMarks = catalog.punch.foreignMarksFor(verdict.grade()), examples = catalog.examples, thanksWords = catalog.thanks.words,
-            seed = seed, kinds = kinds, partners = partners,
+            seed = seed, kinds = kinds, partners = partners, statCards = statCards,
         )
     }
 

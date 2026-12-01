@@ -46,6 +46,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             deniedFeelingProblem(brief, rules, quote),
             negativeJudgementProblem(brief, rules, quote),
             brief.silenceClaimIn(line, rules, lineId)?.let { word -> "$LINE: $SILENCE($word)" },
+            brief.restatedStatNumberIn(line, lineId)?.let { number -> "$LINE: $RESTATED_STAT($number, 기록 카드에 없는 다른 사실로 쓴다)" },
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
@@ -239,6 +240,12 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
         /** 펀치·마지막 한 줄·산타의 한마디에 대화에 없는 낱말을 쓴 사유(무거운 벌점). 비유일 수 있어 떨어뜨리지 않는다. */
         const val INVENTED_SCENE = "지어낸 장면 낱말"
+
+        /**
+         * 근거 카드 한 줄이 숫자·기록 카드에 이미 찍힌 수를 되읽은 사유(떨어진다, 19판). 13차 심사에서 같은 대표 숫자가 카드 서너 장에 되풀이됐다.
+         * 고른 말풍선과 앞뒤 창에 그대로 있는 수는 장면의 사실이라 걸리지 않는다([RoastBrief.restatedStatNumberIn]).
+         */
+        const val RESTATED_STAT = "기록 카드에 찍힌 숫자를 되읽었다"
         private const val LAZY_PUNCH = "line: 둘째 박자가 버릇 묘사로 끝난다(연발함·외침 대신 반전, '~한 건 아님' 꼬리표, 과장된 결과로 맺는다)"
         private const val RESTATED_QUOTE = "line: 첫 문장이 말풍선을 다시 말한다(카드에 말풍선이 이미 뜬다. 그 말이 나온 장면·대상·결과를 짚는다)"
         private const val MIN_RESTATED_WORDS = 2

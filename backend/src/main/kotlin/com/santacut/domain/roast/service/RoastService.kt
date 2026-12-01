@@ -18,6 +18,8 @@ import com.santacut.domain.global.model.SeoulTime
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.roast.model.Roast
 import com.santacut.domain.roast.model.RecapNumbers
+import com.santacut.domain.roast.model.RecapStatBuilder
+import com.santacut.domain.roast.model.RecapStatCopy
 import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastCatalog
 import com.santacut.domain.roast.model.RoastContent
@@ -27,6 +29,7 @@ import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
+import com.santacut.domain.roast.model.StatCardHints
 import com.santacut.infrastructure.global.config.RoastModelProperties
 import com.santacut.infrastructure.roast.client.RoastClient
 import com.santacut.infrastructure.roast.repository.RoastRepository
@@ -57,6 +60,7 @@ class RoastService(
     private val objectMapper: ObjectMapper,
     private val properties: RoastModelProperties,
     private val clock: Clock,
+    private val statCopy: RecapStatCopy,
 ) {
     private val logger = LoggerFactory.getLogger(RoastService::class.java)
 
@@ -72,13 +76,32 @@ class RoastService(
     /**
      * 작업 페이로드의 메시지와 미리 만든 조서 [dossier], 총점 [hundredths], 항목 점수 [dimensions]로 작가 입력을 조립한다.
      * 작업 성공이 페이로드를 지우므로 그 전에 부른다. [seed]([seedOf])로 작가에게 보낼 사실을 고른다.
+     * 리캡 덱 앞에 찍힐 숫자·기록 카드 사실([statCardsOf])도 싣는다(작가 프롬프트 19판).
      */
     fun brief(job: AnalysisJob, hundredths: Int, dimensions: ScoreComponents, dossier: DossierDraft?, seed: Int): RoastBrief {
         val submission = objectMapper.readValue(job.requirePayload(), AnalysisSubmission::class.java)
         val messages = submission.events.toScoringSequence(SeoulTime.ZONE).toList()
         val participants = catalog.rules.participantNames(submission.speakerNames)
         val speakers = submission.speakerNames.distinct().size.takeIf { count -> count > 0 }
-        return RoastBrief.compose(messages, statsOf(dossier), GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed, speakers)
+        val stats = statsOf(dossier)
+        return RoastBrief.compose(
+            messages, stats, GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed, speakers, statCardsOf(stats, seed),
+        )
+    }
+
+    /**
+     * 조서 집계 [stats]로 만든 숫자 카드·기록 카드 사실([StatCardHints]). 조회 때 덱이 만드는 카드와 같은 규칙([RecapStatBuilder])이다.
+     * 집계가 없거나 만들다 실패하면 빈 목록이고 작가는 기록 카드 없이 쓴다. 로그에는 예외 종류만 남긴다.
+     */
+    private fun statCardsOf(stats: DossierStats?, seed: Int): StatCardHints {
+        val refreshed = stats?.refreshedBy(dossierCatalog.phrases) ?: return StatCardHints.EMPTY
+        return try {
+            val cards = RecapStatBuilder(refreshed, dossierCatalog.metrics.readings(refreshed), dossierCatalog.phrases, statCopy).cards(null, seed, Int.MAX_VALUE)
+            StatCardHints.of(numbersOf(stats), cards)
+        } catch (exception: RuntimeException) {
+            logger.warn("작가 입력용 기록 카드 사실을 만들지 못해 빼고 쓴다: {}", exception.javaClass.simpleName)
+            StatCardHints.EMPTY
+        }
     }
 
     /** 첫 호출 뒤 편집 호출을 부르도록 켜져 있는지([RoastModelProperties.editorEnabled]). 꺼져 있으면 편집 프롬프트를 읽지 않는다. */

@@ -38,6 +38,7 @@ import kotlin.math.ceil
  * @property hidesVerdictTemplate 정해 준 판정 틀이 닳은 밈(티~원, 딸깍 등)을 써 작가에게 판정 틀을 보내지 않는지. 대체 판정 한 줄은 그대로 그 틀로 만든다.
  * @property hooks 본인 줄마다의 훅 표시([LineHooks], 13차). 칩마다 표시 붙은 줄을 앞세우고 작가·편집 입력에 표시를 싣는다.
  * @property finalShapes 이 덱에 정해 준 마지막 한 줄 꼴부터 돌린 꼴 전부([RoastRules.finalShapesFor], 13차). 작가 첫 후보는 첫 꼴을 쓰고, 서버 대체 마지막 한 줄은 첫 꼴부터 차례로 채워 본다.
+ * @property statCards 숫자·기록 카드에 이미 찍힐 사실([StatCardHints], 19판). 작가 입력에 싣고, 근거 카드·결론이 그 숫자를 되풀이하는지 본다. 조서 집계가 없으면 비었다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -70,20 +71,31 @@ class RoastBrief(
     private val hidesVerdictTemplate: Boolean = false,
     private val hooks: LineHooks = LineHooks.EMPTY,
     private val finalShapes: List<FinalShape> = emptyList(),
+    private val statCards: StatCardHints = StatCardHints.EMPTY,
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
         RoastInput(
-            verdict.key(), verdict.margin().word, verdict.grade().name, verdict.grade().temperature, facts, facts.chipHints(peakHour).withLines(::quoteLinesOf), slots,
+            verdict.key(), verdict.margin().word, verdict.grade().name, verdict.grade().temperature, facts, facts.chipHints(peakHour).withLines(::quoteLinesOf).withStatCards(statCards), slots,
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null },
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
             contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
-            quietFlag(),
+            quietFlag(), statCards, minQuotedCards(),
         )
 
     /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
-    private fun finalShapeTemplate(): String? = finalShapes.firstOrNull()?.templateFor((heroKey() ?: signatureKey())?.let(::phraseOf) != null)
+    private fun finalShapeTemplate(): String? {
+        val key = heroKey() ?: signatureKey()
+        return shapesFor(key).firstOrNull()?.templateFor(key?.let(::phraseOf) != null)
+    }
+
+    /**
+     * 대표 칩 [key]로 쓸 마지막 한 줄 꼴. 대표 칩 숫자가 숫자·기록 카드에 이미 찍혔으면(19판) 칩 값 자리를 쓰는 꼴을 뺀다(남는 꼴이 없으면 그대로).
+     * 13차 심사에서 같은 대표 숫자가 카드 서너 장에 되풀이됐다.
+     */
+    private fun shapesFor(key: String?): List<FinalShape> =
+        if (key != null && statCards.covers(key)) finalShapes.filterNot(FinalShape::usesValue).ifEmpty { finalShapes } else finalShapes
 
     /**
      * 대표 칩 [key](없으면 [heroKey], 대표 사실 칩)로 꼴을 채운 대체 마지막 한 줄(13차). 입버릇 칩이면 입버릇과 칩 값, 아니면 칩 이름과 칩 값으로 채운다.
@@ -93,7 +105,7 @@ class RoastBrief(
         val chipKey = key?.takeIf(::hasFact) ?: heroKey() ?: signatureKey() ?: return null
         val chip = chipOf(chipKey) ?: return null
         val phrase = phraseOf(chipKey)
-        return finalShapes.asSequence()
+        return shapesFor(chipKey).asSequence()
             .map { shape -> shape.filledWith(phrase ?: chip.label, chip.value, phrase != null) }
             .firstOrNull { line -> ConclusionDraft.isShapedFinalSafe(line, this, rules) }
     }
@@ -104,14 +116,17 @@ class RoastBrief(
     /** 작가 입력 칩 후보에 실린 줄 번호(칩마다 앞 [RoastChipHints.MAX_LINES]줄). 훅 표시를 이 줄에만 싣는다. */
     private fun hintedLineIds(): List<Int> = facts.keys().flatMap { key -> quoteLinesOf(key).take(RoastChipHints.MAX_LINES) }.distinct()
 
-    /** 훅 표시에 칩 숫자 표시를 더한 것. 횟수가 [STRONG_CHIP_COUNT]번 이상인 입버릇 칩에 맞는 줄은 칩 숫자를 펀치로 쓸 수 있다([HookFlag.CHIP_NUMBER]). */
+    /**
+     * 훅 표시에 칩 숫자 표시를 더한 것. 횟수가 [STRONG_CHIP_COUNT]번 이상인 입버릇 칩에 맞는 줄은 칩 숫자를 펀치로 쓸 수 있다([HookFlag.CHIP_NUMBER]).
+     * 그 칩 숫자가 기록 카드에 이미 찍혔으면(19판) 표시하지 않는다. 근거 카드가 그 숫자를 되읽으면 떨어진다.
+     */
     private fun hookLines(): LineHooks = hookCache ?: hooks.withChipNumbers(strongChipLines()).also { built -> hookCache = built }
 
     @Volatile
     private var hookCache: LineHooks? = null
 
     private fun strongChipLines(): Set<Int> = facts.toList()
-        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT }
+        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT && !statCards.covers(fact.key) }
         .flatMap { fact -> fittingLines(fact.key) }.toSet()
 
     /** [lineId]번 줄의 훅 표시(무게 큰 것부터, 칩 숫자 표시 포함). 편집 입력에 싣는다. 없으면 빈 목록이다. */
@@ -533,6 +548,26 @@ class RoastBrief(
     private fun candidateIdsFor(rule: QuoteRule): List<Int> =
         if (rule == QuoteRule.SHORT) (lineQuotes.usableIds() + lineQuotes.shortIds()).sorted() else lineQuotes.usableIds()
 
+    /**
+     * 말풍선(line_id)을 붙여 써야 하는 근거 카드 수(19판). 근거 카드에 쓸 수 있고 맞는 본인 줄이 있는 칩의 버릇 묶음 수, 근거 카드 수, [MIN_QUOTED_CARDS] 가운데 작은 값이다.
+     * 13차 실측에서 말수 적은 사람과 컷 아래 덱이 말풍선 없는 통계 칩만 골라 인용 카드가 0장이었고 대체 문장이 많았다. 하나도 없으면 null이라 싣지 않는다.
+     */
+    fun minQuotedCards(): Int? {
+        val quotable = facts.toList()
+            .filter { fact -> fact.direction.isEvidence() && quoteRuleOf(fact.key) != QuoteRule.NONE && fittingLines(fact.key).isNotEmpty() }
+            .map(RoastFact::topic).toSet().size
+        return minOf(MIN_QUOTED_CARDS, slots.total(), quotable).takeIf { count -> count > 0 }
+    }
+
+    /**
+     * [text]가 숫자·기록 카드에 이미 찍힌 수를 되풀이하면 그 수(19판, [StatCardHints.restatedNumberIn]). 고른 줄 [lineId]의 말풍선과 앞뒤 창에 그대로 있는 수는 장면의 사실이라 보지 않는다.
+     */
+    fun restatedStatNumberIn(text: String, lineId: Int? = null): String? =
+        statCards.restatedNumberIn(text, listOfNotNull(lineId?.let(::quoteOf)) + contexts.textsOf(lineId))
+
+    /** 숫자·기록 카드에 찍힐 글. 캐릭터 한 줄의 숫자·근거 낱말 근거다(19판). */
+    fun statTexts(): List<String> = statCards.texts()
+
     /** 말수 적은 사람인지(본인 글 메시지가 적다). 작가 입력에 싣는다(13차). */
     private fun quietFlag(): Boolean? = true.takeIf { quiet }
 
@@ -941,7 +976,7 @@ class RoastBrief(
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
         verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
-        finalShapes,
+        finalShapes, statCards,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -951,7 +986,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate, hooks, finalShapes,
+            hidesVerdictTemplate, hooks, finalShapes, statCards,
         )
     }
 
@@ -1012,6 +1047,9 @@ class RoastBrief(
          * 10차 실측 nightowl(말풍선 535개)이 근거 카드 두 장으로 끝났다. 말풍선이 적은 사람은 항목 점수로 정한 수 그대로다.
          */
         private const val MIN_WRITTEN_CARDS = 3
+
+        /** 말풍선을 붙일 칩이 넉넉할 때 말풍선(line_id)을 붙여 써야 하는 근거 카드 수(19판, [minQuotedCards]). */
+        private const val MIN_QUOTED_CARDS = 2
 
         /** 앞뒤 창에서 배운 이름으로 다시 조립하는 횟수 상한(첫 조립 포함). */
         private const val MAX_NAME_PASSES = 3
@@ -1159,7 +1197,8 @@ class RoastBrief(
             participants: ParticipantNames = ParticipantNames.EMPTY,
             seed: Int = 0,
             speakerCount: Int? = null,
-        ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, pass = 1)
+            statCards: StatCardHints = StatCardHints.EMPTY,
+        ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, statCards, pass = 1)
 
         /**
          * [compose]의 몸통. 앞뒤 창은 근거로 쓸 만한 본인 줄 전부에 만들어 가린다(13차: 검증이 작가가 고른 어느 줄의 장면이든 보게 한다). 작가 입력에는 [contextLineIds]만 싣는다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
@@ -1175,6 +1214,7 @@ class RoastBrief(
             participants: ParticipantNames,
             seed: Int,
             speakerCount: Int?,
+            statCards: StatCardHints,
             pass: Int,
         ): RoastBrief {
             val all = RoastLines.of(messages, catalog.rules, participants)
@@ -1200,7 +1240,7 @@ class RoastBrief(
                 refreshed?.let { counted -> RoastTopics.of(counted, dossier.topics, catalog.rules.excludedTopics) } ?: RoastTopics.EMPTY,
                 sent,
                 all.blockedWords().plus(participants.toList()),
-                catalog.rules.slang.allowed,
+                catalog.rules.slang.allowed.without(catalog.rules.retiredFrames),
                 slots.limitedTo(lineQuotes.usableCount(), supply),
                 lineQuotes,
                 slots.limitedTo(Int.MAX_VALUE, supply),
@@ -1222,6 +1262,7 @@ class RoastBrief(
                 hidesVerdictTemplate = verdictPunch?.let { punch -> punch.isWorn(catalog.rules) || catalog.rules.verdictBannedIn(punch.template) != null } == true,
                 hooks = hooks,
                 finalShapes = catalog.rules.finalShapesFor(seed),
+                statCards = statCards,
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()
@@ -1230,7 +1271,7 @@ class RoastBrief(
             val contexts = LineContexts.of(messages, windowed, catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
             val fresh = learned.distinct().filterNot(participants.toList()::contains)
             if (fresh.isNotEmpty() && pass < MAX_NAME_PASSES) {
-                return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, pass + 1)
+                return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, statCards, pass + 1)
             }
             return draft.withContexts(contexts, masked)
         }

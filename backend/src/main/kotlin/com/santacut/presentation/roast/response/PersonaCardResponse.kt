@@ -40,9 +40,9 @@ data class PersonaCardResponse(
     val title: String,
     @field:JsonProperty("persona_line")
     @field:Schema(
-        description = "캐릭터 한 줄(AI 문장). 이 필드를 쓰는 작가 프롬프트 전에 만든 결과면 null이고, 그때는 칭호와 특징만 그립니다.",
+        description = "캐릭터 한 줄(AI 문장, 12~30자). 작가 프롬프트 19판부터 채웁니다. 그 전에 만든 결과이거나 검증을 통과한 후보가 없으면 null이고, 그때는 칭호와 특징만 그립니다.",
         nullable = true,
-        example = "새벽 두 시에 혼자 '레전드'를 수여하는 사람.",
+        example = "설명은 길게 하고 답장은 '오키'로 닫는 사람.",
     )
     val personaLine: String?,
     @field:ArraySchema(

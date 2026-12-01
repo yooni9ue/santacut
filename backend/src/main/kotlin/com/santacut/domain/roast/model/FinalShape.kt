@@ -16,6 +16,9 @@ data class FinalShape(val key: String, val phrase: String, val label: String) {
     fun filledWith(habit: String, chipValue: String, quoted: Boolean): String =
         templateFor(quoted).replace(HABIT_SLOT, habit).replace(VALUE_SLOT, chipValue)
 
+    /** 칩 값 자리({chip_value})를 쓰는 꼴인지. 대표 칩 숫자가 기록 카드에 이미 찍힌 덱(19판)은 이 꼴을 앞세우지 않는다. */
+    fun usesValue(): Boolean = VALUE_SLOT in phrase || VALUE_SLOT in label
+
     companion object {
         const val HABIT_SLOT = "{habit}"
         const val VALUE_SLOT = "{chip_value}"

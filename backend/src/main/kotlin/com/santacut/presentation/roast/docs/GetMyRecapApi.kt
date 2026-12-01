@@ -27,7 +27,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "STAT(기록 카드)은 NUMBERS 뒤에 최대 3장 붙고(덱이 9장을 넘지 않는 만큼만) stat 값(TIME, HABIT, DAYS, STYLE)마다 올해의 기록 하나를 같은 모양(teaser, big_value, caption, comparison, secondary_line, santa_aside, chart, reveal)으로 담습니다. " +
         "역시 서버가 조서 집계로 만들며, 모르는 stat 값이 와도 같은 모양으로 그리면 됩니다. " +
         "근거 카드(REASON, CUT, KEEP)의 quote는 서버가 본인 말에서 이름을 가리고 20자에서 자른 말풍선이고, null이면 칩을 크게 찍는 통계 카드입니다. 상대 말은 싣지 않습니다. " +
-        "AI 문장(verdict_line, label, line, title, final_line, santa_memo)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다. 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. 다만 결론 final_line의 순위 자리는 서버가 rank_label과 같은 순위로 채웁니다. " +
+        "AI 문장(verdict_line, label, line, title, final_line, santa_memo, persona_line)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다(persona_line은 대체 문장 없이 null). 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. 다만 결론 final_line의 순위 자리는 서버가 rank_label과 같은 순위로 채웁니다. " +
         "옛 작가 프롬프트로 만든 결과도 통계 카드와 구간별 대체 결론으로 바꿔 돌려줍니다. " +
         "결과가 아직 없으면 RESULT_NOT_FOUND, 이 기능 전에 받은 결과라 카드 문장이 없으면 RECAP_NOT_FOUND입니다.",
     tags = ["Results"],
