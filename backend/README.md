@@ -73,16 +73,20 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 - AI 채점은 Spring AI와 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. 채점 뒤 「팩폭 산타」 작가는 따로 설정한 모델(기본 `gemini-3.5-flash`)을 부른다.
 - 채점 프롬프트(`score`)와 작가 프롬프트(`roast`)는 DB(`prompts`)에 판으로 쌓인다. AI를 부를 때마다 최신 판을 읽는다.
 - 같은 입력을 다시 내면 AI를 부르지 않고 지난 결과를 쓴다.
-- 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). 같은 클라이언트 IP는 참가 등록 1시간 60회, 분석 제출 24시간 100회까지다(넘으면 `429 CLIENT_RATE_LIMITED`, [클라이언트 IP와 IP별 한도](#클라이언트-ip와-ip별-한도)). 파일이 아닌 요청 본문은 2MB까지 받는다.
+- 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). IP별 한도는 기본으로 꺼 둔다. 같은 와이파이나 통신사 CGNAT, Vercel 프록시 뒤에 있는 실제 사용자를 IP 때문에 막지 않기 위해서다. 비용 상한은 AI 비용 가드와 참가자별 하루 제출 한도가 맡는다([클라이언트 IP와 IP별 한도](#클라이언트-ip와-ip별-한도)). 파일이 아닌 요청 본문은 2MB까지 받는다.
 - 운영 프로필은 `SESSION_SECURE=true`가 아니면 뜨지 않고 Swagger를 끈다. HTTPS에서는 CSRF 쿠키 이름이 `__Host-XSRF-TOKEN`이다.
 - 서버는 환경마다 Lightsail `micro_3_0`(1GB) 한 대다. Caddy가 Let's Encrypt 인증서로 HTTPS를 맡고, HTTP는 HTTPS로 넘기며 HSTS를 붙인다.
 - 브라우저는 Vercel 화면의 rewrite로 같은 출처처럼 API를 부른다. API를 바로 부르는 출처는 CORS 허용 목록으로 정한다(dev는 `dev.santacut.me`와 `localhost:3000` 포함).
 
 ### 클라이언트 IP와 IP별 한도
 
+**IP별 한도는 기본으로 꺼져 있다**(`santacut.rate-limit.enabled=false`, 2026-12-02 오너 결정). 같은 와이파이, 통신사 CGNAT, Vercel 프록시 뒤에 있다는 이유로 실제 사용자가 막혀서는 안 된다. 전체 비용은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.monthly-usd` 기본 9달러)가, 한 사람이 쓰는 양은 참가자별 하루 3회 제출 한도가 막는다. 한도가 꺼져 있으면 `ClientIpFilter`는 헤더도 비밀도 보지 않고, 앱이 뜰 때 `IP별 한도가 꺼져 있다` INFO 로그를 한 번 남길 뿐이다. `PROXY_SHARED_SECRET`이나 `CLIENT_IP_TRANSITION`이 없어도 막히거나 느려지는 곳은 없다.
+
+- **비상 스위치**: 한 네트워크가 비용을 몰아 쓰는 일이 실제로 생기면 `app.env`에 `CLIENT_RATE_LIMIT_ENABLED=true`를 넣고 앱을 다시 띄운다. 그때부터 참가 등록 1시간 60회, 분석 제출 24시간 100회를 넘으면 `429 CLIENT_RATE_LIMITED`가 난다. 아래 설명은 모두 스위치를 켰을 때의 동작이다.
+
 브라우저 요청은 Vercel rewrite(`/v1/*`, `/s/*`) → Caddy → 앱으로 온다. 그래서 앱이 보는 연결 주소(`remoteAddr`)는 방문자가 아니라 Vercel 서버 주소다. 2026-12-02 dev에서 확인해 보니 Caddy 앞 주소는 Vercel(AWS 서울) 주소 세 개뿐이었다. IP 한도를 연결 주소로 세면 나라 전체가 IP 세 개를 나눠 쓰는 셈이고, 출시하면 참가 등록은 1시간에 약 30회, 분석은 하루 약 60회에서 막힌다.
 
-`ClientIpFilter`가 요청마다 한도에 쓸 주소를 하나 골라 요청 속성에 두고, 참가 등록과 분석 제출 controller는 그 값만 쓴다. `X-Real-IP`를 믿을지는 모드(`ClientIpTrustMode`)가 정하고, 앱이 뜰 때 모드를 로그로 남긴다(강제 모드는 INFO, 나머지는 WARN).
+한도를 켜면 `ClientIpFilter`가 요청마다 한도에 쓸 주소를 하나 골라 요청 속성에 두고, 참가 등록과 분석 제출 controller는 그 값만 쓴다. `X-Real-IP`를 믿을지는 모드(`ClientIpTrustMode`)가 정하고, 앱이 뜰 때 모드를 로그로 남긴다(강제 모드는 INFO, 나머지는 WARN).
 
 | 모드 | 설정 | `X-Real-IP` 처리 |
 | --- | --- | --- |
@@ -91,7 +95,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 | `REPORT_ONLY` | `PROXY_SHARED_SECRET` 있음, `CLIENT_IP_ENFORCE=false` | 믿는다. 대신 `X-SantaCut-Proxy-Key`가 맞음·틀림·없음을 세어 로그로 남긴다 |
 | `ENFORCE` | `PROXY_SHARED_SECRET` 있음, `CLIENT_IP_ENFORCE=true`(기본값) | 비밀이 맞을 때만 믿는다. 틀리거나 없으면 연결 주소로 센다 |
 
-- **출시 전 기한**: 운영 프로필은 출시 전 전환 기간이라 `CLIENT_IP_TRANSITION`의 기본값을 `true`로 둔다. 소프트 런칭 링크를 돌리기 전, 늦어도 **2026-12-06(유료 광고 전)**까지 비밀을 넣고 `ENFORCE`로 바꾼다([배포 운영서](docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)).
+- 운영 프로필은 `CLIENT_IP_TRANSITION`의 기본값을 `true`로 둔다. 비상 스위치를 켜도 모든 방문자가 Vercel 주소 하나로 묶이지 않게 하려는 것이다. 프록시 비밀은 선택이고 기한도 없다. 한도를 오래 켜 두면서 주소 위조까지 막고 싶을 때만 [배포 운영서](docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서) 순서대로 넣는다.
 - 비밀 확인 로그는 `X-Real-IP`가 실린 요청에서만 남긴다. 종류(맞음·틀림·없음)마다 1분에 한 번, 그동안 센 수와 가린 연결 주소를 남긴다. `ENFORCE`는 틀림·없음만, `REPORT_ONLY`는 맞음까지 남긴다.
 - `X-Real-IP`가 없거나 IP 하나가 아니면(호스트 이름, 쉼표 목록, 헤더 여러 개) 어느 모드든 연결 주소로 센다.
 - `PROXY_SHARED_SECRET`은 쉼표로 여러 개 적을 수 있다(`새값,옛값`). 값마다 앞뒤 공백을 지우고, 32자보다 짧은 값이 하나라도 있으면 앱이 뜨지 않는다. 비교는 시간 차이가 나지 않게 하고, 어느 값과 맞았는지도 드러나지 않게 모든 값과 끝까지 비교한다.
@@ -99,7 +103,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 - IPv4는 주소 하나, IPv6은 앞 64비트(`/64`)를 한 클라이언트로 센다. 가입자 하나가 `/64`를 통째로 받으므로 주소만 바꿔 한도를 피하지 못한다.
 - `X-Forwarded-For`를 쓰지 않는 이유: Caddy는 `trusted_proxies`가 없으면 들어온 `X-Forwarded-*`를 버리고 자기 바로 앞 주소(Vercel)로 다시 쓴다. Tomcat도 이 값을 `remoteAddr`로 쓴다. `X-Real-IP`는 Caddy가 손대지 않고 넘긴다([Caddy reverse_proxy 기본 헤더](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)).
 - 로그에는 IP 원문을 남기지 않는다. IPv4는 마지막 옥텟을, IPv6은 뒤 64비트를 가린다. 한도 초과 오류 메시지에도 주소는 없다(`count=`만).
-- IP 한도는 한 네트워크가 비용을 몰아 쓰지 못하게 막는 큰 울타리다. 국내 이동통신사는 공인 IPv4 하나를 많은 가입자가 나눠 쓰고(CGNAT), 학교·회사·카페 와이파이도 한 주소로 나간다. 그래서 등록 60회/1시간, 제출 100회/24시간으로 넉넉히 둔다. 한 사람의 한도는 참가자별 하루 3회 제출이, 전체 비용 상한은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.monthly-usd` 기본 9달러)가 맡는다.
+- 켜더라도 IP 한도는 한 네트워크가 비용을 몰아 쓰지 못하게 막는 큰 울타리일 뿐이다. 국내 이동통신사는 공인 IPv4 하나를 많은 가입자가 나눠 쓰고(CGNAT), 학교·회사·카페 와이파이도 한 주소로 나간다. 그래서 등록 60회/1시간, 제출 100회/24시간으로 넉넉히 둔다.
 
 Vercel 공식 문서 근거(2026-12-02 확인):
 

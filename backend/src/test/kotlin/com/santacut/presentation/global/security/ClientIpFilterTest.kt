@@ -24,11 +24,25 @@ class ClientIpFilterTest {
     private val reportOnly = filter(ClientIpProperties(proxySecrets = SECRET, enforce = false))
     private val transition = filter(ClientIpProperties(trustWithoutSecret = true))
     private val connectionOnly = filter(ClientIpProperties())
+    private val limitOffLogs = LogCapture(ClientIpFilter::class.java)
+    private val limitOff = ClientIpFilter(ClientIpProperties(proxySecrets = SECRET), clock)
 
     @AfterEach
     fun detach() {
         auditLogs.close()
         startupLogs.close()
+        limitOffLogs.close()
+    }
+
+    @Test
+    fun `IP 한도가 꺼져 있으면 헤더도 비밀도 보지 않고 연결 주소를 두며 경고 없이 INFO로 한 번만 남긴다`() {
+        val request = proxied("wrong", VISITOR_IP)
+
+        limitOff.doFilter(request, MockHttpServletResponse(), MockFilterChain())
+
+        assertEquals(PROXY_IP, request.getAttribute(CLIENT_IP_ATTRIBUTE))
+        assertTrue(limitOffLogs.messages(Level.WARN).isEmpty())
+        assertEquals(1, limitOffLogs.messages(Level.INFO).count { it.contains("IP별 한도가 꺼져") })
     }
 
     @Test
@@ -133,7 +147,8 @@ class ClientIpFilterTest {
         assertEquals(request, chain.request)
     }
 
-    private fun filter(properties: ClientIpProperties): ClientIpFilter = ClientIpFilter(properties, clock)
+    private fun filter(properties: ClientIpProperties): ClientIpFilter =
+        ClientIpFilter(properties.copy(rateLimitEnabled = true), clock)
 
     private fun proxied(key: String?, visitor: String?): MockHttpServletRequest = direct(PROXY_IP, visitor).apply {
         key?.let { addHeader(PROXY_KEY_HEADER, it) }

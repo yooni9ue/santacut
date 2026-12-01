@@ -123,11 +123,12 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | `santacut.prompt-admin.enabled` (`PROMPT_ADMIN_ENABLED`) | `false` | dev 전용 프롬프트 관리 API(`/v1/admin/prompts`). dev의 `app.env`에만 `true`를 둔다. 운영은 두지 않아 404다 |
 | `santacut.prompt-admin.token` (`PROMPT_ADMIN_TOKEN`) | 없음 | 관리 API 토큰. 요청은 `X-Admin-Token` 헤더에 이 값을 싣고, 앱은 시간 차이가 나지 않게 비교한다. 없거나 틀리면 `401`이다. 비어 있으면 `PROMPT_ADMIN_ENABLED=true`여도 API가 뜨지 않는다(`404`). dev `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32` |
 | `springdoc.api-docs.enabled`, `springdoc.swagger-ui.enabled` (`SWAGGER_ENABLED`) | `true`(운영 프로필 `false`) | OpenAPI 명세(`/v3/api-docs`)와 Swagger UI. dev와 운영 모두 운영 프로필로 뜨므로 dev `app.env`에만 `SWAGGER_ENABLED=true`를 두고, 운영은 두지 않아 `404`다 |
-| `santacut.rate-limit.registrations-per-client`, `registration-window` | `60`, `1h` | 클라이언트 IP 하나가 창 동안 만들 수 있는 참가자 수. 넘으면 `429 CLIENT_RATE_LIMITED`와 `retry_at`. 이동통신사 CGNAT·공용 와이파이를 생각해 넉넉히 둔다 |
-| `santacut.rate-limit.submissions-per-client`, `submission-window` | `100`, `24h` | 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 참가자별 24시간 3회 한도와 함께 보고, 비용 상한은 AI 비용 가드가 맡는다 |
-| `santacut.client-ip.proxy-secrets` (`PROXY_SHARED_SECRET`) | 없음 | 프론트엔드(Vercel)가 `X-SantaCut-Proxy-Key`로 보내는 공유 비밀. 바꾸는 동안은 쉼표로 `새값,옛값`을 둔다. 값마다 32자 이상이어야 하고, 아니면 앱이 뜨지 않는다. 로그에 남기지 않는다. `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32` |
+| `santacut.rate-limit.enabled` (`CLIENT_RATE_LIMIT_ENABLED`) | `false` | IP별 참가 등록·분석 제출 한도의 비상 스위치. 같은 와이파이·CGNAT·Vercel 뒤의 사용자를 IP로 막지 않도록 기본으로 끈다. 비용 상한은 AI 비용 가드가 맡는다. 꺼져 있으면 아래 `rate-limit`·`client-ip` 값은 쓰이지 않는다 |
+| `santacut.rate-limit.registrations-per-client`, `registration-window` | `60`, `1h` | 한도를 켰을 때 클라이언트 IP 하나가 창 동안 만들 수 있는 참가자 수. 넘으면 `429 CLIENT_RATE_LIMITED`와 `retry_at`. 이동통신사 CGNAT·공용 와이파이를 생각해 넉넉히 둔다 |
+| `santacut.rate-limit.submissions-per-client`, `submission-window` | `100`, `24h` | 한도를 켰을 때 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 참가자별 24시간 3회 한도와 함께 보고, 비용 상한은 AI 비용 가드가 맡는다 |
+| `santacut.client-ip.proxy-secrets` (`PROXY_SHARED_SECRET`) | 없음 | 선택. 없어도 막히는 것은 없다. 프론트엔드(Vercel)가 `X-SantaCut-Proxy-Key`로 보내는 공유 비밀. 바꾸는 동안은 쉼표로 `새값,옛값`을 둔다. 값마다 32자 이상이어야 하고, 아니면 앱이 뜨지 않는다. 로그에 남기지 않는다. `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32` |
 | `santacut.client-ip.enforce` (`CLIENT_IP_ENFORCE`) | `true` | 비밀이 있을 때 맞는 요청의 `X-Real-IP`만 믿는다. `false`면 보고 전용(맞음·틀림·없음을 세어 로그만 남기고 헤더는 믿는다). 프론트 배포를 확인하는 동안만 `false`로 둔다 |
-| `santacut.client-ip.trust-without-secret` (`CLIENT_IP_TRANSITION`) | `false`(운영 프로필 `true`) | 비밀이 없을 때 `X-Real-IP`를 확인 없이 믿는다(전환 모드). 출시 전 전환 기간 값이고, 비밀을 넣으면 쓰이지 않는다. 기한: 늦어도 2026-12-06(유료 광고 전)까지 비밀을 넣는다 |
+| `santacut.client-ip.trust-without-secret` (`CLIENT_IP_TRANSITION`) | `false`(운영 프로필 `true`) | 비밀이 없을 때 `X-Real-IP`를 확인 없이 믿는다(전환 모드). 비상 스위치를 켰을 때 방문자가 Vercel 주소 하나로 묶이지 않게 해 주는 값이다. 비밀을 넣으면 쓰이지 않는다 |
 | `santacut.upload-intake.max-concurrent-uploads`, `retry-after` | `2`, `10s` | 동시에 메모리로 읽어 저장하는 원본 파일 수. 넘으면 기다리지 않고 `503 UPLOAD_BUSY`와 `Retry-After` |
 | `santacut.request-body.max-size` | `2MB` | 파일 업로드가 아닌 요청 본문 상한. 넘으면 `413 REQUEST_TOO_LARGE` |
 | `santacut.ai.budget.daily-usd` (`AI_BUDGET_DAILY_USD`) | `0`(끔) | 앱 안의 AI 비용 가드 하루 한도(달러). 0이면 하루 한도가 없다. Gemini를 선불 크레딧으로 쓰므로 기본으로 끈다 |
@@ -138,17 +139,19 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 - Gemini 호출 하나의 시간 상한은 60초이고 SDK 재시도는 하지 않는다. `GeminiClientConfiguration`에 있다.
 - 선불 크레딧이 떨어지면 Gemini가 `429 RESOURCE_EXHAUSTED`로 막는다. 작업은 실패하지 않고 `QUEUED`에 남으며 작업자는 15분씩 멈췄다 다시 시도한다. AI Studio에서 크레딧을 채우면 이어서 처리한다.
 
-IP 한도는 앱 메모리에서 센다. 앱이 하나뿐이라 충분하지만 앱이 다시 뜨면 처음부터 센다. IP는 운영 프로필에서 Tomcat이 믿는 프록시(Caddy)가 붙인 `X-Forwarded-For`로 바꾼 값이다. Caddy는 밖에서 온 `X-Forwarded-For`를 믿지 않고 실제 접속 IP로 덮어쓰므로 클라이언트가 IP를 꾸밀 수 없다. 통신사 NAT처럼 여러 사람이 IP 하나를 함께 쓰면 한도에 먼저 닿을 수 있으니, 문의가 오면 한도를 올린다. 사람인지 확인(Turnstile 같은 캡차)은 후속 과제다.
+IP 한도는 기본으로 꺼져 있다. 켜면 앱 메모리에서 센다. 앱이 하나뿐이라 충분하지만 앱이 다시 뜨면 처음부터 센다. IP는 운영 프로필에서 Tomcat이 믿는 프록시(Caddy)가 붙인 `X-Forwarded-For`로 바꾼 값이다. Caddy는 밖에서 온 `X-Forwarded-For`를 믿지 않고 실제 접속 IP로 덮어쓰므로 클라이언트가 IP를 꾸밀 수 없다. 통신사 NAT처럼 여러 사람이 IP 하나를 함께 쓰면 한도에 먼저 닿을 수 있으니, 문의가 오면 한도를 올리거나 스위치를 다시 끈다. 사람인지 확인(Turnstile 같은 캡차)은 후속 과제다.
 
 `poll-delay-ms` 두 키는 Compose에 넣지 않았다. 바꿀 때는 `SANTACUT_AI_POLL_DELAY_MS`, `SANTACUT_UPLOAD_POLL_DELAY_MS` 환경 변수(Spring 완화 바인딩)를 앱 서비스에 더한다.
 
 ### 클라이언트 IP 프록시 비밀 적용 순서
 
-브라우저 요청은 Vercel을 거쳐 오므로 IP 한도는 Vercel이 넣은 `X-Real-IP`로 센다. 모드별 동작은 [백엔드 README](../README.md#클라이언트-ip와-ip별-한도)에 있다. 비밀은 dev와 운영에 따로 만든다. 백엔드를 강제 모드로 먼저 바꾸면 프론트가 비밀을 보내기 전까지 모든 요청이 Vercel 주소로 묶여 다시 막히므로 순서를 지킨다. 기한은 소프트 런칭 링크를 돌리기 전, 늦어도 2026-12-06(유료 광고 전)이다.
+> **선택 사항이라 지금은 하지 않아도 된다.** IP별 한도가 기본으로 꺼져 있어서(2026-12-02 오너 결정) 비밀이 없어도 막히거나 느려지는 곳은 없고, 출시 전 기한도 없다. 비상 스위치(`CLIENT_RATE_LIMIT_ENABLED=true`)를 오래 켜 두면서 방문자 주소 위조까지 막고 싶을 때만 아래 순서를 따른다.
 
-1. **전환 모드로 배포**: 이 변경을 배포한다. 운영 프로필은 `CLIENT_IP_TRANSITION` 기본값이 `true`라 `TRANSITION`으로 뜨고, 앱 로그에 `클라이언트 IP 모드 TRANSITION` WARN이 한 번 찍힌다. 이때부터 방문자 주소로 센다.
+브라우저 요청은 Vercel을 거쳐 오므로 한도를 켜면 Vercel이 넣은 `X-Real-IP`로 센다. 모드별 동작은 [백엔드 README](../README.md#클라이언트-ip와-ip별-한도)에 있다. 비밀은 dev와 운영에 따로 만든다. 백엔드를 강제 모드로 먼저 바꾸면 프론트가 비밀을 보내기 전까지 모든 요청이 Vercel 주소로 묶여 다시 막히므로 순서를 지킨다.
+
+1. **한도 켜기**: `app.env`에 `CLIENT_RATE_LIMIT_ENABLED=true`를 넣고 앱을 다시 띄운다. 운영 프로필은 `CLIENT_IP_TRANSITION` 기본값이 `true`라 `TRANSITION`으로 뜨고, 앱 로그에 `클라이언트 IP 모드 TRANSITION` WARN이 한 번 찍힌다. 이때부터 방문자 주소로 센다.
 2. **Vercel 비밀**: `openssl rand -hex 32`로 비밀을 만들어 Vercel 프로젝트 환경 변수 `PROXY_SHARED_SECRET`에 넣는다(해당 환경, 서버 전용, `NEXT_PUBLIC_` 아님).
-3. **프론트 배포**: 비밀 헤더 작업([프론트엔드 TODO](../../docs/frontend-todo.md) P0)을 배포한다. 이제 Vercel이 `X-SantaCut-Proxy-Key`를 붙인다.
+3. **프론트 배포**: 비밀 헤더 작업([프론트엔드 TODO](../../docs/frontend-todo.md) P2, 선택)을 배포한다. 이제 Vercel이 `X-SantaCut-Proxy-Key`를 붙인다.
 4. **보고 전용**: 같은 값을 인프라 레포 `scripts/put-secrets.sh`로 `app.env`에 `PROXY_SHARED_SECRET=...`, `CLIENT_IP_ENFORCE=false`로 올리고 앱을 다시 띄운다(재배포 또는 서버 재부팅으로 `app.env`를 다시 받는다). 로그에 `클라이언트 IP 모드 REPORT_ONLY`가 찍힌다.
 5. **로그 확인**: 화면에서 참가 등록을 몇 번 해 본 뒤 `docker compose logs app | grep '클라이언트 IP'`로 본다. `X-SantaCut-Proxy-Key가 맞는 요청 N건(최근 peer=<가린 Vercel 주소>)` INFO가 나오고, Vercel 주소에서 온 `틀린 요청`·`없는 요청` WARN이 없어야 한다. Vercel 주소에서 `없는 요청`이 나오면 프론트 헤더가 빠졌고, `틀린 요청`이 나오면 두 비밀 값이 다르다. 고칠 때까지 강제하지 않는다.
 6. **강제 모드**: `app.env`에서 `CLIENT_IP_ENFORCE=false` 줄을 지우고(기본값 `true`) 앱을 다시 띄운다. 로그에 `클라이언트 IP 모드 ENFORCE` INFO가 찍힌다.
