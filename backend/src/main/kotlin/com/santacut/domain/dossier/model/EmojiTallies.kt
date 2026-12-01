@@ -15,6 +15,9 @@ class EmojiTallies @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
     /** 가장 많이 쓴 이모지. 없으면 null이다. */
     fun top(): EmojiTally? = values.getOrNull(0)
 
+    /** [index]번째(0부터) 이모지. 없으면 null이다. */
+    fun at(index: Int): EmojiTally? = values.getOrNull(index)
+
     companion object {
         const val LIMIT = 3
     }

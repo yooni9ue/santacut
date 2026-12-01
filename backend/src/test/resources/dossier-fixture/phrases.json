@@ -4,5 +4,11 @@
   {"key":"heol","display":"헐","forms":["헐"],"baseline_per_100":0.1,"category":"reaction"},
   {"key":"daebak","display":"대박","forms":["대박"],"baseline_per_100":1.2,"category":"reaction"},
   {"key":"geunde","display":"근데","forms":["근데"],"baseline_per_100":3.0,"category":"filler"},
-  {"key":"ani","display":"아니","forms":["아니"],"baseline_per_100":3.0,"category":"filler"}
+  {"key":"ani","display":"아니","forms":["아니"],"baseline_per_100":3.0,"category":"filler"},
+  {"key":"eoieopne","display":"어이없네","forms":["어이없","어이 없","어이가 없"],"baseline_per_100":0.5,"category":"reaction"},
+  {"key":"nodap","display":"노답","forms":["노답"],"baseline_per_100":0.15,"category":"slang"},
+  {"key":"sileo","display":"싫어","forms":["싫어","시러","싫다"],"baseline_per_100":0.8,"category":"emotion"},
+  {"key":"jjajeung","display":"짜증","forms":["짜증","짱나"],"baseline_per_100":0.6,"category":"emotion"},
+  {"key":"yeolbatne","display":"열받네","forms":["열받","열 받"],"baseline_per_100":0.2,"category":"emotion"},
+  {"key":"hwananda","display":"화난다","forms":["화나","화남"],"baseline_per_100":0.2,"category":"emotion"}
 ]}

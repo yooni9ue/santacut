@@ -85,6 +85,50 @@ class ChipNoteTest {
         assertNull(mapper.readValue("""{"label":"새벽 출몰률","value":"41%"}""", RoastChip::class.java).note)
     }
 
+    @Test
+    fun `기록 카드의 적은 쪽은 하위 비율 대신 드문 정도로만 말하고 흔하면 말하지 않는다`() {
+        assertEquals("100명 중 5명꼴", ChipNote.ofRarity(4.2))
+        assertEquals("100명 중 5명꼴", ChipNote.ofRarity(0.0))
+        assertEquals("100명 중 13명꼴", ChipNote.ofRarity(12.1))
+        assertEquals("100명 중 25명꼴", ChipNote.ofRarity(25.0))
+        assertNull(ChipNote.ofRarity(25.1))
+        assertEquals("100명 중 5명꼴", ChipNote.ofStat(4.2, 0.1))
+        assertNull(ChipNote.ofStat(40.0, 0.8))
+    }
+
+    @Test
+    fun `기록 카드의 많은 쪽은 배수로 말할 수 없는 밋밋한 중간이면 비교를 비운다`() {
+        assertNull(ChipNote.ofStat(57.0, 1.2))
+        assertEquals("남들의 1.6배", ChipNote.ofStat(60.0, 1.6))
+        assertEquals("상위 30%급", ChipNote.ofStat(70.0, null))
+        assertEquals("상위 20%급", ChipNote.ofStat(80.0, 1.2))
+    }
+
+    @Test
+    fun `기록 카드는 배수로 말할 수 있으면 늘 배수로 말하고 끝값에서 잘린 백분위는 5퍼센트급보다 세게 말하지 않는다`() {
+        assertEquals("남들의 3배", ChipNote.ofStat(96.0, 3.0))
+        assertEquals("남들의 12배", ChipNote.ofStat(100.0, 12.2))
+        assertEquals("상위 5%급", ChipNote.ofStat(100.0, null))
+        assertEquals("상위 5%급", ChipNote.ofStat(99.2, 1.1))
+        assertEquals("남들의 10배 이상", ChipNote.ofAtLeast(10))
+    }
+
+    @Test
+    fun `내 평소와 견준 배수는 1점5배 이상일 때만 말한다`() {
+        assertEquals("내 평소의 9.2배", ChipNote.ofOwnMultiple(9.2))
+        assertEquals("내 평소의 12배", ChipNote.ofOwnMultiple(12.4))
+        assertNull(ChipNote.ofOwnMultiple(1.4))
+        assertNull(ChipNote.ofOwnMultiple(null))
+    }
+
+    @Test
+    fun `둘이 나눈 대화에서는 남들의 대신 보통 사람의라고 써서 상대와 견준 것으로 읽히지 않게 한다`() {
+        assertEquals("보통 사람의 4.9배", ChipNote.forChat("남들의 4.9배", false))
+        assertEquals("남들의 4.9배", ChipNote.forChat("남들의 4.9배", true))
+        assertEquals("남들의 4.9배", ChipNote.forChat("남들의 4.9배", null))
+        assertEquals("상위 4%급", ChipNote.forChat("상위 4%급", false))
+    }
+
     private fun topPhraseOf(stats: DossierStats): String? =
         (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList()).maxByOrNull(PhraseTally::count)?.key
 

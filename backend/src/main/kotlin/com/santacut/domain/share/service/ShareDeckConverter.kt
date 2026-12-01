@@ -38,6 +38,7 @@ object ShareDeckConverter {
 
     private fun slideOf(card: RecapDeckCard): ShareSlide = when (card.kind) {
         RecapDeckKind.NUMBERS -> slide(card, card.teaser.orEmpty()).copy(rows = numbersRows(card))
+        RecapDeckKind.STAT -> slide(card, card.teaser.orEmpty()).copy(rows = statRows(card))
         RecapDeckKind.VERDICT -> slide(card, card.verdict.orEmpty()).copy(rows = verdictRows(card))
         RecapDeckKind.CUTLINE -> slide(card, card.grade.orEmpty()).copy(rows = cutlineRows(card))
         RecapDeckKind.REASON, RecapDeckKind.CUT, RecapDeckKind.KEEP ->
@@ -62,6 +63,11 @@ object ShareDeckConverter {
     /** 숫자 카드. 첫 박자 문구를 제목으로 두고 그 아래 큰 숫자, 비교·연속 한 줄·산타 혼잣말을 차례로 둔다. 서버 페이지는 연출 없이 마지막 상태로 그린다. */
     private fun numbersRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
         listOfNotNull(card.bigValue, card.comparison, card.streakLine, card.santaAside).map { text -> ShareSlideRow(EMPTY, text) },
+    )
+
+    /** 기록 카드. 첫 박자 문구를 제목으로 두고 큰 값, 한 줄, 비교, 덧붙는 사실, 산타 혼잣말을 차례로 둔다. 그래프와 연출은 서버 페이지에서 그리지 않는다. */
+    private fun statRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
+        listOfNotNull(card.bigValue, card.caption, card.comparison, card.secondaryLine, card.santaAside).map { text -> ShareSlideRow(EMPTY, text) },
     )
 
     private fun verdictRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(

@@ -27,12 +27,12 @@ data class RecapNumbers(
     fun bigValue(): String = DossierFormat.amount(messageCount.toDouble(), PIECES)
 
     /**
-     * 보통 사람과의 비교([ChipNote.ofPercentile], 예: 남들의 2.3배, 상위 6%급, 상위 50%급). 리캡은 축하하는 자리라(오너 방향 2026-12-02)
-     * 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주고, 적게 보낸 쪽은 "하위 N%급"·"남들의 N분의 1"처럼 깎아내리는 말이 되므로 null이다.
+     * 보통 사람과의 비교. 기록 카드와 같은 규칙([ChipNote.ofStat], 예: 남들의 2.3배, 상위 20%급)이라 "상위 43%급" 같은 밋밋한 중간은 null이다.
+     * 리캡은 축하하는 자리라(오너 방향 2026-12-02) 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주고, 적게 보낸 쪽은 null이다.
      * 기준 분포로 읽을 수 없어도 null이다.
      */
     fun comparison(): String? = reading?.takeIf { found -> found.percentileRank() >= MIDDLE_PERCENTILE }
-        ?.let { found -> ChipNote.ofPercentile(found.percentileRank(), found.medianMultiple()) }
+        ?.let { found -> ChipNote.ofStat(found.percentileRank(), found.medianMultiple()) }
 
     /**
      * 최장 연속 일수 한 줄(20자 이하). 하루뿐이면 깎아내리지 않는 고정문, 30일 이상이면 개근상, 100일 이상이면 상주로 부른다.

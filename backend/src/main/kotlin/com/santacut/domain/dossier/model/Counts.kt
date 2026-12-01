@@ -24,6 +24,16 @@ class Counts(private val values: IntArray) {
 
     operator fun get(index: Int): Int = values[index]
 
+    fun size(): Int = values.size
+
+    /** 가장 큰 칸이 두 번째로 큰 칸의 [ratio]배 이상인지. 0이 아닌 칸이 하나뿐이면 참, 모두 0이면 거짓이다. */
+    fun leadsBy(ratio: Double): Boolean {
+        val sorted = values.sortedDescending()
+        val first = sorted.getOrNull(0) ?: return false
+        if (first == 0) return false
+        return first >= (sorted.getOrNull(1) ?: 0) * ratio
+    }
+
     companion object {
         /** 모두 0인 [size]칸. */
         fun ofSize(size: Int): Counts = Counts(IntArray(size))

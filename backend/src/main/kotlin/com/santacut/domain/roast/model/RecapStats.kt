@@ -1,0 +1,21 @@
+package com.santacut.domain.roast.model
+
+/**
+ * 한 사람의 리캡 기록 카드 목록. 순서는 종류 선언 순서(시간대, 입버릇, 날짜, 스타일)다.
+ */
+class RecapStats(private val values: List<RecapStat>) {
+    /** 많아야 [limit]장. 자리가 모자라면 종류 우선순위([RecapStatKind.priority])가 앞선 것부터 남기고, 남긴 것은 다시 덱 순서로 둔다. */
+    fun limitedTo(limit: Int): RecapStats =
+        RecapStats(values.sortedBy { stat -> stat.kind.priority }.take(limit.coerceAtLeast(0)).sortedBy { stat -> stat.kind.ordinal })
+
+    fun toList(): List<RecapStat> = values.toList()
+
+    fun size(): Int = values.size
+
+    /** 카드가 말하는 지표 key(덧붙는 사실의 지표 포함). 한 key는 카드 한 장에만 나온다. */
+    fun metricKeys(): List<String> = values.flatMap { stat -> listOfNotNull(stat.metricKey, stat.secondaryMetricKey) }
+
+    companion object {
+        val EMPTY = RecapStats(emptyList())
+    }
+}

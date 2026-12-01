@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-12-02**(컷 아래 덱 석탄 문구 빼기, COAL 스킨 밤하늘 톤)
+마지막 갱신 **2026-12-02**(컷 아래 덱 석탄 문구 빼기, COAL 스킨 밤하늘 톤, 리캡 기록 카드 `STAT` 추가)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -71,7 +71,7 @@
   - 어디:
     - `frontend/src/components/flow/result-extras.tsx:242` 상단 바: 지금 `전국 {rank}등`을 손으로 만든다. 작은 방에서는 `참가자 4명 중 2등` 대신 `전국 2등`으로 읽힌다. `rank_label`로 바꾸고, `rank == null`일 때의 "순위 계산 중" 글 대신 스켈레톤을 둔다.
     - `frontend/src/components/flow/result-extras.tsx:226` 결론 카드 칩: `top_percent`가 있을 때만 `상위 N%` 칩을 찍고 순위 칩이 없다. `rank_label` 칩을 더한다.
-    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
+    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`STAT`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
   - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(컷 아래 덱은 `delivery_label`이 `null`이니 도착 칩만 뺀다). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
@@ -106,6 +106,15 @@
   - 함께 고칠 것: `recapCardName`(`result-extras.tsx:168`)에 `NUMBERS` 키커(예: "올해의 숫자")를 더한다. 지금 코드는 모르는 종류를 건너뛰어 깨지지는 않지만, 그대로 두면 카드가 안 보이고 `VERDICT`가 `index` 1로 온다. 첫 카드를 `index === 0`이나 `kind === "VERDICT"`로 가정하는 곳(첫 장 이동, 진행 표시, e2e)이 있으면 고친다. 저장 이미지 장수("전체 N장")도 한 장 늘어난다. 저장 PNG 파일 이름은 `index`나 `kind`가 아니라 화면에 그린 배열 순서(1부터)로 매긴다. 그래야 건너뛴 카드가 있어도 이름에 빈 번호가 생기지 않는다.
   - 왜·어디: YouTube Recap 2026처럼 숫자를 먼저 보여 주고 판정은 그다음에 둔다([디자인 문서 레퍼런스](../frontend/docs/design/result-recap.md#레퍼런스)). 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
   - 기한: 공개 런칭 전(12/3)이 좋고, 늦어도 첫 리빌 릴스 촬영 전
+- [ ] **기록 카드 `STAT`을 숫자 카드 컴포넌트로 그린다** (백엔드 PR 머지 후, 2026-12-02 추가)
+  - 무엇을: `NUMBERS` 뒤, `VERDICT` 앞에 오는 기록 카드(많아야 세 장)를 그린다. `stat`이 `TIME`·`HABIT`·`DAYS`·`STYLE` 가운데 무엇이든 필드 모양이 같으니 `NUMBERS` 두 박자 컴포넌트를 그대로 쓴다. 첫 박자에 `teaser`만 띄우고 약 1.2초 뒤 `big_value`를 터뜨린 다음 `caption`, `comparison`, `secondary_line`, `santa_aside`를 차례로 보인다. 누르면 건너뛰고 `prefers-reduced-motion: reduce`면 연출 없이 그린다. 저장 PNG는 마지막 상태다.
+  - 연출: `reveal`이 `COUNT_UP`이면 숫자를 올리고, `SLOT`이면 슬롯처럼 돌리고, `FLIP`이면 카드를 뒤집어 `big_value`를 보인다. 모르는 값이면 연출 없이 그린다.
+  - 그래프: `chart`가 있으면(`TIME`은 `bar24`, `DAYS`는 `bar12`) 큰 값 아래에 작은 막대로 그리고 `highlight` 칸만 강조색으로 칠한다. 축 글자는 없어도 된다. `chart`가 `null`이면 그래프 자리를 비우지 말고 줄을 위로 당긴다.
+  - 모르는 `stat`: 앞으로 종류가 늘 수 있으니 `stat` 값으로 분기하지 말고 같은 모양으로 그린다. 키커가 필요하면 "올해의 기록" 하나로 둔다.
+  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`, `secondary_line`, `chart`는 `null`일 수 있으니 그 줄만 비운다. 숫자를 화면에서 다시 세거나 비교 문구를 덧붙이지 않는다. `metric_key`와 `secondary_metric_key`는 분석용이라 화면에 찍지 않는다. `big_value`가 횟수 없이 입버릇만 올 수 있고(긴 입버릇), 그때 횟수는 `secondary_line`에 있다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙).
+  - 함께 고칠 것: `recapCardName`(`result-extras.tsx`)에 `STAT` 키커를 더한다. 덱이 아홉 장까지 늘 수 있으니 진행 표시와 저장 이미지 장수를 고정값으로 두지 않는다. `VERDICT`의 `index`를 1로 가정하지 않는다.
+  - 왜·어디: YouTube Recap 2026처럼 판정 전에 올해의 기록을 여러 장 보여 준다(리캡 v2 S1). 필드는 [API 가이드 7절 `STAT` 기록 카드](api/frontend-api-guide.md#stat-기록-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
+  - 기한: `NUMBERS` 카드 작업과 함께
 - [ ] **모든 카드와 저장 PNG에 브랜드·주소 꼬리표**
   - 무엇을: 카드 아래쪽 한 줄 왼쪽에 "산타컷" 워드마크, 오른쪽에 `santacut.me`를 둔다. 화면 카드와 저장 PNG(현재 카드 저장, 전체 N장 저장) 모두에 넣는다. 캡처가 스토리로 돌아다녀도 어디서 왔는지 보이게 하려는 것이다. 주소는 운영 도메인 `santacut.me`로 고정하고 개발 서버 주소나 공유 토큰은 넣지 않는다.
   - 지금 상태(코드 대조, 2026-12-02): `result-extras.tsx:251` 카드 위쪽 왼쪽에 "산타컷" 글자가 있고 아래쪽(`flow-recap-card-bottom`)에는 `SANTA CUT · CHRISTMAS 2026`만 있다. 주소는 어느 카드에도 없고 `result-share.tsx`의 공유 경로도 PNG에 주소를 넣지 않는다. 아래쪽 줄을 "산타컷 … santacut.me"로 바꾸는 일이 남았다.

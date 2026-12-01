@@ -1,0 +1,336 @@
+package com.santacut.domain.roast.model
+
+import com.santacut.TestRecapStats
+import com.santacut.domain.dossier.model.DossierStats
+import com.santacut.domain.dossier.model.EmojiStats
+import com.santacut.domain.dossier.model.EmojiTallies
+import com.santacut.domain.dossier.model.EmojiTally
+import com.santacut.domain.dossier.model.KindCounts
+import com.santacut.domain.dossier.model.LaughStats
+import com.santacut.domain.dossier.model.PhraseTallies
+import com.santacut.domain.dossier.model.PhraseTally
+import com.santacut.domain.dossier.model.Slots
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** 리캡 기록 카드(STAT). 조서 집계만으로 만들고, 비교는 카드에 찍힌 숫자 그대로 계산하며, 혼잣말은 숫자 없이 덱 안에서 겹치지 않는다. */
+class RecapStatBuilderTest {
+    private val templates = TestRecapStats.copy.templates
+
+    @Test
+    fun `헤비 사용자는 시간대, 입버릇, 날짜 카드를 덱 순서로 받는다`() {
+        assertEquals(listOf(RecapStatKind.TIME, RecapStatKind.HABIT, RecapStatKind.DAYS), cardsOf(TestRecapStats.heavy).map(RecapStat::kind))
+    }
+
+    @Test
+    fun `시간대 카드는 가장 많이 보낸 시를 크게 찍고 비교는 그 비율과 같은 줄에 배수로 둔다`() {
+        val time = cardOf(TestRecapStats.heavy, RecapStatKind.TIME)
+
+        assertEquals("올해 가장 자주 출몰한 시간은…", time.teaser)
+        assertEquals("밤 11시", time.bigValue)
+        assertNull(time.comparison)
+        assertEquals("새벽 비율 31% · 남들의 5.2배", time.secondaryLine)
+        assertEquals("night_ratio", time.secondaryMetricKey)
+        assertEquals(RecapStatChart("bar24", TestRecapStats.heavy.clock.hourly, 23), time.chart)
+        assertEquals(RecapReveal.SLOT, time.reveal())
+        assertEquals("peak_hour", time.metricKey)
+    }
+
+    @Test
+    fun `밤 12시는 밤 문구, 새벽 5시는 새벽 문구라 큰 값의 시간대 이름과 어긋나지 않는다`() {
+        val midnight = timeAt(0)
+        val five = timeAt(5)
+
+        assertEquals("밤 12시", midnight.bigValue)
+        assertTrue(midnight.caption in captionsOf(RecapStatKeys.TIME_NIGHT), midnight.caption)
+        assertEquals("새벽 5시", five.bigValue)
+        assertTrue(five.caption in captionsOf(RecapStatKeys.TIME_DAWN), five.caption)
+    }
+
+    @Test
+    fun `입버릇 1위가 남들보다 튀면 제일 많이 친 입버릇으로 쓰고 비교는 찍힌 횟수로 계산한다`() {
+        val habit = cardOf(TestRecapStats.heavy, RecapStatKind.HABIT)
+
+        assertEquals("올해 제일 많이 친 입버릇은…", habit.teaser)
+        assertEquals("'ㄱㄱ' 141번", habit.bigValue)
+        assertEquals(ChipNote.ofPhrase(false, 141, 3_412, GOGO_BASELINE), habit.comparison)
+        assertEquals("남들의 5.2배", habit.comparison)
+        assertEquals("2위 '진짜' 31번", habit.secondaryLine)
+        assertTrue(habit.caption in captionsOf(RecapStatKeys.HABIT_TOP_GAP), habit.caption)
+        assertEquals("phrase_gogo", habit.metricKey)
+    }
+
+    @Test
+    fun `입버릇 1위가 흔한 말이면 1위를 가장 많이 친 말이라 부르지 않고 특이도 상위 말을 시그니처 멘트로 쓴다`() {
+        val habit = cardOf(TestRecapStats.average, RecapStatKind.HABIT)
+
+        assertEquals("올해의 시그니처 멘트는…", habit.teaser)
+        assertEquals("'ㄱ?' 12번", habit.bigValue)
+        assertEquals("남들의 4.4배", habit.comparison)
+        assertEquals("입버릇 1위는 '진짜' 40번", habit.secondaryLine)
+    }
+
+    @Test
+    fun `짜증처럼 화난 말은 1위여도 큰 값에 내세우지 않고 시그니처 카드의 1위 줄에도 적지 않는다`() {
+        val stats = withPhrases(TestRecapStats.average, listOf(tally("jjajeung", "짜증", 50), tally("jinjja", "진짜", 40)))
+        val habit = cardOf(stats, RecapStatKind.HABIT)
+
+        assertEquals("'ㄱ?' 12번", habit.bigValue)
+        assertNull(habit.secondaryLine)
+        textsOf(habit).forEach { text -> assertFalse("짜증" in text, text) }
+    }
+
+    @Test
+    fun `빨리처럼 놀려도 웃긴 입버릇은 1위면 그대로 제일 많이 친 입버릇으로 내세운다`() {
+        val habit = cardOf(withPhrases(TestRecapStats.average, listOf(tally("ppalri", "빨리", 38), tally("jinjja", "진짜", 20))), RecapStatKind.HABIT)
+
+        assertEquals("올해 제일 많이 친 입버릇은…", habit.teaser)
+        assertEquals("'빨리' 38번", habit.bigValue)
+        assertEquals("남들의 4.2배", habit.comparison)
+        assertEquals("2위 '진짜' 20번", habit.secondaryLine)
+    }
+
+    @Test
+    fun `내세우지 않는 말이 2위면 순위 줄을 적지 않는다`() {
+        val stats = withPhrases(TestRecapStats.heavy, listOf(tally("gogo", "ㄱㄱ", 141), tally("nodap", "노답", 60), tally("ok", "ㅇㅋ", 23)))
+        val habit = cardOf(stats, RecapStatKind.HABIT)
+
+        assertEquals("'ㄱㄱ' 141번", habit.bigValue)
+        assertNull(habit.secondaryLine)
+        textsOf(habit).forEach { text -> assertFalse("노답" in text, text) }
+    }
+
+    @Test
+    fun `1위와 2위 횟수가 같으면 공동 1위, 두 배 안이면 무난한 1위 문구다`() {
+        val tie = cardOf(withPhrases(TestRecapStats.heavy, listOf(tally("gogo", "ㄱㄱ", 300), tally("ok", "ㅇㅋ", 300))), RecapStatKind.HABIT)
+        val lead = cardOf(withPhrases(TestRecapStats.heavy, listOf(tally("gogo", "ㄱㄱ", 300), tally("ok", "ㅇㅋ", 200))), RecapStatKind.HABIT)
+
+        assertTrue(tie.caption in captionsOf(RecapStatKeys.HABIT_TOP_TIE), tie.caption)
+        assertEquals("공동 1위 'ㅇㅋ' 300번", tie.secondaryLine)
+        assertTrue(lead.caption in captionsOf(RecapStatKeys.HABIT_TOP_LEAD), lead.caption)
+    }
+
+    @Test
+    fun `입버릇이 길어 횟수와 함께 열 자를 넘으면 입버릇만 크게 찍고 횟수는 덧붙는 사실로 옮기며 큰 배수는 묶어 말한다`() {
+        val habit = cardOf(withPhrases(TestRecapStats.heavy, listOf(tally("merikeuriseumaseu", "메리크리스마스", 1_234))), RecapStatKind.HABIT)
+
+        assertEquals("'메리크리스마스'", habit.bigValue)
+        assertEquals("올해 1,234번 침", habit.secondaryLine)
+        assertEquals("남들의 10배 이상", habit.comparison)
+    }
+
+    @Test
+    fun `둘이 나눈 대화는 남들 대신 보통 사람과 견주고 여럿이어야 맞는 문구를 쓰지 않는다`() {
+        val stats = TestRecapStats.builderOf(TestRecapStats.average).cards(false, SEED, LIMIT).toList()
+
+        assertEquals("보통 사람의 4.4배", stats.single { stat -> stat.kind == RecapStatKind.HABIT }.comparison)
+        PERSONAS.forEach { persona ->
+            SEEDS.flatMap { seed -> TestRecapStats.builderOf(persona).cards(false, seed, LIMIT).toList() }.flatMap(::textsOf).forEach { text ->
+                PAIR_BANNED.forEach { word -> assertFalse(word in text, text) }
+            }
+        }
+    }
+
+    @Test
+    fun `가장 불탄 날은 그날 개수와 달, 내 평소 대비 배수를 쓰고 그 달을 막대에서 밝힌다`() {
+        val days = cardOf(TestRecapStats.heavy, RecapStatKind.DAYS)
+
+        assertEquals("하루 214개", days.bigValue)
+        assertTrue("8월" in days.caption, days.caption)
+        assertEquals("내 평소의 12배", days.comparison)
+        assertEquals("올해 출석 187일", days.secondaryLine)
+        assertEquals(7, assertNotNull(days.chart).highlight)
+        assertEquals("busiest_day_multiple", days.metricKey)
+    }
+
+    @Test
+    fun `하루 스무 개도 안 되는 날은 개인 방송 같은 큰 혼잣말을 쓰지 않는다`() {
+        SEEDS.map { seed -> TestRecapStats.builderOf(TestRecapStats.average).cards(true, seed, LIMIT).toList() }
+            .map { stats -> stats.single { stat -> stat.kind == RecapStatKind.DAYS }.santaAside }
+            .forEach { aside -> assertFalse("방송" in aside || "신기록" in aside, aside) }
+    }
+
+    @Test
+    fun `말수 적은 사용자는 입버릇, 출석, 스타일 카드를 받고 말풍선 수에 끌려가는 짧은 최장 말풍선은 견주지 않는다`() {
+        val stats = cardsOf(TestRecapStats.quiet)
+
+        assertEquals(listOf(RecapStatKind.HABIT, RecapStatKind.DAYS, RecapStatKind.STYLE), stats.map(RecapStat::kind))
+        val days = stats[1]
+        assertEquals("41일", days.bigValue)
+        assertEquals("active_days", days.metricKey)
+        assertNull(days.comparison)
+        assertEquals("주로 수요일에 나타남", days.secondaryLine)
+        val style = stats[2]
+        assertEquals("longest_message_length", style.metricKey)
+        assertEquals("14자", style.bigValue)
+        assertNull(style.comparison)
+        assertEquals("평소 평균은 5.8자", style.secondaryLine)
+    }
+
+    @Test
+    fun `요일 차이가 크지 않으면 주로 나타난 요일을 적지 않는다`() {
+        val flat = TestRecapStats.quiet.copy(clock = TestRecapStats.quiet.clock.copy(weekday = listOf(15, 16, 20, 16, 17, 15, 15)))
+
+        assertNull(cardOf(flat, RecapStatKind.DAYS).secondaryLine)
+    }
+
+    @Test
+    fun `따뜻한 말이 튀면 스타일 카드로 배수를 싣고 고맙다는 말풍선이 없으면 그 줄을 비운다`() {
+        val kind = TestRecapStats.heavy.copy(words = TestRecapStats.heavy.words.copy(kindWords = KindCounts(mapOf("gomawo" to 500)), thanksCount = 0))
+        val style = TestRecapStats.builderOf(kind).cards(true, SEED, LIMIT).toList().single { stat -> stat.kind == RecapStatKind.STYLE }
+        val thanked = TestRecapStats.builderOf(kind.copy(words = kind.words.copy(thanksCount = 12))).cards(true, SEED, LIMIT).toList()
+            .single { stat -> stat.kind == RecapStatKind.STYLE }
+
+        assertEquals("kind_words_density", style.metricKey)
+        assertEquals("500번", style.bigValue)
+        assertEquals("남들의 6.1배", style.comparison)
+        assertNull(style.secondaryLine)
+        assertEquals("고맙다는 말풍선 12개", thanked.secondaryLine)
+    }
+
+    @Test
+    fun `말풍선이 이백 개 아래거나 최다 시각이 없으면 시간대 카드를, 서른 개 아래면 날짜 카드를 만들지 않는다`() {
+        val noPeak = TestRecapStats.heavy.copy(clock = TestRecapStats.heavy.clock.copy(peakHour = null))
+        val tiny = TestRecapStats.quiet.copy(volume = TestRecapStats.quiet.volume.copy(messageCount = 20, textCount = 20))
+
+        assertTrue(cardsOf(noPeak).none { stat -> stat.kind == RecapStatKind.TIME })
+        assertTrue(cardsOf(TestRecapStats.quiet).none { stat -> stat.kind == RecapStatKind.TIME })
+        assertTrue(cardsOf(tiny).none { stat -> stat.kind == RecapStatKind.DAYS })
+    }
+
+    @Test
+    fun `입버릇이 없으면 ㅋ·ㅎ 카드이고 백분위에 따라 많은 쪽, 무난한 쪽 문구를 고른다`() {
+        val noPhrase = withPhrases(TestRecapStats.heavy, emptyList())
+        val mid = cardOf(noPhrase, RecapStatKind.HABIT)
+        val high = cardOf(noPhrase.copy(laugh = noPhrase.laugh.copy(laughDensity = 300.0)), RecapStatKind.HABIT)
+
+        assertEquals("올해 친 ㅋ·ㅎ를 다 모으면…", mid.teaser)
+        assertEquals("ㅋㅎ 4,210개", mid.bigValue)
+        assertEquals("최장 37연타, 7월 새벽 2시", mid.secondaryLine)
+        assertEquals("laugh_density", mid.metricKey)
+        assertTrue(mid.caption in captionsOf(RecapStatKeys.HABIT_LAUGH_MID), mid.caption)
+        assertNull(mid.comparison)
+        assertTrue(high.caption in captionsOf(RecapStatKeys.HABIT_LAUGH), high.caption)
+        assertEquals("남들의 4.6배", high.comparison)
+    }
+
+    @Test
+    fun `웃음도 없으면 최애 이모지 카드이고 얼굴이 아닌 이모지에도 맞는 문구에 비교는 싣지 않는다`() {
+        val noLaugh = withPhrases(TestRecapStats.heavy, emptyList()).copy(laugh = LaughStats(0, 0.0, null, 0, 0.0))
+        val tree = noLaugh.copy(emoji = EmojiStats(EmojiTallies(listOf(EmojiTally("🎄", 120), EmojiTally("😂", 40))), 5.0))
+        val emoji = cardOf(tree, RecapStatKind.HABIT)
+
+        assertEquals("올해의 최애 이모지는…", emoji.teaser)
+        assertEquals("🎄 120번", emoji.bigValue)
+        assertEquals("2위는 😂 40번", emoji.secondaryLine)
+        assertNull(emoji.comparison)
+        assertFalse("얼굴" in emoji.caption || "얼굴" in emoji.santaAside, emoji.caption)
+    }
+
+    @Test
+    fun `입버릇도 웃음도 열 번 넘게 쓴 이모지도 없으면 입버릇 카드를 빼고 나머지만 둔다`() {
+        val empty = withPhrases(TestRecapStats.heavy, emptyList()).copy(
+            laugh = LaughStats(0, 0.0, null, 0, 0.0),
+            emoji = EmojiStats(EmojiTallies(listOf(EmojiTally("😂", 9))), 0.3),
+        )
+
+        assertTrue(cardsOf(empty).none { stat -> stat.kind == RecapStatKind.HABIT })
+    }
+
+    @Test
+    fun `모든 카드 값은 상한 안이고 혼잣말에는 숫자가 없으며 한 덱 안에서 혼잣말과 지표 key가 겹치지 않는다`() {
+        PERSONAS.forEach { persona ->
+            SEEDS.forEach { seed ->
+                listOf(true, false).forEach { group ->
+                    val stats = TestRecapStats.builderOf(persona).cards(group, seed, LIMIT)
+                    stats.toList().forEach(::assertWithinLimits)
+                    assertEquals(stats.size(), stats.toList().map(RecapStat::santaAside).toSet().size)
+                    assertEquals(stats.metricKeys().size, stats.metricKeys().toSet().size)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `적은 쪽 기록에 하위 N퍼센트나 N분의 1 같은 깎아내리는 비교를 달지 않는다`() {
+        PERSONAS.forEach { persona ->
+            SEEDS.forEach { seed ->
+                TestRecapStats.builderOf(persona).cards(true, seed, LIMIT).toList().mapNotNull(RecapStat::comparison).forEach { comparison ->
+                    assertFalse(comparison.startsWith("하위") || "분의 1" in comparison, comparison)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `같은 사람은 늘 같은 문구를, 다른 사람은 다른 혼잣말을 받는다`() {
+        val builder = TestRecapStats.builderOf(TestRecapStats.heavy)
+        val asides = SEEDS.map { seed -> builder.cards(true, seed, LIMIT).toList().map(RecapStat::santaAside) }
+
+        assertEquals(builder.cards(true, SEED, LIMIT).toList(), builder.cards(true, SEED, LIMIT).toList())
+        assertTrue(asides.toSet().size > 1)
+    }
+
+    @Test
+    fun `자리가 모자라면 입버릇, 시간대, 날짜, 스타일 순으로 남기고 덱 순서는 지킨다`() {
+        val builder = TestRecapStats.builderOf(TestRecapStats.heavy)
+
+        assertEquals(listOf(RecapStatKind.HABIT), builder.cards(true, SEED, 1).toList().map(RecapStat::kind))
+        assertEquals(listOf(RecapStatKind.TIME, RecapStatKind.HABIT), builder.cards(true, SEED, 2).toList().map(RecapStat::kind))
+        assertEquals(0, builder.cards(true, SEED, 0).size())
+        assertEquals(0, builder.cards(true, SEED, -1).size())
+    }
+
+    @Test
+    fun `가장 많이 보낸 시가 0~23시 밖인 깨진 집계면 시간대 카드만 빼고 나머지는 그대로 만든다`() {
+        val broken = TestRecapStats.heavy.copy(clock = TestRecapStats.heavy.clock.copy(peakHour = 99))
+
+        assertEquals(listOf(RecapStatKind.HABIT, RecapStatKind.DAYS), cardsOf(broken).map(RecapStat::kind))
+    }
+
+    private fun cardsOf(stats: DossierStats): List<RecapStat> = TestRecapStats.builderOf(stats).cards(true, SEED, LIMIT).toList()
+
+    private fun cardOf(stats: DossierStats, kind: RecapStatKind): RecapStat = cardsOf(stats).single { stat -> stat.kind == kind }
+
+    private fun timeAt(hour: Int): RecapStat =
+        cardOf(TestRecapStats.heavy.copy(clock = TestRecapStats.heavy.clock.copy(peakHour = hour)), RecapStatKind.TIME)
+
+    /** [key] 변형의 한 줄 후보를 여럿이 있는 단톡 기준으로 채운 글. */
+    private fun captionsOf(key: String): List<String> =
+        assertNotNull(templates.find(key)).captions.toList().mapNotNull(Slots.of(RecapSlot.ROOM to "단톡", RecapSlot.CROWD to "")::fillOrNull)
+
+    private fun withPhrases(stats: DossierStats, phrases: List<PhraseTally>): DossierStats =
+        stats.copy(words = stats.words.copy(phrasesFrequent = PhraseTallies(phrases)))
+
+    private fun tally(key: String, display: String, count: Int): PhraseTally = PhraseTally(key, display, "filler", count)
+
+    private fun textsOf(stat: RecapStat): List<String> =
+        listOfNotNull(stat.teaser, stat.bigValue, stat.caption, stat.comparison, stat.secondaryLine, stat.santaAside)
+
+    private fun assertWithinLimits(stat: RecapStat) {
+        assertTrue(length(stat.teaser) <= RecapStat.MAX_TEASER_LENGTH && stat.teaser.endsWith("…"), stat.teaser)
+        assertTrue(length(stat.bigValue) <= RecapStat.MAX_BIG_VALUE_LENGTH, stat.bigValue)
+        assertTrue(length(stat.caption) <= RecapStat.MAX_CAPTION_LENGTH, stat.caption)
+        assertTrue(length(stat.comparison.orEmpty()) <= RecapStat.MAX_COMPARISON_LENGTH, stat.comparison)
+        assertTrue(length(stat.secondaryLine.orEmpty()) <= RecapStat.MAX_SECONDARY_LENGTH, stat.secondaryLine)
+        assertTrue(length(stat.santaAside) <= RecapStat.MAX_ASIDE_LENGTH && !DIGIT.containsMatchIn(stat.santaAside), stat.santaAside)
+    }
+
+    private fun length(text: String): Int = RecapStatLines.lengthOf(text)
+
+    companion object {
+        private const val SEED = 7
+        private const val LIMIT = 4
+        private const val GOGO_BASELINE = 0.8
+        private val SEEDS = (0 until 40).map { index -> index * 7_919 - 120_000 }
+        private val DIGIT = Regex("[0-9]")
+        private val PERSONAS = listOf(TestRecapStats.heavy, TestRecapStats.average, TestRecapStats.quiet)
+
+        /** 둘이 나눈 대화에서 나오면 안 되는 말. 여럿을 전제하거나 대화 상대와 견준 것으로 읽힌다. */
+        private val PAIR_BANNED = listOf("단톡", "남들", "다들", "여럿", "투표", "술렁", "사람들", "방이")
+    }
+}

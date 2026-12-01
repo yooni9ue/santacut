@@ -35,11 +35,15 @@ import java.time.format.DateTimeFormatter
  * @property finalLine 결론 카드의 마지막 한 줄
  * @property santaMemo 결론 카드의 산타의 한마디. 이 필드 전에 공유했으면 null이다.
  * @property friendCall 결론 카드의 친구 소환 고정문
- * @property teaser 숫자 카드의 첫 박자 문구
- * @property bigValue 숫자 카드의 큰 숫자(예: 3,412개)
- * @property comparison 숫자 카드의 보통 사람과의 비교. 견줄 근거가 없으면 null이다.
+ * @property teaser 숫자·기록 카드의 첫 박자 문구
+ * @property bigValue 숫자·기록 카드의 큰 값(예: 3,412개, 새벽 2시)
+ * @property comparison 숫자·기록 카드의 비교. 견줄 근거가 없으면 null이다.
  * @property streakLine 숫자 카드의 최장 연속 한 줄. 연속 일수를 세기 전 집계면 null이다.
- * @property santaAside 숫자 카드의 산타 혼잣말
+ * @property santaAside 숫자·기록 카드의 산타 혼잣말
+ * @property stat 기록 카드의 종류(TIME, HABIT, DAYS, STYLE)
+ * @property metricKey 기록 카드가 말하는 지표 key
+ * @property caption 기록 카드의 한 줄
+ * @property secondaryLine 기록 카드의 덧붙는 사실. 없으면 null이다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -78,6 +82,10 @@ data class RecapDeckCard(
     val comparison: String? = null,
     val streakLine: String? = null,
     val santaAside: String? = null,
+    val stat: String? = null,
+    val metricKey: String? = null,
+    val caption: String? = null,
+    val secondaryLine: String? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }

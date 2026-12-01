@@ -23,8 +23,9 @@ class RecapNumbersTest {
     @Test
     fun `비교는 칩 비교 문구 규칙으로 기준 분포와 견준다`() {
         assertEquals("남들의 2.3배", numbersOf(3_412, 1).comparison())
-        assertEquals("상위 1%급", numbersOf(18_240, 1).comparison())
-        assertEquals("상위 50%급", numbersOf(1_500, 1).comparison())
+        assertEquals("남들의 12배", numbersOf(18_240, 1).comparison())
+        assertNull(numbersOf(1_500, 1).comparison())
+        assertNull(numbersOf(2_000, 1).comparison())
     }
 
     @Test
