@@ -297,7 +297,7 @@ data class RoastRules(
     private val logSafeWords: Set<String> = (
         slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + slang.punchMarkers + slang.banned + verdictBannedMarks + verdictTails +
             templateTails + wornTails + timeWords + evaluativeClosers + praiseWords + lazyBeatEndings + titleBannedEndings + titleBannedWords + repeatStems +
-            personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + titlePlaceEndings + inventedCompounds +
+            personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + punitiveWords + retiredFrames + titlePlaceEndings + inventedCompounds +
             frequencyWords.filter { word -> word.all { character -> character in '가'..'힣' } } + listOf(labelSuffix)
         ).toSet()
 

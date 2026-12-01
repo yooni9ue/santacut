@@ -95,7 +95,7 @@ class RoastBrief(
      * 13차 심사에서 같은 대표 숫자가 카드 서너 장에 되풀이됐다.
      */
     private fun shapesFor(key: String?): List<FinalShape> =
-        if (key != null && statCards.covers(key)) finalShapes.filterNot(FinalShape::usesValue).ifEmpty { finalShapes } else finalShapes
+        if (key != null && isOnStatCard(key)) finalShapes.filterNot(FinalShape::usesValue).ifEmpty { finalShapes } else finalShapes
 
     /**
      * 대표 칩 [key](없으면 [heroKey], 대표 사실 칩)로 꼴을 채운 대체 마지막 한 줄(13차). 입버릇 칩이면 입버릇과 칩 값, 아니면 칩 이름과 칩 값으로 채운다.
@@ -126,7 +126,7 @@ class RoastBrief(
     private var hookCache: LineHooks? = null
 
     private fun strongChipLines(): Set<Int> = facts.toList()
-        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT && !statCards.covers(fact.key) }
+        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT && !isOnStatCard(fact.key) }
         .flatMap { fact -> fittingLines(fact.key) }.toSet()
 
     /** [lineId]번 줄의 훅 표시(무게 큰 것부터, 칩 숫자 표시 포함). 편집 입력에 싣는다. 없으면 빈 목록이다. */
@@ -560,10 +560,16 @@ class RoastBrief(
     }
 
     /**
-     * [text]가 숫자·기록 카드에 이미 찍힌 수를 되풀이하면 그 수(19판, [StatCardHints.restatedNumberIn]). 고른 줄 [lineId]의 말풍선과 앞뒤 창에 그대로 있는 수는 장면의 사실이라 보지 않는다.
+     * [text]가 숫자·기록 카드에 이미 찍힌 수를 되풀이하면 그 수(19판, [StatCardHints.restatedNumberIn]). 고른 줄 [lineId]의 말풍선과 앞뒤 창에 그대로 있는 수,
+     * 근거 카드 제 칩 [chipKey]가 기록 카드에 없는 칩이면 그 칩 값은 장면의 사실이라 보지 않는다.
      */
-    fun restatedStatNumberIn(text: String, lineId: Int? = null): String? =
-        statCards.restatedNumberIn(text, listOfNotNull(lineId?.let(::quoteOf)) + contexts.textsOf(lineId))
+    fun restatedStatNumberIn(text: String, lineId: Int? = null, chipKey: String? = null): String? {
+        val ownChip = chipKey?.takeUnless(::isOnStatCard)?.let(::chipOf)?.value
+        return statCards.restatedNumberIn(text, listOfNotNull(lineId?.let(::quoteOf), ownChip) + contexts.textsOf(lineId))
+    }
+
+    /** 칩 [key]의 지표(또는 칩 글자)가 숫자·기록 카드에 이미 찍혔는지([StatCardHints.covers], 19판). */
+    fun isOnStatCard(key: String): Boolean = statCards.covers(key, chipOf(key))
 
     /** 숫자·기록 카드에 찍힐 글. 캐릭터 한 줄의 숫자·근거 낱말 근거다(19판). */
     fun statTexts(): List<String> = statCards.texts()

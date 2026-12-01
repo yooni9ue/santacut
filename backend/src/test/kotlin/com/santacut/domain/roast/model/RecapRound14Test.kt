@@ -2,12 +2,15 @@ package com.santacut.domain.roast.model
 
 import com.santacut.TestRecapFacts.briefOf
 import com.santacut.TestRecapFacts.phrase
+import com.santacut.TestRecapStats
 import com.santacut.TestRoastAnswers.chipWordOf
 import com.santacut.TestRoastAnswers.habitMessages
 import com.santacut.TestRoastAnswers.heroOf
 import com.santacut.TestRoastAnswers.review
 import com.santacut.TestRoastAnswers.validJson
 import com.santacut.TestRoasts
+import com.santacut.domain.dossier.model.RoomBuckets
+import com.santacut.domain.dossier.model.RoomStats
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,6 +50,10 @@ class RecapRound14Test {
             assertTrue(reasons.any { reason -> "벌주는 말" in reason && RoastSeverity.isHard(reason) }, "$text $reasons")
         }
         assertNull(rules.punitiveIn("'깎아' 소리만 남기고 퇴장함."), "따옴표로 든 본인 말은 보지 않는다")
+        val said = briefOf(GIFT, listOf(phrase("gaja", "가자", "27번")), listOf("오디션 또 탈락 ㅋㅋ 그래도 가자"), RoastSlots(1, 0, 0), quotes = listOf("가자"), transcript = true)
+        val own = TextProblems.of("오디션 소식을 올림. 탈락 소식에도 수영은 가자고 함.", RoastTextKind.EVIDENCE_LINE, said, rules).toList()
+        assertTrue(own.none { reason -> "벌주는 말" in reason }, "본인 대화에 있는 말을 짚는 것은 받는다 $own")
+        assertNull(rules.retiredFrameIn("여기서 난 수영 대신 헬스 감."), "물음표 없는 '여기서 난'은 틀이 아니다")
     }
 
     @Test
@@ -76,11 +83,11 @@ class RecapRound14Test {
         val plain = EvidenceDraft(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 혼자 정해 올림. 그 뒤로도 '가자'만 27번 보냄.").problems(gymWithoutStats, rules)
         assertTrue(plain.none { reason -> EvidenceDraft.RESTATED_STAT in reason }, "기록 카드가 없으면 칩 숫자는 펀치로 쓴다 $plain")
 
-        assertEquals("27", gym.restatedStatNumberIn("27번 버스로 출근함.", 1))
+        assertEquals("27번", gym.restatedStatNumberIn("27번 버스로 출근함.", 1))
         assertNull(gym.restatedStatNumberIn("27번 버스로 출근함.", 4), "고른 말풍선에 있는 수는 장면의 사실이다")
         assertNull(gym.restatedStatNumberIn("밤 11시에 수영 공지 올림."), "시각은 되풀이로 보지 않는다")
         assertNull(gym.restatedStatNumberIn("한 번 더 공지함. 1분 만에 답이 옴."), "1 아래 수는 보지 않는다")
-        assertEquals("525", gym.restatedStatNumberIn("말풍선 525개를 다 수영에 씀."))
+        assertEquals("525개", gym.restatedStatNumberIn("말풍선 525개를 다 수영에 씀."))
     }
 
     @Test
@@ -158,6 +165,64 @@ class RecapRound14Test {
         assertNull(bare.minQuotedCards())
         val one = briefOf(GIFT, listOf(phrase("gaja", "가자", "27번")), lines, RoastSlots(2, 1, 0), quotes = listOf("가자"), transcript = true)
         assertEquals(1, one.minQuotedCards())
+    }
+
+    @Test
+    fun `기록 카드 숫자는 단위까지 견주고 순위·사람 수·날짜와 따옴표 안 수는 보지 않는다`() {
+        val hints = StatCardHints(
+            listOf(
+                StatCardHint("NUMBERS", "message_count", "525개", "방 평균의 2.4배 · 5명 중 1위", "최장 4일 연속 단톡 출근"),
+                StatCardHint("DAYS", "busiest_day", "하루 14개", null, "8월 14일 · 내 평소의 3배"),
+            ),
+        )
+        assertEquals("525개", hints.restatedNumberIn("말풍선 525개를 다 씀."))
+        assertNull(hints.restatedNumberIn("525번 버스 타고 출근함."), "단위가 다르면 다른 사실이다")
+        assertNull(hints.restatedNumberIn("5명 중 1위 같은 기세임."), "순위와 사람 수는 보지 않는다")
+        assertNull(hints.restatedNumberIn("14일에 공지 올림."), "날짜의 일은 기록 카드 사실이 아니다")
+        assertEquals("14개", hints.restatedNumberIn("하루에 공지 14개를 올림."))
+        assertNull(hints.restatedNumberIn("'525개' 소리만 남김."), "따옴표로 든 본인 말 안의 수는 보지 않는다")
+    }
+
+    @Test
+    fun `기록 카드에 없는 제 칩 값은 근거 카드에 써도 되고 기록 카드 덧붙는 사실에 찍힌 칩은 기록 카드 칩이다`() {
+        val hints = StatCardHints(listOf(StatCardHint("HABIT", GAJA, "'가자' 27번", null, "2위 '헉' 12번"), StatCardHint("DAYS", "attendance_days", "출석 9번")))
+        val brief = briefOf(
+            GIFT, listOf(phrase("gaja", "가자", "27번"), phrase("heok", "헉", "12번"), phrase("hmm", "흠", "9번")), lines, RoastSlots(2, 1, 0),
+            quotes = listOf("가자", "헉", "흠"), transcript = true, statCards = hints,
+        )
+        assertTrue(brief.isOnStatCard("phrase_heok"), "덧붙는 사실의 2위 입버릇도 기록 카드에 찍혔다")
+        assertFalse(brief.isOnStatCard("phrase_hmm"))
+        assertEquals("12번", brief.restatedStatNumberIn("헉 소리만 12번 냄.", chipKey = "phrase_heok"))
+        assertNull(brief.restatedStatNumberIn("흠 소리만 9번 냄.", chipKey = "phrase_hmm"), "기록 카드에 없는 제 칩 값은 칩 숫자 펀치다")
+        assertEquals("9번", brief.restatedStatNumberIn("흠 소리만 9번 냄."))
+    }
+
+    @Test
+    fun `실제 기록 카드의 입버릇 2위·3위 칩도 기록 카드 칩으로 본다`() {
+        val cards = TestRecapStats.builderOf(TestRecapStats.heavy).cards(true, 0, Int.MAX_VALUE)
+        val hints = StatCardHints.of(null, cards, true)
+        val habit = cards.toList().first { stat -> stat.kind == RecapStatKind.HABIT }
+        assertTrue(hints.covers(habit.metricKey))
+        val ranked = Regex("'([^']+)' ([0-9,]+번)").findAll(habit.secondaryLine.orEmpty()).toList()
+        ranked.forEach { match -> assertTrue(hints.covers("phrase_other", RoastChip("'${match.groupValues[1]}'", match.groupValues[2])), match.value) }
+        val number = Regex("[0-9][0-9,]*번").find(habit.bigValue)?.value
+        if (number != null) assertEquals(number.replace(",", ""), hints.restatedNumberIn("그 말만 ${number} 침."))
+    }
+
+    @Test
+    fun `둘이 나눈 대화의 기록 카드 사실에는 상대 말에서 나온 비교를 싣지 않는다`() {
+        val stat = TestRecapStats.builderOf(TestRecapStats.heavy).cards(false, 0, Int.MAX_VALUE).toList().first()
+            .copy(comparison = "상대의 3배", secondaryLine = "새벽 비율 41% · 상대는 0번")
+        val pair = StatCardHints.of(null, RecapStats(listOf(stat)), false).toList().single()
+        assertNull(pair.comparison)
+        assertEquals("새벽 비율 41%", pair.detail)
+        val group = StatCardHints.of(null, RecapStats(listOf(stat)), true).toList().single()
+        assertEquals("상대의 3배", group.comparison, "여럿이 나눈 대화는 그대로 싣는다")
+
+        val numbers = RecapNumbers(600, null, 5, RoomStats(1_000, 2, 1, 400, RoomBuckets(400, 0, 0, 0, 0)))
+        val head = StatCardHints.of(numbers, RecapStats.EMPTY, null).toList().single()
+        assertTrue(head.comparison?.let(RecapNumbers::isPairShare) != true, head.toString())
+        assertTrue(head.detail.orEmpty().contains("갠톡"), "방 집계가 둘이면 갠톡이라 쓴다: $head")
     }
 
     companion object {

@@ -23,8 +23,7 @@ class RecapStatService(
      * 돌려주기 전에 한 번 만들어 보고([RecapStatBuilder.cards]) 실패하면 null이다. 실패는 집계 값에서 나오고 대화 종류·시드와는 상관없다.
      */
     fun builderOf(stats: DossierStats?): RecapStatBuilder? {
-        val refreshed = stats?.refreshedBy(dossierCatalog.phrases) ?: return null
-        val builder = RecapStatBuilder(refreshed, dossierCatalog.metrics.readings(refreshed), dossierCatalog.phrases, copy)
+        val builder = stats?.let { counted -> RecapStatBuilder.of(counted, dossierCatalog, copy) } ?: return null
         return try {
             builder.also { found -> found.cards(null, PROBE_SEED, PROBE_LIMIT) }
         } catch (exception: RuntimeException) {

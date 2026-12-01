@@ -280,11 +280,17 @@ data class ConclusionDraft(
         )
     }
 
-    /** [text]에서 기록 카드 글 [statTexts]의 한글 낱말을 지운 것. 기록 카드가 찍는 말('금요일', '출석')은 대화에 없어도 지어낸 낱말이 아니다. */
-    private fun withoutStatWords(text: String, statTexts: List<String>): String =
-        statTexts.flatMap { stat -> HANGUL_RUN.findAll(stat).map { match -> match.value }.toList() }.distinct()
-            .sortedByDescending(String::length)
-            .fold(text) { rest, word -> rest.replace(word, SPACE) }
+    /**
+     * [text]에서 기록 카드 글 [statTexts]의 낱말로 시작하는 어절을 뺀 것. 기록 카드가 찍는 말('금요일마다', '출석')은 대화에 없어도 지어낸 낱말이 아니다.
+     * 어절째 빼야 조사·어미 조각('마다')이 낱말로 남지 않는다.
+     */
+    private fun withoutStatWords(text: String, statTexts: List<String>): String {
+        val words = statTexts.flatMap { stat -> HANGUL_RUN.findAll(stat).map { match -> match.value }.toList() }.toSet()
+        return text.split(SPACE).filterNot { eojeol ->
+            val bare = HANGUL_RUN.find(eojeol)?.value
+            bare != null && words.any(bare::startsWith)
+        }.joinToString(SPACE)
+    }
 
     /**
      * 산타의 한마디의 대화에 없는 낱말 사유(13차). 첫 문장에 지어낸 낱말이 있으면 떨어지고, 둘째 문장은 비유 낱말 하나를 받으며 둘째부터 무거운 벌점이다(근거 카드와 같은 기준).
@@ -396,7 +402,7 @@ data class ConclusionDraft(
         const val RESTATED_STAT = "기록 카드 숫자를 되풀이했다"
 
         /** 캐릭터 한 줄이 기록 카드 수를 다시 쓴 사유(벌점, 19판). 캐릭터 카드 특징 칸이 이미 그 수를 찍는다. */
-        private const val PERSONA_RESTATED = "캐릭터 한 줄이 기록 카드 숫자를 다시 씀"
+        const val PERSONA_RESTATED = "캐릭터 한 줄이 기록 카드 숫자를 다시 씀"
 
         /** 캐릭터 한 줄이 이 사람의 버릇·기록과 낱말 하나도 겹치지 않는 사유(떨어진다, 19판). */
         private const val PERSONA_UNGROUNDED = "캐릭터 한 줄이 이 사람의 버릇·기록과 겹치는 낱말이 없다(대표 버릇이나 기록 카드의 일을 엮어 부른다)"
