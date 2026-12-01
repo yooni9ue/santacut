@@ -49,6 +49,16 @@ object ChipNote {
     private const val EVERY_SUFFIX = "개 중 1개꼴"
     private const val NONE_SUFFIX = "개 중 0번"
 
+    /** 적은 쪽 백분위가 이 이하일 때만 드문 정도로 말한다. */
+    private const val RARE_PERCENTILE = 25.0
+    private const val RARITY_PREFIX = "100명 중 "
+    private const val RARITY_SUFFIX = "명꼴"
+    private const val OWN_PREFIX = "내 평소의 "
+    private const val PAIR_OTHERS = "보통 사람의 "
+
+    /** 많은 쪽이라도 이 백분위 아래는 배수로 말할 수 있을 때만 기록 카드에 비교를 싣는다. */
+    private const val DULL_TOP = 70.0
+
     /**
      * 지표 칩의 비교 문구. 백분위 [percentile]이 50 이상이면 상위 비율(올림, 1% 이상), 아래면 하위 비율을 보통 사람과 견준 꼴('상위 8%급')로 말한다.
      * 비율이 [STRONG_PERCENT]% 이하면 비율로, 그렇지 않으면 중앙값 대비 배수 [multiple]가 넉넉히 클 때(작을 때) '남들의 N배'('남들의 N분의 1')로,
@@ -78,6 +88,35 @@ object ChipNote {
     /** 고마워 칩(한 번도 없음)의 비교 문구. 본인 글 메시지 [textCount]개 동안 한 번도 없었다는 말이다. 예: "말풍선 1,234개 중 0번" */
     fun ofThanks(textCount: Int): String =
         EVERY_PREFIX + DossierFormat.amount(textCount.toDouble(), NONE_SUFFIX)
+
+    /**
+     * 적은 쪽 기록을 드문 정도로 말하는 비교 문구(리캡 기록 카드). 백분위 [percentile]이 [RARE_PERCENTILE] 이하일 때만 "100명 중 N명꼴"(올림, 1 이상)이고,
+     * 아니면 null이다. 적은 쪽을 "하위 N%급"·"남들의 N분의 1"로 말하면 깎아내리는 말이 되어 그 대신 쓴다.
+     */
+    fun ofRarity(percentile: Double): String? {
+        if (percentile > RARE_PERCENTILE) return null
+        return RARITY_PREFIX + ceil(percentile).coerceAtLeast(MIN_SHOWN).toInt() + RARITY_SUFFIX
+    }
+
+    /**
+     * 리캡 기록 카드의 비교 문구. 많은 쪽(백분위 50 이상)은 [ofPercentile]과 같되, 백분위 [DULL_TOP] 아래에서 배수로 말할 수 없으면("상위 43%급") 기록이라 할 게 없어 null이다.
+     * 적은 쪽은 깎아내리지 않게 드문 정도([ofRarity])로만 말한다.
+     */
+    fun ofStat(percentile: Double, multiple: Double?): String? {
+        if (percentile < MIDDLE) return ofRarity(percentile)
+        val note = ofPercentile(percentile, multiple)
+        return note.takeIf { percentile >= DULL_TOP || note.startsWith(OTHERS) }
+    }
+
+    /**
+     * 대화 종류에 맞춘 비교 문구. 기준 분포는 보통 사람이지 대화 상대가 아니라서, 둘이 나눈 대화([groupChat]이 false)에서는 "남들의"가 상대로 읽히지 않게
+     * "보통 사람의"로 바꾼다. 여럿이거나 모르면 그대로다.
+     */
+    fun forChat(note: String, groupChat: Boolean?): String = if (groupChat == false) note.replace(OTHERS, PAIR_OTHERS) else note
+
+    /** 본인 평소와 견준 비교 문구("내 평소의 9.2배"). 배수 [multiple]가 [MULTIPLE_MIN]보다 작으면 할 말이 없어 null이다. */
+    fun ofOwnMultiple(multiple: Double?): String? =
+        multiple?.takeIf { value -> value >= MULTIPLE_MIN }?.let { value -> OWN_PREFIX + multipleOf(value) }
 
     private fun multipleText(high: Boolean, multiple: Double?): String? = when {
         multiple == null || multiple <= 0.0 -> null
