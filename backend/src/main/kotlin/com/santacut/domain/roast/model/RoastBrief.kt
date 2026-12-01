@@ -723,10 +723,22 @@ class RoastBrief(
         val copy = fallback.nitpick ?: return null
         val base = facts.toList().sortedBy { fact -> !fact.direction.isEvidence() }.asSequence()
             .filter { fact -> fact.key != ThanksFactSpec.KEY && !fact.chip.isFewTimes() && fact.key !in cards.chipKeys() }
-            .firstNotNullOfOrNull { fact -> phraseCard(EvidenceKind.CUT, fact.key, cards, bare, fallback, reserved) } ?: return null
+            .firstNotNullOfOrNull { fact -> phraseCard(EvidenceKind.CUT, fact.key, cards, bare, fallback, reserved) ?: quotelessCut(fact, cards, bare, fallback) }
+            ?: return null
         val phrase = base.chip?.quotedPhrase()
         val deckLines = cards.toList().filter { card -> card != bare }.map(RoastEvidence::line)
         return base.copy(label = RoastEvidence.labelOf(copy.labelAt(seed, phrase)), line = copy.lineAt(seed, phrase, seed, deckLines))
+    }
+
+    /**
+     * 덱에 더할 '굳이 깎자면' 카드([replacing]이 null일 때)를 말풍선 없이 쓰는 칩([QuoteRule.NONE]) [fact]로 만든 것(13차). 붙일 말풍선이 있는 칩이 모두 반대편 카드와 버릇이 겹쳐도
+     * 깎인 말 한 장은 남기게 한다. 말풍선 없는 항목 점수 카드를 바꾸는 자리([replacing]이 있을 때)나 말풍선이 필요한 칩이면 null이다.
+     */
+    private fun quotelessCut(fact: RoastFact, cards: RoastEvidences, replacing: RoastEvidence?, fallback: RoastFallback): RoastEvidence? {
+        if (replacing != null || quoteRuleOf(fact.key) != QuoteRule.NONE) return null
+        val chipFact = facts.chipFacts().find(fact.key) ?: return null
+        val others = cards.toList()
+        return fallback.evidenceOf(EvidenceKind.CUT, others.count { card -> card.kind == EvidenceKind.CUT }, chipFact, seed = seed, deckLines = others.map(RoastEvidence::line), avoidRoom = avoidsRoom())
     }
 
     /** 선물 덱의 깎인 말이 항목 점수 카드뿐일 때 그 카드를 깎인 말에 쓸 수 있는 입버릇 칩 카드로 바꾼 덱. 바꿀 칩이 없으면 그대로다. */
