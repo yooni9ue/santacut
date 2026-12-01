@@ -48,6 +48,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **작은 모집단 순위 표시와 친구 소환 문구**(2026-11-30 추가, 프론트 작업): 순위 계산 참가자가 100명보다 적어 `top_percent`가 `null`이면 `rank_label`이 `"참가자 4명 중 2등"`처럼 온다(2026-11-30 9차: 둘이 나눈 대화에서도 참가자 사이 순위로 읽히게 `참가자`를 붙였다). 상단 바·순위 칩도 `전국 {rank}등`을 직접 만들지 말고 `rank_label`을 그대로 찍는다. `CONCLUSION`의 `friend_call`은 이제 판정과 대화 종류(여럿·둘)마다 참가자별로 다른 문구가 오므로 고정 문구로 비교하거나 바꿔 쓰지 않는다. 근거 `line`은 50자까지 와서 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄인다.
 - [ ] **결론 카드 `final_line` 순위 포함**(2026-11-30 추가, 프론트 작업): `CONCLUSION`의 `final_line`에 서버가 순위를 넣어 보낸다(`"'빨리' 독촉 끝에 참가자 4명 중 4등 찍음."`). 순위는 `rank_label`과 같은 값이고, 순위 반영 전에는 `곧 나올 등수`가 들어간다. `ranking_pending`으로 다시 부를 때 `final_line`도 새로 찍고, 30자 안팎까지 두 줄을 허용한다([프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **결론 카드 산타의 한마디 `santa_memo`**(2026-11-29 추가, 프론트 작업): `CONCLUSION` 카드에 `santa_memo`(40자 이하, 늘 있음)를 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다. 순위 글은 `rank_label`을 그대로 찍고, `null`인 동안은 스켈레톤을 둔다.
+- [ ] **숫자 카드 `NUMBERS`**(2026-12-02 추가, 프론트 작업) `GET /v1/me/recap`: 덱 맨 앞(`index` 0)에 `VERDICT`보다 먼저 숫자 카드가 온다. `teaser` 다음에 `big_value`를 터뜨리는 두 박자로 그리고 `comparison`·`streak_line`·`santa_aside`를 아래에 둔다. 조서 집계가 없는 옛 결과에는 이 카드가 없어 `VERDICT`가 `index` 0이다. 첫 카드를 `VERDICT`로 가정하지 않는다(7절 [`NUMBERS` 숫자 카드](#numbers-숫자-카드), [프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **지역 변경**: 24시간 2번, 시즌 5번까지. 넘으면 `429 REGION_CHANGE_LIMITED`(`retry_at` 있음) 또는 `REGION_CHANGE_SEASON_LIMIT`(없음)(5절).
 - [ ] **공유 링크**(지금 동작함): `POST /v1/shares` 본문 `include_quote`(기본 false)로 본인 한마디를 카드에 넣을지 고른다. 이미 만든 링크가 있으면 같은 링크에 바뀐 값이 반영되니 켜기·끄기 토글로 만든다. 공유 카드에는 날짜만 보이고 상대 대화는 절대 나오지 않는다(7절 공유 카드 구성).
 - [ ] **참가 등록 한도**: 같은 IP에서 1시간에 60번 넘게 등록하면 `429 CLIENT_RATE_LIMITED`다. `retry_at`으로 다시 시도할 시각을 보여 준다(9절).
@@ -357,12 +358,13 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 | 덱 | 순서 | 장수 |
 | --- | --- | --- |
-| 선물(`skin: "GIFT"`) | `VERDICT` → `CUTLINE` → `REASON`(1~3장) → `CUT`(0~2장) → `CONCLUSION` | 5~8장 |
-| 석탄(`skin: "COAL"`) | `VERDICT` → `CUTLINE` → `CUT`(1~3장) → `KEEP`(1장) → `CONCLUSION` | 5~7장 |
+| 선물(`skin: "GIFT"`) | (`NUMBERS`) → `VERDICT` → `CUTLINE` → `REASON`(1~3장) → `CUT`(0~2장) → `CONCLUSION` | 5~9장 |
+| 석탄(`skin: "COAL"`) | (`NUMBERS`) → `VERDICT` → `CUTLINE` → `CUT`(1~3장) → `KEEP`(1장) → `CONCLUSION` | 5~8장 |
 
 - 근거 카드 수는 서버가 항목 점수로 정한다. 컷(65점) 이상 항목 수만큼 선물 받는 이유, 컷 아래 항목 수만큼 점수 깎인 말을 둔다.
 - 본인 말이 적은 사용자(저활동)도 덱은 늘 다섯 장 이상이다. 근거가 모자라면 말풍선 없이 칩만 크게 찍는 통계 카드로 채운다.
 - 선물 덱은 `CUT` 카드가 0장일 수 있다(2026-11-30 11차). 말풍선 없는 항목 점수 깎인 말("존중 점수가 꼴찌 줄에 섰음")을 다른 버릇 칩 카드로 바꿀 수 없으면 서버가 뺀다. 작가 프롬프트 17판(12차)부터는 나쁜 버릇 칩이 없어도 아직 안 쓴 버릇 칩으로 '굳이 깎자면' 카드를 만들어 0장은 드물다. `CUT` 구간이 비어도 빈 자리나 안내 문구를 그리지 않고 `REASON` 다음에 바로 `CONCLUSION`을 잇는다. 이때도 덱은 다섯 장 이상이다.
+- `NUMBERS`(2026-12-02 추가)는 조서 집계가 있는 결과에만 맨 앞에 붙는다. 조서가 없거나 집계 판이 지난 옛 결과는 이 카드 없이 `VERDICT`부터 시작한다. 말풍선이 적은 사용자도 집계만 있으면 카드를 받는다.
 - `index`는 0부터 순서대로다. 모르는 `kind`가 오면 그 카드는 건너뛰고 나머지를 그린다.
 
 #### 응답 예시
@@ -380,12 +382,16 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
   "top_percent": 38,
   "ranking_pending": false,
   "cards": [
-    {"index": 0, "kind": "VERDICT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+    {"index": 0, "kind": "NUMBERS", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+     "total": 126000, "rank_label": "전국 48,213등 · 상위 38%", "teaser": "올해 단톡방에 보낸 말풍선은…",
+     "message_count": 3412, "big_value": "3,412개", "comparison": "남들의 2.3배", "longest_streak_days": 23,
+     "streak_line": "최장 23일 연속 단톡 출근", "santa_aside": "조용할 틈을 안 주는 타입 인정"},
+    {"index": 1, "kind": "VERDICT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "verdict": "착한 아이", "passed": true, "score": 72.40, "cut": 65, "cut_distance": "+7.40", "cut_distance_value": 7.40,
      "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH", "verdict_line": "물음표 살포 들고 겨우 통과야~",
      "delivery_eta": "2026-12-24T17:24:00Z", "delivery_label": "12월 25일 새벽 2:24", "rank_label": "전국 48,213등 · 상위 38%",
      "stamp": "겨우 실었다"},
-    {"index": 1, "kind": "CUTLINE", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+    {"index": 2, "kind": "CUTLINE", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "total": 126000, "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH", "band_detail": "바지 걸렸는데 통과",
      "band_position": 2,
      "bands": [{"code": "PREMIUM", "label": "굴뚝 프리패스", "range": "90+", "current": false},
@@ -394,13 +400,13 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
                {"code": "ONE_STEP_SHORT", "label": "굴뚝 앞 유턴", "range": "55~64", "current": false},
                {"code": "OFF_LIST", "label": "명단에 없음", "range": "50~54", "current": false},
                {"code": "COAL", "label": "석탄 당첨", "range": "≤49", "current": false}]},
-    {"index": 2, "kind": "REASON", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+    {"index": 3, "kind": "REASON", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "ordinal": 1, "quote": "○○이는 언제 가능?", "chip_text": "'ㄱ?' 19번", "chip_note": "내 최다 입버릇", "label": "약속발사상",
      "line": "판은 늘 여기서 열렸다. 거절은 받아 본 적 없다.", "dim_tag": null},
-    {"index": 3, "kind": "CUT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+    {"index": 4, "kind": "CUT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "ordinal": 1, "quote": null, "chip_text": "'고마워' 0번", "chip_note": "말풍선 1,204개 중 0번", "label": "감사품절상",
      "line": "고맙다는 말이 품절됐다. 산타가 서운하다.", "dim_tag": null},
-    {"index": 4, "kind": "CONCLUSION", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+    {"index": 5, "kind": "CONCLUSION", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
      "verdict": "착한 아이", "passed": true, "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH",
      "band_tag": "걸쳐서통과", "band_position": 2, "title": "약속 발사대", "archetype_code": "CAROL_LEADER",
      "archetype_name": "호들갑 원탑", "type_percent": 12, "hero_quote": "○○이는 언제 가능?",
@@ -430,10 +436,51 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
 | `index` | number | 카드 순서(0부터) |
-| `kind` | string | `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION` |
+| `kind` | string | `NUMBERS`, `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION` |
 | `width`, `height` | number | 1080, 1920 |
 | `score_text` | string | 총점 표시 |
 | `rank`, `top_percent` | number 또는 null | 모든 카드에 같은 값이 있다. 상단 바 글은 화면에서 만들지 말고 `rank_label`을 그대로 찍는다. `rank_label`이 `null`인 동안은 스켈레톤을 둔다 |
+
+#### `NUMBERS` 숫자 카드
+
+2026-12-02에 더한 카드로, 덱 맨 앞에서 판정보다 먼저 큰 숫자 하나와 보통 사람과의 비교 하나, 연속 기록 하나를 보여 준다. 모든 값은 서버가 조서 집계로 만들고 AI를 부르지 않는다. 화면은 받은 글을 그대로 찍는다.
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `teaser` | string | 첫 박자 문구. `"올해 단톡방에 보낸 말풍선은…"`, 둘이 나눈 대화면 `"올해 갠톡에 보낸 말풍선은…"`이다. 이 줄만 먼저 띄운다 |
+| `big_value` | string | 두 번째 박자에 크게 터뜨리는 숫자. 천 단위 쉼표와 단위가 붙어 있다(`"3,412개"`) |
+| `message_count` | number | `big_value`의 숫자(사진·이모티콘 포함 말풍선 수). 숫자가 올라가는 연출에만 쓰고, 마지막 글은 `big_value`를 찍는다 |
+| `comparison` | string 또는 null | 보통 사람과의 비교. 근거 카드 `chip_note`와 같은 규칙이다(`"남들의 2.3배"`, `"상위 6%급"`, `"상위 50%급"`, `"남들의 7분의 1"`, `"하위 8%급"`). 기준 분포는 손으로 정한 값이라 `전국`을 붙이지 않는다. 말풍선이 30개 아래라 견줄 수 없으면 `null`이고 그 줄을 비운다 |
+| `longest_streak_days` | number 또는 null | 하루도 빠짐없이 말풍선을 보낸 가장 긴 연속 일수. 하루 경계는 조서와 같은 새벽 5시(KST)다. 이 값을 세기 전(2026-12-02)에 만든 결과는 `null`이다 |
+| `streak_line` | string 또는 null | 연속 기록 한 줄(20자 이하). `"최장 23일 연속 단톡 출근"`, 30일 이상은 `"최장 45일 연속, 단톡 개근상"`, 100일 이상은 `"최장 120일 연속, 거의 단톡 상주"`, 하루뿐이면 `"연속 출근은 1일, 자유로운 영혼"`이다. 둘이 나눈 대화는 `단톡` 대신 `갠톡`이다. `longest_streak_days`가 `null`이면 `null` |
+| `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 말풍선 수 구간(백분위 85 이상, 55 이상, 40 이상, 그 아래)마다 서버 후보가 있고 참가자마다 하나를 고른다. 적게 보낸 쪽도 깎아내리지 않는다(예: `"말은 아껴도 읽기는 다 읽었다며"`). 고정 문구로 가정하지 않는다 |
+| `total` | number 또는 null | 그 순위 계산의 참가자 수 |
+| `rank_label` | string 또는 null | `VERDICT`의 `rank_label`과 같다. 상단 바에 그대로 찍는다(순위는 숨기지 않는다) |
+
+그리는 법:
+
+- **두 박자**: `teaser`만 먼저 띄우고 약 1.2초 뒤 `big_value`를 별 터짐이나 배지 모양 안에서 튀어나오게 한다. 누르면 바로 마지막 상태로 간다. `prefers-reduced-motion: reduce`면 연출 없이 마지막 상태를 그린다.
+- **저장 PNG는 마지막 상태**: 모든 줄이 보이는 모습으로 뜬다.
+- `teaser`와 `comparison`은 명도 대비가 큰 상자 캡션으로 찍는다.
+- 공유 링크(2판 덱)에도 이 카드가 맨 앞에 저장되고 `/s/{token}` 공개 페이지가 그린다. 이 카드 전에 만든 링크에는 없다.
+
+세 사용자 예시(가상의 값):
+
+```json
+[
+  {"kind": "NUMBERS", "teaser": "올해 단톡방에 보낸 말풍선은…", "message_count": 18240, "big_value": "18,240개",
+   "comparison": "상위 1%급", "longest_streak_days": 141, "streak_line": "최장 141일 연속, 거의 단톡 상주",
+   "santa_aside": "이 정도면 키보드가 먼저 퇴사함"},
+  {"kind": "NUMBERS", "teaser": "올해 단톡방에 보낸 말풍선은…", "message_count": 1500, "big_value": "1,500개",
+   "comparison": "상위 50%급", "longest_streak_days": 9, "streak_line": "최장 9일 연속 단톡 출근",
+   "santa_aside": "할 말만 하는 국룰 사용자"},
+  {"kind": "NUMBERS", "teaser": "올해 갠톡에 보낸 말풍선은…", "message_count": 400, "big_value": "400개",
+   "comparison": "남들의 3분의 1", "longest_streak_days": 1, "streak_line": "연속 출근은 1일, 자유로운 영혼",
+   "santa_aside": "말은 아껴도 읽기는 다 읽었다며"}
+]
+```
+
+공통 필드(`index`, `width`, `height`, `score_text`, `rank`, `top_percent`)는 예시에서 뺐다. 세 예시의 `comparison`·`santa_aside`는 지금 기준 분포(`message_count` p10 150, p50 1,500, p90 12,000)와 시드에 따라 달라질 수 있다.
 
 #### `VERDICT` 판정 카드
 
@@ -499,6 +546,11 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 type RecapTop = { score_text: string; rank: number | null; top_percent: number | null };
 type RecapCardBase = RecapTop & { index: number; width: 1080; height: 1920 };
 
+type NumbersCard = RecapCardBase & {
+  kind: "NUMBERS"; total: number | null; rank_label: string | null; teaser: string; message_count: number;
+  big_value: string; comparison: string | null; longest_streak_days: number | null; streak_line: string | null;
+  santa_aside: string;
+};
 type VerdictCard = RecapCardBase & {
   kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number;
   cut_distance: string; cut_distance_value: number; grade: string; grade_code: string;
@@ -519,7 +571,7 @@ type ConclusionCard = RecapCardBase & {
   type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null;
   final_line: string; santa_memo: string; cut_distance: string; friend_call: string;
 };
-type RecapCard = VerdictCard | CutlineCard | EvidenceCard | ConclusionCard;
+type RecapCard = NumbersCard | VerdictCard | CutlineCard | EvidenceCard | ConclusionCard;
 
 type RecapResponse = {
   assessment_id: string; skin: "GIFT" | "COAL"; score: number; score_text: string; share_text: string;

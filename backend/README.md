@@ -204,6 +204,15 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 | `media_ratio` | (말풍선 수 − 글 메시지 수) ÷ 말풍선 수 | 사진·이모티콘 투척률 |
 | `messages_per_day` | 말풍선 수 ÷ 활동일 | 하루 말풍선 살포량 |
 
+#### 최장 연속 일수와 숫자 카드
+
+- 조서 집계에 `longest_streak_days`를 더했다(2026-12-02). 본인 말풍선을 하루도 빠짐없이 보낸 가장 긴 연속 일수다. 날짜는 활동일과 같은 조서 하루 경계(새벽 5시, 1월 1일 0~5시는 1월 1일)로 세고 12월 31일과 1월 1일도 이어 본다. 같은 날 여러 번 보내도 하루다(`DayCounts.longestStreak`).
+- 새 필드만 더했고 기존 값의 규칙은 그대로라 집계 판(`DossierStats.VERSION` 3)은 올리지 않았다. 판을 올리면 저장된 조서를 모두 읽지 못한다. 이 필드 전에 저장한 집계는 값이 `null`이고, 숫자 카드의 연속 한 줄도 비운다.
+- 연속 일수에는 기준 분포를 두지 않았다. 보통 사람의 연속 일수를 어림할 근거가 없어서다. 카드에는 비교 없이 값만 싣는다.
+- 리캡 덱 맨 앞(`index` 0)에 숫자 카드 `NUMBERS`를 둔다(`RecapNumbers`, `RecapNumbersCard`). AI를 부르지 않는다. 첫 박자 `teaser`("올해 단톡방에 보낸 말풍선은…"), 큰 숫자 `big_value`("3,412개"), 비교 `comparison`(`message_count`의 기준 분포로 `ChipNote.ofPercentile`이 낸 "남들의 2.3배"·"상위 1%급"·"남들의 3분의 1" 꼴), 연속 한 줄 `streak_line`("최장 23일 연속 단톡 출근", 20자 이하), 산타 혼잣말 `santa_aside`(말풍선 수 백분위 85·55·40으로 나눈 네 구간마다 세 후보, 덱 시드로 고름, 22자 이하)다.
+- 조서 집계가 없으면(조서 없음, 지난 집계 판) 카드를 빼고 말풍선이 적은 사용자도 집계만 있으면 카드를 받는다. 말풍선이 30개 아래면 비교만 비운다.
+- 공유 덱(2판)에도 맨 앞에 저장해 `/s/{token}` 공개 페이지가 그린다. 필드를 더하기만 해서 저장 형식 판은 그대로다. `/s/{token}/image.png`(1200×630 요약 PNG)는 덱 카드를 그리지 않으므로 바뀌지 않는다.
+
 #### 유행어 목록
 
 작가가 써도 되는 유행어와 막는 유행어는 [`resources/roast/slang.json`](src/main/resources/roast/slang.json)에 있다(`updated`, `sources` 포함).
@@ -357,7 +366,7 @@ sequenceDiagram
 
 | 기능 | 지금 동작함 |
 | --- | --- |
-| 리캡 덱 `GET /v1/me/recap` | 선물 덱은 `VERDICT` → `CUTLINE` → `REASON`(1~3) → `CUT`(0~2) → `CONCLUSION`, 석탄 덱은 `VERDICT` → `CUTLINE` → `CUT`(1~3) → `KEEP`(1) → `CONCLUSION`이고 5~8장이다. 근거 카드 수는 항목 점수로 정하고, 근거가 모자라면 칩 통계 카드로 다섯 장을 채운다. 리캡 전 결과는 `404 RECAP_NOT_FOUND`이고 결과의 `recap_available`이 `false`다 |
+| 리캡 덱 `GET /v1/me/recap` | 조서 집계가 있으면 맨 앞에 숫자 카드 `NUMBERS`가 붙는다(2026-12-02). 이어서 선물 덱은 `VERDICT` → `CUTLINE` → `REASON`(1~3) → `CUT`(0~2) → `CONCLUSION`, 석탄 덱은 `VERDICT` → `CUTLINE` → `CUT`(1~3) → `KEEP`(1) → `CONCLUSION`이고 5~8장이다. 근거 카드 수는 항목 점수로 정하고, 근거가 모자라면 칩 통계 카드로 다섯 장을 채운다. 리캡 전 결과는 `404 RECAP_NOT_FOUND`이고 결과의 `recap_available`이 `false`다 |
 | 순위 | 순위 계산이 끝나면 참가자 수와 상관없이 모든 카드에 `rank`와 `top_percent`가 온다. 상위 비율은 그 계산의 참가자 수로 낸다(결과 화면 `GET /v1/me/result`의 `top_percent`는 지금처럼 100명부터다). 재업로드 직후 최신 결과가 아직 순위에 없을 때만 `ranking_pending: true`이고 순위가 `null`이다 |
 | 팩폭 글(roast) | 작가가 판정 한 줄, 근거 카드 라벨(상 이름)·한 줄, 결론 칭호·마지막 한 줄을 쓰고 `roasts`에 저장한다. 말풍선·칩·구간 문구·친구 소환 고정문은 서버가 채운다. 떨어진 묶음은 구간별 고정 문장으로 채운다([팩폭 산타 작가](#팩폭-산타-작가)). 1~4판으로 쓴 옛 결과는 통계 카드와 구간별 대체 결론으로 바꿔 돌려준다 |
 | 농담 빼고 보기 | 없앴다. `share_text_mild`, `stamp_mild`, `verdict_mild`는 응답·저장·작가 출력에서 빠졌다 |
