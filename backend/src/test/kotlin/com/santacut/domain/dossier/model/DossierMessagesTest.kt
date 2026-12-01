@@ -212,6 +212,15 @@ class DossierMessagesTest {
     }
 
     @Test
+    fun `단골 요일은 두 번째 요일의 1점3배 이상일 때만이다`() {
+        val clock = tally(selves(listOf("안녕"))).stats.clock
+
+        assertEquals("월", clock.copy(weekday = listOf(13, 10, 0, 0, 0, 0, 0)).topWeekday())
+        assertNull(clock.copy(weekday = listOf(12, 10, 0, 0, 0, 0, 0)).topWeekday(), "1.2배는 단골 요일이 아니다(캐릭터 특징과 기록 카드가 같은 규칙)")
+        assertNull(clock.copy(weekday = listOf(13, 10)).topWeekday())
+    }
+
+    @Test
     fun `다른 사람이 한 번도 말하지 않은 대화는 견줄 방이 없어 방 집계가 null이다`() {
         assertNull(tally(selves(listOf("안녕", "응"))).stats.room)
     }

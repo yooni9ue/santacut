@@ -261,8 +261,9 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 근거 카드는 서버 키커 `kicker`(`산타 픽 · 훈훈 부문`, `산타 픽 · 뻔뻔 부문`, `산타 픽 · 의외 부문`)를 싣고 점수 장부인 영역 태그 `dim_tag`는 늘 `null`이다(필드는 남김).
 - 캐릭터 카드(`RecapPersonaCard`)는 결론 카드의 칭호·유형·대표 말에 작가의 캐릭터 한 줄(`RoastConclusion.personaLine`, 저장 키 `persona_line`)과 특징(많아야 세 줄, `RecapSummary.traits`)을 싣는다. 캐릭터 한 줄은 작가 프롬프트가 아직 쓰지 않아(S4) 지금은 늘 `null`이다. 특징도 한 줄도 없으면(조서 집계 없는 결과) 카드를 뺀다.
 - 판정 카드는 끝에서 두 번째로 옮겼고 `teaser`(`그래서 산타의 올해 판정은…`), 미니 컷 표 `bands`·`band_position`, 컷 아래 덱의 `delivery_note`(`선물은 내년 크리스마스로 예약됨`, `GiftVerdict.deliveryNote`)를 더했다. 따로 있던 컷 표 카드 `CUTLINE`은 더 만들지 않는다(`RecapCutlineCard`, `CutlineCardResponse` 삭제). 공유 덱의 `RecapDeckKind.CUTLINE`과 그 그리기는 옛 링크를 위해 남긴다.
-- 결론 카드는 요약 칸 `highlights`(많아야 네 칸)를 싣는다. 말풍선 수, 최장 연속(있으면), 그리고 기록 카드에 없는 사실 순이다(`RecapSummary.highlights`).
-- 특징과 요약 칸은 덱의 기록 카드가 이미 보여 준 사실을 되도록 되풀이하지 않는다(`RecapSummary`). 덱에 싣지 못한 기록, 최장 연속, 덧붙는 사실(`RecapExtraFacts`: 출석 일수, 단골 요일, ㅋㅎ 수, 최고 연타, 평균 길이)을 먼저 쓰고, 모자랄 때만 기록 카드 사실로 채운다. 날짜 카드는 출석 일수와 단골 요일을 덧붙는 사실로 말하므로 그 둘도 겹치는 것으로 본다(`RecapStatKind.alsoCovers`). 요약 칸 값은 숫자가 든 값을 쓴다. 큰 값에 횟수가 없는 변형은 `recap/stats.json`의 `highlights` 후보로 횟수를 싣는다.
+- 결론 카드는 요약 칸 `highlights`(많아야 네 칸)를 싣는다. 말풍선 수, 방 지분(방 집계가 있으면 "단톡 지분 41%", 1:1은 "내 말 지분 58%", 13차), 최장 연속(있으면), 그리고 기록 카드에 없는 사실 순이다(`RecapSummary.highlights`).
+- 특징과 요약 칸은 덱의 기록 카드가 이미 보여 준 사실을 되도록 되풀이하지 않는다(`RecapSummary`). 덱에 싣지 못한 기록, 최장 연속, 덧붙는 사실(`RecapExtraFacts`: 출석 일수, 단골 요일, ㅋㅎ 수, 최고 연타, 평균 길이)을 먼저 쓰고, 모자랄 때만 기록 카드 사실로 채운다. 날짜 카드는 출석 일수와 단골 요일을 덧붙는 사실로 말하므로 그 둘도 겹치는 것으로 본다(`RecapStatKind.alsoCovers`). 단골 요일은 두 곳 모두 같은 규칙(가장 많은 요일이 두 번째의 1.3배 이상, `ClockStats.topWeekday`)이다.
+- 컷 아래 덱의 살아남은 말이 말풍선 없는 항목 점수 대체 카드뿐이어도 깎인 말 둘째 카드보다 먼저 싣는다(`RoastEvidences.forRecap`, 13차). 깎인 말 두 장만 이어지지 않게 칭찬으로 읽히는 한 장을 남긴다. 요약 칸 값은 숫자가 든 값을 쓴다. 큰 값에 횟수가 없는 변형은 `recap/stats.json`의 `highlights` 후보로 횟수를 싣는다.
 - 덱은 아홉 장, 말풍선 300개 아래(`RecapNumbers.isQuiet`)는 여덟 장(`RecapCards.MAX_QUIET_DECK_CARDS`)을 넘지 않는다. 남는 자리만큼 기록 카드를 많아야 세 장, 입버릇, 시간대, 날짜, 스타일 순으로 싣는다. 헤비 사용자는 숫자 1 + 기록 3 + 근거 2 + 캐릭터·판정·결론 3 = 9장, 말수 적은 사용자는 기록 두 장까지라 7~8장이다.
 - 공유 덱(2판)에 `PERSONA` 종류와 `kicker`, `personaLine`, `traits`, `highlights`, `bandPosition`, `deliveryNote` 필드를 더했다. 더하기만 해서 저장 형식 판은 그대로다. `/s/{token}`은 근거 카드 키커, 캐릭터 카드, 판정 카드의 배송 한 줄과 미니 표, 결론 카드 요약 칸을 그린다.
 

@@ -48,7 +48,7 @@ data class RecapNumbers(
         val rank = RANK_JOIN + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
         val multiple = found.averageMultipleOf(messageCount)?.let { value -> ChipNote.ofRoom(value, false) }
         if (multiple != null) return multiple + (if (found.selfRank <= SHOWN_RANKS) rank else "")
-        val shareText = GROUP_SHARE_PREFIX + DossierFormat.percent(share * PERCENT)
+        val shareText = GROUP_SHARE_LABEL + SPACE + DossierFormat.percent(share * PERCENT)
         return shareText + (if (found.selfRank == 1) rank else "")
     }
 
@@ -98,6 +98,16 @@ data class RecapNumbers(
     /** 요약 칸·캐릭터 특징의 말풍선 수 사실. */
     fun messageFact(): RecapFact = RecapFact(DossierMetric.MESSAGE_COUNT.key, HIGHLIGHT_LABEL, bigValue(), HIGHLIGHT_LABEL + " " + bigValue())
 
+    /**
+     * 요약 칸의 방 지분 사실("단톡 지분 41%", 1:1은 "내 말 지분 58%"). 방 집계가 없으면 null이다. 숫자 카드 비교와 같은 방 집계 값이다.
+     */
+    fun roomFact(): RecapFact? {
+        val found = room ?: return null
+        val share = found.shareOf(messageCount)?.let { value -> DossierFormat.percent(value * PERCENT) } ?: return null
+        val label = if (found.isPair()) PAIR_SHARE_LABEL else GROUP_SHARE_LABEL
+        return RecapFact(ROOM_SHARE_KEY, label, share, label + SPACE + share)
+    }
+
     /** 요약 칸·캐릭터 특징의 최장 연속 사실. 이틀 이상 이어 간 적이 없으면 null이다. */
     fun streakFact(): RecapFact? = streakValue()?.let { value -> RecapFact(STREAK_KEY, STREAK_HIGHLIGHT_LABEL, value, STREAK_PREFIX + value + STREAK_TRAIT_SUFFIX) }
 
@@ -115,7 +125,12 @@ data class RecapNumbers(
         private const val PERCENT = 100.0
         private const val PAIR_SHARE_PREFIX = "대화의 "
         private const val PAIR_SHARE_SUFFIX = "가 내 말"
-        private const val GROUP_SHARE_PREFIX = "단톡 지분 "
+        private const val SPACE = " "
+        private const val GROUP_SHARE_LABEL = "단톡 지분"
+        private const val PAIR_SHARE_LABEL = "내 말 지분"
+
+        /** 방 지분 사실의 key. 지표 사전에는 없다. */
+        const val ROOM_SHARE_KEY = "room_share"
         private const val RANK_JOIN = " · "
         private const val RANK_INFIX = "명 중 "
         private const val RANK_SUFFIX = "위"

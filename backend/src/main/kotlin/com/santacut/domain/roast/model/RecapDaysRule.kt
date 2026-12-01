@@ -1,7 +1,6 @@
 package com.santacut.domain.roast.model
 
 import com.santacut.domain.dossier.model.ChartKind
-import com.santacut.domain.dossier.model.Counts
 import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.Slots
@@ -22,12 +21,9 @@ object RecapDaysRule {
     private const val MID_ATTENDANCE = 60
     private const val HIGH_ATTENDANCE = 300
 
-    /** 가장 많이 보낸 요일이 두 번째의 이 배수 이상일 때만 '주로 ○요일'이라 쓴다. */
-    private const val WEEKDAY_LEAD = 1.3
     private const val PIECES = "개"
     private const val DAYS = "일"
     private const val MONTHS = 12
-    private const val WEEKDAYS = "월화수목금토일"
 
     fun draftsOf(context: RecapStatContext): RecapStatDrafts {
         if (context.messageCount() < MIN_MESSAGES) return RecapStatDrafts.EMPTY
@@ -51,7 +47,7 @@ object RecapDaysRule {
         val activeDays = context.stats.volume.activeDays.takeIf { days -> days > 0 } ?: return null
         val slots = Slots.of(
             RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.ACTIVE to DossierFormat.amount(activeDays.toDouble(), DAYS),
-            RecapSlot.WEEKDAY to topWeekday(context),
+            RecapSlot.WEEKDAY to context.stats.clock.topWeekday(),
         )
         val comparison = context.highComparisonOf(context.reading(DossierMetric.ACTIVE_DAYS))
         val chart = context.stats.clock.busiestMonth?.let { month -> monthChart(context, month) }
@@ -68,13 +64,6 @@ object RecapDaysRule {
         days >= HIGH_ATTENDANCE -> RecapStatKeys.DAYS_ATTEND_HIGH
         days >= MID_ATTENDANCE -> RecapStatKeys.DAYS_ATTEND_MID
         else -> RecapStatKeys.DAYS_ATTEND_LOW
-    }
-
-    /** 가장 많이 보낸 요일 글자. 두 번째와 [WEEKDAY_LEAD]배 넘게 벌어지지 않았거나 요일 칸이 모자라면(옛 집계) null이다. */
-    private fun topWeekday(context: RecapStatContext): String? {
-        val counts = Counts(context.stats.clock.weekday.toIntArray())
-        if (counts.size() != WEEKDAYS.length || !counts.leadsBy(WEEKDAY_LEAD)) return null
-        return counts.peakIndex()?.let { index -> WEEKDAYS[index].toString() }
     }
 
     /** 달 12칸 막대와 밝힐 달 [month](1~12). 칸이 모자라면(옛 집계) null이다. */

@@ -1,6 +1,5 @@
 package com.santacut.domain.roast.model
 
-import com.santacut.domain.dossier.model.Counts
 import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
@@ -12,8 +11,6 @@ import com.santacut.domain.dossier.model.DossierStats
 object RecapExtraFacts {
     /** 단골 요일 사실의 key. 지표 사전에는 없고, 날짜 카드(출석 변형)의 덧붙는 사실이 같은 요일을 말한다. */
     const val TOP_WEEKDAY_KEY = "top_weekday"
-    private const val WEEKDAY_LEAD = 1.1
-    private const val WEEKDAYS = "월화수목금토일"
     private const val MIN_BURST = 3
     private const val DAYS = "일"
     private const val PIECES = "개"
@@ -42,10 +39,9 @@ object RecapExtraFacts {
         RecapFact(DossierMetric.ACTIVE_DAYS.key, ATTENDANCE, value, ATTENDANCE + SPACE + value)
     }
 
+    /** 단골 요일. 기록 카드와 같은 규칙([com.santacut.domain.dossier.model.ClockStats.topWeekday], 두 번째 요일의 1.3배 이상)이다. */
     private fun weekday(stats: DossierStats): RecapFact? {
-        val counts = Counts(stats.clock.weekday.toIntArray())
-        if (counts.size() != WEEKDAYS.length || !counts.leadsBy(WEEKDAY_LEAD)) return null
-        val day = counts.peakIndex()?.let { index -> WEEKDAYS[index].toString() } ?: return null
+        val day = stats.clock.topWeekday() ?: return null
         return RecapFact(TOP_WEEKDAY_KEY, FAVORITE_DAY, day + WEEKDAY_SUFFIX, WEEKDAY_TRAIT_PREFIX + day + WEEKDAY_SUFFIX + WEEKDAY_TRAIT_SUFFIX)
     }
 

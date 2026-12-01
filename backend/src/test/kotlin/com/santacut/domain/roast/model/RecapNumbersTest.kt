@@ -154,6 +154,13 @@ class RecapNumbersTest {
         assertTrue(!numbersOf(3_412, 1).organizerLike(false))
     }
 
+    @Test
+    fun `13차 - 요약 칸의 방 지분은 단톡이면 단톡 지분, 1대1이면 내 말 지분이고 방 집계가 없으면 없다`() {
+        assertEquals(RecapFact(RecapNumbers.ROOM_SHARE_KEY, "단톡 지분", "41%", "단톡 지분 41%"), roomNumbers(410, members = 5, total = 1_000, rank = 1).roomFact())
+        assertEquals("내 말 지분 58%", roomNumbers(580, members = 2, total = 1_000, rank = 1).roomFact()?.trait)
+        assertNull(numbersOf(3_412, 1).roomFact())
+    }
+
     private fun roomNumbers(messageCount: Int, members: Int, total: Int, rank: Int): RecapNumbers {
         val clock = ClockStats(List(24) { 0 }, List(12) { 0 }, List(7) { 0 }, null, 0.0, null, null, null)
         return numbersOf(messageCount, 1).copy(room = RoomStats(total, members, rank, clock))

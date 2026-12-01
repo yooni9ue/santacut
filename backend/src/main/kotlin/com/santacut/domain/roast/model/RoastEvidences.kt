@@ -97,6 +97,8 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
      *   대표 버릇은 결론·캐릭터 카드가 이미 보여 주므로 근거 카드는 새 사실을 하나 더 보탠다.
      * - 말풍선 없는 항목 점수 대체 카드(`dimension_`)는 작가가 쓴 말풍선 카드를 밀어내지 않는다. 한 종류가 그 카드뿐이면
      *   다른 종류의 둘째 카드로 채운다(깎인 말을 일부러 뺀 선물 덱과 같은 꼴). 고를 카드가 그것뿐일 때만 싣는다.
+     *   다만 컷 아래 덱의 살아남은 말이 그 카드뿐이면 깎인 말 둘째 카드보다 먼저 싣는다. 칭찬으로 읽히는 한 장이 있어야
+     *   깎인 말만 두 장 이어지는 덱이 되지 않는다(13차).
      * 저장한 카드는 그대로 두고 조회할 때만 고르므로 옛 결과도 같은 모양이 된다.
      */
     fun forRecap(passed: Boolean, heroChipKey: String? = null): RoastEvidences {
@@ -110,7 +112,9 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         )
         val (fillers, strong) = ranked.partition { (_, evidence) -> evidence.isDimensionFiller() }
         val firstOfKind = strong.distinctBy { (_, evidence) -> evidence.kind }
-        val picked = (firstOfKind + (strong - firstOfKind.toSet()) + fillers).take(RECAP_CARDS)
+        val keepFiller = fillers.firstOrNull { (_, evidence) -> !passed && evidence.kind == EvidenceKind.KEEP }
+            ?.takeIf { firstOfKind.none { (_, evidence) -> evidence.kind == EvidenceKind.KEEP } }
+        val picked = (firstOfKind + listOfNotNull(keepFiller) + (strong - firstOfKind.toSet()) + (fillers - setOfNotNull(keepFiller))).take(RECAP_CARDS)
         return RoastEvidences(picked.sortedBy { (index, _) -> index }.map { (_, evidence) -> evidence }).inDeckOrder()
     }
 

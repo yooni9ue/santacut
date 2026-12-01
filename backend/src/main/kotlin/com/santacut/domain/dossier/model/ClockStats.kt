@@ -30,6 +30,16 @@ data class ClockStats(
     /** 토·일요일(하루 경계 05:00)에 보낸 비율(0~1). 메시지가 없거나 칸이 모자라면 null이다. */
     fun weekendRatio(): Double? = shareIn(weekday, WEEKEND)
 
+    /**
+     * 단골 요일 글자(월~일). 가장 많이 보낸 요일이 두 번째의 [WEEKDAY_LEAD]배 이상일 때만이고, 아니거나 요일 칸이 모자라면(옛 집계) null이다.
+     * 기록 카드의 '주로 ○요일'과 캐릭터 특징·요약 칸의 단골 요일이 같은 규칙을 쓰게 한 곳에 둔다.
+     */
+    fun topWeekday(): String? {
+        val counts = Counts(weekday.toIntArray())
+        if (counts.size() != WEEKDAYS.length || !counts.leadsBy(WEEKDAY_LEAD)) return null
+        return counts.peakIndex()?.let { index -> WEEKDAYS[index].toString() }
+    }
+
     /** 가장 많이 보낸 한 시간대에 몰린 비율(0~1). 메시지가 없으면 null이다. */
     fun peakHourShare(): Double? = peakHour?.let { hour -> shareIn(hourly, hour..hour) }
 
@@ -43,5 +53,9 @@ data class ClockStats(
     companion object {
         /** 월요일이 0인 요일 칸에서 토·일요일. */
         private val WEEKEND = 5..6
+
+        /** 가장 많이 보낸 요일이 두 번째의 이 배수 이상일 때만 단골 요일이라 부른다. */
+        const val WEEKDAY_LEAD = 1.3
+        private const val WEEKDAYS = "월화수목금토일"
     }
 }
