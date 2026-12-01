@@ -21,4 +21,9 @@ class RequestWindows(
     }
 
     fun size(): Int = values.size
+
+    fun contains(client: String): Boolean = values.containsKey(client)
+
+    /** 기억하는 창 가운데 가장 먼저 닫히는 시각. 기억하는 창이 없으면 null이다. */
+    fun earliestRetryAt(length: Duration): Instant? = values.values.minOfOrNull { it.retryAt(length) }
 }
