@@ -10,7 +10,7 @@ data class RecapResponse(
     @field:JsonProperty("assessment_id")
     @field:Schema(description = "카드를 만든 결과(평가) ID. 최신 평가입니다.")
     val assessmentId: String,
-    @field:Schema(description = "카드 스킨. 선물이면 GIFT, 석탄이면 COAL입니다.", allowableValues = ["GIFT", "COAL"])
+    @field:Schema(description = "카드 스킨. 선물이면 GIFT, 컷 아래면 COAL입니다(밤하늘 톤 스킨).", allowableValues = ["GIFT", "COAL"])
     val skin: String,
     @field:Schema(description = "총점(점, 소수 둘째 자리)", example = "73.73")
     val score: BigDecimal,
@@ -34,7 +34,7 @@ data class RecapResponse(
     @field:ArraySchema(
         arraySchema = Schema(
             description = "카드 목록(순서 고정, 5~9장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS가 붙습니다. " +
-                "선물 덱: (NUMBERS), VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. 석탄 덱: (NUMBERS), VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION.",
+                "선물 덱: (NUMBERS), VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. 컷 아래 덱(COAL): (NUMBERS), VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION.",
         ),
         schema = Schema(
             oneOf = [

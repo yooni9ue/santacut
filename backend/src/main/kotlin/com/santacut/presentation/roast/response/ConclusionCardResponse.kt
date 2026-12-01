@@ -35,7 +35,7 @@ data class ConclusionCardResponse(
     override val rankLabel: String,
     @field:Schema(description = "판정 큰 글자(배지)", example = "착한 아이")
     val verdict: String,
-    @field:Schema(description = "선물이면 true입니다. GIFT는 금색, COAL은 석탄색으로 그립니다.")
+    @field:Schema(description = "선물이면 true입니다. GIFT는 금색, COAL은 밤하늘(남색) 톤으로 그립니다.")
     val passed: Boolean,
     @field:Schema(description = "구간 이름. 덱에서 가장 큰 글자입니다.", example = "굴뚝에 걸쳐서 통과")
     val grade: String,
@@ -79,7 +79,7 @@ data class ConclusionCardResponse(
     @field:Schema(description = "컷 거리 칩 표시", example = "+8.73")
     val cutDistance: String,
     @field:JsonProperty("friend_call")
-    @field:Schema(description = "친구 소환 문구(서버 문구). 판정(선물·석탄)과 대화 종류(여럿·둘)마다 후보를 두고 참가자마다 하나를 고릅니다. 예: '우리 방에서 나보다 착한 애 나와', 둘이 나눈 대화면 '너도 해 보고 몇 등인지 알려 줘'.")
+    @field:Schema(description = "친구 소환 문구(서버 문구). 판정(선물·컷 아래)과 대화 종류(여럿·둘)마다 후보를 두고 참가자마다 하나를 고릅니다. 예: '우리 방에서 나보다 착한 애 나와', 둘이 나눈 대화면 '너도 해 보고 몇 등인지 알려 줘'.")
     val friendCall: String,
 ) : RecapCardResponse {
     companion object {

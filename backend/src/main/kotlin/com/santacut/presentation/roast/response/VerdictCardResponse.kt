@@ -6,7 +6,7 @@ import com.santacut.application.roast.result.RecapVerdictCard
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
 
-@Schema(description = "판정 카드(VERDICT). 큰 글자(착한 아이·나쁜 아이), 점수·컷 거리 칩, 선물 도착일 칩, AI 한 줄을 싣습니다.")
+@Schema(description = "판정 카드(VERDICT). 큰 글자(착한 아이·내년 유망주), 점수·컷 거리 칩, 선물 도착일 칩, AI 한 줄을 싣습니다.")
 data class VerdictCardResponse(
     @field:Schema(description = "카드 순서(0부터)", example = "0")
     override val index: Int,
@@ -24,7 +24,7 @@ data class VerdictCardResponse(
     @field:JsonProperty("top_percent")
     @field:Schema(description = "상단 바의 상위 비율(%, 1~100). 순위가 없거나 참가자가 100명 아래면 null이고, 그때 상단 바는 순위(전국 N등)만 씁니다.", nullable = true, example = "38")
     override val topPercent: Int?,
-    @field:Schema(description = "큰 글자. 선물이면 '착한 아이', 석탄이면 '나쁜 아이'입니다.", example = "착한 아이")
+    @field:Schema(description = "큰 글자. 선물이면 '착한 아이', 컷 아래면 '내년 유망주'입니다.", example = "착한 아이")
     val verdict: String,
     @field:Schema(description = "선물을 받으면(65점 이상) true입니다. 재심은 없습니다.")
     val passed: Boolean,
@@ -47,7 +47,7 @@ data class VerdictCardResponse(
     @field:Schema(description = "AI 한 줄(24자 이하, 숫자 없음). 이 사람 버릇을 찌르는 펀치입니다. 옛 결과는 더 길 수 있습니다.")
     val verdictLine: String,
     @field:JsonProperty("delivery_eta")
-    @field:Schema(description = "선물 도착 예정 시각(UTC). 석탄이거나 순위 계산 전이면 null입니다.", format = "date-time", nullable = true)
+    @field:Schema(description = "선물 도착 예정 시각(UTC). 컷 아래이거나 순위 계산 전이면 null입니다.", format = "date-time", nullable = true)
     val deliveryEta: String?,
     @field:JsonProperty("delivery_label")
     @field:Schema(

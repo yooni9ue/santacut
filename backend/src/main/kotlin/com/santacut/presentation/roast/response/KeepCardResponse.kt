@@ -5,7 +5,7 @@ import com.santacut.application.roast.result.RecapEvidenceCard
 import com.santacut.application.roast.result.RecapTopResult
 import io.swagger.v3.oas.annotations.media.Schema
 
-@Schema(description = "살아남은 말 카드(KEEP). 석탄 덱에만 한 장 들어갑니다. 본인 말풍선, 서버 칩, 상 이름 라벨, 한 줄을 싣습니다.")
+@Schema(description = "살아남은 말 카드(KEEP). 컷 아래 덱(COAL)에만 한 장 들어갑니다. 본인 말풍선, 서버 칩, 상 이름 라벨, 한 줄을 싣습니다.")
 data class KeepCardResponse(
     @field:Schema(description = "카드 순서(0부터)", example = "2")
     override val index: Int,

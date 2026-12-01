@@ -5,7 +5,7 @@ import com.santacut.application.roast.result.RecapEvidenceCard
 import com.santacut.application.roast.result.RecapTopResult
 import io.swagger.v3.oas.annotations.media.Schema
 
-@Schema(description = "점수 깎인 말 카드(CUT). 선물 덱에 최대 두 장, 석탄 덱에 최대 세 장 들어갑니다. 본인 말풍선(없으면 통계 카드), 서버 칩, 상 이름 라벨, 한 줄, 영역 태그를 싣습니다.")
+@Schema(description = "점수 깎인 말 카드(CUT). 선물 덱에 최대 두 장, 컷 아래 덱(COAL)에 최대 세 장 들어갑니다. 본인 말풍선(없으면 통계 카드), 서버 칩, 상 이름 라벨, 한 줄, 영역 태그를 싣습니다.")
 data class CutCardResponse(
     @field:Schema(description = "카드 순서(0부터)", example = "2")
     override val index: Int,
