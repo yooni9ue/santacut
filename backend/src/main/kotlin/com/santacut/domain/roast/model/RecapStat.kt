@@ -1,0 +1,36 @@
+package com.santacut.domain.roast.model
+
+/**
+ * 리캡 기록 카드(STAT) 한 장의 서버 값. 조서 집계에서 바로 만들고 AI를 부르지 않는다. 문구는 recap/stats.json 후보를 참가자 시드로 고른 것이다.
+ * 첫 박자 [teaser] 다음에 큰 값 [bigValue]가 터지고, 한 줄 [caption], 비교 [comparison], 덧붙는 사실 [secondaryLine], 산타 혼잣말 [santaAside]가 따라온다.
+ *
+ * @property kind 기록 종류(TIME, HABIT, DAYS, STYLE)
+ * @property metricKey 카드가 말하는 지표 key(metrics.json key, 입버릇이면 `phrase_<key>`). 분석과 중복 막기에 쓴다.
+ * @property comparison 보통 사람이나 내 평소와의 비교. 정직하게 말할 거리가 없으면 null이다.
+ * @property secondaryLine 숫자가 든 사실 한 줄. 없으면 null이다.
+ * @property santaAside 숫자 없는 산타 혼잣말
+ * @property chart 막대 그래프. 없는 종류면 null이다.
+ */
+data class RecapStat(
+    val kind: RecapStatKind,
+    val metricKey: String,
+    val teaser: String,
+    val bigValue: String,
+    val caption: String,
+    val comparison: String?,
+    val secondaryLine: String?,
+    val santaAside: String,
+    val chart: RecapStatChart?,
+) {
+    /** 큰 값을 드러내는 연출 힌트. 종류마다 정해져 있다. */
+    fun reveal(): RecapReveal = kind.reveal
+
+    companion object {
+        const val MAX_TEASER_LENGTH = 20
+        const val MAX_BIG_VALUE_LENGTH = 10
+        const val MAX_CAPTION_LENGTH = 22
+        const val MAX_COMPARISON_LENGTH = 14
+        const val MAX_SECONDARY_LENGTH = 24
+        const val MAX_ASIDE_LENGTH = 22
+    }
+}

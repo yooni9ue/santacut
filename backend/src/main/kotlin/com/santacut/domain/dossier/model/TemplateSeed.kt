@@ -10,6 +10,9 @@ class TemplateSeed(private val value: String) {
     /** 0 이상 [size] 미만의 번호. */
     fun indexFor(size: Int): Int = Math.floorMod(value.hashCode(), size)
 
+    /** [candidates] 가운데 이 시드로 하나를 고른다. 비었으면 null이다. */
+    fun <T> pickFrom(candidates: List<T>): T? = candidates.takeIf { found -> found.isNotEmpty() }?.let { found -> found[indexFor(found.size)] }
+
     companion object {
         private const val SEPARATOR = "|"
     }

@@ -19,6 +19,22 @@ class MetricReadings(private val values: List<MetricReading>) {
 
     fun find(key: String): MetricReading? = values.find { reading -> reading.key == key }
 
+    /**
+     * [keys] 지표 가운데 많은 쪽으로 백분위 [minPercentile] 이상인 것 중 가장 튀는 하나. 공유할 수 없거나 값이 0인 지표는 뺀다. 없으면 null이다.
+     * 리캡 시간대 카드의 덧붙는 사실을 고를 때 쓴다.
+     */
+    fun mostOutlyingHigh(keys: Set<String>, minPercentile: Double): MetricReading? =
+        values.filter { reading -> reading.key in keys && reading.isHigh() && reading.percentileRank() >= minPercentile }
+            .filter(MetricReading::isShareable).filterNot(MetricReading::isZero).maxByOrNull(MetricReading::distance)
+
+    /**
+     * [eligible]을 만족하고 백분위가 50에서 [minDistance] 이상 떨어진 지표 중 가장 튀는 하나. 공유할 수 없거나 값이 0인 지표는 뺀다. 거리가 같으면 metrics.json에서 앞선 지표다.
+     * 리캡 스타일 카드를 고를 때 쓴다.
+     */
+    fun mostOutlying(minDistance: Double, eligible: (MetricReading) -> Boolean): MetricReading? =
+        values.filter { reading -> reading.distance() >= minDistance && eligible(reading) }
+            .filter(MetricReading::isShareable).filterNot(MetricReading::isZero).maxByOrNull(MetricReading::distance)
+
     /** 놀림 문구를 쓸 수 있는 지표의 방향 key(높으면 key, 낮으면 key_low). 죄목 후보로 쓴다. */
     fun mockableDirectionKeys(): List<String> = values.filter(MetricReading::isMockable).map(MetricReading::directionKey)
 

@@ -1,0 +1,19 @@
+package com.santacut.domain.roast.model
+
+import com.santacut.domain.dossier.model.Slots
+
+/**
+ * 문구를 고르기 전 기록 카드 하나의 서버 사실. 규칙([RecapTimeRule] 등)이 집계에서 만들고, [RecapStatTemplate]이 문구를 채워 [RecapStat]으로 바꾼다.
+ *
+ * @property templateKey recap/stats.json의 템플릿 key(예: TIME.dawn, HABIT.top_gap)
+ * @property slots 문구 슬롯 값(서버가 단위까지 붙여 포맷한 값)
+ * @property comparison 서버가 계산한 비교. 카드에 보이는 숫자와 같은 수로 계산하고, 정직하게 말할 거리가 없으면 null이다.
+ */
+data class RecapStatDraft(
+    val kind: RecapStatKind,
+    val templateKey: String,
+    val metricKey: String,
+    val slots: Slots,
+    val comparison: String?,
+    val chart: RecapStatChart?,
+)
