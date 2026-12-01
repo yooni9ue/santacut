@@ -7,9 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ffmpeg = join(root, "node_modules", "@remotion", "compositor-win32-x64-msvc", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
-const REPO = "https://github.com/yooni9ue/santacut";
-const BRANCH = "develop";
+const ffmpeg = process.env.FFMPEG_PATH || join(root, "node_modules", "@remotion", "compositor-win32-x64-msvc", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
+const only = process.argv[2]; // Optional slug substring: dance regenerates only R10/R11 GIFs.
 
 // 게시 순서. 제목과 게시 슬롯은 posts/*.md와 맞춘다.
 const REELS = [
@@ -24,6 +23,8 @@ const REELS = [
   ["r4-countdown-d3", "R4. 마감 D-3", "12/21(월)"],
   ["r4-countdown-dday", "R4. 마감 D-DAY", "12/24(목) 12:00"],
   ["r9-santa-delivery", "R9. 선물 배송 조회 해 봄", "12/24(목) 18:00"],
+  ["r10-arrest-dance", "R10. 산타·루돌프 체포하겠어", "게시일 미정 · 무음"],
+  ["r11-neon-dance", "R11. 산타·루돌프 니욘앤비욘", "게시일 미정 · 무음"],
 ];
 
 mkdirSync(join(root, "previews"), { recursive: true });
@@ -31,7 +32,7 @@ const rows = [];
 for (const [slug, title, slot] of REELS) {
   const src = join(root, "renders", `${slug}.mp4`);
   const gif = join(root, "previews", `${slug}.gif`);
-  execFileSync(ffmpeg, [
+  if (!only || slug.includes(only)) execFileSync(ffmpeg, [
     "-v", "error", "-y", "-i", src,
     "-vf", "scale=216:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
     "-r", "6", "-loop", "0", gif,
@@ -43,9 +44,9 @@ for (const [slug, title, slot] of REELS) {
 
 const cell = ({ slug, title, slot, mb }) =>
   `<td align="center" valign="top" width="33%">` +
-  `<a href="${REPO}/raw/${BRANCH}/gtm/feed/renders/${slug}.mp4"><img src="../previews/${slug}.gif" width="216" alt="${title}"></a><br>` +
+  `<a href="${slug}.mp4?raw=1"><img src="../previews/${slug}.gif" width="216" alt="${title}"></a><br>` +
   `<b>${title}</b><br>${slot}<br>` +
-  `<a href="${REPO}/raw/${BRANCH}/gtm/feed/renders/${slug}.mp4">MP4 받기</a>(${mb}MB) · ` +
+  `<a href="${slug}.mp4?raw=1">MP4 받기</a>(${mb}MB) · ` +
   `<a href="${slug}-cover.png">커버</a> · <a href="../posts/${slug.startsWith("r4-") ? "r4-countdown-d7" : slug}.md">게시 시트</a></td>`;
 
 const table = [];
@@ -54,7 +55,7 @@ for (let i = 0; i < rows.length; i += 3) table.push(`<tr>${rows.slice(i, i + 3).
 writeFileSync(join(root, "renders", "README.md"), `<!-- scripts/make-previews.mjs가 만든다. 직접 고치지 말고 스크립트를 고친 뒤 \`npm run previews\`를 돌린다. -->
 # 피드 릴스 렌더
 
-게시 순서대로 놓았다. 움직이는 그림은 작은 미리보기(GIF, 소리 없음)이고, 누르거나 「MP4 받기」를 누르면 원본(1080×1920, 소리 포함)을 내려받는다. GitHub은 저장소 안 MP4를 페이지에서 바로 재생하지 않는다.
+게시 순서대로 놓았다. 움직이는 그림은 작은 미리보기(GIF, 소리 없음)이고, 누르거나 「MP4 받기」를 누르면 원본(1080×1920)을 내려받는다. R1~R9는 소리 포함, R10·R11은 인스타에서 음원을 붙이는 무음 원본이다. GitHub은 저장소 안 MP4를 페이지에서 바로 재생하지 않는다.
 
 <table>
 ${table.join("\n")}
