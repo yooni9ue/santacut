@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-12-02**(IP 한도 프록시 비밀 헤더, 리캡 숫자 카드 `NUMBERS` 추가)
+마지막 갱신 **2026-12-02**(컷 아래 덱 석탄 문구 빼기, COAL 스킨 밤하늘 톤)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -74,8 +74,18 @@
     - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
-  - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(석탄 덱은 `delivery_label`이 `null`이니 대체 문구). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
+  - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(컷 아래 덱은 `delivery_label`이 `null`이니 도착 칩만 뺀다). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
   - 왜·어디: API 가이드 체크리스트 「리캡 판정 카드 순위·도착 크게 보이기」「근거 카드 칩 아래 비교 문구」「결론 카드 산타의 한마디」, 7절 「리캡 v11 새 필드 그리기」
+  - 기한·관문: 공개 런칭 전(12/3). 리빌 릴스·샘플 카드 소재가 이 화면으로 찍힌다
+- [ ] **컷 아래 덱에서 석탄 문구 빼고 COAL 스킨을 밤하늘 톤으로**(백엔드 PR 머지 후)
+  - 무엇을: 화면에 손으로 넣은 석탄·나쁜 아이 문구를 지우고 서버 글자(`verdict`, `grade`, `stamp`, `band_detail`, `friend_call`, `share_text`)만 찍는다. 컷 아래 덱 큰 글자는 서버가 `"내년 유망주"`로 보낸다. `skin: "COAL"`은 스킨 코드로만 쓰고 석탄색(`#262523`, `#3a3835`) 대신 밤하늘 톤(남색 바탕, 별빛 포인트)으로 다시 칠한다. 화면에서 문구로 분기하지 않는다.
+  - 왜: 오너 지시(2026-12-02) "석탄 노잼. 못 받는 것에 중점 두지 마. 리캡 느낌." 서버 문구는 [API 가이드 7절 「컷 아래 덱 문구」](api/frontend-api-guide.md#컷-아래-덱-문구)에 있다. 점수·컷·등급 코드·순위는 그대로다. 결정 기록은 [GTM STATUS](../gtm/STATUS.md)에 있다.
+  - 어디:
+    - `frontend/src/components/flow/result-extras.tsx`의 판정 배지가 `card.passed ? "GIFT" : "COAL"`을 글자로 찍는다. 스킨 코드를 사용자에게 보이지 않게 지우거나 서버 `stamp`로 바꾼다.
+    - `frontend/src/app/(flow)/flow.css`의 `.is-coal` 석탄색을 밤하늘 톤으로 바꾼다.
+    - `VERDICT`의 `delivery_label`이 `null`일 때(컷 아래 덱) 도착 칩만 뺀다. 석탄 대체 문구는 넣지 않는다.
+    - 테스트 고정값: `frontend/src/components/flow/result-extras.test.tsx:13`과 `frontend/e2e/result.spec.ts:60`의 옛 구간 이름(`굴뚝 앞 유턴`, `명단에 없음`, `석탄 당첨`)을 새 이름(`내년 맨 앞줄 대기`, `내년 다크호스`, `대기만성형`)으로 바꾸고, `verdict_line` 예시 "나쁜 아이냐고? 아뇨."도 고친다. 컷 아래 덱 예시(`verdict: "내년 유망주"`, `skin: "COAL"`)를 하나 더한다.
+  - 지킬 것: 이미 저장한 공유 덱(`/s/{token}`)은 저장 당시 문구(`나쁜 아이`, `석탄 당첨`)를 그대로 보여 준다. 변환하지 않는다. 서버 공유 페이지(`share-deck.html`)의 `.skin-coal` 색은 이번에 바꾸지 않았다.
   - 기한·관문: 공개 런칭 전(12/3). 리빌 릴스·샘플 카드 소재가 이 화면으로 찍힌다
 - [ ] **근거 문장 길이 대응(50자)**
   - 무엇을: 근거 카드 `line`이 50자까지 오는 두 문장(관찰. 펀치.)이다(리캡 11차에서 45자에서 늘림). 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄여 말줄임 없이 넣는다.
@@ -140,7 +150,7 @@
 ## 개선(P2)
 
 - [ ] **판정 카드 두 박자 공개**(선택)
-  - 무엇을: `VERDICT`도 숫자 카드처럼 첫 박자에 "산타의 판정은…"을 띄우고 약 1초 뒤 `verdict`(착한 아이·나쁜 아이)와 `stamp` 도장을 찍는다. 누르면 건너뛰고 `prefers-reduced-motion`이면 연출 없이 그린다. 저장 PNG는 마지막 상태다. "산타의 판정은…"은 숫자가 없는 화면 고정문이라 프론트가 둬도 된다.
+  - 무엇을: `VERDICT`도 숫자 카드처럼 첫 박자에 "산타의 판정은…"을 띄우고 약 1초 뒤 `verdict`(착한 아이·내년 유망주)와 `stamp` 도장을 찍는다. 누르면 건너뛰고 `prefers-reduced-motion`이면 연출 없이 그린다. 저장 PNG는 마지막 상태다. "산타의 판정은…"은 숫자가 없는 화면 고정문이라 프론트가 둬도 된다.
   - 왜: 숫자 카드와 같은 리듬으로 판정을 연다. 필수는 아니다.
   - 어디: `result-extras.tsx`의 `VERDICT` 카드
 - [ ] **AdSense 연동**(승인 뒤)
