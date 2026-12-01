@@ -27,7 +27,7 @@ export function StartScreen() {
       <button className="flow-source" onClick={() => choose("KAKAO")}><span className="flow-source-icon">K</span><span><b>카카오톡 대화</b><small>내 말투와 대화 속 행동으로 심사받기</small><em>TXT · JSON</em></span><i>↗</i></button>
       <button className="flow-source" onClick={() => choose("INSTAGRAM")}><span className="flow-source-icon flow-instagram">◎</span><span><b>인스타그램 활동</b><small>내보낸 활동 기록으로 심사받기</small><em>JSON</em></span><i>↗</i></button>
     </div>
-    <InfoNote>파일 전송과 분석은 아직 예시예요. 참가 정보는 실제로 등록하고 확인할 수 있어요.</InfoNote>
+    <InfoNote>파일을 선택하고 참가 정보를 등록한 뒤, 마지막 확인 단계에서 분석을 요청할 수 있어요.</InfoNote>
     <Link className="flow-text-link" href="/join" onClick={() => update({ sample: false })}>참가 정보 먼저 등록·확인하기 ↗</Link>
     <div className="flow-side-note"><span aria-hidden="true">( •_• )</span><p>하나만 내도 돼.<br />두 개 낸다고 선물 두 개 아님.</p></div>
   </FlowFrame>;
@@ -38,17 +38,17 @@ export function PrepareScreen() {
   const isKakao = data.source === "KAKAO";
   const instructions = isKakao ? [
     ["심사받을 대화를 골라요", "내가 참여한 대화방의 기록을 준비해 주세요."],
-    ["대화 내용을 내보내요", "기기별 내보내기 메뉴에서 대화 파일을 저장해요. 자세한 안내는 출시 전에 제공할게요."],
-    ["파일을 가져와요", "미리보기에서는 TXT 또는 JSON 파일의 이름과 크기만 확인해요."],
+    ["대화 내용을 내보내요", "카카오톡 대화방 메뉴에서 대화 내용을 TXT로 저장해요."],
+    ["파일을 가져와요", "TXT 파일을 선택하면 대화 참여자 목록을 확인할 수 있어요."],
   ] : [
     ["내 정보 내보내기를 찾아요", "인스타그램 계정 센터의 내 정보 내보내기를 이용해 주세요."],
-    ["JSON 형식으로 준비해요", "파일 생성까지 기다려야 할 수 있어요. 평가 가능한 활동 범위는 검증 후 안내할게요."],
-    ["준비된 파일을 가져와요", "현재 화면에서는 파일을 전송하거나 내용을 분석하지 않아요."],
+    ["JSON 형식으로 준비해요", "내 정보 내보내기에서 메시지 JSON을 포함해 요청해 주세요."],
+    ["준비된 파일을 가져와요", "압축을 풀고 message_1.json 파일을 선택해 주세요."],
   ];
   return <FlowFrame back="/start" step={0} title={<>기록 좀<br />꺼내볼까요.</>} description={`${sourceName(data.source)} 파일을 준비해 주세요.`} action={<NextLink href="/upload">파일 준비됐어요</NextLink>}>
     <div className="flow-guide-top"><span>{isKakao ? "K" : "◎"}</span><div><b>{sourceName(data.source)}</b><p>파일을 이미 갖고 있다면 바로 넘어가도 돼요.</p></div></div>
     <ol className="flow-guide-list">{instructions.map(([title, detail], index) => <li key={title}><b>{String(index + 1).padStart(2, "0")}</b><div><h2>{title}</h2><p>{detail}</p></div></li>)}</ol>
-    <InfoNote>파일은 최대 20MB까지 선택할 수 있어요. 이 미리보기에서는 파일이 서버로 전송되지 않아요.</InfoNote>
+    <InfoNote>파일은 최대 20MB까지 선택할 수 있어요. 서버 전송은 참가 정보와 동의 내용을 확인한 뒤 진행돼요.</InfoNote>
     <Link className="flow-text-link" href="/start">다른 기록으로 바꾸기 ↗</Link>
   </FlowFrame>;
 }

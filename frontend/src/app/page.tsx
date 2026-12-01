@@ -56,7 +56,7 @@ export default function Home() {
         <aside className="toon-rudolph"><span className="toon-rudolph-face" aria-hidden="true">( •̀ ᴥ •́ )</span><p>“하루 6시간 넘으면<br /><strong>안 뜁니다.”</strong></p><span>— 루돌프, 워라밸 지킴이</span><div>산타는 하루 6시간, 점수 순서대로 이동해요.<br />도착 예정일이 내년이어도 계산 오류는 아닙니다.</div></aside>
       </main>
       <footer className="toon-footer"><strong>산타컷 ✳</strong><p>진지함은 내려놓고, 판정은 가볍게.<br />오락용 AI 해석과 배송 시뮬레이션입니다.<br />실제 선물은 안 옵니다. 이건 진짜임.</p><nav aria-label="이전 디자인"><Link href="/classic">우체국 버전</Link><Link href="/original">손그림 버전</Link><Link href="/post-office">심사국 버전</Link></nav><span>© 2026 SANTA CUT</span></footer>
-      <div className="toon-dock"><Link className="toon-start" href="/start">그래서 나 선물 받냐?<span aria-hidden="true">↗</span></Link><p>화면 미리보기 · 파일 전송과 AI 심사는 준비 중</p></div>
+      <div className="toon-dock"><Link className="toon-start" href="/start">내 기록으로 심사 시작하기<span aria-hidden="true">↗</span></Link><p>파일을 선택하고 참가 정보를 등록한 뒤 분석을 요청할 수 있어요.</p></div>
     </div>
   );
 }
