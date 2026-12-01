@@ -29,6 +29,10 @@
     }
     @internal path /actuator /actuator/*
     respond @internal 404
+    # trusted_proxies를 두지 않아 X-Forwarded-For는 바로 앞 주소(Vercel)로 다시 쓴다. Vercel이 넣은 방문자 주소 X-Real-IP와
+    # X-SantaCut-Proxy-Key는 그대로 넘기고, 믿을지는 앱(ClientIpFilter)이 PROXY_SHARED_SECRET으로 정한다.
+    # 접근 로그(log 지시어)는 지금 켜지 않았다. 켤 때는 비밀이 로그에 남지 않게 log 블록에
+    # format filter { request>headers>X-Santacut-Proxy-Key delete }를 함께 둔다.
     # SSE는 버퍼 없이 바로 흘려보낸다. 나머지 경로는 기본 버퍼링을 그대로 쓴다.
     reverse_proxy @events app:8080 {
         flush_interval -1

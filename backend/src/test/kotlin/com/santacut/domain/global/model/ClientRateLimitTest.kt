@@ -40,6 +40,28 @@ class ClientRateLimitTest {
         assertDoesNotThrow { repeat(MAX_REQUESTS + 1) { limit.acquire(null, NOW) } }
     }
 
+    @Test
+    fun `기억하는 IP가 꽉 차면 처음 보는 IP는 창을 만들지 않고 CLIENT_RATE_LIMITED다`() {
+        val capped = ClientRateLimit(MAX_REQUESTS, WINDOW, maxTrackedClients = 2)
+        capped.acquire("198.51.100.1", NOW)
+        capped.acquire("198.51.100.2", NOW.plusSeconds(60))
+
+        val exception = assertFailsWith<SantaCutException> { capped.acquire("198.51.100.3", NOW.plusSeconds(120)) }
+        assertEquals(ErrorCode.CLIENT_RATE_LIMITED, exception.errorCode)
+        assertEquals(NOW.plus(WINDOW), exception.retryAt)
+        assertDoesNotThrow { capped.acquire("198.51.100.1", NOW.plusSeconds(180)) }
+        assertFailsWith<SantaCutException> { capped.acquire("198.51.100.3", NOW.plusSeconds(240)) }
+    }
+
+    @Test
+    fun `꽉 차도 끝난 창을 지워 자리가 나면 처음 보는 IP를 받는다`() {
+        val capped = ClientRateLimit(MAX_REQUESTS, WINDOW, maxTrackedClients = 2)
+        capped.acquire("198.51.100.1", NOW)
+        capped.acquire("198.51.100.2", NOW.plusSeconds(60))
+
+        assertDoesNotThrow { capped.acquire("198.51.100.3", NOW.plus(WINDOW)) }
+    }
+
     companion object {
         private const val MAX_REQUESTS = 2
         private const val CLIENT = "198.51.100.1"

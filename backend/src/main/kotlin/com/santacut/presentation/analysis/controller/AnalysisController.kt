@@ -12,8 +12,8 @@ import com.santacut.presentation.analysis.request.SubmitAnalysisRequest
 import com.santacut.presentation.analysis.request.UploadAnalysisRequest
 import com.santacut.presentation.analysis.response.AnalysisStatusResponse
 import com.santacut.presentation.analysis.response.AnalysisSubmissionResponse
+import com.santacut.presentation.global.security.ClientIpFilter
 import io.swagger.v3.oas.annotations.Parameter
-import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 /**
- * 분석 제출과 진행 상황 조회. 클라이언트 IP는 운영 프로필에서 믿는 프록시(Caddy)의 X-Forwarded-For로 바꿔 둔 remoteAddr이다.
+ * 분석 제출과 진행 상황 조회. IP별 제출 한도는 [ClientIpFilter]가 고른 클라이언트 주소로 센다.
  */
 @RestController
 class AnalysisController(
@@ -42,9 +43,9 @@ class AnalysisController(
         @AuthenticationPrincipal @Parameter(hidden = true) participantId: UUID,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @Valid @RequestBody request: SubmitAnalysisRequest,
-        servletRequest: HttpServletRequest,
+        @RequestAttribute(ClientIpFilter.CLIENT_IP_ATTRIBUTE) @Parameter(hidden = true) clientIp: String,
     ): AnalysisSubmissionResponse = AnalysisSubmissionResponse.from(
-        analysisFacade.submit(request.toCommand(participantId, idempotencyKey, servletRequest.remoteAddr)),
+        analysisFacade.submit(request.toCommand(participantId, idempotencyKey, clientIp)),
     )
 
     @PostMapping("/v1/analyses/files")
@@ -54,9 +55,9 @@ class AnalysisController(
         @AuthenticationPrincipal @Parameter(hidden = true) participantId: UUID,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @Valid @ModelAttribute request: UploadAnalysisRequest,
-        servletRequest: HttpServletRequest,
+        @RequestAttribute(ClientIpFilter.CLIENT_IP_ATTRIBUTE) @Parameter(hidden = true) clientIp: String,
     ): AnalysisSubmissionResponse = AnalysisSubmissionResponse.from(
-        analysisFacade.upload(request.toCommand(participantId, idempotencyKey, servletRequest.remoteAddr)),
+        analysisFacade.upload(request.toCommand(participantId, idempotencyKey, clientIp)),
     )
 
     @GetMapping("/v1/analyses/{id}")

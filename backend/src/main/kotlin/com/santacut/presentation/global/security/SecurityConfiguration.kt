@@ -1,6 +1,7 @@
 package com.santacut.presentation.global.security
 
 import com.santacut.application.session.facade.SessionFacade
+import com.santacut.presentation.global.config.ClientIpProperties
 import com.santacut.presentation.global.config.CorsProperties
 import com.santacut.presentation.global.config.PromptAdminProperties
 import com.santacut.presentation.global.config.RequestBodyProperties
@@ -28,11 +29,13 @@ import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 import org.springframework.web.servlet.HandlerExceptionResolver
+import java.time.Clock
 
 /**
  * 쿠키 세션과 CSRF 쿠키로 동작하는 무상태 보안 설정.
  *
  * 세션 필터는 HTTP 진입점이라 controller처럼 [SessionFacade]로 세션을 확인한다.
+ * IP별 한도를 셀 클라이언트 주소는 [ClientIpFilter]가 골라 요청 속성에 둔다.
  * 인증 실패는 [HandlerExceptionResolver]로 넘겨 다른 오류와 같은 JSON 본문(code NOT_AUTHENTICATED)으로 응답한다.
  * 프론트엔드(www.santacut.me)와 API(api.santacut.me)는 출처가 달라 CORS로 허용한 출처에만 쿠키를 실은 요청을 연다.
  */
@@ -43,6 +46,8 @@ class SecurityConfiguration(
     private val corsProperties: CorsProperties,
     private val promptAdminProperties: PromptAdminProperties,
     private val requestBodyProperties: RequestBodyProperties,
+    private val clientIpProperties: ClientIpProperties,
+    private val clock: Clock,
     @param:Qualifier(HANDLER_EXCEPTION_RESOLVER) private val handlerExceptionResolver: HandlerExceptionResolver,
 ) {
     @Bean
@@ -55,6 +60,7 @@ class SecurityConfiguration(
             .csrf { it.csrfTokenRepository(csrfTokenRepository()) }
             .authorizeHttpRequests(::authorizeRequests)
             .addFilterBefore(requestBodyLimitFilter(), CsrfFilter::class.java)
+            .addFilterBefore(clientIpFilter(), CsrfFilter::class.java)
             .addFilterBefore(sessionFilter(), AnonymousAuthenticationFilter::class.java)
             .exceptionHandling { it.authenticationEntryPoint(::rejectUnauthenticated) }
             .headers { it.contentSecurityPolicy { policy -> policy.policyDirectives(CONTENT_SECURITY_POLICY) } }
@@ -114,6 +120,8 @@ class SecurityConfiguration(
 
     private fun requestBodyLimitFilter(): RequestBodyLimitFilter =
         RequestBodyLimitFilter(requestBodyProperties.maxSize.toBytes(), handlerExceptionResolver)
+
+    private fun clientIpFilter(): ClientIpFilter = ClientIpFilter(clientIpProperties, clock)
 
     private fun sessionFilter(): SessionFilter =
         SessionFilter(sessionFacade, SessionCookie.name(sessionCookieProperties.sessionSecure))
