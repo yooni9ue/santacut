@@ -82,15 +82,20 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 
 브라우저 요청은 Vercel rewrite(`/v1/*`, `/s/*`) → Caddy → 앱으로 온다. 그래서 앱이 보는 연결 주소(`remoteAddr`)는 방문자가 아니라 Vercel 서버 주소다. 2026-12-02 dev에서 확인해 보니 Caddy 앞 주소는 Vercel(AWS 서울) 주소 세 개뿐이었다. IP 한도를 연결 주소로 세면 나라 전체가 IP 세 개를 나눠 쓰는 셈이고, 출시하면 참가 등록은 1시간에 약 30회, 분석은 하루 약 60회에서 막힌다.
 
-`ClientIpFilter`가 요청마다 한도에 쓸 주소를 하나 골라 요청 속성에 두고, 참가 등록과 분석 제출 controller는 그 값만 쓴다.
+`ClientIpFilter`가 요청마다 한도에 쓸 주소를 하나 골라 요청 속성에 두고, 참가 등록과 분석 제출 controller는 그 값만 쓴다. `X-Real-IP`를 믿을지는 모드(`ClientIpTrustMode`)가 정하고, 앱이 뜰 때 모드를 로그로 남긴다(강제 모드는 INFO, 나머지는 WARN).
 
-| 상황 | 한도에 쓰는 주소 |
-| --- | --- |
-| 강제 모드(`PROXY_SHARED_SECRET` 있음), `X-SantaCut-Proxy-Key`가 맞음 | `X-Real-IP`(Vercel이 넣은 방문자 주소) |
-| 강제 모드, 비밀 헤더가 없거나 틀림 | 연결 주소. 틀린 비밀은 1분에 한 번 WARN 로그(가린 주소)를 남긴다 |
-| 전환 모드(`PROXY_SHARED_SECRET` 없음), `X-Real-IP` 있음 | `X-Real-IP`. 원본(`api*.santacut.me`)을 바로 부르면 주소를 속일 수 있다. 앱이 뜰 때 WARN을 한 번 남긴다 |
-| `X-Real-IP`가 없거나, IP 하나가 아니거나(호스트 이름·쉼표 목록·헤더 여러 개) | 연결 주소 |
+| 모드 | 설정 | `X-Real-IP` 처리 |
+| --- | --- | --- |
+| `CONNECTION_ONLY` | 비밀 없음, `CLIENT_IP_TRANSITION=false`(기본 프로필 기본값) | 믿지 않는다. 연결 주소로 센다 |
+| `TRANSITION` | 비밀 없음, `CLIENT_IP_TRANSITION=true`(운영 프로필 기본값) | 확인 없이 믿는다. 원본(`api*.santacut.me`)을 바로 부르면 속일 수 있다 |
+| `REPORT_ONLY` | `PROXY_SHARED_SECRET` 있음, `CLIENT_IP_ENFORCE=false` | 믿는다. 대신 `X-SantaCut-Proxy-Key`가 맞음·틀림·없음을 세어 로그로 남긴다 |
+| `ENFORCE` | `PROXY_SHARED_SECRET` 있음, `CLIENT_IP_ENFORCE=true`(기본값) | 비밀이 맞을 때만 믿는다. 틀리거나 없으면 연결 주소로 센다 |
 
+- **출시 전 기한**: 운영 프로필은 출시 전 전환 기간이라 `CLIENT_IP_TRANSITION`의 기본값을 `true`로 둔다. 소프트 런칭 링크를 돌리기 전, 늦어도 **2026-12-06(유료 광고 전)**까지 비밀을 넣고 `ENFORCE`로 바꾼다([배포 운영서](docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)).
+- 비밀 확인 로그는 `X-Real-IP`가 실린 요청에서만 남긴다. 종류(맞음·틀림·없음)마다 1분에 한 번, 그동안 센 수와 가린 연결 주소를 남긴다. `ENFORCE`는 틀림·없음만, `REPORT_ONLY`는 맞음까지 남긴다.
+- `X-Real-IP`가 없거나 IP 하나가 아니면(호스트 이름, 쉼표 목록, 헤더 여러 개) 어느 모드든 연결 주소로 센다.
+- `PROXY_SHARED_SECRET`은 쉼표로 여러 개 적을 수 있다(`새값,옛값`). 값마다 앞뒤 공백을 지우고, 32자보다 짧은 값이 하나라도 있으면 앱이 뜨지 않는다. 비교는 시간 차이가 나지 않게 하고, 어느 값과 맞았는지도 드러나지 않게 모든 값과 끝까지 비교한다.
+- 한도 하나가 기억하는 IP는 5만 개까지다(`ClientRateLimit.MAX_TRACKED_CLIENTS`, 꽉 차도 한도 하나에 10MB쯤). 끝난 창을 지워도 꽉 차 있으면 처음 보는 IP는 창을 만들지 않고 `429 CLIENT_RATE_LIMITED`(`tracked-clients-full`)를 받고, `retry_at`은 가장 먼저 닫히는 창의 시각이다. 주소를 바꿔 가며 보내는 요청이 메모리를 끝없이 늘리지 못하게 하려는 것이다. 제출 창이 24시간이라 출시 날 하루 방문 IP가 1만을 넘을 수 있어 상한을 1만에서 5만으로 올렸다.
 - IPv4는 주소 하나, IPv6은 앞 64비트(`/64`)를 한 클라이언트로 센다. 가입자 하나가 `/64`를 통째로 받으므로 주소만 바꿔 한도를 피하지 못한다.
 - `X-Forwarded-For`를 쓰지 않는 이유: Caddy는 `trusted_proxies`가 없으면 들어온 `X-Forwarded-*`를 버리고 자기 바로 앞 주소(Vercel)로 다시 쓴다. Tomcat도 이 값을 `remoteAddr`로 쓴다. `X-Real-IP`는 Caddy가 손대지 않고 넘긴다([Caddy reverse_proxy 기본 헤더](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)).
 - 로그에는 IP 원문을 남기지 않는다. IPv4는 마지막 옥텟을, IPv6은 뒤 64비트를 가린다. 한도 초과 오류 메시지에도 주소는 없다(`count=`만).

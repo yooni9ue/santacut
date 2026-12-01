@@ -59,9 +59,9 @@
 
   - 지킬 것: 비밀을 로그·응답 헤더·클라이언트 번들에 내보내지 않는다(`NextResponse.next({ headers })`가 아니라 `request.headers`에 넣는다). matcher는 `/v1/*`, `/s/*`만 둬서 정적 파일과 화면 요청에는 Proxy가 돌지 않게 한다. `X-Real-IP`는 Vercel이 넣으므로 프론트가 건드리지 않는다.
   - 다른 방법: `vercel.json`의 `routes` transform(`request.headers` `set`)으로도 붙일 수 있다(위 Vercel 문서). 함수 호출이 없지만 지금 rewrites가 `next.config.ts`에 있어 rewrite를 옮겨야 한다.
-  - 배포 순서(어기면 다시 막힌다): ① 백엔드 이 변경 배포(전환 모드, 이때부터 방문자 주소로 센다) → ② Vercel에 `PROXY_SHARED_SECRET` 설정 → ③ 이 프론트 작업 배포 → ④ 백엔드 `app.env`에 같은 값 설정 후 재시작(강제 모드). 자세한 확인 방법은 [배포 운영서](../backend/docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)에 있다.
-  - 확인: ③ 뒤 dev에서 참가 등록이 정상(201)이고, ④ 뒤 백엔드 로그에 `X-SantaCut-Proxy-Key가 틀린 요청` WARN이 없으면 된다.
-  - 기한·관문: 출시 전(①은 백엔드 배포만으로 바로 효과가 있다. ②~④는 원본 직접 호출로 주소를 속이는 길을 막는 일이다)
+  - 배포 순서(어기면 다시 막힌다): ① 백엔드 이 변경 배포(운영 프로필은 전환 모드라 이때부터 방문자 주소로 센다) → ② Vercel에 `PROXY_SHARED_SECRET` 설정 → ③ 이 프론트 작업 배포 → ④ 백엔드 `app.env`에 같은 값과 `CLIENT_IP_ENFORCE=false`(보고 전용)를 넣고 재시작 → ⑤ 백엔드 로그에서 `맞는 요청`만 나오는지 확인 → ⑥ `CLIENT_IP_ENFORCE=false`를 지워 강제 모드로 재시작 → ⑦ Vercel을 거쳐 위조한 `X-Real-IP`가 새 칸을 만들지 않는지 확인. 자세한 확인 방법은 [배포 운영서](../backend/docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)에 있다.
+  - 확인: ④~⑤에서 백엔드 로그에 `X-SantaCut-Proxy-Key가 맞는 요청` INFO가 나오고, Vercel 주소에서 온 `없는 요청`·`틀린 요청` WARN이 없으면 된다.
+  - 기한·관문: 소프트 런칭 링크를 돌리기 전, 늦어도 **2026-12-06**(유료 광고 전). ①만으로도 출시 막힘은 풀리지만 그동안은 원본을 바로 불러 주소를 속일 수 있다. ②~⑦이 그 길을 막는다
 
 ## 출시 전 필요(P1)
 

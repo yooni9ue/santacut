@@ -125,7 +125,9 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | `springdoc.api-docs.enabled`, `springdoc.swagger-ui.enabled` (`SWAGGER_ENABLED`) | `true`(운영 프로필 `false`) | OpenAPI 명세(`/v3/api-docs`)와 Swagger UI. dev와 운영 모두 운영 프로필로 뜨므로 dev `app.env`에만 `SWAGGER_ENABLED=true`를 두고, 운영은 두지 않아 `404`다 |
 | `santacut.rate-limit.registrations-per-client`, `registration-window` | `60`, `1h` | 클라이언트 IP 하나가 창 동안 만들 수 있는 참가자 수. 넘으면 `429 CLIENT_RATE_LIMITED`와 `retry_at`. 이동통신사 CGNAT·공용 와이파이를 생각해 넉넉히 둔다 |
 | `santacut.rate-limit.submissions-per-client`, `submission-window` | `100`, `24h` | 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 참가자별 24시간 3회 한도와 함께 보고, 비용 상한은 AI 비용 가드가 맡는다 |
-| `santacut.client-ip.proxy-secret` (`PROXY_SHARED_SECRET`) | 없음(전환 모드) | 프론트엔드(Vercel)가 `X-SantaCut-Proxy-Key`로 보내는 공유 비밀. 있으면 비밀이 맞는 요청의 `X-Real-IP`만 IP 한도에 쓰고, 없으면 `X-Real-IP`를 확인 없이 믿는다(앱이 뜰 때 WARN). 로그에 남기지 않는다. `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32`. 적용 순서는 아래 절 |
+| `santacut.client-ip.proxy-secrets` (`PROXY_SHARED_SECRET`) | 없음 | 프론트엔드(Vercel)가 `X-SantaCut-Proxy-Key`로 보내는 공유 비밀. 바꾸는 동안은 쉼표로 `새값,옛값`을 둔다. 값마다 32자 이상이어야 하고, 아니면 앱이 뜨지 않는다. 로그에 남기지 않는다. `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32` |
+| `santacut.client-ip.enforce` (`CLIENT_IP_ENFORCE`) | `true` | 비밀이 있을 때 맞는 요청의 `X-Real-IP`만 믿는다. `false`면 보고 전용(맞음·틀림·없음을 세어 로그만 남기고 헤더는 믿는다). 프론트 배포를 확인하는 동안만 `false`로 둔다 |
+| `santacut.client-ip.trust-without-secret` (`CLIENT_IP_TRANSITION`) | `false`(운영 프로필 `true`) | 비밀이 없을 때 `X-Real-IP`를 확인 없이 믿는다(전환 모드). 출시 전 전환 기간 값이고, 비밀을 넣으면 쓰이지 않는다. 기한: 늦어도 2026-12-06(유료 광고 전)까지 비밀을 넣는다 |
 | `santacut.upload-intake.max-concurrent-uploads`, `retry-after` | `2`, `10s` | 동시에 메모리로 읽어 저장하는 원본 파일 수. 넘으면 기다리지 않고 `503 UPLOAD_BUSY`와 `Retry-After` |
 | `santacut.request-body.max-size` | `2MB` | 파일 업로드가 아닌 요청 본문 상한. 넘으면 `413 REQUEST_TOO_LARGE` |
 | `santacut.ai.budget.daily-usd` (`AI_BUDGET_DAILY_USD`) | `0`(끔) | 앱 안의 AI 비용 가드 하루 한도(달러). 0이면 하루 한도가 없다. Gemini를 선불 크레딧으로 쓰므로 기본으로 끈다 |
@@ -142,15 +144,33 @@ IP 한도는 앱 메모리에서 센다. 앱이 하나뿐이라 충분하지만 
 
 ### 클라이언트 IP 프록시 비밀 적용 순서
 
-브라우저 요청은 Vercel을 거쳐 오므로 IP 한도는 Vercel이 넣은 `X-Real-IP`로 센다. 자세한 동작은 [백엔드 README](../README.md#클라이언트-ip와-ip별-한도)에 있다. 비밀은 dev와 운영에 따로 만든다. 순서를 거꾸로 하면(백엔드 먼저) 프론트가 비밀을 보내기 전까지 모든 요청이 Vercel 주소로 묶여 다시 막힌다.
+브라우저 요청은 Vercel을 거쳐 오므로 IP 한도는 Vercel이 넣은 `X-Real-IP`로 센다. 모드별 동작은 [백엔드 README](../README.md#클라이언트-ip와-ip별-한도)에 있다. 비밀은 dev와 운영에 따로 만든다. 백엔드를 강제 모드로 먼저 바꾸면 프론트가 비밀을 보내기 전까지 모든 요청이 Vercel 주소로 묶여 다시 막히므로 순서를 지킨다. 기한은 소프트 런칭 링크를 돌리기 전, 늦어도 2026-12-06(유료 광고 전)이다.
 
-1. 이 변경을 배포한다. `PROXY_SHARED_SECRET`이 없으니 전환 모드로 뜨고, 앱 로그에 `전환 모드` WARN이 한 번 찍힌다. 이때부터 방문자 주소로 센다.
-2. 비밀을 만든다(`openssl rand -hex 32`). Vercel 프로젝트 환경 변수 `PROXY_SHARED_SECRET`(해당 환경, 서버 전용, `NEXT_PUBLIC_` 아님)에 넣는다.
-3. 프론트의 비밀 헤더 작업([프론트엔드 TODO](../../docs/frontend-todo.md) P0)을 배포한다. 이 시점부터 Vercel이 `X-SantaCut-Proxy-Key`를 붙인다. 전환 모드는 이 헤더를 보지 않으므로 아직 아무것도 바뀌지 않는다.
-4. 같은 값을 인프라 레포 `scripts/put-secrets.sh`로 `app.env`에 `PROXY_SHARED_SECRET=...`로 올리고 앱을 다시 띄운다(재배포 또는 서버 재부팅으로 `app.env`를 다시 받는다). 앱 로그에 `X-SantaCut-Proxy-Key가 맞는 요청의 X-Real-IP만 믿는다`가 찍히면 강제 모드다.
-5. 확인: 앱 로그에 `X-SantaCut-Proxy-Key가 틀린 요청` WARN이 계속 나오면 두 값이 다른 것이다. 원본을 바로 `X-Real-IP`를 바꿔 부르면(`curl -H 'X-Real-IP: 192.0.2.1' https://api-dev.santacut.me/...`) 연결 주소로 세는지도 본다.
+1. **전환 모드로 배포**: 이 변경을 배포한다. 운영 프로필은 `CLIENT_IP_TRANSITION` 기본값이 `true`라 `TRANSITION`으로 뜨고, 앱 로그에 `클라이언트 IP 모드 TRANSITION` WARN이 한 번 찍힌다. 이때부터 방문자 주소로 센다.
+2. **Vercel 비밀**: `openssl rand -hex 32`로 비밀을 만들어 Vercel 프로젝트 환경 변수 `PROXY_SHARED_SECRET`에 넣는다(해당 환경, 서버 전용, `NEXT_PUBLIC_` 아님).
+3. **프론트 배포**: 비밀 헤더 작업([프론트엔드 TODO](../../docs/frontend-todo.md) P0)을 배포한다. 이제 Vercel이 `X-SantaCut-Proxy-Key`를 붙인다.
+4. **보고 전용**: 같은 값을 인프라 레포 `scripts/put-secrets.sh`로 `app.env`에 `PROXY_SHARED_SECRET=...`, `CLIENT_IP_ENFORCE=false`로 올리고 앱을 다시 띄운다(재배포 또는 서버 재부팅으로 `app.env`를 다시 받는다). 로그에 `클라이언트 IP 모드 REPORT_ONLY`가 찍힌다.
+5. **로그 확인**: 화면에서 참가 등록을 몇 번 해 본 뒤 `docker compose logs app | grep '클라이언트 IP'`로 본다. `X-SantaCut-Proxy-Key가 맞는 요청 N건(최근 peer=<가린 Vercel 주소>)` INFO가 나오고, Vercel 주소에서 온 `틀린 요청`·`없는 요청` WARN이 없어야 한다. Vercel 주소에서 `없는 요청`이 나오면 프론트 헤더가 빠졌고, `틀린 요청`이 나오면 두 비밀 값이 다르다. 고칠 때까지 강제하지 않는다.
+6. **강제 모드**: `app.env`에서 `CLIENT_IP_ENFORCE=false` 줄을 지우고(기본값 `true`) 앱을 다시 띄운다. 로그에 `클라이언트 IP 모드 ENFORCE` INFO가 찍힌다.
+7. **Vercel을 거친 위조 확인**: 방문자가 보낸 `X-Real-IP`를 Vercel이 덮어써서 새 칸이 생기지 않는지 본다. 같은 PC에서 `X-Real-IP`를 매번 바꿔 dev 화면 주소로 한도보다 한 번 더 등록한다. 마지막 한 번이 `429`면 된다. 한도만큼 dev 참가자가 생기므로, 확인하는 동안 dev `app.env`에 `SANTACUT_RATE_LIMIT_REGISTRATIONS_PER_CLIENT=3`을 잠시 둬도 된다.
 
-비밀을 바꿀 때는 `app.env`에서 `PROXY_SHARED_SECRET`을 잠시 지워 전환 모드로 돌리고, Vercel 값을 바꿔 다시 배포한 뒤, 새 값을 `app.env`에 넣는다. 앱은 비밀을 하나만 받는다.
+   ```bash
+   limit=60   # 한도를 낮췄으면 그 값
+   for i in $(seq 1 $((limit + 1))); do
+     jar=$(mktemp)
+     csrf=$(curl -s -c "$jar" -b "$jar" https://dev.santacut.me/v1/csrf)
+     curl -s -o /dev/null -w '%{http_code}\n' -c "$jar" -b "$jar" -X POST https://dev.santacut.me/v1/participants \
+       -H 'Content-Type: application/json' \
+       -H "$(echo "$csrf" | jq -r .headerName): $(echo "$csrf" | jq -r .token)" \
+       -H "X-Real-IP: 198.51.100.$i" \
+       -d "{\"nickname\":\"iptest$i$RANDOM\",\"regionCode\":\"KR-11-110\"}"
+     rm -f "$jar"
+   done | sort | uniq -c   # 기대: 201이 limit번, 429가 1번
+   ```
+
+   모두 `201`이면 Vercel이 위조한 `X-Real-IP`를 그대로 넘긴 것이다. 그러면 강제 모드라도 프론트를 거쳐 주소를 속일 수 있으니 바로 알린다. 원본을 바로 부르는 경로(`https://api-dev.santacut.me/v1/participants`에 위조한 `X-Real-IP`, 비밀 없음)도 같은 방법으로 보고, 마지막이 `429`인지와 로그에 `없는 요청` WARN이 남는지 확인한다. 확인이 끝나면 한도를 낮춘 줄을 지운다.
+
+**비밀 바꾸기**(겹쳐 두기): ① `app.env`에 `PROXY_SHARED_SECRET=새값,옛값`을 넣고 앱을 다시 띄운다. ② Vercel 값을 새 값으로 바꾸고 다시 배포한다. ③ 5단계처럼 `맞는 요청`만 나오는지 본 뒤 `app.env`를 `PROXY_SHARED_SECRET=새값`으로 줄이고 다시 띄운다. 전환 모드로 내리지 않으므로 그 사이에도 주소를 속일 수 없다.
 
 ### 분석 처리량
 
