@@ -42,7 +42,7 @@ enum class VolumeBucket(private val minPercentile: Double, val asides: List<Stri
             }
             val multiple = room.averageMultipleOf(selfCount) ?: return MIDDLE
             return when {
-                room.selfRank == 1 -> if (multiple >= TOP_MULTIPLE) TOP else HIGH
+                room.leadsRoom() -> if (multiple >= TOP_MULTIPLE) TOP else HIGH
                 multiple >= HIGH_MULTIPLE -> HIGH
                 multiple < LOW_MULTIPLE -> LOW
                 else -> MIDDLE

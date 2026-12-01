@@ -30,6 +30,9 @@ data class RoomStats(
     @JsonIgnore
     fun isPair(): Boolean = memberCount == PAIR
 
+    /** 말풍선 수로 방 1위인지(같으면 함께 1위). */
+    fun leadsRoom(): Boolean = selfRank == FIRST_RANK
+
     /** 본인을 뺀 사람 수. */
     fun otherMembers(): Int = memberCount - 1
 
@@ -54,6 +57,7 @@ data class RoomStats(
 
     companion object {
         private const val PAIR = 2
+        private const val FIRST_RANK = 1
 
         /** 방과 견주려면 남들 쪽에 이만큼의 말풍선(입버릇은 글 메시지)이 있어야 한다. */
         const val MIN_SAMPLE = 100

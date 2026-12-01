@@ -46,8 +46,8 @@ data class RecapNumbers(
         if (found.isPair()) return PAIR_SHARE_PREFIX + share + PERCENT_UNIT + PAIR_SHARE_SUFFIX
         val multiple = found.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE } ?: return null
         val rank = RANK_JOIN + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
-        ChipNote.ofRoom(multiple, false)?.let { note -> return note + (if (found.selfRank <= SHOWN_RANKS) rank else "") }
-        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + (if (found.selfRank == 1) rank else "")
+        ChipNote.ofRoom(multiple, false)?.let { note -> return note + (if (found.selfRank <= SHOWN_RANKS) rank else NO_RANK) }
+        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + (if (found.leadsRoom()) rank else NO_RANK)
     }
 
     /**
@@ -76,7 +76,7 @@ data class RecapNumbers(
     fun organizerLike(groupChat: Boolean?): Boolean {
         if (groupChatOf(groupChat) == false) return false
         val found = room ?: return bucket() != VolumeBucket.LOW
-        return found.selfRank == 1 || (found.averageMultipleOf(messageCount) ?: 0.0) >= ORGANIZER_MULTIPLE
+        return found.leadsRoom() || (found.averageMultipleOf(messageCount) ?: 0.0) >= ORGANIZER_MULTIPLE
     }
 
     /**
@@ -137,6 +137,9 @@ data class RecapNumbers(
 
         /** 방 순위는 이 순위까지만 적는다. 그 아래는 지분만 적어 깎아내리지 않는다. */
         private const val SHOWN_RANKS = 2
+
+        /** 순위를 붙이지 않을 때 비교 뒤에 붙는 빈 꼬리. */
+        private const val NO_RANK = ""
         private const val MIN_SHARE_PERCENT = 1
 
         /** 방 평균과 같은 배수. 이보다 적게 보냈으면 단톡 지분을 싣지 않는다. */
