@@ -851,14 +851,16 @@ class RoastBrief(
      * [text]가 본인 말풍선(가린 뒤)에서 [COPIED_LENGTH]자 이상 그대로 베낀 첫 구간. 따옴표 없이 옮겨 쓴 인용을 막는다. 없으면 null이다.
      * 따옴표 안의 [SHORT_QUOTE]자 이하 조각(입버릇 인용, '○○' ← 이 부분 진짜 감동)은 베낀 글자로 세지 않는다(12차: 밈 틀이 말풍선 베낌으로 떨어졌다).
      * 따옴표 밖에서 입버릇을 품은 채 말풍선을 이어 옮긴 구간은 그대로 베낌이다. 앞뒤 창의 메시지(상대 말 포함)를 옮긴 구간도 베낌이다(상대 말이 저장되는 카드에 실리지 않게 한다).
-     * 앞뒤 창은 따옴표 글자만 지운 문장을 띄어쓰기·문장 부호 없이 견준다([LineContexts.sharedBareRun], 13차). 따옴표로 쪼개 넣어 상대 말을 8자 넘게 옮기는 길을 막는다.
+     * 앞뒤 창은 따옴표 글자만 지운 문장을 띄어쓰기 그대로 한 번([LineContexts.sharedRun]), 띄어쓰기·문장 부호 없이 한 번([LineContexts.sharedBareRun]) 견준다(13차).
+     * 따옴표로 쪼개거나 띄어쓰기를 바꿔 상대 말을 8자 넘게 옮기는 길을 막는다.
      */
     fun copiedIn(text: String): String? {
         val bare = TextProblems.QUOTE.replace(text) { match ->
             val inner = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
             if (inner.length <= SHORT_QUOTE) COPY_FILL.repeat(match.value.length) else match.value
         }
-        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedBareRun(QUOTE_MARKS.replace(text, ""), COPIED_LENGTH)
+        val stripped = QUOTE_MARKS.replace(text, "")
+        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedRun(stripped, COPIED_LENGTH) ?: contexts.sharedBareRun(stripped, COPIED_LENGTH)
     }
 
     /** [lineId]번 줄 앞뒤 창의 본인 메시지. 작은따옴표로 짧게 들 수 있는 본인 장면이다(13차). */

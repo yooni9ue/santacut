@@ -87,7 +87,10 @@ class RoastPromptV18SeedTest {
         private const val MIN_HOOK_EXAMPLES = 4
         private val EDITOR_EXAMPLES = listOf("주말엔 꼭 자전거 갖다준다고 못 박음. 답장은 같은 약속을 또 들었다는 말.", "{rank} 비결 물으면 '넵넵'.")
 
-        /** 실측 합성 대화(synth2)와 골드 덱 글의 한글 다섯 자 조각(띄어쓰기·기호를 뺀 것). 평가 자료 글을 프롬프트에 옮기지 않게 막는다. */
+        /**
+         * 실측 합성 대화(synth2)와 골드 덱 글의 한글 다섯 자 조각(띄어쓰기·기호를 뺀 것). 평가 자료 글을 프롬프트에 옮기지 않게 막는다.
+         * 평가 자료가 바뀌면 `backend/scripts/make-eval-5grams.py`로 다시 만든다(자료 경로는 인자로 준다). 실제 대화로 평가하게 되면 조각 대신 해시를 싣는다.
+         */
         private const val FORBIDDEN_GRAMS = "src/test/resources/fixtures/eval-forbidden-5grams.txt.gz"
         private const val GRAM = 5
         private val NOT_HANGUL = Regex("[^가-힣]")

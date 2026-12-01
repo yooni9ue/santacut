@@ -218,6 +218,7 @@ class RecapRound13Test {
 
         assertTrue(brief.copiedIn("돌아온 답은 '지난번에도' 그 소리 들었다는 말임.") != null, "따옴표로 쪼갠 상대 말")
         assertTrue(brief.copiedIn("돌아온 답은 지난 번에도 그소리 들었다는 말임.") != null, "띄어쓰기만 바꾼 상대 말")
+        assertTrue(brief.copiedIn("돌아온 답은 그 소리 들었는데였음.") != null, "띄어쓰기 포함 8자 이상 그대로 옮긴 상대 말")
         assertNull(brief.copiedIn("돌아온 답은 같은 약속을 또 들었다는 말임."))
 
         val quoted = TextProblems.of("돌아온 답은 '지난번에도'였음.", RoastTextKind.EVIDENCE_LINE, brief, rules, null, emptyList(), brief.ownSceneOf(1), brief.partnerSceneOf(1))

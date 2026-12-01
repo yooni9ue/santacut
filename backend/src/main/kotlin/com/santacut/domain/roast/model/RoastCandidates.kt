@@ -76,7 +76,8 @@ object RoastCandidates {
             val rank = { candidate: EvidenceDraft -> preferences.rankOf(field, candidate.line) }
             val pick = { base: EvidenceDraft -> best(cardOptions.copy(lines = preferences.ordered(field, cardOptions.lines.ifEmpty { listOf(base.line) })).draftsFor(base), rank, problems) }
             val first = pick(draft)
-            val card = if (first.chosen.passes) first else rescued(first, draft, brief, passing, pick, problems)
+            val later = drafts.toList().drop(index + 1).map(EvidenceDraft::chipKey).toSet()
+            val card = if (first.chosen.passes) first else rescued(first, draft, brief, passing, later, pick, problems)
             val shown = card.chosen.value
             fields += FieldCandidates.ofCards(field, shown.chipKey, shown.lineId, card.all.mapIndexed { position, scored -> CandidateText(position, scored.value.line, scored.reasons) })
             chosen += shown
@@ -88,7 +89,7 @@ object RoastCandidates {
     /**
      * 모든 후보가 떨어진 근거 카드 [first]를 지우지 않고 살린 것(13차). 떨어뜨린 사유가 모두 칩 자리 사유([CHIP_REASONS]: 깎인 말과 이유가 같은 버릇, 앞 카드와 같은 칩,
      * 칩과 맞지 않는 말풍선, 쓰지 못하는 칩)일 때만 같은 말풍선에 맞는 다른 칩으로 바꿔 끼운다([RoastBrief.reassignableChips]). 받아 둔 카드 [passing]의 칩과
-     * 그 카드와 버릇이 겹치는 칩은 쓰지 않는다. 그래도 떨어지면 대화에 없는 낱말 하나만 걸린 후보에서 그 낱말이 든 꾸밈 어절을 뺀 문장([EvidenceDraft.withoutWord])을 다시 잰다.
+     * 그 카드와 버릇이 겹치는 칩, 이 응답의 뒤 카드가 쓸 칩 [later]는 쓰지 않는다. 그래도 떨어지면 대화에 없는 낱말 하나만 걸린 후보에서 그 낱말이 든 꾸밈 어절을 뺀 문장([EvidenceDraft.withoutWord])을 다시 잰다.
      * 살릴 수 없으면 [first] 그대로다.
      */
     private fun rescued(
@@ -96,12 +97,13 @@ object RoastCandidates {
         draft: EvidenceDraft,
         brief: RoastBrief,
         passing: List<EvidenceDraft>,
+        later: Set<String>,
         pick: (EvidenceDraft) -> Ranked<EvidenceDraft>,
         problems: (EvidenceDraft) -> List<String>,
     ): Ranked<EvidenceDraft> {
         val chipOnly = RoastSeverity.hardOf(first.chosen.reasons).all { reason -> CHIP_REASONS.any(reason::contains) }
         val quote = draft.lineId?.let(brief::quoteOf)
-        val swapped = brief.reassignableChips(draft, passing.map(EvidenceDraft::chipKey).toSet()).asSequence()
+        val swapped = brief.reassignableChips(draft, passing.map(EvidenceDraft::chipKey).toSet() + later).asSequence()
             .filter { chipOnly }
             .filter { key -> passing.none { card -> brief.sharesHabit(key, quote, card.chipKey, card.lineId?.let(brief::quoteOf)) } }
             .map { key -> pick(draft.copy(chipKey = key)) }
