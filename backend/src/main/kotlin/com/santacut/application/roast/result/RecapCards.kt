@@ -18,9 +18,9 @@ import java.time.Instant
  * 로그인 사용자 리캡 응답과 공유 링크 카드 스냅숏([toDeckCards])이 모두 이 목록을 따른다.
  */
 data class RecapCards(val values: List<RecapCard>) {
-    /** 공유 링크에 저장할 카드 목록. 순서와 index는 그대로이고 모든 카드에 상단 바 [top]을 싣는다. */
+    /** 공유 링크에 저장할 카드 목록. 순서와 index는 그대로이고 모든 카드에 상단 바 [top]과 그 순위 표시([RecapTopResult.cardLabel])를 싣는다. */
     fun toDeckCards(top: RecapTopResult, scoreText: String): RecapDeckCards =
-        RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText) })
+        RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText).copy(rankLabel = top.cardLabel()) })
 
     companion object {
         private const val PLUS = " +"

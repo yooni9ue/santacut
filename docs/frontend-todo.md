@@ -71,7 +71,7 @@
   - 어디:
     - `frontend/src/components/flow/result-extras.tsx:242` 상단 바: 지금 `전국 {rank}등`을 손으로 만든다. 작은 방에서는 `참가자 4명 중 2등` 대신 `전국 2등`으로 읽힌다. `rank_label`로 바꾸고, `rank == null`일 때의 "순위 계산 중" 글 대신 스켈레톤을 둔다.
     - `frontend/src/components/flow/result-extras.tsx:226` 결론 카드 칩: `top_percent`가 있을 때만 `상위 N%` 칩을 찍고 순위 칩이 없다. `rank_label` 칩을 더한다.
-    - API: `GET /v1/me/recap`의 `VERDICT`·`CUTLINE`·`CONCLUSION` 카드, 필드 `rank_label`, `rank`, `top_percent`
+    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
   - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(석탄 덱은 `delivery_label`이 `null`이니 대체 문구). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).

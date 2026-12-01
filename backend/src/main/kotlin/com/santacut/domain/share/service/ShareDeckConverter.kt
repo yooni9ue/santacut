@@ -48,8 +48,12 @@ object ShareDeckConverter {
     private fun slide(card: RecapDeckCard, headline: String): ShareSlide =
         ShareSlide(card.kind.name, card.kind.label, card.scoreText, headline, topBar = topBarOf(card))
 
-    /** `전국 N등 · 상위 P%`. 상위 비율이 없으면(참가자 100명 미만) `전국 N등`만 쓰고, 공유할 때 순위가 없었으면 null이다. */
+    /**
+     * 저장한 순위 표시(`rankLabel`, 로그인 리캡과 같은 글)를 그대로 쓴다. 그 필드 전에 저장한 카드는 `전국 N등 · 상위 P%`로 만들고,
+     * 상위 비율이 없으면(참가자 100명 미만) `전국 N등`만 쓴다. 공유할 때 순위가 없었으면 null이다.
+     */
     private fun topBarOf(card: RecapDeckCard): String? {
+        card.rankLabel?.let { label -> return label }
         val rank = card.rank ?: return null
         val percent = card.topPercent?.let { value -> "$TOP_SEPARATOR$value$PERCENT" }.orEmpty()
         return "$RANK_PREFIX$rank$RANK_SUFFIX$percent"

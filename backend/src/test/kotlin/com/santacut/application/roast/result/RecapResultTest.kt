@@ -162,6 +162,21 @@ class RecapResultTest {
     }
 
     @Test
+    fun `모든 카드 종류의 공유 카드에 순위 표시를 싣고 순위 반영 전이면 곧 나올 등수다`() {
+        val numbers = RecapNumbers(3_412, null, 23)
+        val gift = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 2) + cards(EvidenceKind.CUT, 1), numbers = numbers)
+        val coal = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 2) + cards(EvidenceKind.KEEP, 1), numbers = numbers)
+        val pending = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), snapshot = null, participants = 0, numbers = numbers)
+
+        val ranked = (gift.toDeck().cards.convertEach { card -> card } + coal.toDeck().cards.convertEach { card -> card })
+        assertEquals(RecapDeckKind.entries.toSet(), ranked.map { card -> card.kind }.toSet())
+        assertTrue(ranked.all { card -> card.rankLabel == "참가자 ${PARTICIPANTS}명 중 ${RANK}등" }, ranked.toString())
+        assertTrue(pending.toDeck().cards.convertEach { card -> card.rankLabel }.all { label -> label == RecapTopResult.PENDING_RANK })
+        assertEquals(RecapTopResult.PENDING_RANK, RecapTopResult(null, null, null, true).cardLabel())
+        assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).cardLabel())
+    }
+
+    @Test
     fun `석탄 판정 카드는 도착 시각과 표시가 없어도 도장 문구는 있다`() {
         val verdict = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 3)).cards.values.filterIsInstance<RecapVerdictCard>().single()
 

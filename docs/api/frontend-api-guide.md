@@ -33,7 +33,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **산타 조서 화면** `GET /v1/me/dossier`(2026-11-20 추가): 결과 화면을 `scenes` 배열 순서대로 한 장씩 넘기는 세로 스냅 스크롤로 그린다. 장면마다 저장(공유 카드) 버튼을 두되 `shareable`이 true인 장면에만 둔다. 카드에는 `shareable`이 true인 줄만 싣는다(삐 처리·하위 판정·느린 답장 줄은 화면에만). `404 DOSSIER_NOT_FOUND`(또는 결과의 `dossier_available`이 false)면 조서 대신, 시즌 마감 전(`stage`가 마감 전)이면 "대화를 다시 올리면 새 조서를 받는다"는 재업로드 안내를, 마감 뒤에는 "이 결과에는 조서가 없다"는 안내만 띄운다(마감 뒤에는 재업로드할 수 없다). `tone` 값은 화면 문구에만 쓰고 분석 이벤트·로그·에러 리포트에 싣지 않는다. 기존 점수·유형 화면은 "자세히 보기"로 접어 남긴다(7절 산타 조서).
 - [x] **리캡 v9 덱 새 카드 그리기**(2026-11-27 바뀜, 프론트 작업) `GET /v1/me/recap`: 카드 종류가 `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`으로 바뀌었다. 선물 덱은 판정 → 산타컷 표 → 선물 받는 이유(1~3) → 점수 깎인 말(0~2) → 결론, 석탄 덱은 판정 → 산타컷 표 → 점수 깎인 말(1~3) → 살아남은 말(1) → 결론이고 5~8장이다. 지난 `ROAST`·`LETTER`·`STORY`·`ARCHETYPE`·`DIMENSIONS` 카드와 `flip` 필드는 없어졌으니 그 화면을 지운다. 근거 카드의 `quote`가 `null`이면 말풍선 없이 `chip_text`를 크게 찍는다. 결론 카드가 공유 기본 이미지다([7절 리캡 카드 덱](#리캡-카드-덱-get-v1merecap)).
 - [x] **"농담 빼고 보기" 토글 지우기**(2026-11-27 바뀜, 프론트 작업): `share_text_mild`, `stamp_mild`, `verdict_mild`가 응답에서 빠졌다. 담백 보기 토글과 그 분기를 화면·공유 미리보기에서 모두 지운다. 공유 문구는 `share_text` 하나다.
-- [ ] **순위 대기 중 리캡 다시 부르기**(2026-11-27 바뀜, 2026-11-30 고침, 프론트 작업): 리캡 응답의 `ranking_pending`이 `true`면 `GET /v1/me/recap`을 몇 초 간격으로 다시 불러 `false`가 되면 상단 바를 채운다. 상단 바는 `rank_label`을 그대로 찍고, `rank_label`이 `null`인 동안은 스켈레톤을 둔다. 순위는 참가자 수와 상관없이 늘 오고 모든 카드에 `rank`가 있다. `top_percent`는 순위 계산 참가자가 100명보다 적으면 `null`이지만(2026-11-27 바뀜, 작은 방의 '상위 100%'가 꼴찌처럼 읽혀서다) 숨는 것은 비율뿐이고 순위는 `rank_label`(`참가자 4명 중 2등`)로 늘 보인다. 지금 프론트는 `ranking_pending`을 읽지 않고 `rank == null`로 대기를 판단한다([프론트엔드 할 일](../frontend-todo.md)).
+- [ ] **순위 대기 중 리캡 다시 부르기**(2026-11-27 바뀜, 2026-11-30 고침, 프론트 작업): 리캡 응답의 `ranking_pending`이 `true`면 `GET /v1/me/recap`을 몇 초 간격으로 다시 불러 `false`가 되면 상단 바를 채운다. 상단 바는 `rank_label`을 그대로 찍는다. `rank_label`은 모든 카드에 늘 있고(2026-12-02부터), 순위 반영 전에는 `"곧 나올 등수"`가 온다. 순위는 참가자 수와 상관없이 늘 오고 모든 카드에 `rank`가 있다. `top_percent`는 순위 계산 참가자가 100명보다 적으면 `null`이지만(2026-11-27 바뀜, 작은 방의 '상위 100%'가 꼴찌처럼 읽혀서다) 숨는 것은 비율뿐이고 순위는 `rank_label`(`참가자 4명 중 2등`)로 늘 보인다. 지금 프론트는 `ranking_pending`을 읽지 않고 `rank == null`로 대기를 판단한다([프론트엔드 할 일](../frontend-todo.md)).
 - [x] **"순위 집계 전" 문구 지우기**(2026-11-27 바뀜, 프론트 작업): 참가자가 100명보다 적어 순위를 숨기던 때의 "순위 집계 전" 문구를 리캡 화면에서 지운다. 순위를 기다리는 몇 초 동안은 상단 바 자리를 비워 두거나 스켈레톤으로 둔다.
 - [ ] **리캡이 없는 사용자에게 재업로드 안내**(프론트 작업, 지금 동작함 API 기준): `GET /v1/me/result`의 `recap_available`이 `false`이거나 `GET /v1/me/recap`이 `404 RECAP_NOT_FOUND`면 덱 대신 기존 결과 화면을 보여 준다. 시즌 마감(12월 25일 0시 KST) 전이면 "대화를 다시 올리면 팩폭 산타 카드를 받을 수 있다"는 재업로드 버튼을 함께 둔다. 마감 뒤에는 안내 없이 결과 화면만 둔다. 재업로드도 하루 3번 한도(9절)에 들어간다.
 - [ ] **인스타 스토리 이미지 저장·공유**(프론트 작업): 화면에 그린 리캡 카드 DOM을 9:16(1080×1920) PNG로 떠서 Web Share API 파일 공유로 넘긴다. 파일 공유를 못 하면 이미지 내려받기로 대신한다. 서버는 이 이미지를 만들지 않는다(7절 [공유 방식 나누기](#공유-방식-나누기)).
@@ -43,11 +43,12 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **순위 반영 대기와 리캡 먼저 보여 주기**(2026-11-20 바뀜): 서버가 작업 성공 직후 순위를 다시 계산하므로 `RANKING_PENDING`은 보통 1~2초, 작업이 몰리면 최대 약 6초 만에 `SUCCEEDED`로 바뀐다. `RANKING_PENDING`을 받으면 대기 화면에 머물지 말고 바로 `GET /v1/me/recap`으로 덱을 그리고, 순위는 위 "순위 대기 중 리캡 다시 부르기" 항목대로 채운다(6.0절, 7절 리캡 카드 덱의 전체 흐름).
 - [ ] **근거 칩 글자**(2026-11-27 바뀜): 근거 카드 칩은 서버가 이름과 값을 이어 만든 `chip_text` 하나로 온다(예: `'고마워' 0번`). 그대로 찍는다. AI 글에 "티~원", "엄…" 같은 유행어가 덱 전체에서 세 개까지 들어올 수 있다.
 - [ ] **리캡 판정 카드 순위·도착 크게 보이기**(2026-11-29 추가, 프론트 작업) `GET /v1/me/recap`의 `VERDICT`: 새 필드 `rank_label`(예: `"전국 3등 · 상위 12%"`)을 큰 도장처럼 크게 찍고, 새 필드 `delivery_label`(예: `"12월 25일 새벽 2:24"`)로 날짜와 시각을 함께 `"12월 25일 새벽 2:24 굴뚝 도착"`처럼 찍는다. 지금 화면은 `formatKoreanDay`로 날짜만, 순위는 작은 상단 바에만 보여 준다. 운영자는 둘 다 크게 보이길 원한다. 석탄 덱은 `delivery_label`이 `null`이라 "석탄은 택배로 감" 같은 대체 문구를 찍는다. `stamp`(도장 문구)도 새로 온다(7절 [리캡 v11 새 필드 그리기](#리캡-v11-새-필드-그리기)).
-- [ ] **산타컷 표 아래 순위 칩**(2026-11-29 추가, 프론트 작업): `CUTLINE` 카드 표 아래에 큰 순위 칩을 둔다. 칩 글은 `rank_label`을 그대로 찍고, `null`인 동안은 스켈레톤을 둔다.
+- [ ] **산타컷 표 아래 순위 칩**(2026-11-29 추가, 프론트 작업): `CUTLINE` 카드 표 아래에 큰 순위 칩을 둔다. 칩 글은 그 카드의 `rank_label`을 그대로 찍는다(순위 반영 전에는 `"곧 나올 등수"`).
 - [ ] **근거 카드 칩 아래 비교 문구 `chip_note`**(2026-11-29 추가, 프론트 작업): `REASON`, `CUT`, `KEEP` 카드의 칩 바로 아래에 `chip_note`(예: `"상위 8%급"`, `"남들의 2.4배"`, `"내 최다 입버릇"`)를 작게 찍는다. `null`이면 그 줄을 비운다. 근거 `line`은 이제 50자까지 오는 두 문장(관찰. 펀치.)이라(2026-11-30 32자에서 45자로, 11차에 50자로 늘림) 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄여 말줄임 없이 들어가게 한다.
 - [ ] **작은 모집단 순위 표시와 친구 소환 문구**(2026-11-30 추가, 프론트 작업): 순위 계산 참가자가 100명보다 적어 `top_percent`가 `null`이면 `rank_label`이 `"참가자 4명 중 2등"`처럼 온다(2026-11-30 9차: 둘이 나눈 대화에서도 참가자 사이 순위로 읽히게 `참가자`를 붙였다). 상단 바·순위 칩도 `전국 {rank}등`을 직접 만들지 말고 `rank_label`을 그대로 찍는다. `CONCLUSION`의 `friend_call`은 이제 판정과 대화 종류(여럿·둘)마다 참가자별로 다른 문구가 오므로 고정 문구로 비교하거나 바꿔 쓰지 않는다. 근거 `line`은 50자까지 와서 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄인다.
 - [ ] **결론 카드 `final_line` 순위 포함**(2026-11-30 추가, 프론트 작업): `CONCLUSION`의 `final_line`에 서버가 순위를 넣어 보낸다(`"'빨리' 독촉 끝에 참가자 4명 중 4등 찍음."`). 순위는 `rank_label`과 같은 값이고, 순위 반영 전에는 `곧 나올 등수`가 들어간다. `ranking_pending`으로 다시 부를 때 `final_line`도 새로 찍고, 30자 안팎까지 두 줄을 허용한다([프론트엔드 할 일](../frontend-todo.md)).
-- [ ] **결론 카드 산타의 한마디 `santa_memo`**(2026-11-29 추가, 프론트 작업): `CONCLUSION` 카드에 `santa_memo`(40자 이하, 늘 있음)를 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다. 순위 글은 `rank_label`을 그대로 찍고, `null`인 동안은 스켈레톤을 둔다.
+- [ ] **결론 카드 산타의 한마디 `santa_memo`**(2026-11-29 추가, 프론트 작업): `CONCLUSION` 카드에 `santa_memo`(40자 이하, 늘 있음)를 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다. 순위 글은 그 카드의 `rank_label`을 그대로 찍는다(순위 반영 전에는 `"곧 나올 등수"`).
+- [ ] **모든 카드의 `rank_label`**(2026-12-02 바뀜, 프론트 작업): `rank_label`이 이제 모든 카드(`NUMBERS`, `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`)에 늘 온다. 값은 `"전국 3등 · 상위 12%"`, `"참가자 4명 중 2등"`, `"전국 3등"` 가운데 하나이고, 순위 반영 전(`ranking_pending: true`)에는 `null` 대신 `"곧 나올 등수"`다. 상단 바와 순위 칩은 각 카드의 `rank_label`을 그대로 찍고, `null` 분기와 스켈레톤 분기는 옛 응답 대비로만 남긴다. 순위는 늘 보인다(오너 규칙).
 - [ ] **숫자 카드 `NUMBERS`**(2026-12-02 추가, 프론트 작업) `GET /v1/me/recap`: 덱 맨 앞(`index` 0)에 `VERDICT`보다 먼저 숫자 카드가 온다. `teaser` 다음에 `big_value`를 터뜨리는 두 박자로 그리고 `comparison`·`streak_line`·`santa_aside`를 아래에 둔다. 조서 집계가 없는 옛 결과에는 이 카드가 없어 `VERDICT`가 `index` 0이다. 첫 카드를 `VERDICT`로 가정하지 않는다(7절 [`NUMBERS` 숫자 카드](#numbers-숫자-카드), [프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **지역 변경**: 24시간 2번, 시즌 5번까지. 넘으면 `429 REGION_CHANGE_LIMITED`(`retry_at` 있음) 또는 `REGION_CHANGE_SEASON_LIMIT`(없음)(5절).
 - [ ] **공유 링크**(지금 동작함): `POST /v1/shares` 본문 `include_quote`(기본 false)로 본인 한마디를 카드에 넣을지 고른다. 이미 만든 링크가 있으면 같은 링크에 바뀐 값이 반영되니 켜기·끄기 토글로 만든다. 공유 카드에는 날짜만 보이고 상대 대화는 절대 나오지 않는다(7절 공유 카드 구성).
@@ -392,6 +393,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
      "delivery_eta": "2026-12-24T17:24:00Z", "delivery_label": "12월 25일 새벽 2:24", "rank_label": "전국 48,213등 · 상위 38%",
      "stamp": "겨우 실었다"},
     {"index": 2, "kind": "CUTLINE", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+     "rank_label": "전국 48,213등 · 상위 38%",
      "total": 126000, "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH", "band_detail": "바지 걸렸는데 통과",
      "band_position": 2,
      "bands": [{"code": "PREMIUM", "label": "굴뚝 프리패스", "range": "90+", "current": false},
@@ -401,12 +403,15 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
                {"code": "OFF_LIST", "label": "명단에 없음", "range": "50~54", "current": false},
                {"code": "COAL", "label": "석탄 당첨", "range": "≤49", "current": false}]},
     {"index": 3, "kind": "REASON", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+     "rank_label": "전국 48,213등 · 상위 38%",
      "ordinal": 1, "quote": "○○이는 언제 가능?", "chip_text": "'ㄱ?' 19번", "chip_note": "내 최다 입버릇", "label": "약속발사상",
      "line": "판은 늘 여기서 열렸다. 거절은 받아 본 적 없다.", "dim_tag": null},
     {"index": 4, "kind": "CUT", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+     "rank_label": "전국 48,213등 · 상위 38%",
      "ordinal": 1, "quote": null, "chip_text": "'고마워' 0번", "chip_note": "말풍선 1,204개 중 0번", "label": "감사품절상",
      "line": "고맙다는 말이 품절됐다. 산타가 서운하다.", "dim_tag": null},
     {"index": 5, "kind": "CONCLUSION", "width": 1080, "height": 1920, "score_text": "72.40", "rank": 48213, "top_percent": 38,
+     "rank_label": "전국 48,213등 · 상위 38%",
      "verdict": "착한 아이", "passed": true, "grade": "굴뚝에 걸쳐서 통과", "grade_code": "SCRAPED_THROUGH",
      "band_tag": "걸쳐서통과", "band_position": 2, "title": "약속 발사대", "archetype_code": "CAROL_LEADER",
      "archetype_name": "호들갑 원탑", "type_percent": 12, "hero_quote": "○○이는 언제 가능?",
@@ -439,7 +444,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `kind` | string | `NUMBERS`, `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION` |
 | `width`, `height` | number | 1080, 1920 |
 | `score_text` | string | 총점 표시 |
-| `rank`, `top_percent` | number 또는 null | 모든 카드에 같은 값이 있다. 상단 바 글은 화면에서 만들지 말고 `rank_label`을 그대로 찍는다. `rank_label`이 `null`인 동안은 스켈레톤을 둔다 |
+| `rank`, `top_percent` | number 또는 null | 모든 카드에 같은 값이 있다. 상단 바 글은 화면에서 만들지 말고 `rank_label`을 그대로 찍는다 |
+| `rank_label` | string | (2026-12-02부터 모든 카드) 서버가 만든 순위 표시. 모든 카드에 같은 값이 늘 있다. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 100명 아래 모집단이면 `"참가자 4명 중 2등"`, 참가자 수를 모르면 `"전국 3등"`, 순위 반영 전(`ranking_pending`)이면 `"곧 나올 등수"`다. 순위를 숨기는 경우는 없다(오너 규칙) |
 
 #### `NUMBERS` 숫자 카드
 
@@ -455,7 +461,6 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `streak_line` | string 또는 null | 연속 기록 한 줄(20자 이하). `"최장 23일 연속 단톡 출근"`, 30일 이상은 `"최장 45일 연속, 단톡 개근상"`, 100일 이상은 `"최장 120일 연속, 거의 단톡 상주"`, 하루뿐이면 `"연속 출근은 1일, 자유로운 영혼"`이다. 둘이 나눈 대화는 `단톡` 대신 `갠톡`이다. `longest_streak_days`가 `null`이면 `null` |
 | `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 말풍선 수 구간(백분위 85 이상, 55 이상, 40 이상, 그 아래)마다 서버 후보가 있고 참가자마다 하나를 고른다. 적게 보낸 쪽도 깎아내리지 않는다(예: `"말은 아껴도 읽기는 다 읽었다며"`). 고정 문구로 가정하지 않는다 |
 | `total` | number 또는 null | 그 순위 계산의 참가자 수 |
-| `rank_label` | string 또는 null | `VERDICT`의 `rank_label`과 같다. 상단 바에 그대로 찍는다(순위는 숨기지 않는다) |
 
 그리는 법:
 
@@ -493,7 +498,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `verdict_line` | string | AI 한 줄(24자 이하). 이 사람 버릇을 찌르는 펀치다. 옛 결과는 더 길 수 있다 |
 | `delivery_eta` | string 또는 null | 선물 도착 예정 시각(UTC). 선물이고 순위가 있을 때만 있다 |
 | `delivery_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 서울 시각 도착 표시. 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분이다(예: `"12월 25일 새벽 2:24"`). 그대로 찍는다. `delivery_eta`가 `null`이면 `null` |
-| `rank_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 순위 표시. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 상위 비율이 없는 100명 아래 모집단이면 `"참가자 4명 중 2등"`(2026-11-30 바뀜), 참가자 수도 모르면 `"전국 3등"`이다. 순위 반영 전(`ranking_pending`)이면 `null` |
+| `rank_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 순위 표시. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 상위 비율이 없는 100명 아래 모집단이면 `"참가자 4명 중 2등"`(2026-11-30 바뀜), 참가자 수도 모르면 `"전국 3등"`이다. 순위 반영 전(`ranking_pending`)이면 `"곧 나올 등수"`(2026-12-02 바뀜, 전에는 `null`). 공통 필드와 같은 값이다 |
 | `stamp` | string | (2026-11-29 추가) 도장 문구. 구간마다 다른 서버 상수다(예: `"겨우 실었다"`) |
 
 #### `CUTLINE` 산타컷 표 카드
@@ -544,10 +549,10 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 ```ts
 type RecapTop = { score_text: string; rank: number | null; top_percent: number | null };
-type RecapCardBase = RecapTop & { index: number; width: 1080; height: 1920 };
+type RecapCardBase = RecapTop & { index: number; width: 1080; height: 1920; rank_label: string };
 
 type NumbersCard = RecapCardBase & {
-  kind: "NUMBERS"; total: number | null; rank_label: string | null; teaser: string; message_count: number;
+  kind: "NUMBERS"; total: number | null; teaser: string; message_count: number;
   big_value: string; comparison: string | null; longest_streak_days: number | null; streak_line: string | null;
   santa_aside: string;
 };
@@ -555,7 +560,7 @@ type VerdictCard = RecapCardBase & {
   kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number;
   cut_distance: string; cut_distance_value: number; grade: string; grade_code: string;
   verdict_line: string; delivery_eta: string | null;
-  delivery_label: string | null; rank_label: string | null; stamp: string;
+  delivery_label: string | null; stamp: string;
 };
 type CutlineCard = RecapCardBase & {
   kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string;
@@ -585,10 +590,10 @@ type RecapResponse = {
 
 | 카드 | 필드 | null | 예시 | 그리는 법 |
 | --- | --- | --- | --- | --- |
-| `VERDICT` | `rank_label` | 가능(순위 반영 전) | `"전국 3등 · 상위 12%"`, `"참가자 4명 중 2등"`, `"전국 3등"` | 큰 도장처럼 크게 찍는다. 작은 상단 바에만 두지 않는다. `null`이면 스켈레톤으로 두고 순위가 들어오면 채운다 |
+| `VERDICT` | `rank_label` | 아님(2026-12-02부터, 순위 반영 전에는 `"곧 나올 등수"`) | `"전국 3등 · 상위 12%"`, `"참가자 4명 중 2등"`, `"전국 3등"` | 큰 도장처럼 크게 찍는다. 작은 상단 바에만 두지 않는다. 순위가 들어오면 다시 불러 바꿔 찍는다 |
 | `VERDICT` | `delivery_label` | 가능(석탄, 순위 반영 전) | `"12월 25일 새벽 2:24"` | 날짜와 시각을 함께 `"12월 25일 새벽 2:24 굴뚝 도착"`처럼 찍고 아래에 재미있는 한 줄(예: "산타 썰매 배차 완료")을 둔다. 석탄 덱은 `null`이라 "석탄은 택배로 감" 같은 대체 문구를 찍는다 |
 | `VERDICT` | `stamp` | 아님 | `"겨우 실었다"` | 도장 문구. 판정 큰 글자 옆 도장에 쓴다 |
-| `CUTLINE` | (기존 `rank`, `top_percent`) | 가능 | `전국 3등 · 상위 12%` 또는 `참가자 4명 중 2등` | 표 아래에 큰 순위 칩을 둔다. `rank_label`을 그대로 찍고, `null`인 동안은 스켈레톤을 둔다 |
+| `CUTLINE` | (기존 `rank`, `top_percent`) | 가능 | `전국 3등 · 상위 12%` 또는 `참가자 4명 중 2등` | 표 아래에 큰 순위 칩을 둔다. 그 카드의 `rank_label`을 그대로 찍는다 |
 | `REASON`, `CUT`, `KEEP` | `chip_note` | 가능 | `"상위 8%급"`, `"남들의 2.4배"`, `"내 최다 입버릇"` | 칩 바로 아래에 작게 찍는다. `null`이면 그 줄을 비운다 |
 | `REASON`, `CUT`, `KEEP` | `line`(바뀜) | 아님 | `"토요일 약속 잡자마자 물음표부터 돌렸음. 달력 앱보다 일 잘하는 사람이 등장함."` | 50자까지 오는 두 문장이다. 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄이고 말줄임하지 않는다 |
 | `CONCLUSION` | `santa_memo` | 아님 | `"내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다."` | 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다 |
@@ -602,7 +607,7 @@ type RecapResponse = {
 #### 그리는 규칙
 
 - **9:16 한 장씩**: 카드 한 장이 화면 하나다. 좌우 넘김이나 세로 스냅으로 한 장씩 넘긴다.
-- **상단 바는 모든 카드에**: `rank_label`을 그대로 모든 카드 위에 고정한다. `rank_label`이 `null`이면 그 자리에 스켈레톤을 두고 5번(순위 기다리기)대로 다시 부른다.
+- **상단 바는 모든 카드에**: 각 카드의 `rank_label`을 그대로 카드 위에 고정한다. 순위 반영 전에는 `"곧 나올 등수"`가 오니 그대로 찍고 5번(순위 기다리기)대로 다시 부른다.
 - **모든 글을 보인다**: 받은 글·칩·숫자는 말줄임이나 접기 없이 다 보인다. 말풍선은 서버가 이미 20자로 잘라 보낸다.
 - **토글 없음**: "농담 빼고 보기"와 점수·순위·칩을 가리는 토글은 두지 않는다.
 - **스킨**: `skin`으로 배경과 색을 고른다. 탈락 세 등급(`ONE_STEP_SHORT`, `OFF_LIST`, `COAL`)은 모두 `COAL` 스킨이다.

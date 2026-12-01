@@ -53,6 +53,13 @@ class ShareDeckReaderTest {
     }
 
     @Test
+    fun `저장한 순위 표시가 있으면 상단 바에 그대로 그린다`() {
+        val html = render(read(V2_JSON.replace(",\"topPercent\":50", ",\"topPercent\":50,\"rankLabel\":\"참가자 4명 중 3등\"")))
+
+        assertTrue(html.contains("<span class=\"card-rank\">참가자 4명 중 3등</span>"), html)
+    }
+
+    @Test
     fun `모르는 판은 예외 없이 null이라 요약 화면으로 보인다`() {
         assertNull(ShareDeckReader.read("{\"version\":99,\"skin\":\"GIFT\",\"cards\":[]}", mapper))
         assertNull(ShareDeckReader.read("{\"skin\":\"GIFT\"}", mapper))

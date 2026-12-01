@@ -24,10 +24,12 @@ import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.service.RoastService
 import jakarta.servlet.http.Cookie
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.anyOf
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.everyItem
 import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.hamcrest.Matchers.hasItems
 import org.hamcrest.Matchers.`in`
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.lessThanOrEqualTo
@@ -213,7 +215,40 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[1].index").value(1))
     }
 
-    private fun participantWithResult(scores: List<Int>, withRoast: Boolean, legacyJson: String? = null, withDossier: Boolean = false): Cookie {
+    @Test
+    fun `순위가 나온 덱은 숫자·판정·컷 표·근거·결론 모든 카드에 같은 순위 표시를 싣는다`() {
+        listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
+            val session = participantWithResult(scores, withRoast = true, withDossier = true)
+
+            mockMvc.perform(get(RECAP_PATH).cookie(session))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.ranking_pending").value(false))
+                .andExpect(jsonPath("$.cards[?(@.rank_label == null)]").isEmpty)
+                .andExpect(jsonPath("$.cards[*].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
+        }
+    }
+
+    @Test
+    fun `순위 반영 전 덱도 모든 카드에 곧 나올 등수를 순위 표시로 싣는다`() {
+        listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
+            val session = participantWithResult(scores, withRoast = true, withDossier = true, ranked = false)
+
+            mockMvc.perform(get(RECAP_PATH).cookie(session))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.ranking_pending").value(true))
+                .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+                .andExpect(jsonPath("$.cards[*].rank_label", everyItem(`is`("곧 나올 등수"))))
+                .andExpect(jsonPath("$.cards[*].kind", hasItems("NUMBERS", "VERDICT", "CUTLINE", "CONCLUSION")))
+        }
+    }
+
+    private fun participantWithResult(
+        scores: List<Int>,
+        withRoast: Boolean,
+        legacyJson: String? = null,
+        withDossier: Boolean = false,
+        ranked: Boolean = true,
+    ): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
         val job = AnalysisJob.enqueue(participant.id, IdempotencyKey.from("key-" + UUID.randomUUID()), EMPTY_SUBMISSION, AnalysisPayload("{}"), now)
@@ -224,7 +259,7 @@ class RecapApiTest @Autowired constructor(
             if (withRoast) roastService.record(assessment, roastService.fallbackDraft(score.hundredths, score.components, dossier, 0), now)
             if (withDossier) dossierService.record(assessment, dossier, now)
             if (legacyJson != null) roastService.record(assessment, RoastDraft(legacyJson, LEGACY_PROMPT_VERSION, LEGACY_MODEL), now)
-            rankingService.rebuild(now)
+            if (ranked) rankingService.rebuild(now)
         }
         return Cookie(SESSION_COOKIE, participant.sessionToken)
     }

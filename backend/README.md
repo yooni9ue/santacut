@@ -213,6 +213,11 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 조서 집계가 없으면(조서 없음, 지난 집계 판) 카드를 빼고 말풍선이 적은 사용자도 집계만 있으면 카드를 받는다. 말풍선이 30개 아래면 비교만 비운다.
 - 공유 덱(2판)에도 맨 앞에 저장해 `/s/{token}` 공개 페이지가 그린다. 필드를 더하기만 해서 저장 형식 판은 그대로다. `/s/{token}/image.png`(1200×630 요약 PNG)는 덱 카드를 그리지 않으므로 바뀌지 않는다.
 
+#### 모든 카드의 순위 표시
+
+- 순위는 늘 보인다(오너 규칙). 2026-12-02부터 리캡 응답의 모든 카드(`NUMBERS`, `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`)에 `rank_label`을 싣는다(`RecapCardResponse.rankLabel`, `RecapTopResult.cardLabel`). 글은 `전국 3등 · 상위 12%`, `참가자 4명 중 2등`, `전국 3등` 가운데 하나이고, 순위 반영 전에는 `null` 대신 결론 순위 자리와 같은 `곧 나올 등수`다. 조회할 때마다 그때 순위로 채운다.
+- 공유 덱(2판) 카드에도 `rankLabel`을 저장하고 `/s/{token}` 상단 바가 그대로 그린다. 이 필드 전에 저장한 카드는 지금처럼 `rank`·`topPercent`로 `전국 N등 · 상위 P%`를 만든다.
+
 #### 유행어 목록
 
 작가가 써도 되는 유행어와 막는 유행어는 [`resources/roast/slang.json`](src/main/resources/roast/slang.json)에 있다(`updated`, `sources` 포함).

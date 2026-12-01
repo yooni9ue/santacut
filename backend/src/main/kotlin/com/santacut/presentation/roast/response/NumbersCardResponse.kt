@@ -29,8 +29,8 @@ data class NumbersCardResponse(
     @field:Schema(description = "그 순위 계산의 참가자 수. 순위가 없으면 null입니다.", nullable = true)
     val total: Long?,
     @field:JsonProperty("rank_label")
-    @field:Schema(description = "순위 표시(서버가 만든 글). VERDICT의 rank_label과 같습니다. 순위가 없으면(순위 반영 전) null입니다.", nullable = true, example = "전국 3등 · 상위 12%")
-    val rankLabel: String?,
+    @field:Schema(description = "순위 표시(서버가 만든 글). 모든 카드에 같은 값이고, 순위 반영 전이면 '곧 나올 등수'입니다. 늘 있습니다.", example = "전국 3등 · 상위 12%")
+    override val rankLabel: String,
     @field:Schema(description = "첫 박자 문구. 둘이 나눈 대화면 단톡방 대신 갠톡이라 씁니다.", example = "올해 단톡방에 보낸 말풍선은…")
     val teaser: String,
     @field:JsonProperty("message_count")
@@ -61,7 +61,7 @@ data class NumbersCardResponse(
 
         fun from(card: RecapNumbersCard, top: RecapTopResult, scoreText: String): NumbersCardResponse = NumbersCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total,
-            top.rankLabel(), card.teaser, card.messageCount, card.bigValue, card.comparison, card.longestStreakDays, card.streakLine, card.santaAside,
+            top.cardLabel(), card.teaser, card.messageCount, card.bigValue, card.comparison, card.longestStreakDays, card.streakLine, card.santaAside,
         )
     }
 }

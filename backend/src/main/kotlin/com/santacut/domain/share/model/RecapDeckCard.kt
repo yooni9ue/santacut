@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
  *
  * @property rank 전국 순위. 공유할 때 순위가 없었으면 null이다.
  * @property topPercent 상위 비율(%). 순위가 없으면 null이다.
+ * @property rankLabel 상단 바 순위 표시(서버 글, 예: 전국 3등 · 상위 12%, 참가자 4명 중 2등). 이 필드 전에 공유했으면 null이고 그때는 [rank]로 그린다.
  * @property verdict 판정·결론 카드의 큰 글자(착한 아이, 나쁜 아이)
  * @property grade 판정·컷 표·결론 카드의 구간 이름
  * @property cutDistance 판정·결론 카드의 컷 거리 표시("+8.73")
@@ -48,6 +49,7 @@ data class RecapDeckCard(
     val scoreText: String,
     val rank: Int? = null,
     val topPercent: Int? = null,
+    val rankLabel: String? = null,
     val verdict: String? = null,
     val passed: Boolean? = null,
     val grade: String? = null,
