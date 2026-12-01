@@ -219,6 +219,7 @@
   "HABIT.top_gap": {
    "label": "입버릇",
    "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -250,6 +251,7 @@
   "HABIT.top_close": {
    "label": "입버릇",
    "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -281,6 +283,7 @@
   "HABIT.top_solo": {
    "label": "입버릇",
    "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -310,6 +313,7 @@
   "HABIT.signature": {
    "label": "입버릇",
    "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해의 시그니처 멘트는…"
    ],
@@ -422,7 +426,7 @@
    ]
   },
   "DAYS.busiest_small": {
-   "label": "최다 하루",
+   "label": "불탄 날",
    "traits": ["하루 {busiest}"],
    "teaser": [
     "가장 불탔던 하루엔…"
@@ -448,7 +452,7 @@
    ]
   },
   "DAYS.busiest_mid": {
-   "label": "최다 하루",
+   "label": "불탄 날",
    "traits": ["하루 {busiest}"],
    "teaser": [
     "가장 불탔던 하루엔…"
@@ -474,7 +478,7 @@
    ]
   },
   "DAYS.busiest_big": {
-   "label": "최다 하루",
+   "label": "불탄 날",
    "traits": ["하루 {busiest}"],
    "teaser": [
     "가장 불탔던 하루엔…"
@@ -867,6 +871,7 @@
   "HABIT.top_lead": {
    "label": "입버릇",
    "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -898,6 +903,7 @@
   "HABIT.top_tie": {
    "label": "입버릇",
    "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],

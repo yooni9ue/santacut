@@ -10,6 +10,14 @@ class RecapStats(private val values: List<RecapStat>) {
 
     fun toList(): List<RecapStat> = values.toList()
 
+    /** [shown]에 없는 카드(자리가 모자라 덱에 싣지 못한 카드). */
+    fun except(shown: RecapStats): RecapStats = RecapStats(values.filterNot { stat -> stat.kind in shown.values.map(RecapStat::kind) })
+
+    /** 카드들이 이미 보여 주는 지표 key([RecapStat.coveredKeys]). */
+    fun coveredKeys(): Set<String> = values.flatMap(RecapStat::coveredKeys).toSet()
+
+    fun facts(): List<RecapFact> = values.map(RecapStat::fact)
+
     fun size(): Int = values.size
 
     /** 카드가 말하는 지표 key(덧붙는 사실의 지표 포함). 한 key는 카드 한 장에만 나온다. */

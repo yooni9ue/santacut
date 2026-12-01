@@ -138,7 +138,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[-2].passed").value(false))
             .andExpect(jsonPath("$.cards[-2].grade").value("대기만성형"))
             .andExpect(jsonPath("$.cards[-2].delivery_eta").value(nullValue()))
-            .andExpect(jsonPath("$.cards[-2].delivery_note").value("선물은 내년 12월 25일로 예약됨"))
+            .andExpect(jsonPath("$.cards[-2].delivery_note").value("선물은 내년 크리스마스로 예약됨"))
             .andExpect(jsonPath("$.cards[0].kind").value("CUT"))
             .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 뻔뻔 부문"))
             .andExpect(jsonPath("$.cards[-3:].kind", contains("KEEP", "VERDICT", "CONCLUSION")))

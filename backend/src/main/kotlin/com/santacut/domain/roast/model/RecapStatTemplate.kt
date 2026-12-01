@@ -10,6 +10,7 @@ import com.santacut.domain.dossier.model.TemplateSeed
  *
  * @property label 요약 칸 이름(결론 카드 highlights의 label, 예: 출몰, 입버릇)
  * @property traits 캐릭터 카드 특징 후보(예: `{hour} 출몰`). 채운 글이 [RecapStat.MAX_TRAIT_LENGTH]자를 넘으면 다음 후보, 다 넘으면 큰 값을 쓴다.
+ * @property highlights 요약 칸 값 후보(숫자가 든 값). 없으면 큰 값을 쓴다. 큰 값에 횟수가 없는 변형(예: 입버릇만 크게 찍는 변형)이 횟수가 든 값을 요약 칸에 싣게 한다.
  * @property shortSecondaries 큰 값이 줄인 꼴일 때의 덧붙는 사실 후보(예: `올해 {count} 침`). 없으면 비운다.
  */
 data class RecapStatTemplate(
@@ -20,6 +21,7 @@ data class RecapStatTemplate(
     val captions: RecapStatLines,
     @JsonProperty("secondary") val secondaries: RecapStatLines,
     val asides: RecapStatLines,
+    val highlights: RecapStatLines = RecapStatLines(emptyList()),
     @JsonProperty("secondary_short") val shortSecondaries: RecapStatLines = RecapStatLines(emptyList()),
 ) {
     /** [draft]의 슬롯으로 문구를 채워 카드 값을 만든다. 상한 안에 채울 수 있는 첫 박자·큰 값·한 줄·혼잣말이 없으면 null이라 카드를 뺀다. */
@@ -34,8 +36,9 @@ data class RecapStatTemplate(
         val secondary = (if (shortened) shortSecondaries.firstFilled(slots, RecapStat.MAX_SECONDARY_LENGTH) else null)
             ?: secondaries.firstFilled(slots, RecapStat.MAX_SECONDARY_LENGTH)
         val trait = traits.firstFilled(slots, RecapStat.MAX_TRAIT_LENGTH) ?: bigValue
+        val value = highlights.firstFilled(slots, RecapStat.MAX_BIG_VALUE_LENGTH) ?: bigValue
         return RecapStat(
-            draft.kind, draft.metricKey, teaserText, bigValue, caption, comparison, secondary, aside, draft.chart, label, trait, draft.secondaryMetricKey,
+            draft.kind, draft.metricKey, teaserText, bigValue, caption, comparison, secondary, aside, draft.chart, label, trait, value, draft.secondaryMetricKey,
         )
     }
 
@@ -54,7 +57,8 @@ data class RecapStatTemplate(
     private fun slotViolations(path: String): List<String> =
         teaser.violations("$path.teaser", RecapSlot.ALL) + big.violations("$path.big", RecapSlot.ALL) + captions.violations("$path.captions", RecapSlot.ALL) +
             secondaries.violations("$path.secondary", RecapSlot.ALL) + shortSecondaries.violations("$path.secondary_short", RecapSlot.ALL) +
-            asides.violations("$path.asides", RecapSlot.ALL) + traits.violations("$path.traits", RecapSlot.ALL)
+            asides.violations("$path.asides", RecapSlot.ALL) + traits.violations("$path.traits", RecapSlot.ALL) +
+            highlights.violations("$path.highlights", RecapSlot.ALL)
 
     companion object {
         const val MIN_CAPTIONS = 3

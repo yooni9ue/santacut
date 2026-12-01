@@ -78,7 +78,7 @@ data class VerdictCardResponse(
     )
     val bands: BandResponses,
     @field:JsonProperty("delivery_note")
-    @field:Schema(description = "컷 아래 덱의 배송 한 줄(서버 상수). 선물 덱이면 null이고, 그때는 delivery_label을 씁니다.", nullable = true, example = "선물은 내년 12월 25일로 예약됨")
+    @field:Schema(description = "컷 아래 덱의 배송 한 줄(서버 상수). 선물 덱이면 null이고, 그때는 delivery_label을 씁니다.", nullable = true, example = "선물은 내년 크리스마스로 예약됨")
     val deliveryNote: String?,
 ) : RecapCardResponse {
     companion object {

@@ -6,6 +6,7 @@ import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RecapStatKind
 import com.santacut.domain.roast.model.RecapStats
+import com.santacut.domain.roast.model.RecapSummary
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastEvidence
 import com.santacut.domain.roast.model.RoastEvidences
@@ -33,6 +34,9 @@ data class RecapCards(val values: List<RecapCard>) {
         /** 말수 적은 사람의 덱 장수 상한. 근거가 두 장이면 기록 카드는 두 장까지다. */
         const val MAX_QUIET_DECK_CARDS = 8
 
+        /** 기록 카드 뒤에 늘 붙는 캐릭터·판정·결론 카드 수. 캐릭터 카드가 빠지는 옛 결과는 한 자리가 남지만 기록 카드도 없다. */
+        private const val TAIL_CARDS = 3
+
         /** 기록 카드 장수 상한. */
         const val MAX_STAT_CARDS = 3
 
@@ -40,7 +44,7 @@ data class RecapCards(val values: List<RecapCard>) {
          * 판정 [gift], 덱에 맞춘 팩폭 내용 [content], 꾸밈 값 [profile], 선물 도착 예정 시각 [eta]로 덱을 만든다. [seed]는 참가자마다 다른 값으로,
          * 친구 소환 문구([GiftVerdict.friendCall])와 숫자·기록 카드 문구를 고른다. 조서 숫자 [numbers]가 없으면(조서 집계 없음) 숫자 카드를 빼고,
          * 기록 카드 재료 [stats]가 없으면 기록 카드를 뺀다. [rank]는 결론 마지막 한 줄의 순위 자리를 채울 순위 말([RecapTopResult.rankWording])이다.
-         * 캐릭터 특징과 결론 요약 칸은 자리가 모자라 덱에 싣지 못한 기록 카드까지 써서 만든다.
+         * 캐릭터 특징과 결론 요약 칸은 덱의 기록 카드가 보여 준 사실을 되도록 피해 고른다([RecapSummary]). 근거 카드는 대표 버릇이 아닌 카드를 먼저 고른다.
          */
         fun of(
             gift: GiftVerdict,
@@ -54,17 +58,23 @@ data class RecapCards(val values: List<RecapCard>) {
         ): RecapCards {
             val groupChat = content.groupChat
             val allStats = stats?.cards(groupChat, seed, RecapStatKind.entries.size) ?: RecapStats.EMPTY
-            val evidence = content.evidence.forRecap(gift.passed).toList()
-            val conclusion = content.conclusion?.let { found ->
-                RecapConclusionCard.of(gift, profile, found, content.isShortReplier(), groupChat, seed, rank, RecapHighlightResults.of(numbers, allStats))
-            }
-            val persona = conclusion?.let { card -> RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, allStats, numbers, groupChat) }
+            val evidence = content.evidence.forRecap(gift.passed, content.conclusion?.heroChipKey).toList()
             val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed) })
+            val shown = allStats.limitedTo(statRoomOf(numbers, head.size + evidence.size))
+            val summary = RecapSummary(shown, allStats.except(shown), numbers, stats?.extraFacts().orEmpty())
+            val conclusion = content.conclusion?.let { found ->
+                RecapConclusionCard.of(gift, profile, found, content.isShortReplier(), groupChat, seed, rank, RecapHighlightResults.of(summary.highlights()))
+            }
+            val persona = conclusion?.let { card -> RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, summary.traits(), groupChat) }
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
                 listOfNotNull(persona, RecapVerdictCard.of(gift, content.verdictLine.text, eta), conclusion)
+            return RecapCards((head + shown.toList().map(RecapStatCard::of) + tail).mapIndexed { index, card -> card.at(index) })
+        }
+
+        /** 기록 카드 자리. 덱 상한(말수 적은 사람은 [MAX_QUIET_DECK_CARDS])에서 앞뒤 카드 [others]장과 캐릭터·판정·결론을 뺀 만큼, 많아야 [MAX_STAT_CARDS]장이다. */
+        private fun statRoomOf(numbers: RecapNumbers?, others: Int): Int {
             val deckLimit = if (numbers?.isQuiet() == true) MAX_QUIET_DECK_CARDS else MAX_DECK_CARDS
-            val statCards = allStats.limitedTo((deckLimit - head.size - tail.size).coerceAtMost(MAX_STAT_CARDS)).toList().map(RecapStatCard::of)
-            return RecapCards((head + statCards + tail).mapIndexed { index, card -> card.at(index) })
+            return (deckLimit - others - TAIL_CARDS).coerceAtMost(MAX_STAT_CARDS)
         }
 
         private fun evidenceCard(evidence: RoastEvidence, before: List<RoastEvidence>): RecapEvidenceCard =

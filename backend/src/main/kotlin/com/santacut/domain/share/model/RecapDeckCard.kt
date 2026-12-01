@@ -21,7 +21,7 @@ import java.time.format.DateTimeFormatter
  * @property bandDetail 컷 표 카드(옛 덱)의 구간 고정 문구
  * @property bands 판정 카드(옛 덱은 컷 표 카드)의 여섯 칸
  * @property bandPosition 판정 카드 미니 컷 표에서 내 칸의 자리(0부터). 이 필드 전에 공유했으면 null이다.
- * @property deliveryNote 판정 카드의 배송 한 줄(컷 아래 덱만, 예: 선물은 내년 12월 25일로 예약됨)
+ * @property deliveryNote 판정 카드의 배송 한 줄(컷 아래 덱만, 예: 선물은 내년 크리스마스로 예약됨)
  * @property ordinal 근거 카드의 같은 종류 안 순번(1부터)
  * @property quote 근거 카드의 본인 말풍선(이름 가림). 통계 카드면 null이다.
  * @property chipText 근거 카드의 서버 칩 글자

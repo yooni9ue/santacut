@@ -6,6 +6,7 @@ import com.santacut.domain.analysis.model.Archetype
 import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.Assessments
 import com.santacut.domain.analysis.model.DataSource
+import com.santacut.domain.analysis.model.GiftGrade
 import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.ranking.model.ResultPopulation
@@ -15,6 +16,7 @@ import com.santacut.domain.share.model.RecapDeckKind
 import com.santacut.domain.roast.model.EvidenceKind
 import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RecapStatBuilder
+import com.santacut.domain.roast.model.RecapSummary
 import com.santacut.domain.roast.model.RoastChip
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastEvidence
@@ -135,7 +137,7 @@ class RecapResultTest {
     }
 
     @Test
-    fun `캐릭터 카드는 결론의 칭호·유형·대표 말과 작가의 캐릭터 한 줄, 기록에서 뽑은 특징 세 줄을 싣는다`() {
+    fun `캐릭터 카드는 결론의 칭호·유형·대표 말과 작가의 캐릭터 한 줄, 기록 카드에 없는 사실 세 줄을 싣는다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 2), numbers = NUMBERS, stats = HEAVY, personaLine = PERSONA_LINE)
         val persona = result.cards.values.filterIsInstance<RecapPersonaCard>().single()
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
@@ -143,7 +145,7 @@ class RecapResultTest {
 
         assertEquals("올해의 단톡 캐릭터", persona.kicker)
         assertEquals(PERSONA_LINE, persona.personaLine)
-        assertEquals(listOf("밤 11시 출몰", "'빨리' 141번", "하루 214개"), persona.traits)
+        assertEquals(HEAVY_TRAITS, persona.traits)
         assertEquals(conclusion.title, persona.title)
         assertEquals(conclusion.archetypeCode, persona.archetypeCode)
         assertEquals(conclusion.heroQuote, persona.heroQuote)
@@ -157,23 +159,26 @@ class RecapResultTest {
 
         assertEquals("그래서 산타의 올해 판정은…", gift.teaser)
         assertEquals(GIFT_GRADES, gift.bands.values.size)
-        assertEquals(gift.gradeCode, gift.bands.values[gift.bandPosition].code)
-        assertTrue(gift.bands.values[gift.bandPosition].current)
         assertNull(gift.deliveryNote)
-        assertEquals("선물은 내년 12월 25일로 예약됨", coal.deliveryNote)
-        assertEquals("COAL", coal.bands.values.single { band -> band.current }.code)
+        assertEquals("선물은 내년 크리스마스로 예약됨", coal.deliveryNote)
+        val cards = GRADE_SCORES.map { score -> RecapVerdictCard.of(GiftVerdict(score), "한 줄.", null) }
+        assertEquals(GiftGrade.entries.map(GiftGrade::name), cards.map(RecapVerdictCard::gradeCode))
+        cards.forEach { card ->
+            assertEquals(card.gradeCode, card.bands.values[card.bandPosition].code)
+            assertEquals(listOf(card.bandPosition), card.bands.values.indices.filter { index -> card.bands.values[index].current })
+        }
     }
 
     @Test
-    fun `결론 카드는 말풍선 수와 기록 큰 값으로 요약 칸 넷을 싣고 조서 집계가 없으면 비운다`() {
+    fun `결론 카드는 말풍선 수, 최장 연속, 기록 카드에 없는 사실로 요약 칸 넷을 싣고 조서 집계가 없으면 비운다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2), numbers = NUMBERS, stats = HEAVY)
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
         val legacy = resultOf(GIFT, "[90,80,70,50]", emptyList())
 
         assertEquals(
             listOf(
-                RecapHighlightResult("말풍선", "3,412개"), RecapHighlightResult("출몰", "밤 11시"), RecapHighlightResult("입버릇", "'빨리' 141번"),
-                RecapHighlightResult("최다 하루", "하루 214개"),
+                RecapHighlightResult("말풍선", "3,412개"), RecapHighlightResult("최장 연속", "23일"), RecapHighlightResult("올해 ㅋㅎ", "4,210개"),
+                RecapHighlightResult("최고 연타", "17연타"),
             ),
             conclusion.highlights.values,
         )
@@ -190,14 +195,14 @@ class RecapResultTest {
         val persona = shared.single { card -> card.kind == RecapDeckKind.PERSONA }
         assertEquals(PERSONA_LINE, persona.personaLine)
         assertEquals("올해의 단톡 캐릭터", persona.kicker)
-        assertEquals(listOf("밤 11시 출몰", "'빨리' 141번", "하루 214개"), persona.traits)
+        assertEquals(HEAVY_TRAITS, persona.traits)
         val verdict = shared.single { card -> card.kind == RecapDeckKind.VERDICT }
-        assertEquals("선물은 내년 12월 25일로 예약됨", verdict.deliveryNote)
+        assertEquals("선물은 내년 크리스마스로 예약됨", verdict.deliveryNote)
         assertEquals(GiftVerdict(COAL).grade().ordinal, verdict.bandPosition)
         assertEquals(GIFT_GRADES, verdict.bands?.convertEach { band -> band }?.size)
         assertEquals("그래서 산타의 올해 판정은…", verdict.teaser)
         val conclusion = shared.single { card -> card.kind == RecapDeckKind.CONCLUSION }
-        assertEquals(RecapHighlightResults.MAX_HIGHLIGHTS, conclusion.highlights?.convertEach { highlight -> highlight }?.size)
+        assertEquals(RecapSummary.MAX_HIGHLIGHTS, conclusion.highlights?.convertEach { highlight -> highlight }?.size)
     }
 
     @Test
@@ -397,6 +402,8 @@ class RecapResultTest {
         private const val MIN_DECK = 4
         private const val MAX_DECK = 9
         private const val GIFT_GRADES = 6
+        private val GRADE_SCORES = listOf(9500, 8000, 7000, 6000, 5200, 4000)
+        private val HEAVY_TRAITS = listOf("최장 23일 연속", "ㅋㅎ 4,210개", "최고 17연타")
         private const val PERSONA_LINE = "새벽 두 시에 혼자 '빨리'를 외치는 사람."
         private val NUMBERS = RecapNumbers(3_412, null, 23)
         private val QUIET = RecapNumbers(124, null, 2)

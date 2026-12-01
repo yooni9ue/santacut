@@ -12,6 +12,7 @@ package com.santacut.domain.roast.model
  * @property chart 막대 그래프. 없는 종류면 null이다.
  * @property label 요약 칸 이름(예: 출몰, 입버릇). 결론 카드 요약(highlights)에서 [bigValue]와 짝을 이룬다.
  * @property trait 캐릭터 카드 특징 한 줄(12자 이하, 예: 밤 11시 출몰, '빨리' 141번)
+ * @property value 요약 칸 값(10자 이하, 숫자가 든 값). 보통 [bigValue]와 같다.
  * @property secondaryMetricKey 덧붙는 사실이 말하는 다른 지표 key(시간대 카드의 새벽 비율 등). 없으면 null이다. 분석과 중복 막기에 쓴다.
  */
 data class RecapStat(
@@ -26,10 +27,17 @@ data class RecapStat(
     val chart: RecapStatChart?,
     val label: String,
     val trait: String,
+    val value: String,
     val secondaryMetricKey: String? = null,
 ) {
     /** 큰 값을 드러내는 연출 힌트. 종류마다 정해져 있다. */
     fun reveal(): RecapReveal = kind.reveal
+
+    /** 캐릭터 특징과 요약 칸에 쓰는 사실. */
+    fun fact(): RecapFact = RecapFact(metricKey, label, value, trait)
+
+    /** 이 카드가 큰 값이나 덧붙는 사실로 이미 보여 주는 지표 key([secondaryMetricKey] 포함). 날짜 카드는 출석 일수와 단골 요일도 덧붙는 사실로 말한다. */
+    fun coveredKeys(): Set<String> = setOfNotNull(metricKey, secondaryMetricKey) + kind.alsoCovers
 
     companion object {
         const val MAX_TEASER_LENGTH = 20

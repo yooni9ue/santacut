@@ -85,13 +85,15 @@ class ShareDeckReaderTest {
     }
 
     @Test
-    fun `리캡 2판 모양 덱은 상 부문 키커, 캐릭터 카드, 판정의 미니 컷 표와 배송 한 줄, 결론 요약 칸을 그린다`() {
-        val html = render(read(V2_SHAPE_JSON))
+    fun `리캡 2판 모양 덱은 상 부문 키커와 둘째 장 순번, 캐릭터 카드, 판정의 첫 박자·미니 컷 표·배송 한 줄, 결론 요약 칸을 그린다`() {
+        val second = "{\"index\":1,\"kind\":\"CUT\",\"scoreText\":\"58.10\",\"ordinal\":2,\"quote\":\"얼른\",\"chipText\":\"'얼른' 9번\"," +
+            "\"label\":\"재촉2관왕상\",\"line\":\"재촉은 두 번 온다.\",\"kicker\":\"산타 픽 · 뻔뻔 부문\"},"
+        val html = render(read(V2_SHAPE_JSON.replaceFirst("{\"index\":1,", "$second{\"index\":1,")))
 
-        assertTrue(html.contains("공유 당시 리캡 카드 <strong>4장</strong>"), html)
+        assertTrue(html.contains("공유 당시 리캡 카드 <strong>5장</strong>"), html)
         listOf(
-            "산타 픽 · 뻔뻔 부문", "올해의 단톡 캐릭터", "<h3>레전드 자칭왕</h3>", "새벽 두 시에 혼자 레전드를 수여하는 사람.", "새벽 2시 출몰", "최장 23일 연속",
-            "선물은 내년 12월 25일로 예약됨", "내년 맨 앞줄 대기 ◀ 여기", "출몰", "새벽 2시", "말풍선", "3,412개",
+            "산타 픽 · 뻔뻔 부문", "산타 픽 · 뻔뻔 부문 2", "그래서 산타의 올해 판정은…", "올해의 단톡 캐릭터", "<h3>레전드 자칭왕</h3>", "새벽 두 시에 혼자 레전드를 수여하는 사람.", "새벽 2시 출몰", "최장 23일 연속",
+            "선물은 내년 크리스마스로 예약됨", "내년 맨 앞줄 대기 ◀ 여기", "출몰", "새벽 2시", "말풍선", "3,412개",
         ).forEach { fragment -> assertTrue(html.contains(fragment), fragment) }
         assertFalse(html.contains("점수 깎인 말 1"), html)
     }
@@ -152,7 +154,7 @@ class ShareDeckReaderTest {
             {"version":2,"skin":"COAL","cards":[
             {"index":0,"kind":"CUT","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","ordinal":1,"quote":"빨리 와","chipText":"'빨리' 41번","label":"재촉왕상","line":"재촉은 늘 이 사람 몫이었다.","kicker":"산타 픽 · 뻔뻔 부문"},
             {"index":1,"kind":"PERSONA","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","kicker":"올해의 단톡 캐릭터","title":"레전드 자칭왕","archetypeName":"벽난로 지킴이","personaLine":"새벽 두 시에 혼자 레전드를 수여하는 사람.","traits":["새벽 2시 출몰","최장 23일 연속"]},
-            {"index":2,"kind":"VERDICT","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","verdict":"내년 유망주","passed":false,"grade":"내년 맨 앞줄 대기","cutDistance":"-6.90","verdictLine":"판정 한 줄.","teaser":"그래서 산타의 올해 판정은…","deliveryNote":"선물은 내년 12월 25일로 예약됨","bandPosition":3,"bands":[{"label":"굴뚝에 걸쳐서 통과","range":"65~74","current":false},{"label":"내년 맨 앞줄 대기","range":"55~64","current":true}]},
+            {"index":2,"kind":"VERDICT","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","verdict":"내년 유망주","passed":false,"grade":"내년 맨 앞줄 대기","cutDistance":"-6.90","verdictLine":"판정 한 줄.","teaser":"그래서 산타의 올해 판정은…","deliveryNote":"선물은 내년 크리스마스로 예약됨","bandPosition":3,"bands":[{"label":"굴뚝에 걸쳐서 통과","range":"65~74","current":false},{"label":"내년 맨 앞줄 대기","range":"55~64","current":true}]},
             {"index":3,"kind":"CONCLUSION","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","verdict":"내년 유망주","passed":false,"grade":"내년 맨 앞줄 대기","title":"레전드 자칭왕","bandTag":"내년맨앞줄","finalLine":"마지막 한 줄.","friendCall":"너는 뭐라고 적혔는지 까 봐","highlights":[{"label":"말풍선","value":"3,412개"},{"label":"출몰","value":"새벽 2시"}]}
             ]}
         """.trimIndent()

@@ -39,6 +39,31 @@ class RecapEvidenceShapeTest {
     }
 
     @Test
+    fun `말풍선 없는 항목 점수 대체 카드는 작가 말풍선 카드를 밀어내지 않고 다른 종류 둘째 카드로 채운다`() {
+        val reasons = evidences(EvidenceKind.REASON to 2).toList()
+        val shaped = RoastEvidences(reasons + filler(EvidenceKind.CUT)).forRecap(passed = true)
+        val onlyFillers = RoastEvidences(listOf(filler(EvidenceKind.CUT), filler(EvidenceKind.KEEP))).forRecap(passed = false)
+
+        assertEquals(listOf("reason_0", "reason_1"), shaped.toList().map(RoastEvidence::chipKey))
+        assertEquals(listOf(EvidenceKind.CUT, EvidenceKind.KEEP), onlyFillers.toList().map(RoastEvidence::kind))
+    }
+
+    @Test
+    fun `같은 종류 안에서는 작가 문장, 말풍선 있는 카드, 대표 버릇이 아닌 카드, 저장 순서 순으로 고른다`() {
+        val base = evidences(EvidenceKind.REASON to 1).toList().single()
+        val fallbackQuoted = base.copy(chipKey = "fallback", source = RoastSource.FALLBACK)
+        val aiNoQuote = base.copy(chipKey = "no_quote", quote = null)
+        val hero = base.copy(chipKey = "hero")
+        val other = base.copy(chipKey = "other")
+        val cut = evidences(EvidenceKind.CUT to 1).toList()
+
+        assertEquals("no_quote", pick(listOf(fallbackQuoted, aiNoQuote) + cut, null))
+        assertEquals("hero", pick(listOf(aiNoQuote, hero) + cut, null))
+        assertEquals("other", pick(listOf(hero, other) + cut, "hero"))
+        assertEquals("hero", pick(listOf(hero, other) + cut, null))
+    }
+
+    @Test
     fun `캐릭터 한 줄은 저장한 결론에서 읽고 이 필드 전 결과면 null이며 문장 수에 센다`() {
         val stored = """{"title":{"text":"레전드 자칭왕","source":"AI"},"hero_line_id":null,"hero_chip_key":null,"hero_quote":null,"hero_chip":null,""" +
             """"final_line":{"text":"끝.","source":"AI"}"""
@@ -50,6 +75,12 @@ class RecapEvidenceShapeTest {
         assertEquals(old.textCount() + 1, current.textCount())
         assertEquals(false, TestDossiers.mapper.writeValueAsString(old).contains("persona_line"))
     }
+
+    private fun pick(cards: List<RoastEvidence>, hero: String?): String =
+        RoastEvidences(cards).forRecap(passed = true, heroChipKey = hero).toList().first { evidence -> evidence.kind == EvidenceKind.REASON }.chipKey
+
+    private fun filler(kind: EvidenceKind): RoastEvidence =
+        RoastEvidence(kind, null, RoastEvidences.DIMENSION_KEY_PREFIX + "respect", RoastChip("존중 점수", "40점"), null, "산타인정상", "산타도 인정한다.", RoastSource.FALLBACK)
 
     private fun evidences(vararg counts: Pair<EvidenceKind, Int>): RoastEvidences = RoastEvidences(
         counts.flatMap { (kind, count) ->

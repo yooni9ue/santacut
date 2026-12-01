@@ -65,7 +65,7 @@ class RecapDeckTest {
         )
         private val SHAPED_VERDICT = RecapDeckCard(
             1, RecapDeckKind.VERDICT, "58.10", 7, null, "참가자 9명 중 7등", verdict = "내년 유망주", passed = false, grade = "내년 맨 앞줄 대기",
-            teaser = "그래서 산타의 올해 판정은…", bandPosition = 3, deliveryNote = "선물은 내년 12월 25일로 예약됨",
+            teaser = "그래서 산타의 올해 판정은…", bandPosition = 3, deliveryNote = "선물은 내년 크리스마스로 예약됨",
             bands = RecapDeckBands(listOf(RecapDeckBand("내년 맨 앞줄 대기", "55~64", true))),
         )
         private val CONCLUSION = RecapDeckCard(

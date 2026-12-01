@@ -26,7 +26,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property finalLine 마지막 한 줄
  * @property santaMemo 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 맺음말이다. 옛 결과도 대체 문장으로 채워 늘 있다.
  * @property cutDistance 컷 거리 표시
- * @property highlights 요약 칸(많아야 네 칸, 말풍선 수와 기록 카드 큰 값). 조서 집계가 없으면 비어 있다.
+ * @property highlights 요약 칸(많아야 네 칸, 말풍선 수·최장 연속과 기록 카드에 없는 사실). 조서 집계가 없으면 비어 있다.
  * @property friendCall 친구 소환 문구(서버 문구, 판정·대화 종류마다 시드로 고른다, [GiftVerdict.friendCall])
  */
 data class RecapConclusionCard(
@@ -57,7 +57,7 @@ data class RecapConclusionCard(
         index, RecapDeckKind.CONCLUSION, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
         heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
-        highlights = highlights.toDeckHighlights().takeIf { highlights.values.isNotEmpty() },
+        highlights = highlights.toDeckHighlights(),
     )
 
     companion object {
@@ -74,7 +74,7 @@ data class RecapConclusionCard(
             groupChat: Boolean? = null,
             seed: Int = 0,
             rank: String,
-            highlights: RecapHighlightResults = RecapHighlightResults(emptyList()),
+            highlights: RecapHighlightResults = RecapHighlightResults.EMPTY,
         ): RecapConclusionCard {
             val grade = gift.grade()
             val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores)

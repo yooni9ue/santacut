@@ -29,4 +29,7 @@ class RecapStatBuilder(
         val style = RecapStyleRule.draftsOf(context, templates, used).firstRendered(templates, root)
         return RecapStats(listOfNotNull(time, habit, days, style))
     }
+
+    /** 기록 카드에 싣지 않은 덧붙는 사실([RecapExtraFacts]). */
+    fun extraFacts(): List<RecapFact> = RecapExtraFacts.of(stats)
 }

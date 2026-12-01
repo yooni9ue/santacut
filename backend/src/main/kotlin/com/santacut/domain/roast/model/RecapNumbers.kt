@@ -1,6 +1,7 @@
 package com.santacut.domain.roast.model
 
 import com.santacut.domain.dossier.model.DossierFormat
+import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReading
 
@@ -58,12 +59,15 @@ data class RecapNumbers(
     /** 말수 적은 사람인지(말풍선 [QUIET_MESSAGES]개 아래). 리캡 덱을 여덟 장 안으로 줄인다. */
     fun isQuiet(): Boolean = messageCount < QUIET_MESSAGES
 
-    /** 최장 연속 일수 표시(예: 23일). 이틀 이상 이어 간 적이 없으면 자랑할 거리가 아니라 null이다. 캐릭터 특징과 요약 칸에 쓴다. */
-    fun streakValue(): String? =
+    /** 최장 연속 일수 표시(예: 23일). 이틀 이상 이어 간 적이 없으면 자랑할 거리가 아니라 null이다. */
+    private fun streakValue(): String? =
         longestStreakDays?.takeIf { days -> days >= MIN_TRAIT_STREAK_DAYS }?.coerceAtMost(MAX_SHOWN_DAYS)?.let { days -> DossierFormat.amount(days.toDouble(), DAYS) }
 
-    /** 캐릭터 카드 특징 한 줄(예: 최장 23일 연속, 12자 이하). [streakValue]가 없으면 null이다. */
-    fun streakTrait(): String? = streakValue()?.let { value -> STREAK_PREFIX + value + STREAK_TRAIT_SUFFIX }
+    /** 요약 칸·캐릭터 특징의 말풍선 수 사실. */
+    fun messageFact(): RecapFact = RecapFact(DossierMetric.MESSAGE_COUNT.key, HIGHLIGHT_LABEL, bigValue(), HIGHLIGHT_LABEL + " " + bigValue())
+
+    /** 요약 칸·캐릭터 특징의 최장 연속 사실. 이틀 이상 이어 간 적이 없으면 null이다. */
+    fun streakFact(): RecapFact? = streakValue()?.let { value -> RecapFact(STREAK_KEY, STREAK_HIGHLIGHT_LABEL, value, STREAK_PREFIX + value + STREAK_TRAIT_SUFFIX) }
 
     private fun roomWord(groupChat: Boolean?): String = if (groupChat == false) PAIR_ROOM else GROUP_ROOM
 
@@ -83,6 +87,7 @@ data class RecapNumbers(
         /** 요약 칸에서 최장 연속 일수 이름. */
         const val STREAK_HIGHLIGHT_LABEL = "최장 연속"
         private const val MIN_TRAIT_STREAK_DAYS = 2
+        private const val STREAK_KEY = "longest_streak_days"
         private const val STREAK_TRAIT_SUFFIX = " 연속"
 
         /** 연속 한 줄 길이 상한. */

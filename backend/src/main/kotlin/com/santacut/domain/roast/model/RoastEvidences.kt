@@ -91,16 +91,27 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     }
 
     /**
-     * 리캡 덱(2판)에 싣는 근거 카드("산타 픽" 상 카드). [completedFor]로 채운 카드를 누구나 같은 모양으로 자른다(골드 v2 덱, 블라인드 90점).
-     * 선물 덱은 이유 하나·깎인 말 하나, 컷 아래 덱은 깎인 말 하나·살아남은 말 하나로 [RECAP_CARDS]장이다. 종류마다 한 장씩 먼저 남기고,
-     * 한 종류만 있으면(깎인 말을 일부러 뺀 선물 덱) 그 종류로 [RECAP_CARDS]장을 채운다. 판정과 맞지 않는 종류는 싣지 않는다.
-     * 저장한 카드는 그대로 두고 조회할 때만 자르므로 옛 결과도 같은 모양이 된다.
+     * 리캡 덱(2판)에 싣는 근거 카드("산타 픽" 상 카드) [RECAP_CARDS]장. [completedFor]로 채운 카드를 조회할 때 같은 모양으로 고른다(골드 v2 덱, 블라인드 90점).
+     * 선물 덱은 이유 하나·깎인 말 하나, 컷 아래 덱은 깎인 말 하나·살아남은 말 하나가 기본이고, 판정과 맞지 않는 종류는 싣지 않는다.
+     * - 같은 종류 안에서는 작가 문장, 본인 말풍선이 있는 카드, 대표 버릇 칩([heroChipKey])이 아닌 카드, 저장 순서 순으로 고른다.
+     *   대표 버릇은 결론·캐릭터 카드가 이미 보여 주므로 근거 카드는 새 사실을 하나 더 보탠다.
+     * - 말풍선 없는 항목 점수 대체 카드(`dimension_`)는 작가가 쓴 말풍선 카드를 밀어내지 않는다. 한 종류가 그 카드뿐이면
+     *   다른 종류의 둘째 카드로 채운다(깎인 말을 일부러 뺀 선물 덱과 같은 꼴). 고를 카드가 그것뿐일 때만 싣는다.
+     * 저장한 카드는 그대로 두고 조회할 때만 고르므로 옛 결과도 같은 모양이 된다.
      */
-    fun forRecap(passed: Boolean): RoastEvidences {
-        val allowed = values.filter { evidence -> limitOf(evidence.kind, passed) > 0 }
-        val firstOfKind = allowed.indices.filter { index -> allowed.indexOfFirst { evidence -> evidence.kind == allowed[index].kind } == index }
-        val kept = (firstOfKind + allowed.indices.filterNot(firstOfKind::contains)).take(RECAP_CARDS).sorted()
-        return RoastEvidences(kept.map(allowed::get))
+    fun forRecap(passed: Boolean, heroChipKey: String? = null): RoastEvidences {
+        val ranked = values.withIndex().filter { (_, evidence) -> limitOf(evidence.kind, passed) > 0 }.sortedWith(
+            compareBy(
+                { (_, evidence) -> evidence.source != RoastSource.AI },
+                { (_, evidence) -> evidence.quote == null },
+                { (_, evidence) -> heroChipKey != null && evidence.chipKey == heroChipKey },
+                { (index, _) -> index },
+            ),
+        )
+        val (fillers, strong) = ranked.partition { (_, evidence) -> evidence.isDimensionFiller() }
+        val firstOfKind = strong.distinctBy { (_, evidence) -> evidence.kind }
+        val picked = (firstOfKind + (strong - firstOfKind.toSet()) + fillers).take(RECAP_CARDS)
+        return RoastEvidences(picked.sortedBy { (index, _) -> index }.map { (_, evidence) -> evidence }).inDeckOrder()
     }
 
     private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean, seed: Int): RoastEvidences {
@@ -130,7 +141,7 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     companion object {
         val EMPTY = RoastEvidences(emptyList())
 
-        /** 덱이 다섯 장(판정, 컷 표, 결론 + 근거 두 장) 아래로 내려가지 않게 하는 근거 카드 최소 수. */
+        /** 저장·조회할 때 채우는 근거 카드 최소 수. 리캡 덱(2판)은 이 수만큼 근거 카드를 싣는다([RECAP_CARDS]). */
         const val MIN_CARDS = 2
 
         /** 리캡 덱(2판) 근거 카드 수. */
