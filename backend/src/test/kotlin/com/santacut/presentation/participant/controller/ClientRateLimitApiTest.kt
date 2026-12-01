@@ -47,7 +47,7 @@ import java.util.UUID
         "santacut.upload.poll-delay-ms=3600000",
         "santacut.rate-limit.registrations-per-client=2",
         "santacut.rate-limit.submissions-per-client=1",
-        "santacut.client-ip.proxy-secret=test-proxy-secret",
+        "santacut.client-ip.proxy-secrets=test-proxy-shared-secret-0123456789abcdef",
     ],
 )
 @AutoConfigureMockMvc
@@ -101,6 +101,14 @@ class ClientRateLimitApiTest @Autowired constructor(
     }
 
     @Test
+    fun `프록시 비밀 없이 방문자 주소만 보내면 연결 주소 하나로 센다`() {
+        registerWithoutKey("192.0.2.11", MISSING_KEY_PEER_IP).andExpect(status().isCreated)
+        registerWithoutKey("192.0.2.12", MISSING_KEY_PEER_IP).andExpect(status().isCreated)
+
+        registerWithoutKey("192.0.2.13", MISSING_KEY_PEER_IP).andExpect(status().isTooManyRequests)
+    }
+
+    @Test
     fun `분석 제출도 프록시가 넘긴 방문자 주소로 센다`() {
         given(scoreClient.isEnabled()).willReturn(true)
         submitVia(registerParticipant(), SUBMITTING_VISITOR_IP).andExpect(status().isAccepted)
@@ -117,6 +125,10 @@ class ClientRateLimitApiTest @Autowired constructor(
         registerRequest(peerIp)
             .header(ClientIpFilter.PROXY_KEY_HEADER, proxyKey)
             .header(ClientIpFilter.CLIENT_IP_HEADER, visitorIp),
+    )
+
+    private fun registerWithoutKey(visitorIp: String, peerIp: String): ResultActions = mockMvc.perform(
+        registerRequest(peerIp).header(ClientIpFilter.CLIENT_IP_HEADER, visitorIp),
     )
 
     private fun registerRequest(peerIp: String): MockHttpServletRequestBuilder =
@@ -157,10 +169,11 @@ class ClientRateLimitApiTest @Autowired constructor(
         private const val OTHER_IP = "198.51.100.11"
         private const val SUBMITTING_IP = "198.51.100.20"
         private const val EVENT_COUNT = 20
-        /** 위 `santacut.client-ip.proxy-secret`과 같은 값이다. */
-        private const val PROXY_SECRET = "test-proxy-secret"
+        /** 위 `santacut.client-ip.proxy-secrets`와 같은 값이다. */
+        private const val PROXY_SECRET = "test-proxy-shared-secret-0123456789abcdef"
         private const val PROXY_IP = "3.36.59.242"
         private const val SPOOFING_PEER_IP = "192.0.2.200"
+        private const val MISSING_KEY_PEER_IP = "192.0.2.201"
         private const val FIRST_VISITOR_IP = "203.0.113.30"
         private const val SECOND_VISITOR_IP = "203.0.113.31"
         private const val SUBMITTING_VISITOR_IP = "203.0.113.40"

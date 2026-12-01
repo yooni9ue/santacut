@@ -1,10 +1,13 @@
 package com.santacut.presentation.global.security
 
+import ch.qos.logback.classic.Level
 import com.santacut.presentation.global.config.ClientIpProperties
 import com.santacut.presentation.global.security.ClientIpFilter.Companion.CLIENT_IP_ATTRIBUTE
 import com.santacut.presentation.global.security.ClientIpFilter.Companion.CLIENT_IP_HEADER
 import com.santacut.presentation.global.security.ClientIpFilter.Companion.PROXY_KEY_HEADER
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.mock.web.MockFilterChain
 import org.springframework.mock.web.MockHttpServletRequest
@@ -15,19 +18,48 @@ import java.time.ZoneOffset
 
 class ClientIpFilterTest {
     private val clock = Clock.fixed(Instant.parse("2026-12-24T00:00:00Z"), ZoneOffset.UTC)
-    private val enforcing = ClientIpFilter(ClientIpProperties(proxySecret = SECRET), clock)
-    private val transition = ClientIpFilter(ClientIpProperties(proxySecret = ""), clock)
+    private val auditLogs = LogCapture(ProxyKeyAudit::class.java)
+    private val startupLogs = LogCapture(ClientIpFilter::class.java)
+    private val enforcing = filter(ClientIpProperties(proxySecrets = "$SECRET,$OLD_SECRET"))
+    private val reportOnly = filter(ClientIpProperties(proxySecrets = SECRET, enforce = false))
+    private val transition = filter(ClientIpProperties(trustWithoutSecret = true))
+    private val connectionOnly = filter(ClientIpProperties())
 
-    @Test
-    fun `비밀이 맞으면 프록시가 넘긴 방문자 주소로 센다`() {
-        assertEquals(VISITOR_IP, enforcing.resolve(proxied(SECRET, VISITOR_IP)))
+    @AfterEach
+    fun detach() {
+        auditLogs.close()
+        startupLogs.close()
     }
 
     @Test
-    fun `비밀이 틀리거나 없으면 방문자 주소 헤더를 믿지 않고 연결 주소로 센다`() {
+    fun `강제 모드는 비밀이 맞으면 프록시가 넘긴 방문자 주소로 센다`() {
+        assertEquals(VISITOR_IP, enforcing.resolve(proxied(SECRET, VISITOR_IP)))
+        assertEquals(VISITOR_IP, enforcing.resolve(proxied(OLD_SECRET, VISITOR_IP)))
+    }
+
+    @Test
+    fun `강제 모드는 비밀이 틀리거나 없으면 방문자 주소 헤더를 믿지 않고 연결 주소로 센다`() {
         assertEquals(PROXY_IP, enforcing.resolve(proxied("wrong", VISITOR_IP)))
         assertEquals(PROXY_IP, enforcing.resolve(proxied(null, VISITOR_IP)))
         assertEquals(PROXY_IP, enforcing.resolve(proxied("", VISITOR_IP)))
+    }
+
+    @Test
+    fun `강제 모드에서 비밀 없이 방문자 주소만 온 요청은 틀린 비밀과 따로 가린 주소로 남긴다`() {
+        enforcing.resolve(proxied(null, VISITOR_IP))
+        enforcing.resolve(proxied("wrong", VISITOR_IP))
+
+        val warnings = auditLogs.messages(Level.WARN)
+        assertEquals(2, warnings.size)
+        assertTrue(warnings.any { it.contains("X-SantaCut-Proxy-Key가 없는 요청") })
+        assertTrue(warnings.any { it.contains("X-SantaCut-Proxy-Key가 틀린 요청") })
+        assertTrue(warnings.all { it.contains("peer=3.36.59.x") && !it.contains(PROXY_IP) && !it.contains(VISITOR_IP) })
+    }
+
+    @Test
+    fun `방문자 주소 헤더가 없는 요청은 비밀을 확인하지도 남기지도 않는다`() {
+        assertEquals(PROXY_IP, enforcing.resolve(proxied(null, null)))
+        assertTrue(auditLogs.messages(Level.WARN).isEmpty())
     }
 
     @Test
@@ -38,9 +70,35 @@ class ClientIpFilterTest {
     }
 
     @Test
-    fun `전환 모드에서는 비밀 없이도 방문자 주소 헤더를 믿는다`() {
+    fun `보고 전용 모드는 비밀을 세어 남기지만 방문자 주소 헤더는 그대로 믿는다`() {
+        assertEquals(VISITOR_IP, reportOnly.resolve(proxied(SECRET, VISITOR_IP)))
+        assertEquals(VISITOR_IP, reportOnly.resolve(proxied("wrong", VISITOR_IP)))
+        assertEquals(VISITOR_IP, reportOnly.resolve(proxied(null, VISITOR_IP)))
+
+        assertEquals(1, auditLogs.messages(Level.INFO).size)
+        assertEquals(2, auditLogs.messages(Level.WARN).size)
+        assertTrue(auditLogs.messages(Level.WARN).all { it.contains("보고 전용") })
+    }
+
+    @Test
+    fun `전환 모드는 비밀 없이도 방문자 주소 헤더를 믿는다`() {
         assertEquals(VISITOR_IP, transition.resolve(proxied(null, VISITOR_IP)))
         assertEquals(PROXY_IP, transition.resolve(proxied(null, null)))
+    }
+
+    @Test
+    fun `비밀도 전환 플래그도 없으면 방문자 주소 헤더를 믿지 않는다`() {
+        assertEquals(PROXY_IP, connectionOnly.resolve(proxied(null, VISITOR_IP)))
+        assertEquals(PROXY_IP, connectionOnly.resolve(proxied(SECRET, VISITOR_IP)))
+    }
+
+    @Test
+    fun `앱이 뜰 때 모드를 남긴다`() {
+        val warnings = startupLogs.messages(Level.WARN)
+        assertTrue(warnings.any { it.contains("REPORT_ONLY") })
+        assertTrue(warnings.any { it.contains("TRANSITION") })
+        assertTrue(warnings.any { it.contains("CONNECTION_ONLY") })
+        assertTrue(startupLogs.messages(Level.INFO).any { it.contains("ENFORCE") })
     }
 
     @Test
@@ -75,6 +133,8 @@ class ClientIpFilterTest {
         assertEquals(request, chain.request)
     }
 
+    private fun filter(properties: ClientIpProperties): ClientIpFilter = ClientIpFilter(properties, clock)
+
     private fun proxied(key: String?, visitor: String?): MockHttpServletRequest = direct(PROXY_IP, visitor).apply {
         key?.let { addHeader(PROXY_KEY_HEADER, it) }
     }
@@ -85,7 +145,8 @@ class ClientIpFilterTest {
     }
 
     companion object {
-        private const val SECRET = "proxy-shared-secret"
+        private const val SECRET = "new-proxy-shared-secret-0123456789abcdef"
+        private const val OLD_SECRET = "old-proxy-shared-secret-0123456789abcdef"
         private const val PROXY_IP = "3.36.59.242"
         private const val VISITOR_IP = "203.0.113.7"
         private const val ATTACKER_IP = "192.0.2.66"
