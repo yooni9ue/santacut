@@ -21,7 +21,7 @@ class RecapStatCopyTest {
 
     @Test
     fun `실제 문구는 위반 없이 읽히고 규칙이 고르는 key가 모두 있다`() {
-        assertEquals(emptyList(), TestRecapStats.copy.violations())
+        assertEquals(emptyList(), TestRecapStats.copy.violations(TestRoasts.dossier.phrases))
         assertTrue(templates.keys.containsAll(RecapStatKeys.REQUIRED))
     }
 
@@ -86,6 +86,12 @@ class RecapStatCopyTest {
     }
 
     @Test
+    fun `큰 값에 내세우지 않는 입버릇은 화나거나 깎아내리는 여섯 말뿐이고 사전에 없는 key를 적으면 앱을 띄우지 않는다`() {
+        assertEquals(listOf("sileo", "jjajeung", "hwananda", "yeolbatne", "eoieopne", "nodap"), TestRecapStats.copy.habitUnheadlined.toList())
+        assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"nodap\"", "\"no_such_phrase\"")) }
+    }
+
+    @Test
     fun `스타일 카드에 삐 처리, 답장, 울음이나 다른 카드와 겹치는 지표를 쓰면 앱을 띄우지 않는다`() {
         listOf("bleep_density", "reply_median_minutes", "message_count", "peak_hour").forEach { metric ->
             assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"STYLE.burst_max\"", "\"STYLE.$metric\"")) }
@@ -100,7 +106,7 @@ class RecapStatCopyTest {
         assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"HABIT.top_tie\"", "\"HABIT.top_tied\"")) }
     }
 
-    private fun read(json: String): RecapStatCopy = RecapCopyConfiguration.readCopy(TestDossiers.mapper, json)
+    private fun read(json: String): RecapStatCopy = RecapCopyConfiguration.readCopy(TestDossiers.mapper, json, TestRoasts.dossier.phrases)
 
     private fun assertAllFit(key: String, lines: RecapStatLines, slots: Slots, max: Int) {
         lines.toList().mapNotNull(slots::fillOrNull).forEach { text -> assertTrue(RecapStatLines.lengthOf(text) <= max, "$key: $text") }

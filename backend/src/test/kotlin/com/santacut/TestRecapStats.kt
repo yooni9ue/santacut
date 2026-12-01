@@ -24,13 +24,13 @@ import java.nio.file.Path
 object TestRecapStats {
     private val STATS_JSON: Path = Path.of("src/main/resources/recap/stats.json")
 
-    val copy: RecapStatCopy by lazy { RecapCopyConfiguration.readCopy(TestDossiers.mapper, Files.readString(STATS_JSON)) }
+    val copy: RecapStatCopy by lazy { RecapCopyConfiguration.readCopy(TestDossiers.mapper, Files.readString(STATS_JSON), TestRoasts.dossier.phrases) }
 
     /** 집계 [stats]의 기록 카드 재료. 실제 입버릇 사전과 기준 분포를 쓴다. */
     fun builderOf(stats: DossierStats): RecapStatBuilder {
         val catalog = TestRoasts.dossier
         val refreshed = stats.refreshedBy(catalog.phrases)
-        return RecapStatBuilder(refreshed, catalog.metrics.readings(refreshed), catalog.phrases, TestRoasts.catalog.phrase.negative.toSet(), copy)
+        return RecapStatBuilder(refreshed, catalog.metrics.readings(refreshed), catalog.phrases, copy)
     }
 
     private val base: DossierStats by lazy { TestDossiers.tally(TestDossiers.selves(List(BASE_MESSAGES) { "빨리 와 ㅋㅋ" }), TestRoasts.dossier).stats }

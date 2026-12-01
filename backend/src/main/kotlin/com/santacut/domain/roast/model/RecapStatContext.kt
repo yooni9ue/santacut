@@ -9,7 +9,7 @@ import com.santacut.domain.dossier.model.PhraseTally
 
 /**
  * 기록 카드 규칙이 함께 보는 한 사람의 값. 조서 집계 [stats](입버릇은 지금 사전으로 다시 읽은 것), 그 지표 읽기 [readings], 입버릇 사전 [phrases],
- * 카드 큰 값에 내세우지 않는 입버릇 key [unheadlined](나쁜 쪽 입버릇, facts.json의 phrase.negative), 대화 종류 [groupChat]이다.
+ * 카드 큰 값에 내세우지 않는 입버릇 key [unheadlined](recap/stats.json의 habit_unheadlined, '짜증'·'노답' 같은 말), 대화 종류 [groupChat]이다.
  * 대화 종류는 여럿이면 true, 둘이면 false, 모르면 null이고 여럿으로 본다. 둘이면 단톡 대신 갠톡이라 쓰고, 비교에서 "남들의" 대신 "보통 사람의"라 쓰며,
  * 여럿이 있어야 맞는 문구([RecapSlot.CROWD])를 고르지 않는다.
  */
@@ -28,7 +28,7 @@ class RecapStatContext(
     /** 여럿이 있는 대화에서만 빈 글이다. 둘이면 null이라 [RecapSlot.CROWD]를 단 문구를 고르지 않는다. */
     fun crowd(): String? = if (groupChat == false) null else CROWD_MARK
 
-    /** 입버릇 [tally]를 카드 큰 값에 내세워도 되는지. 나쁜 쪽 입버릇('빨리', '귀찮')은 내세우지 않는다. */
+    /** 입버릇 [tally]를 카드에 내세워도 되는지. 화나거나 남을 깎아내리는 말('짜증', '노답')은 내세우지 않는다. '빨리', '귀찮아'는 내세운다. */
     fun canHeadline(tally: PhraseTally): Boolean = tally.key !in unheadlined
 
     fun reading(metric: DossierMetric): MetricReading? = readings.find(metric.key)

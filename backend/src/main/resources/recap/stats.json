@@ -1,5 +1,13 @@
 {
  "version": 1,
+ "habit_unheadlined": [
+  "sileo",
+  "jjajeung",
+  "hwananda",
+  "yeolbatne",
+  "eoieopne",
+  "nodap"
+ ],
  "time_ratios": {
   "night_ratio": "새벽 비율",
   "morning_ratio": "아침 비율",
@@ -475,7 +483,7 @@
     "주로 {weekday}요일에 나타남"
    ],
    "asides": [
-    "주민등록 이 방으로 옮길 기세",
+    "{crowd}주민등록 이 방으로 옮길 기세",
     "결석계 낸 날이 손에 꼽힘",
     "{crowd}이 방 터줏대감 칭호 드림",
     "출석 도장 찍는 손이 성실함",

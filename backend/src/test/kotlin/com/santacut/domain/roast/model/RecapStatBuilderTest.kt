@@ -75,13 +75,33 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `나쁜 쪽 입버릇은 1위여도 큰 값에 내세우지 않고 시그니처로도 1위로도 적지 않는다`() {
-        val stats = withPhrases(TestRecapStats.average, listOf(tally("ppalri", "빨리", 50), tally("jinjja", "진짜", 40)))
+    fun `짜증처럼 화난 말은 1위여도 큰 값에 내세우지 않고 시그니처 카드의 1위 줄에도 적지 않는다`() {
+        val stats = withPhrases(TestRecapStats.average, listOf(tally("jjajeung", "짜증", 50), tally("jinjja", "진짜", 40)))
         val habit = cardOf(stats, RecapStatKind.HABIT)
 
         assertEquals("'ㄱ?' 12번", habit.bigValue)
         assertNull(habit.secondaryLine)
-        textsOf(habit).forEach { text -> assertFalse("빨리" in text, text) }
+        textsOf(habit).forEach { text -> assertFalse("짜증" in text, text) }
+    }
+
+    @Test
+    fun `빨리처럼 놀려도 웃긴 입버릇은 1위면 그대로 제일 많이 친 입버릇으로 내세운다`() {
+        val habit = cardOf(withPhrases(TestRecapStats.average, listOf(tally("ppalri", "빨리", 38), tally("jinjja", "진짜", 20))), RecapStatKind.HABIT)
+
+        assertEquals("올해 제일 많이 친 입버릇은…", habit.teaser)
+        assertEquals("'빨리' 38번", habit.bigValue)
+        assertEquals("남들의 4.2배", habit.comparison)
+        assertEquals("2위 '진짜' 20번", habit.secondaryLine)
+    }
+
+    @Test
+    fun `내세우지 않는 말이 2위면 순위 줄을 적지 않는다`() {
+        val stats = withPhrases(TestRecapStats.heavy, listOf(tally("gogo", "ㄱㄱ", 141), tally("nodap", "노답", 60), tally("ok", "ㅇㅋ", 23)))
+        val habit = cardOf(stats, RecapStatKind.HABIT)
+
+        assertEquals("'ㄱㄱ' 141번", habit.bigValue)
+        assertNull(habit.secondaryLine)
+        textsOf(habit).forEach { text -> assertFalse("노답" in text, text) }
     }
 
     @Test
@@ -193,6 +213,7 @@ class RecapStatBuilderTest {
         assertEquals("최장 37연타, 7월 새벽 2시", mid.secondaryLine)
         assertEquals("laugh_density", mid.metricKey)
         assertTrue(mid.caption in captionsOf(RecapStatKeys.HABIT_LAUGH_MID), mid.caption)
+        assertNull(mid.comparison)
         assertTrue(high.caption in captionsOf(RecapStatKeys.HABIT_LAUGH), high.caption)
         assertEquals("남들의 4.6배", high.comparison)
     }
