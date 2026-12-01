@@ -13,6 +13,9 @@ import com.santacut.domain.dossier.model.Slots
  * 1위와 2위가 같으면 공동 1위, 1.2배 안이면 박빙, 2배 안이면 무난한 1위, 그 이상이면 격차가 큰 1위 문구다.
  * 입버릇이 없거나, ㅋ·ㅎ가 백분위 [LAUGH_FIRST_PERCENTILE] 이상인데 1위가 [STRONG_PHRASE_MULTIPLE]배에 못 미치면 ㅋ·ㅎ 카드가 먼저이고, 그것도 없으면 최애 이모지 카드다.
  * 앞 후보의 문구를 채울 수 없으면(큰 값이 너무 김 등) 다음 후보로 넘어간다. 비교는 카드에 찍는 횟수 그대로 계산한다.
+ * 카드에 찍는 말과 횟수는 본인이 실제로 가장 많이 친 꼴과 그 꼴의 횟수다([PhraseTally.shownPhrase]). 13차 판정: '고마워' 55번·'땡큐' 15번을 묶어 '고마워' 70번으로,
+ * 한 번도 안 친 '아냐'를 '아님' 횟수로 찍었다. 순위도 그 횟수로 다시 매긴다([PhraseTallies.byShownCount]). '오늘'·'내일'·'또' 같은 누구나 쓰는 말은
+ * habit_unheadlined에 두어 큰 값에 내세우지 않는다(점수에는 그대로 든다).
  */
 object RecapHabitRule {
     const val SIGNATURE_MULTIPLE = 2.0
@@ -47,7 +50,7 @@ object RecapHabitRule {
 
     /** 1위 카드와 시그니처 카드. 1위가 넉넉히 튀면 1위가 먼저, 아니면 시그니처가 먼저다. */
     private fun phraseDrafts(context: RecapStatContext): RecapStatDrafts {
-        val frequent = context.stats.words.phrasesFrequent
+        val frequent = context.stats.words.phrasesFrequent.byShownCount()
         val actualTop = frequent.at(FIRST)
         val top = actualTop?.takeIf(context::canHeadline)
         val signature = context.stats.words.phrasesDistinct.firstMatching { tally -> isSignature(context, tally, actualTop) }
@@ -63,17 +66,17 @@ object RecapHabitRule {
     private fun phraseDraftOf(context: RecapStatContext, tally: PhraseTally, templateKey: String, extra: Slots): RecapStatDraft = RecapStatDraft(
         RecapStatKind.HABIT, templateKey, PhraseFactSpec.KEY_PREFIX + tally.key,
         Slots.of(
-            RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.PHRASE to tally.display,
-            RecapSlot.COUNT to DossierFormat.times(tally.count),
+            RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.PHRASE to tally.shownPhrase(),
+            RecapSlot.COUNT to DossierFormat.times(tally.shownCount()),
         ) + extra,
         context.phraseComparisonOf(tally), null,
     )
 
     private fun topVariant(top: PhraseTally, second: PhraseTally?): String = when {
         second == null -> RecapStatKeys.HABIT_TOP_SOLO
-        top.count <= second.count -> RecapStatKeys.HABIT_TOP_TIE
-        top.count < second.count * CLOSE_RATIO -> RecapStatKeys.HABIT_TOP_CLOSE
-        top.count < second.count * GAP_RATIO -> RecapStatKeys.HABIT_TOP_LEAD
+        top.shownCount() <= second.shownCount() -> RecapStatKeys.HABIT_TOP_TIE
+        top.shownCount() < second.shownCount() * CLOSE_RATIO -> RecapStatKeys.HABIT_TOP_CLOSE
+        top.shownCount() < second.shownCount() * GAP_RATIO -> RecapStatKeys.HABIT_TOP_LEAD
         else -> RecapStatKeys.HABIT_TOP_GAP
     }
 
@@ -82,18 +85,18 @@ object RecapHabitRule {
         val second = phrases.at(SECOND)?.takeIf(context::canHeadline)
         val third = phrases.at(THIRD)?.takeIf { found -> second != null && context.canHeadline(found) }
         return Slots.of(
-            RecapSlot.PHRASE2 to second?.display, RecapSlot.COUNT2 to second?.count?.let(DossierFormat::times),
-            RecapSlot.PHRASE3 to third?.display, RecapSlot.COUNT3 to third?.count?.let(DossierFormat::times),
+            RecapSlot.PHRASE2 to second?.shownPhrase(), RecapSlot.COUNT2 to second?.shownCount()?.let(DossierFormat::times),
+            RecapSlot.PHRASE3 to third?.shownPhrase(), RecapSlot.COUNT3 to third?.shownCount()?.let(DossierFormat::times),
         )
     }
 
     /** 시그니처 카드에 적을 실제 1위. 1위가 내세우지 않는 말이면 비워 덧붙는 사실에도 쓰지 않는다. */
     private fun topSlots(top: PhraseTally?): Slots =
-        Slots.of(RecapSlot.TOP_PHRASE to top?.display, RecapSlot.TOP_COUNT to top?.count?.let(DossierFormat::times))
+        Slots.of(RecapSlot.TOP_PHRASE to top?.shownPhrase(), RecapSlot.TOP_COUNT to top?.shownCount()?.let(DossierFormat::times))
 
     private fun prefersLaugh(context: RecapStatContext): Boolean {
         val laughStrong = (context.reading(DossierMetric.LAUGH_DENSITY)?.percentileRank() ?: 0.0) >= LAUGH_FIRST_PERCENTILE
-        val topMultiple = context.stats.words.phrasesFrequent.at(FIRST)?.let(context::phraseMultiple) ?: 0.0
+        val topMultiple = context.stats.words.phrasesFrequent.byShownCount().at(FIRST)?.let(context::phraseMultiple) ?: 0.0
         return laughStrong && topMultiple < STRONG_PHRASE_MULTIPLE
     }
 

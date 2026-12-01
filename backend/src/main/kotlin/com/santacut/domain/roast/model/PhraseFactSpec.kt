@@ -5,6 +5,7 @@ import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.PhraseEntry
 import com.santacut.domain.dossier.model.PhraseTally
+import com.santacut.domain.dossier.model.RoomStats
 import kotlin.math.ln
 
 /**
@@ -48,10 +49,11 @@ data class PhraseFactSpec(
 
     /**
      * 본인 메시지 [messageCount]개 중 [tally]만큼 쓴 입버릇 [entry]의 사실. 보통 사람보다 드물게 튀지 않거나 [minCount]번보다 적으면 null이다.
-     * 점수는 특이도를 [FULL_SCORE](보통의 여섯 배)에서 1이 되게 줄인 값 × [weight]다. 칩 아래 비교 문구([ChipNote.ofPhrase])는 본인이 가장 많이 친 입버릇이면([top])
-     * 순위로, 아니면 보통 사람 대비 배수나 말풍선 몇 개 중 하나꼴인지로 쓴다.
+     * 점수는 특이도를 [FULL_SCORE](보통의 여섯 배)에서 1이 되게 줄인 값 × [weight]다. 칩 아래 비교 문구는 본인이 가장 많이 친 입버릇이면([top])
+     * 순위로, 아니면 방 집계 [room]과 견준 배수([ChipNote.ofPhraseIn], 없으면 보통 사람 대비 배수나 말풍선 몇 개 중 하나꼴)로 쓴다.
+     * 특이도·점수는 같은 말로 묶은 횟수([PhraseTally.count])로 세고, 칩 이름·값·비교는 본인이 실제로 가장 많이 친 꼴과 그 횟수([PhraseTally.shownPhrase])로 찍는다.
      */
-    fun factOf(tally: PhraseTally, entry: PhraseEntry, messageCount: Int, top: Boolean = false): RoastFact? {
+    fun factOf(tally: PhraseTally, entry: PhraseEntry, messageCount: Int, top: Boolean = false, room: RoomStats? = null): RoastFact? {
         if (messageCount <= 0 || tally.count < minCount) return null
         val specificity = entry.specificity(tally.count, messageCount)
         val level = when {
@@ -59,12 +61,13 @@ data class PhraseFactSpec(
             specificity >= MORE -> levels[MORE_INDEX]
             else -> return null
         }
-        val note = ChipNote.ofPhrase(top, tally.count, messageCount, entry.baselinePer100)
-        val chip = RoastChip(chipLabel.replace(QUOTE, tally.display), DossierFormat.times(tally.count), note)
+        val note = if (top) ChipNote.ofPhrase(true, tally.shownCount(), messageCount, entry.baselinePer100)
+        else ChipNote.ofPhraseIn(room, tally.key, tally.shownCount(), messageCount, entry.baselinePer100)
+        val chip = RoastChip(chipLabel.replace(QUOTE, tally.shownPhrase()), DossierFormat.times(tally.shownCount()), note)
         val score = minOf(specificity / FULL_SCORE, 1.0) * weight
         val direction = directionOf(tally.key)
         return RoastFact(
-            KEY_PREFIX + tally.key, meaning.replace(QUOTE, tally.display), level, group, chip, score,
+            KEY_PREFIX + tally.key, meaning.replace(QUOTE, tally.shownPhrase()), level, group, chip, score,
             direction = direction, dimension = (if (direction == ChipDirection.BAD) cutDimension else praiseDimension),
             cutDimension = (if (direction == ChipDirection.GOOD) praiseDimension else cutDimension), specificity = specificity,
         )

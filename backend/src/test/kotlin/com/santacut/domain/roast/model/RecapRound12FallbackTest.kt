@@ -43,7 +43,7 @@ class RecapRound12FallbackTest {
         }
         val evidenceTemplates = fallback.evidence.values.flatMap { evidence -> evidence.labels.toList() + evidence.lines.toList() + evidence.punches.toList() }
         val nitpick = fallback.nitpick?.let { copy -> copy.labels.toList() + copy.lines.toList() }.orEmpty()
-        assertTrue(nitpick.isNotEmpty(), "굳이 깎자면 문구가 있어야 한다")
+        assertTrue(nitpick.isNotEmpty(), "굳이 하나 꼽자면 문구가 있어야 한다")
         val templates = fallback.quoted.values.flatMap(CopyTemplates::toList) + fallback.memos.toList() + fallback.allBandTexts() + chipTemplates + evidenceTemplates + nitpick
         templates.forEach { template ->
             val line = template.replace(CopyTemplates.PHRASE, "'노답'")

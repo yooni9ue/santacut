@@ -63,7 +63,10 @@ data class RecapCards(val values: List<RecapCard>) {
             val shown = allStats.limitedTo(statRoomOf(numbers, head.size + evidence.size))
             val summary = RecapSummary(shown, allStats.except(shown), numbers, stats?.extraFacts().orEmpty())
             val conclusion = content.conclusion?.let { found ->
-                RecapConclusionCard.of(gift, profile, found, content.isShortReplier(), groupChat, seed, rank, RecapHighlightResults.of(summary.highlights()))
+                RecapConclusionCard.of(
+                    gift, profile, found, content.isShortReplier(), groupChat, seed, rank, RecapHighlightResults.of(summary.highlights()),
+                    numbers?.organizerLike(groupChat) ?: (groupChat != false),
+                )
             }
             val persona = conclusion?.let { card -> RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, summary.traits(), groupChat) }
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +

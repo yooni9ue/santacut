@@ -191,7 +191,7 @@ class RoastFacts(private val values: List<RoastFact>) {
             val required = pool.requiredPhrases()
             val sampled = pool.sampled(random, PHRASE_POOL, MAX_PHRASE_FACTS)
             val phrases = (required + sampled.without(required)).take(MAX_PHRASES)
-            val drawn = (metricFacts(dossier.metrics.readings(stats).toList(), catalog.facts) + sampled.head()).drawn(random, MAX_DRAWN_FACTS)
+            val drawn = (metricFacts(dossier.metrics.readings(stats).toList(), catalog.facts, stats) + sampled.head()).drawn(random, MAX_DRAWN_FACTS)
             return drawn + phrases.without(drawn) + RoastFacts(listOfNotNull(catalog.thanks.factOf(stats)))
         }
 
@@ -200,23 +200,29 @@ class RoastFacts(private val values: List<RoastFact>) {
          * 같은 chip_key의 문구를 다시 계산해 채우는 데 쓴다([RoastContent.withChipNotes]).
          */
         fun candidatesOf(stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): RoastFacts =
-            metricFacts(dossier.metrics.readings(stats).toList(), catalog.facts) + phraseFacts(stats, dossier, catalog) +
+            metricFacts(dossier.metrics.readings(stats).toList(), catalog.facts, stats) + phraseFacts(stats, dossier, catalog) +
                 RoastFacts(listOfNotNull(catalog.thanks.factOf(stats)))
 
-        private fun metricFacts(readings: List<MetricReading>, specs: RoastFactSpecs): RoastFacts = RoastFacts(
+        /** 지표 사실. 시간대 비율(새벽·아침·낮 시간·주말)은 방 집계([DossierStats.room])가 있으면 칩 아래 비교를 같은 방과 견준 문구로 바꾼다([ChipNote.ofRoomRatio]). */
+        private fun metricFacts(readings: List<MetricReading>, specs: RoastFactSpecs, stats: DossierStats): RoastFacts = RoastFacts(
             readings
                 .filter { reading -> reading.isMockable() && reading.isShareable() && !reading.isZero() }
-                .mapNotNull { reading -> specs.find(reading.key)?.factOf(reading) },
+                .mapNotNull { reading -> specs.find(reading.key)?.factOf(reading)?.let { fact -> withRoomNote(fact, reading, stats) } },
         )
+
+        private fun withRoomNote(fact: RoastFact, reading: MetricReading, stats: DossierStats): RoastFact {
+            val room = stats.room?.takeIf { found -> reading.isHigh() && ChipNote.hasRoomRatio(found, reading.key) } ?: return fact
+            return fact.copy(chip = fact.chip.copy(note = ChipNote.ofRoomRatio(room, reading.key, reading.rawValue())))
+        }
 
         /**
          * 입버릇 사실 후보. 특이도(보통 사람보다 몇 배 튀는지, 점수 상한 없이)가 큰 순서다. 같은 점수로 묶인 입버릇 가운데 대표 입버릇을 가린다.
-         * 본인이 가장 많이 친 입버릇(인용할 수 없는 말까지 모두 견준 1위)은 칩 아래 비교 문구를 순위로 쓴다.
+         * 본인이 가장 많이 친 입버릇(인용할 수 없는 말까지 모두 견준 1위, 칩에 찍는 꼴의 횟수로 견준다)은 칩 아래 비교 문구를 순위로 쓴다.
          * 또·그·좀·아 같은 기능어([RoastRules.habitStopwords])는 버릇이 아니라 버릇 칩으로 쓰지 않는다(10차 실측 '또' 칩).
          */
         private fun phraseFacts(stats: DossierStats, dossier: DossierCatalog, catalog: RoastCatalog): RoastFacts {
             val tallies = (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList()).distinctBy(PhraseTally::key)
-            val topKey = tallies.maxByOrNull(PhraseTally::count)?.key
+            val topKey = tallies.maxByOrNull(PhraseTally::shownCount)?.key
             return RoastFacts(phraseFactsOf(tallies, topKey, stats, dossier, catalog))
         }
 
@@ -228,7 +234,7 @@ class RoastFacts(private val values: List<RoastFact>) {
                 .mapNotNull { tally -> dossier.phrases.find(tally.key)?.let { entry -> tally to entry } }
                 .sortedByDescending { (tally, entry) -> entry.specificity(tally.count, stats.textCount()) }
                 .mapNotNull { (tally, entry) ->
-                    catalog.phrase.factOf(tally, entry, stats.textCount(), tally.key == topKey)?.let { fact -> withTopic(fact, tally.display, catalog) }
+                    catalog.phrase.factOf(tally, entry, stats.textCount(), tally.key == topKey, stats.room)?.let { fact -> withTopic(fact, tally.display, catalog) }
                 }
 
         /**

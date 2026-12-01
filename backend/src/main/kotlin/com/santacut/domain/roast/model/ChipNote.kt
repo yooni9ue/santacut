@@ -1,6 +1,8 @@
 package com.santacut.domain.roast.model
 
 import com.santacut.domain.dossier.model.DossierFormat
+import com.santacut.domain.dossier.model.DossierMetric
+import com.santacut.domain.dossier.model.RoomStats
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -8,7 +10,9 @@ import kotlin.math.roundToInt
 /**
  * 근거 카드 칩 아래에 붙는 비교 문구(chip_note)를 만드는 규칙. 숫자는 늘 서버가 기준 분포와 견줘 낸 값이다.
  * 기준 분포(metrics.json의 p10·p50·p90)는 보통 사용자를 어림해 손으로 정한 값이지 실제 참가자 전체가 아니다. 그래서 '전국' 같은 실제 순위처럼 읽히는 말은 쓰지 않고
- * 보통 사람과 견준 꼴('상위 8%급')로만 말한다. 예: "상위 8%급", "남들의 2.4배", "하위 5%급", "내 최다 입버릇", "말풍선 10개 중 1개꼴". 견줄 근거가 없으면 null이다.
+ * 보통 사람과 견준 꼴('상위 8%급', '보통 사람의 2.4배')로만 말한다. '남들의'라고 쓰면 같은 방 사람들로 읽혀(13차 판정: 방 기준 2.1배인데 '남들의 14배') 쓰지 않는다.
+ * 방 집계([RoomStats])가 있으면 같은 방 사람들과 견준 꼴("방 평균의 2.1배", "이 방에선 나만 씀", 둘이면 "상대의 2.1배", "상대는 0번")을 먼저 쓴다.
+ * 견줄 근거가 없으면 null이다.
  */
 object ChipNote {
     private const val MIDDLE = 50.0
@@ -18,10 +22,10 @@ object ChipNote {
     /** 상위·하위 비율이 이 이하면 배수보다 비율이 더 세게 읽혀 비율로 말한다. */
     private const val STRONG_PERCENT = 10.0
 
-    /** 중앙값의 이 배수 이상이면 '남들의 N배'로 말한다. */
+    /** 중앙값의 이 배수 이상이면 '보통 사람의 N배'로 말한다. */
     private const val MULTIPLE_MIN = 1.5
 
-    /** 중앙값의 이 배수 이하이면 '남들의 N분의 1'로 말한다. */
+    /** 중앙값의 이 배수 이하이면 '보통 사람의 N분의 1'로 말한다. */
     private const val FRACTION_MAX = 0.5
 
     /** 중앙값의 이 배수(20분의 1)보다 작으면 'N분의 1'이 터무니없이 커져 비율로 말한다. */
@@ -30,8 +34,11 @@ object ChipNote {
     /** 배수가 이 이상이면 소수점을 떼고 정수로 찍는다(남들의 12배). */
     private const val WHOLE_MULTIPLE = 10.0
 
-    /** 입버릇이 보통의 이 배수 이상이면 '남들의 N배'로 말한다. */
+    /** 입버릇이 보통의 이 배수 이상이면 '보통 사람의 N배'로 말한다. */
     private const val PHRASE_MULTIPLE_MIN = 2.0
+
+    /** 입버릇이 보통의 이 배수 이상이면 기준이 아주 작은 말이라 '보통 사람의 10배 이상'으로 묶는다. */
+    private const val MAX_PHRASE_MULTIPLE = 10.0
 
     /** 말풍선 몇 개 중 하나꼴인지가 이 이하일 때만 '말풍선 N개 중 1개꼴'로 말한다. 그보다 드물면 와닿지 않는다. */
     private const val MAX_EVERY = 50
@@ -40,7 +47,12 @@ object ChipNote {
 
     private const val TOP = "상위 "
     private const val BOTTOM = "하위 "
-    private const val OTHERS = "남들의 "
+    private const val OTHERS = "보통 사람의 "
+    private const val ROOM_AVERAGE = "방 평균의 "
+    private const val PARTNER = "상대의 "
+    private const val ROOM_ONLY_PHRASE = "이 방에선 나만 씀"
+    private const val ROOM_ONLY = "이 방에선 나뿐"
+    private const val PARTNER_NONE = "상대는 0번"
     private const val TIMES = "배"
     private const val FRACTION = "분의 1"
     private const val ROUGHLY = "급"
@@ -54,7 +66,6 @@ object ChipNote {
     private const val RARITY_PREFIX = "100명 중 "
     private const val RARITY_SUFFIX = "명꼴"
     private const val OWN_PREFIX = "내 평소의 "
-    private const val PAIR_OTHERS = "보통 사람의 "
 
     /** 많은 쪽이라도 이 백분위 아래는 배수로 말할 수 있을 때만 기록 카드에 비교를 싣는다. */
     private const val DULL_TOP = 70.0
@@ -68,7 +79,7 @@ object ChipNote {
 
     /**
      * 지표 칩의 비교 문구. 백분위 [percentile]이 50 이상이면 상위 비율(올림, 1% 이상), 아래면 하위 비율을 보통 사람과 견준 꼴('상위 8%급')로 말한다.
-     * 비율이 [STRONG_PERCENT]% 이하면 비율로, 그렇지 않으면 중앙값 대비 배수 [multiple]가 넉넉히 클 때(작을 때) '남들의 N배'('남들의 N분의 1')로,
+     * 비율이 [STRONG_PERCENT]% 이하면 비율로, 그렇지 않으면 중앙값 대비 배수 [multiple]가 넉넉히 클 때(작을 때) '보통 사람의 N배'('보통 사람의 N분의 1')로,
      * 그것도 아니면 비율로 말한다. 배수를 낼 수 없는 지표(시각 등)는 [multiple]이 null이다.
      */
     fun ofPercentile(percentile: Double, multiple: Double?): String {
@@ -81,16 +92,52 @@ object ChipNote {
 
     /**
      * 입버릇 칩의 비교 문구. 본인이 가장 많이 친 입버릇이면([top]) '내 최다 입버릇'이다. 아니면 본인 메시지 [messageCount]개에서 [count]번 친 빈도가
-     * 보통 사람 100개당 [baselinePer100]번의 [PHRASE_MULTIPLE_MIN]배 이상일 때 '남들의 N배', 그것도 아니면 말풍선 몇 개 중 하나꼴인지로 말한다. 견줄 수 없으면 null이다.
+     * 보통 사람 100개당 [baselinePer100]번의 [PHRASE_MULTIPLE_MIN]배 이상일 때 '보통 사람의 N배'([MAX_PHRASE_MULTIPLE]배 이상은 '보통 사람의 10배 이상'으로 묶는다),
+     * 그것도 아니면 말풍선 몇 개 중 하나꼴인지로 말한다. 견줄 수 없으면 null이다. 기준이 아주 작은 말은 배수가 터무니없이 커 과장으로 읽혀 묶는다.
      */
     fun ofPhrase(top: Boolean, count: Int, messageCount: Int, baselinePer100: Double): String? {
         if (top) return TOP_PHRASE
         if (count <= 0 || messageCount <= 0) return null
         val multiple = if (baselinePer100 > 0.0) count * PER_HUNDRED / messageCount / baselinePer100 else null
+        if (multiple != null && multiple >= MAX_PHRASE_MULTIPLE) return ofAtLeast(MAX_PHRASE_MULTIPLE.toInt())
         if (multiple != null && multiple >= PHRASE_MULTIPLE_MIN) return OTHERS + multipleOf(multiple)
         val every = (messageCount.toDouble() / count).roundToInt()
         return (EVERY_PREFIX + every + EVERY_SUFFIX).takeIf { every in MIN_EVERY..MAX_EVERY }
     }
+
+    /**
+     * 입버릇 [key]를 [count]번 친 사람의 비교 문구. 기록 카드·근거 칩·결론이 한 입버릇에 늘 같은 값을 찍게 이 하나로 낸다.
+     * 방 집계 [room]에 그 입버릇의 남들 횟수가 있으면 방과 견준다: 남들이 한 번도 안 썼으면 "이 방에선 나만 씀"(둘이면 "상대는 0번"),
+     * 아니면 본인 횟수가 남들 한 사람 평균의 몇 배인지([ofRoom], 둘이면 "상대의 N배")이고 [MULTIPLE_MIN]배에 못 미치면 null이다(보통 사람과 견주면 방과 어긋날 수 있어 대신 쓰지 않는다).
+     * 방 집계가 없으면(옛 집계, 목록 밖 입버릇) 보통 사람과 견준다([ofPhrase]). [count]는 카드에 찍는 횟수다.
+     */
+    fun ofPhraseIn(room: RoomStats?, key: String, count: Int, messageCount: Int, baselinePer100: Double): String? {
+        val others = room?.othersPhraseCount(key)
+        if (room == null || others == null || room.otherMembers() <= 0) return ofPhrase(false, count, messageCount, baselinePer100)
+        if (count <= 0) return null
+        if (others == 0) return if (room.isPair()) PARTNER_NONE else ROOM_ONLY_PHRASE
+        return ofRoom(count.toDouble() * room.otherMembers() / others, room.isPair())
+    }
+
+    /**
+     * 시간대 비율 지표 [metricKey]의 본인 값 [mine](0~1)을 방 집계 [room]의 남들 값과 견준 문구. 남들 값을 낼 수 없으면(옛 집계, 시간대 비율이 아님) null이라
+     * 보통 사람과 견준다([hasRoomRatio]로 먼저 가린다). 남들이 그 시간대에 한 번도 안 보냈으면 "이 방에선 나뿐"(둘이면 "상대는 0번")이다.
+     */
+    fun ofRoomRatio(room: RoomStats, metricKey: String, mine: Double): String? {
+        val metric = DossierMetric.ofKey(metricKey) ?: return null
+        val others = room.othersRatioOf(metric) ?: return null
+        if (mine <= 0.0) return null
+        if (others <= 0.0) return if (room.isPair()) PARTNER_NONE else ROOM_ONLY
+        return ofRoom(mine / others, room.isPair())
+    }
+
+    /** 방 집계 [room]으로 시간대 비율 지표 [metricKey]를 견줄 수 있는지. */
+    fun hasRoomRatio(room: RoomStats?, metricKey: String): Boolean =
+        room != null && DossierMetric.ofKey(metricKey)?.let(room::othersRatioOf) != null
+
+    /** 같은 방 사람들과 견준 배수 문구. [multiple]이 [MULTIPLE_MIN] 이상이면 "방 평균의 N배"(둘이 나눈 대화 [pair]면 "상대의 N배"), 아니면 null이다. */
+    fun ofRoom(multiple: Double, pair: Boolean): String? =
+        multiple.takeIf { value -> value >= MULTIPLE_MIN }?.let { value -> (if (pair) PARTNER else ROOM_AVERAGE) + multipleOf(value) }
 
     /** 고마워 칩(한 번도 없음)의 비교 문구. 본인 글 메시지 [textCount]개 동안 한 번도 없었다는 말이다. 예: "말풍선 1,234개 중 0번" */
     fun ofThanks(textCount: Int): String =
@@ -106,7 +153,7 @@ object ChipNote {
     }
 
     /**
-     * 리캡 기록 카드·숫자 카드의 비교 문구. 많은 쪽(백분위 50 이상)은 중앙값 배수 [multiple]가 [MULTIPLE_MIN] 이상이면 늘 "남들의 N배"다.
+     * 리캡 기록 카드·숫자 카드의 비교 문구. 많은 쪽(백분위 50 이상)은 중앙값 배수 [multiple]가 [MULTIPLE_MIN] 이상이면 늘 "보통 사람의 N배"다.
      * 배수는 카드에 찍은 값으로 곧장 계산해 끝값에서 잘린 백분위보다 정직하다. 배수로 말할 수 없으면 백분위 [DULL_TOP] 이상일 때만 "상위 N%급"(하한 [STAT_MIN_SHOWN]%)이고,
      * 그 아래("상위 43%급" 같은 밋밋한 중간)는 null이다. 적은 쪽은 깎아내리지 않게 드문 정도([ofRarity])로만 말한다.
      */
@@ -117,14 +164,8 @@ object ChipNote {
         return TOP + DossierFormat.percent(ceil(MAX_PERCENTILE - percentile).coerceAtLeast(STAT_MIN_SHOWN)) + ROUGHLY
     }
 
-    /** 배수가 너무 커 그대로 찍으면 과장으로 읽힐 때 쓰는 비교 문구("남들의 10배 이상"). */
+    /** 배수가 너무 커 그대로 찍으면 과장으로 읽힐 때 쓰는 비교 문구("보통 사람의 10배 이상"). */
     fun ofAtLeast(multiple: Int): String = OTHERS + multiple + AT_LEAST
-
-    /**
-     * 대화 종류에 맞춘 비교 문구. 기준 분포는 보통 사람이지 대화 상대가 아니라서, 둘이 나눈 대화([groupChat]이 false)에서는 "남들의"가 상대로 읽히지 않게
-     * "보통 사람의"로 바꾼다. 여럿이거나 모르면 그대로다.
-     */
-    fun forChat(note: String, groupChat: Boolean?): String = if (groupChat == false) note.replace(OTHERS, PAIR_OTHERS) else note
 
     /** 본인 평소와 견준 비교 문구("내 평소의 9.2배"). 배수 [multiple]가 [MULTIPLE_MIN]보다 작으면 할 말이 없어 null이다. */
     fun ofOwnMultiple(multiple: Double?): String? =

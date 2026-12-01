@@ -96,8 +96,11 @@ class RecapStatCopyTest {
     }
 
     @Test
-    fun `큰 값에 내세우지 않는 입버릇은 화나거나 깎아내리는 여섯 말뿐이고 사전에 없는 key를 적으면 앱을 띄우지 않는다`() {
-        assertEquals(listOf("sileo", "jjajeung", "hwananda", "yeolbatne", "eoieopne", "nodap"), TestRecapStats.copy.habitUnheadlined.toList())
+    fun `큰 값에 내세우지 않는 입버릇은 화나거나 깎아내리는 여섯 말과 누구에게나 나오는 말이고 사전에 없는 key를 적으면 앱을 띄우지 않는다`() {
+        val keys = TestRecapStats.copy.habitUnheadlined.toList()
+        assertEquals(listOf("sileo", "jjajeung", "hwananda", "yeolbatne", "eoieopne", "nodap"), keys.take(ANGRY_WORDS))
+        assertTrue(listOf("oneul", "naeil", "tto", "jigeum").all(keys::contains), "13차: '오늘'·'내일'·'또' 입버릇 카드")
+        assertTrue(listOf("ppalri", "jinjja", "geunde", "gwichana").none(keys::contains), "놀려도 웃긴 말은 그대로 내세운다")
         assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"nodap\"", "\"no_such_phrase\"")) }
     }
 
@@ -126,6 +129,7 @@ class RecapStatCopyTest {
         lines.toList().mapNotNull(slots::fillOrNull).filter { text -> RecapStatLines.lengthOf(text) <= max }
 
     companion object {
+        private const val ANGRY_WORDS = 6
         private const val MIN_FITTING_CAPTIONS = 2
         private const val MIN_FITTING_ASIDES = 4
         private const val MIN_PAIR_CAPTIONS = 2

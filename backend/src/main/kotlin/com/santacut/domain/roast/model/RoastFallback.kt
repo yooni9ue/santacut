@@ -11,7 +11,7 @@ import com.santacut.domain.analysis.model.GiftGrade
  * @property evidence 근거 카드 종류 key([EvidenceKind.key])별 기본 대체 라벨과 한 줄
  * @property chips 칩 key(또는 머리말)별·근거 종류별 대체 라벨과 한 줄
  * @property quoted 말풍선을 붙인 대체 카드의 근거 종류 key별 한 줄 틀. [CopyTemplates.PHRASE] 자리에 그 말풍선의 구체 낱말을 넣어 말풍선을 짚고 놀린다([quotedLineOf]).
- * @property nitpick 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말 라벨과 한 줄(작가 프롬프트 17판). [CopyTemplates.PHRASE] 자리에 그 칩의 입버릇 표기를 넣는다. 없으면 깎인 말을 뺀다.
+ * @property nitpick 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 하나 꼽자면' 깎인 말 라벨과 한 줄(작가 프롬프트 17판). [CopyTemplates.PHRASE] 자리에 그 칩의 입버릇 표기를 넣는다. 없으면 깎인 말을 뺀다.
  * @property memos 대체 산타의 한마디 후보. [CopyTemplates.PHRASE] 자리에 대표 버릇 이름을 넣는 틀과, 버릇을 모를 때 쓰는 고정 문장이다.
  */
 data class RoastFallback(

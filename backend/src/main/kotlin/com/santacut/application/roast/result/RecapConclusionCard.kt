@@ -63,7 +63,8 @@ data class RecapConclusionCard(
     companion object {
         /**
          * 판정 [gift]와 꾸밈 값 [profile](산타 유형), 저장한 결론 문장 [conclusion]으로 만든다. 석탄 덱은 유형을 석탄 덱용([Archetype.forCoal])으로 바꾸고,
-         * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거 [shortReplier]가 있을 때만 싣는다([Archetype.gatedBy]). 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
+         * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거 [shortReplier]가 있을 때만, '총대 메는 애'는 방을 이끈 흔적 [organizer]가 있을 때만 싣는다([Archetype.gatedBy]).
+         * 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
          * 친구 소환 문구는 대화 종류 [groupChat]과 시드 [seed]로 고른다. 요약 칸은 [highlights]다. 마지막 한 줄의 순위 자리({rank})는 순위 말 [rank]로 채운다(작가 프롬프트 17판).
          */
         fun of(
@@ -75,9 +76,10 @@ data class RecapConclusionCard(
             seed: Int = 0,
             rank: String,
             highlights: RecapHighlightResults = RecapHighlightResults.EMPTY,
+            organizer: Boolean = true,
         ): RecapConclusionCard {
             val grade = gift.grade()
-            val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores)
+            val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores, organizer)
             val sharePercent = profile.archetypeSharePercent.takeIf { archetype == profile.archetype }
             return RecapConclusionCard(
                 0, gift.childLabel(), gift.passed, grade.label, grade.name, grade.tag, grade.ordinal, conclusion.title.text,

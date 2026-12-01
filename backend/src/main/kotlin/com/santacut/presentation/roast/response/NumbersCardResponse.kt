@@ -7,7 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
     description = "숫자 카드(NUMBERS). 덱 맨 앞, 판정 카드보다 먼저 옵니다. 첫 박자 teaser 다음에 big_value를 크게 터뜨리고, comparison, streak_line, santa_aside를 차례로 보입니다. " +
-        "값은 모두 서버가 조서 집계로 만든 것이고 AI 문장이 아닙니다. 조서 집계가 없는 결과에는 이 카드가 없습니다.",
+        "값은 모두 서버가 조서 집계로 만든 것이고 AI 문장이 아닙니다. 조서 집계가 없는 결과에는 이 카드가 없습니다. 방 집계(room_*)는 개수만이고 이름·남의 말은 없습니다.",
 )
 data class NumbersCardResponse(
     @field:Schema(description = "카드 순서(0부터). 있으면 늘 0입니다.", example = "0")
@@ -40,10 +40,10 @@ data class NumbersCardResponse(
     @field:Schema(description = "큰 숫자 표시(천 단위 쉼표와 단위)", example = "3,412개")
     val bigValue: String,
     @field:Schema(
-        description = "보통 사람과의 비교. 근거 카드 chip_note와 같은 규칙으로 기준 분포와 견줘 서버가 냅니다(상위 N%급, 남들의 N배). " +
-            "축하하는 카드라 보통보다 많이 보낸 쪽(백분위 50 이상)만 싣고, 적게 보냈거나 말풍선이 30개 아래라 견줄 수 없으면 null입니다.",
+        description = "비교 한 줄. 방 집계가 있으면 같은 방과 견줍니다: 단톡은 '방 평균의 2.4배 · 5명 중 1위'(순위는 2위까지만), 배수가 안 되면 '단톡 지분 41% · 5명 중 1위'(1위일 때만 순위) 또는 '단톡 지분 12%', " +
+            "1:1은 '대화의 58%가 내 말'. 방 집계가 없는 옛 결과는 기준 분포와 견줘 '보통 사람의 N배'·'상위 N%급'이고, 보통보다 적게 보냈거나 견줄 수 없으면 null입니다.",
         nullable = true,
-        example = "남들의 2.3배",
+        example = "방 평균의 2.4배 · 5명 중 1위",
     )
     val comparison: String?,
     @field:JsonProperty("longest_streak_days")
@@ -53,8 +53,20 @@ data class NumbersCardResponse(
     @field:Schema(description = "최장 연속 한 줄(20자 이하). longest_streak_days가 null이면 null입니다.", nullable = true, example = "최장 23일 연속 단톡 출근")
     val streakLine: String?,
     @field:JsonProperty("santa_aside")
-    @field:Schema(description = "말풍선 수 구간별 산타 혼잣말(22자 이하, 숫자 없음). 서버 후보 가운데 참가자마다 하나를 고릅니다.", example = "조용할 틈을 안 주는 타입 인정")
+    @field:Schema(
+        description = "말풍선 수 구간별 산타 혼잣말(22자 이하, 숫자 없음). 방 집계가 있으면 방 안 자리로 구간을 정해(방 1위는 늘 많은 쪽) 서버 후보 가운데 참가자마다 하나를 고릅니다.",
+        example = "조용할 틈을 안 주는 타입 인정",
+    )
     val santaAside: String,
+    @field:JsonProperty("room_member_count")
+    @field:Schema(description = "방에서 한 번이라도 말한 사람 수(본인 포함, 2면 1:1). 방 집계가 없는 옛 결과면 null입니다.", nullable = true, example = "5")
+    val roomMemberCount: Int?,
+    @field:JsonProperty("room_rank")
+    @field:Schema(description = "말풍선 수로 본 방 안 본인 순위(1부터, 같으면 같은 순위). 방 집계가 없으면 null입니다.", nullable = true, example = "1")
+    val roomRank: Int?,
+    @field:JsonProperty("room_share_percent")
+    @field:Schema(description = "방 전체 말풍선 가운데 본인 몫(%, 반올림 0~100). 방 집계가 없으면 null입니다.", nullable = true, example = "41")
+    val roomSharePercent: Int?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "NUMBERS"
@@ -62,6 +74,7 @@ data class NumbersCardResponse(
         fun from(card: RecapNumbersCard, top: RecapTopResult, scoreText: String): NumbersCardResponse = NumbersCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total,
             top.cardLabel(), card.teaser, card.messageCount, card.bigValue, card.comparison, card.longestStreakDays, card.streakLine, card.santaAside,
+            card.roomMemberCount, card.roomRank, card.roomSharePercent,
         )
     }
 }

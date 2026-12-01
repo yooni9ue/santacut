@@ -682,7 +682,7 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말이 한 장도 없는 선물 덱에 '굳이 깎자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
+     * 깎인 말이 한 장도 없는 선물 덱에 '굳이 하나 꼽자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
      * 붙일 칩·줄이 없으면 그대로다. 12차 실측 선물 덱 둘이 이유 카드 두 장으로만 나가 놀림이 하나도 없었다.
      */
     private fun withNitpickCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
@@ -698,7 +698,7 @@ class RoastBrief(
 
     /**
      * 선물 덱의 깎인 말이 말풍선 없는 항목 점수 카드뿐이면 깎인 말에 쓸 수 있는 다른 버릇 칩(입버릇·지표, 고마워 칩과 횟수 적은 칩 제외)에 말풍선을 붙인 카드로 바꾸고,
-     * 바꿀 칩이 없으면 아직 안 쓴 버릇 칩으로 '굳이 깎자면' 카드를 만들고([nitpickCard]), 그것도 없으면 그 카드를 뺀 덱. 근거 카드가 [RoastEvidences.MIN_CARDS]장 아래로 내려가면 그대로 둔다.
+     * 바꿀 칩이 없으면 아직 안 쓴 버릇 칩으로 '굳이 하나 꼽자면' 카드를 만들고([nitpickCard]), 그것도 없으면 그 카드를 뺀 덱. 근거 카드가 [RoastEvidences.MIN_CARDS]장 아래로 내려가면 그대로 둔다.
      * 10차까지 세 번 연달아 '존중 점수가 꼴찌 줄에 섰음'처럼 말풍선 없는 점수 문장이 깎인 말로 실렸다.
      */
     private fun withoutBareDimensionCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
@@ -716,7 +716,7 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외, 버릇 칩이 없으면 13차부터 중립 칩도)에 맞는 본인 말풍선을 붙이고,
+     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 하나 꼽자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외, 버릇 칩이 없으면 13차부터 중립 칩도)에 맞는 본인 말풍선을 붙이고,
      * 한 줄과 라벨은 트집 문구([RoastFallback.nitpick])로 쓴다. 11차 실측 sweet 덱은 깎인 말이 빠져 놀림이 하나도 없었다. 붙일 칩·줄이 없으면 null이다.
      */
     private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence?, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
@@ -731,7 +731,7 @@ class RoastBrief(
     }
 
     /**
-     * 덱에 더할 '굳이 깎자면' 카드([replacing]이 null일 때)를 말풍선 없이 쓰는 칩([QuoteRule.NONE]) [fact]로 만든 것(13차). 붙일 말풍선이 있는 칩이 모두 반대편 카드와 버릇이 겹쳐도
+     * 덱에 더할 '굳이 하나 꼽자면' 카드([replacing]이 null일 때)를 말풍선 없이 쓰는 칩([QuoteRule.NONE]) [fact]로 만든 것(13차). 붙일 말풍선이 있는 칩이 모두 반대편 카드와 버릇이 겹쳐도
      * 깎인 말 한 장은 남기게 한다. 말풍선 없는 항목 점수 카드를 바꾸는 자리([replacing]이 있을 때)나 말풍선이 필요한 칩이면 null이다.
      */
     private fun quotelessCut(fact: RoastFact, cards: RoastEvidences, replacing: RoastEvidence?, fallback: RoastFallback): RoastEvidence? {

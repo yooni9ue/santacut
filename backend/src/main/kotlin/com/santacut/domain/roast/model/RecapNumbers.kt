@@ -4,36 +4,64 @@ import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReading
+import com.santacut.domain.dossier.model.RoomStats
 
 /**
  * 리캡 숫자 카드에 실을 서버 숫자와 고정문. 조서 집계에서 바로 만들고 AI를 부르지 않는다.
- * 큰 숫자 하나(올해 보낸 말풍선 수), 보통 사람과의 비교 하나([ChipNote] 규칙), 최장 연속 일수 한 줄, 구간별 산타 혼잣말로 이뤄진다.
+ * 큰 숫자 하나(올해 보낸 말풍선 수), 비교 하나(방 집계가 있으면 같은 방과, 없으면 보통 사람과), 최장 연속 일수 한 줄, 구간별 산타 혼잣말로 이뤄진다.
  *
  * @property messageCount 본인 말풍선 수(사진·이모티콘 자리표시 포함)
  * @property reading 말풍선 수 지표(message_count)의 기준 분포 읽기. 말풍선이 그 지표의 최소 메시지 수에 못 미칠 때만 null이다
  *   (사전에 message_count가 없으면 사전을 읽을 때 실패한다, [com.santacut.domain.dossier.model.MetricSpecs.violations]).
  * @property longestStreakDays 최장 연속 일수. 이 값을 세기 전에 저장한 집계면 null이다.
+ * @property room 방 전체 집계(사람 수, 본인 순위, 방 말풍선 수). 이 값을 세기 전 집계거나 견줄 사람이 없으면 null이라 보통 사람과 견준다.
  *
- * 대화 종류(groupChat)는 여럿이면 true, 둘이면 false, 모르면 null이고 여럿으로 본다. 둘이면 단톡 대신 갠톡이라 쓴다.
+ * 대화 종류(groupChat)는 여럿이면 true, 둘이면 false, 모르면 null이고 여럿으로 본다. 둘이면 단톡 대신 갠톡이라 쓴다. 방 집계가 있으면 그 사람 수(둘이면 둘이 나눈 대화)를 먼저 믿는다.
  */
 data class RecapNumbers(
     val messageCount: Int,
     val reading: MetricReading?,
     val longestStreakDays: Int?,
+    val room: RoomStats? = null,
 ) {
+    /** 대화 종류. 방 집계가 있으면 사람 수로 정하고(둘이면 false), 없으면 저장한 [groupChat]이다. */
+    fun groupChatOf(groupChat: Boolean?): Boolean? = room?.let { found -> !found.isPair() } ?: groupChat
+
     /** 첫 박자 문구(예: 올해 단톡방에 보낸 말풍선은…). 다음 박자에 [bigValue]가 터진다. 둘이 나눈 대화면 단톡방 대신 갠톡이라 쓴다. */
-    fun teaser(groupChat: Boolean?): String = TEASER_PREFIX + (if (groupChat == false) PAIR_ROOM else GROUP_ROOM_FULL) + TEASER_SUFFIX
+    fun teaser(groupChat: Boolean?): String = TEASER_PREFIX + (if (groupChatOf(groupChat) == false) PAIR_ROOM else GROUP_ROOM_FULL) + TEASER_SUFFIX
 
     /** 큰 숫자. 천 단위 쉼표를 붙인다(3,412개). */
     fun bigValue(): String = DossierFormat.amount(messageCount.toDouble(), PIECES)
 
     /**
-     * 보통 사람과의 비교. 기록 카드와 같은 규칙([ChipNote.ofStat], 예: 남들의 2.3배, 상위 20%급)이라 "상위 43%급" 같은 밋밋한 중간은 null이다.
-     * 리캡은 축하하는 자리라(오너 방향 2026-12-02) 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주고, 적게 보낸 쪽은 null이다.
-     * 기준 분포로 읽을 수 없어도 null이다.
+     * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선):
+     * 둘이 나눈 대화면 "대화의 58%가 내 말", 여럿이면 한 사람 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위"(순위는 [SHOWN_RANKS]위까지만 붙인다),
+     * 배수가 안 되면 1위일 때만 "단톡 지분 41% · 5명 중 1위", 그 밖에는 "단톡 지분 12%"다. 적게 보낸 쪽을 깎아내리지 않게 순위는 위쪽만 적는다.
+     * 방 집계가 없으면 보통 사람과 견준다: 기록 카드와 같은 규칙([ChipNote.ofStat], 예: 보통 사람의 2.3배, 상위 20%급)이라 "상위 43%급" 같은 밋밋한 중간은 null이고,
+     * 리캡은 축하하는 자리라(오너 방향 2026-12-02) 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주며, 기준 분포로 읽을 수 없어도 null이다.
      */
-    fun comparison(): String? = reading?.takeIf { found -> found.percentileRank() >= MIDDLE_PERCENTILE }
-        ?.let { found -> ChipNote.ofStat(found.percentileRank(), found.medianMultiple()) }
+    fun comparison(): String? {
+        val found = room ?: return reading?.takeIf { read -> read.percentileRank() >= MIDDLE_PERCENTILE }
+            ?.let { read -> ChipNote.ofStat(read.percentileRank(), read.medianMultiple()) }
+        val share = found.shareOf(messageCount) ?: return null
+        if (found.isPair()) return PAIR_SHARE_PREFIX + DossierFormat.percent(share * PERCENT) + PAIR_SHARE_SUFFIX
+        val rank = RANK_JOIN + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
+        val multiple = found.averageMultipleOf(messageCount)?.let { value -> ChipNote.ofRoom(value, false) }
+        if (multiple != null) return multiple + (if (found.selfRank <= SHOWN_RANKS) rank else "")
+        val shareText = GROUP_SHARE_PREFIX + DossierFormat.percent(share * PERCENT)
+        return shareText + (if (found.selfRank == 1) rank else "")
+    }
+
+    /**
+     * 판 깔기(총대) 유형을 붙여도 될 만큼 방을 이끈 흔적이 있는지. 둘이 나눈 대화면 아니다. 방 집계가 있으면 말풍선 수가 방 1위이거나
+     * 한 사람 평균의 [ORGANIZER_MULTIPLE]배 이상일 때, 없으면 말풍선 수가 적은 구간([VolumeBucket.LOW])이 아닐 때다.
+     * 13차: 1:1·말수 적은 사람(6명 방에서 평균 남짓)에게 '총대 메는 애'가 붙었다.
+     */
+    fun organizerLike(groupChat: Boolean?): Boolean {
+        if (groupChatOf(groupChat) == false) return false
+        val found = room ?: return bucket() != VolumeBucket.LOW
+        return found.selfRank == 1 || (found.averageMultipleOf(messageCount) ?: 0.0) >= ORGANIZER_MULTIPLE
+    }
 
     /**
      * 최장 연속 일수 한 줄(20자 이하). 하루뿐이면 깎아내리지 않는 고정문, 30일 이상이면 개근상, 100일 이상이면 상주로 부른다.
@@ -41,20 +69,24 @@ data class RecapNumbers(
      */
     fun streakLine(groupChat: Boolean?): String? {
         val days = longestStreakDays?.takeIf { value -> value > 0 }?.coerceAtMost(MAX_SHOWN_DAYS) ?: return null
+        val chat = groupChatOf(groupChat)
         val amount = DossierFormat.amount(days.toDouble(), DAYS)
         return when {
             days == 1 -> SINGLE_DAY_STREAK
-            days >= RESIDENT_DAYS -> STREAK_PREFIX + amount + RESIDENT_INFIX + roomWord(groupChat) + RESIDENT_SUFFIX
-            days >= PERFECT_ATTENDANCE_DAYS -> STREAK_PREFIX + amount + ATTENDANCE_INFIX + roomWord(groupChat) + ATTENDANCE_SUFFIX
-            else -> STREAK_PREFIX + amount + COMMUTE_INFIX + roomWord(groupChat) + COMMUTE_SUFFIX
+            days >= RESIDENT_DAYS -> STREAK_PREFIX + amount + RESIDENT_INFIX + roomWord(chat) + RESIDENT_SUFFIX
+            days >= PERFECT_ATTENDANCE_DAYS -> STREAK_PREFIX + amount + ATTENDANCE_INFIX + roomWord(chat) + ATTENDANCE_SUFFIX
+            else -> STREAK_PREFIX + amount + COMMUTE_INFIX + roomWord(chat) + COMMUTE_SUFFIX
         }
     }
 
     /** 말풍선 수 구간([VolumeBucket])의 산타 혼잣말. 시드 [seed]로 후보 하나를 고른다. */
     fun santaAside(seed: Int): String = bucket().asideOf(seed)
 
-    /** 말풍선 수 구간. 읽기가 없으면(최소 메시지 수 미달) 적게 보낸 구간이다. */
-    fun bucket(): VolumeBucket = VolumeBucket.of(reading?.percentileRank())
+    /**
+     * 말풍선 수 구간. 방 집계가 있으면 방 안의 자리로 정한다([VolumeBucket.ofRoom]): 방 1위는 늘 많은 쪽이라 '말은 아껴도' 같은 과묵 혼잣말이 붙지 않는다.
+     * 없으면 기준 분포 백분위이고, 읽기가 없으면(최소 메시지 수 미달) 적게 보낸 구간이다.
+     */
+    fun bucket(): VolumeBucket = room?.let { found -> VolumeBucket.ofRoom(found, messageCount) } ?: VolumeBucket.of(reading?.percentileRank())
 
     /** 말수 적은 사람인지(말풍선 [QUIET_MESSAGES]개 아래). 리캡 덱을 여덟 장 안으로 줄인다. */
     fun isQuiet(): Boolean = messageCount < QUIET_MESSAGES
@@ -74,6 +106,19 @@ data class RecapNumbers(
     companion object {
         /** 이 백분위 아래(보통보다 적게 보냄)는 비교 문구를 싣지 않는다. */
         private const val MIDDLE_PERCENTILE = 50.0
+
+        /** 방 순위는 이 순위까지만 적는다. 그 아래는 지분만 적어 깎아내리지 않는다. */
+        private const val SHOWN_RANKS = 2
+
+        /** 방 1위가 아니어도 한 사람 평균의 이 배수 이상 보냈으면 방을 이끈 흔적으로 본다. */
+        private const val ORGANIZER_MULTIPLE = 1.5
+        private const val PERCENT = 100.0
+        private const val PAIR_SHARE_PREFIX = "대화의 "
+        private const val PAIR_SHARE_SUFFIX = "가 내 말"
+        private const val GROUP_SHARE_PREFIX = "단톡 지분 "
+        private const val RANK_JOIN = " · "
+        private const val RANK_INFIX = "명 중 "
+        private const val RANK_SUFFIX = "위"
 
         /** 연속 한 줄에 찍는 일수 상한. 세 자리면 가장 긴 문구도 20자 안이다. */
         private const val MAX_SHOWN_DAYS = 999
@@ -114,6 +159,6 @@ data class RecapNumbers(
          * 조서 집계 [stats]와 그 집계의 말풍선 수 지표 읽기 [reading](없으면 null)으로 만든다.
          */
         fun of(stats: DossierStats, reading: MetricReading?): RecapNumbers =
-            RecapNumbers(stats.messageCount(), reading, stats.volume.longestStreakDays)
+            RecapNumbers(stats.messageCount(), reading, stats.volume.longestStreakDays, stats.room)
     }
 }

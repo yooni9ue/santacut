@@ -62,10 +62,16 @@ enum class Archetype(val koreanName: String) {
 
     /**
      * 짧은 답·ㅇㅇ 근거 [shortReplier]로 거른 화면 유형. 'ㅇㅇ만 치는 애'는 근거가 있을 때만 그대로 두고, 근거가 없으면 항목 점수 [dimensions]에서
-     * 가장 높은 항목의 차분한(장난기 낮은) 유형으로 바꾼다. ㅇㅇ을 친 적 없는 사람에게 'ㅇㅇ만 치는 애'가 붙지 않게 한다. 그 밖의 유형은 그대로다.
+     * 가장 높은 항목의 차분한(장난기 낮은) 유형으로 바꾼다. ㅇㅇ을 친 적 없는 사람에게 'ㅇㅇ만 치는 애'가 붙지 않게 한다.
+     * '총대 메는 애'는 방을 이끈 흔적 [organizer](단톡이고 말풍선 수가 방 위쪽, [com.santacut.domain.roast.model.RecapNumbers.organizerLike])가 있을 때만 그대로 두고,
+     * 없으면 판 깔기를 뺀 가장 높은 항목의 차분한 유형으로 바꾼다(13차: 1:1·말수 적은 사람에게 붙었다). 그 밖의 유형은 그대로다.
      */
-    fun gatedBy(shortReplier: Boolean, dimensions: ScoreComponents): Archetype =
-        if (this == GRINCH_APPRENTICE && !shortReplier) byDimension(dimensions.rankedDimensions().first(), playful = false) else this
+    fun gatedBy(shortReplier: Boolean, dimensions: ScoreComponents, organizer: Boolean = true): Archetype = when {
+        this == GRINCH_APPRENTICE && !shortReplier -> byDimension(dimensions.rankedDimensions().first(), playful = false)
+        this == WORKSHOP_ELF && !organizer ->
+            byDimension(dimensions.rankedDimensions().firstOrNull { dimension -> dimension != ScoreDimension.COOPERATION_SHARING } ?: ScoreDimension.CARE_EMPATHY, playful = false)
+        else -> this
+    }
 
     companion object {
         /** 가장 높은 항목과 가장 낮은 항목의 차이가 이보다 작아야 균형형이다. 네 항목이 사실상 같을 때만이다. */

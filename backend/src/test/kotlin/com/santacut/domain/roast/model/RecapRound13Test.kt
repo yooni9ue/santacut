@@ -192,7 +192,7 @@ class RecapRound13Test {
     }
 
     @Test
-    fun `깎인 말이 없는 덱은 놓을 버릇이 셋 이상이면 굳이 깎자면 한 장을 더한다`() {
+    fun `깎인 말이 없는 덱은 놓을 버릇이 셋 이상이면 굳이 하나 꼽자면 한 장을 더한다`() {
         val brief = briefOf(
             GIFT, listOf(phrase("gaja", "가자", "27번"), phrase("heok", "헉", "9번"), phrase("ppalri", "빨리", "33번")),
             listOf("내일 아침 수영 가자 일곱 시 반", "헉 수영복 놓고 옴 큰일남", "다들 헬스 가자 오늘은 하체", "빨리 와 진짜 늦음 큰일"),
