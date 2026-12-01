@@ -20,7 +20,7 @@ import java.time.Instant
 data class RecapCards(val values: List<RecapCard>) {
     /** 공유 링크에 저장할 카드 목록. 순서와 index는 그대로이고 모든 카드에 상단 바 [top]과 그 순위 표시([RecapTopResult.cardLabel])를 싣는다. */
     fun toDeckCards(top: RecapTopResult, scoreText: String): RecapDeckCards =
-        RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText).copy(rankLabel = top.cardLabel()) })
+        RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText) })
 
     companion object {
         private const val PLUS = " +"

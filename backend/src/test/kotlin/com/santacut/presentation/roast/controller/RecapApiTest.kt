@@ -18,6 +18,8 @@ import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.Score
 import com.santacut.domain.analysis.model.ScoredAssessment
 import com.santacut.domain.analysis.service.AssessmentService
+import com.santacut.domain.dossier.model.DossierDraft
+import com.santacut.domain.dossier.model.VolumeStats
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.model.RoastDraft
@@ -44,9 +46,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.time.Clock
 import java.util.UUID
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /** GET /v1/me/recap. 문장은 대체 문장으로 저장한 결과라 구조와 서버 숫자만 본다. */
 @IntegrationTest
@@ -56,6 +61,7 @@ class RecapApiTest @Autowired constructor(
     private val assessmentService: AssessmentService,
     private val roastService: RoastService,
     private val dossierService: DossierService,
+    private val objectMapper: ObjectMapper,
     private val rankingService: RankingService,
     private val transactionTemplate: TransactionTemplate,
     private val clock: Clock,
@@ -191,28 +197,41 @@ class RecapApiTest @Autowired constructor(
         mockMvc.perform(get(RECAP_PATH)).andExpect(status().isUnauthorized)
     }
 
-    /**
-     * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
-     * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
-     */
     @Test
     fun `조서 집계가 있으면 판정 앞 맨 앞에 숫자 카드를 두고 말풍선 수와 최장 연속 일수, 순위를 싣는다`() {
-        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true)
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
 
         mockMvc.perform(get(RECAP_PATH).cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
             .andExpect(jsonPath("$.cards[0].index").value(0))
-            .andExpect(jsonPath("$.cards[0].message_count").value(DOSSIER_TEXTS.size))
-            .andExpect(jsonPath("$.cards[0].big_value").value("${DOSSIER_TEXTS.size}개"))
+            .andExpect(jsonPath("$.cards[0].message_count").value(BUSY_MESSAGES))
+            .andExpect(jsonPath("$.cards[0].big_value").value("2,000개"))
             .andExpect(jsonPath("$.cards[0].teaser").value(endsWith("에 보낸 말풍선은…")))
-            .andExpect(jsonPath("$.cards[0].longest_streak_days").value(2))
-            .andExpect(jsonPath("$.cards[0].streak_line").value(startsWith("최장 2일 연속")))
+            .andExpect(jsonPath("$.cards[0].comparison").value(notNullValue()))
+            .andExpect(jsonPath("$.cards[0].longest_streak_days").value(greaterThanOrEqualTo(MIN_BUSY_STREAK_DAYS)))
+            .andExpect(jsonPath("$.cards[0].streak_line").value(endsWith(" 개근상")))
             .andExpect(jsonPath("$.cards[0].santa_aside").isString)
             .andExpect(jsonPath("$.cards[0].rank").value(notNullValue()))
             .andExpect(jsonPath("$.cards[0].rank_label").isString)
             .andExpect(jsonPath("$.cards[1].kind").value("VERDICT"))
             .andExpect(jsonPath("$.cards[1].index").value(1))
+    }
+
+    @Test
+    fun `최장 연속 일수를 세기 전 집계 3판 조서도 그대로 읽고 숫자 카드는 연속 한 줄만 비운다`() {
+        assertNull(objectMapper.readValue(LEGACY_VOLUME_JSON, VolumeStats::class.java).longestStreakDays)
+        val current = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS))
+        val legacy = current.copy(statsJson = current.statsJson.replace(Regex(",\"longest_streak_days\":\\d+"), ""))
+        assertFalse(legacy.statsJson.contains("longest_streak_days"))
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = legacy)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[0].message_count").value(DOSSIER_TEXTS.size))
+            .andExpect(jsonPath("$.cards[0].longest_streak_days").value(nullValue()))
+            .andExpect(jsonPath("$.cards[0].streak_line").value(nullValue()))
     }
 
     @Test
@@ -242,18 +261,23 @@ class RecapApiTest @Autowired constructor(
         }
     }
 
+    /**
+     * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
+     * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
+     * [withDossier]면 조서 [dossier]도 저장하고, [ranked]가 거짓이면 순위를 다시 계산하지 않아 순위 반영 전 상태로 둔다.
+     */
     private fun participantWithResult(
         scores: List<Int>,
         withRoast: Boolean,
         legacyJson: String? = null,
         withDossier: Boolean = false,
         ranked: Boolean = true,
+        dossier: DossierDraft = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS)),
     ): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
         val job = AnalysisJob.enqueue(participant.id, IdempotencyKey.from("key-" + UUID.randomUUID()), EMPTY_SUBMISSION, AnalysisPayload("{}"), now)
         val score = Score.shrunk(scores.map { BigDecimal(it) }, LowConfidenceDimensions.NONE, null)
-        val dossier = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS))
         transactionTemplate.executeWithoutResult {
             val assessment = assessmentService.record(job, ScoredAssessment(score, 1, null, EarnedBadges(emptyList())), now)
             if (withRoast) roastService.record(assessment, roastService.fallbackDraft(score.hundredths, score.components, dossier, 0), now)
@@ -272,6 +296,16 @@ class RecapApiTest @Autowired constructor(
         private val COAL_SCORES = listOf(5, 5, 5, 5)
         private val EMPTY_SUBMISSION = AnalysisSubmission(DataSource.KAKAO, AnalysisEvents(emptyList()))
         private val DOSSIER_TEXTS = List(40) { "진짜 ㅋㅋㅋ 고마워" }
+        private const val BUSY_MESSAGES = 2_000
+
+        /** 30분 간격 2,000개는 3월 2일부터 40일 넘게 하루도 빠짐없이 이어져 개근상 줄이 나온다. 기준 분포 중앙값(1,500개) 위라 비교 문구가 붙는다. */
+        private const val MIN_BUSY_STREAK_DAYS = 30
+        private const val BUSY_INTERVAL_MINUTES = 30L
+        private val BUSY_DOSSIER = TestDossiers.draft(TestDossiers.selves(List(BUSY_MESSAGES) { "진짜 ㅋㅋㅋ 고마워" }, BUSY_INTERVAL_MINUTES))
+
+        /** 최장 연속 일수를 세기 전(집계 3판, 2026-12-02 전)에 저장한 volume 꼴(합성 예시). */
+        private const val LEGACY_VOLUME_JSON =
+            "{\"message_count\":40,\"text_count\":40,\"char_count\":400,\"active_days\":2,\"busiest_day\":{\"count\":24,\"month\":3}}"
         private const val MIN_CARDS = 5
         private const val MAX_CARDS = 8
         private const val LEGACY_PROMPT_VERSION = 4

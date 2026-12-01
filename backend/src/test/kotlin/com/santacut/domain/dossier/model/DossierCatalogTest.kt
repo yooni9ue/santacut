@@ -39,6 +39,11 @@ class DossierCatalogTest {
     }
 
     @Test
+    fun `리캡 숫자 카드가 견줄 말풍선 수 지표가 없으면 띄우지 않는다`() {
+        assertRejected("metrics.json", "\"key\":\"message_count\"", "\"key\":\"messages_per_day\"", "message_count가 없다")
+    }
+
+    @Test
     fun `따뜻한 말의 채점 항목이 틀리거나 빠지면 띄우지 않는다`() {
         assertRejected("kind_words.json", "\"cooperation_sharing\"", "\"love\"", "dimension")
     }

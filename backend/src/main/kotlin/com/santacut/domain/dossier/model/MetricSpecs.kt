@@ -12,11 +12,12 @@ class MetricSpecs @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
     @JsonValue
     fun toList(): List<MetricSpec> = values.toList()
 
-    /** 항목마다의 위반, 겹친 key, 극값 문구([extremes])에 high·low가 없는 지표. */
+    /** 항목마다의 위반, 겹친 key, 극값 문구([extremes])에 high·low가 없는 지표, 리캡 숫자 카드가 견줄 말풍선 수 지표가 없는 것. */
     fun violations(extremes: ExtremeCopies): List<String> =
         values.flatMap(MetricSpec::violations) +
             values.groupBy(MetricSpec::key).filterValues { same -> same.size > 1 }.keys.map { key -> "metrics: key $key 중복" } +
-            values.filterNot { spec -> extremes.has(spec.key) }.map { spec -> "copy.extremes: ${spec.key}의 high·low 문구가 없다" }
+            values.filterNot { spec -> extremes.has(spec.key) }.map { spec -> "copy.extremes: ${spec.key}의 high·low 문구가 없다" } +
+            listOfNotNull(MESSAGE_COUNT_MISSING.takeIf { values.none { spec -> spec.key == DossierMetric.MESSAGE_COUNT.key } })
 
     /**
      * 지표 방향 key 문구(죄목, 주석, 칭호)의 위반. 놀릴 수 없는 지표(mockable 거짓)는 쓸 수 없고,
@@ -38,4 +39,8 @@ class MetricSpecs @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
 
     /** [stats]에서 읽을 수 있는 지표들. */
     fun readings(stats: DossierStats): MetricReadings = MetricReadings(values.mapNotNull { spec -> spec.readingOf(stats) })
+
+    companion object {
+        private const val MESSAGE_COUNT_MISSING = "metrics: message_count가 없다(리캡 숫자 카드가 말풍선 수를 견줄 기준이다)"
+    }
 }

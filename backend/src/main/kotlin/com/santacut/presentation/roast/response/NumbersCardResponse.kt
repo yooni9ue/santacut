@@ -40,8 +40,8 @@ data class NumbersCardResponse(
     @field:Schema(description = "큰 숫자 표시(천 단위 쉼표와 단위)", example = "3,412개")
     val bigValue: String,
     @field:Schema(
-        description = "보통 사람과의 비교. 근거 카드 chip_note와 같은 규칙으로 기준 분포와 견줘 서버가 냅니다(상위 N%급, 남들의 N배, 남들의 N분의 1, 하위 N%급). " +
-            "말풍선이 30개 아래라 견줄 수 없으면 null입니다.",
+        description = "보통 사람과의 비교. 근거 카드 chip_note와 같은 규칙으로 기준 분포와 견줘 서버가 냅니다(상위 N%급, 남들의 N배). " +
+            "축하하는 카드라 보통보다 많이 보낸 쪽(백분위 50 이상)만 싣고, 적게 보냈거나 말풍선이 30개 아래라 견줄 수 없으면 null입니다.",
         nullable = true,
         example = "남들의 2.3배",
     )

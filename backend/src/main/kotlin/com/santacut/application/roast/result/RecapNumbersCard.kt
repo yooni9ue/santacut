@@ -30,7 +30,7 @@ data class RecapNumbersCard(
     override fun at(index: Int): RecapCard = copy(index = index)
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
-        index, RecapDeckKind.NUMBERS, scoreText, top.rank, top.topPercent, teaser = teaser, bigValue = bigValue, comparison = comparison,
+        index, RecapDeckKind.NUMBERS, scoreText, top.rank, top.topPercent, top.cardLabel(), teaser = teaser, bigValue = bigValue, comparison = comparison,
         streakLine = streakLine, santaAside = santaAside,
     )
 

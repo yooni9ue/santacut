@@ -25,7 +25,14 @@ class RecapNumbersTest {
         assertEquals("남들의 2.3배", numbersOf(3_412, 1).comparison())
         assertEquals("상위 1%급", numbersOf(18_240, 1).comparison())
         assertEquals("상위 50%급", numbersOf(1_500, 1).comparison())
-        assertEquals("남들의 3분의 1", numbersOf(400, 1).comparison())
+    }
+
+    @Test
+    fun `보통보다 적게 보낸 쪽은 깎아내리는 비교 대신 비교를 비운다`() {
+        assertNull(numbersOf(400, 1).comparison())
+        assertNull(numbersOf(40, 1).comparison())
+        assertNull(numbersOf(1_400, 1).comparison())
+        assertEquals(VolumeBucket.LOW, numbersOf(400, 1).bucket())
     }
 
     @Test
@@ -37,11 +44,20 @@ class RecapNumbersTest {
     }
 
     @Test
-    fun `구간은 백분위 85, 55, 40으로 나눈다`() {
+    fun `구간은 백분위 85, 55, 45로 나눈다`() {
         assertEquals(VolumeBucket.TOP, numbersOf(18_240, 1).bucket())
         assertEquals(VolumeBucket.HIGH, numbersOf(3_412, 1).bucket())
         assertEquals(VolumeBucket.MIDDLE, numbersOf(1_500, 1).bucket())
-        assertEquals(VolumeBucket.LOW, numbersOf(400, 1).bucket())
+        assertEquals(VolumeBucket.MIDDLE, numbersOf(1_400, 1).bucket())
+        assertEquals(VolumeBucket.LOW, numbersOf(1_200, 1).bucket())
+    }
+
+    @Test
+    fun `보통 구간과 그 위는 비교와 혼잣말이 어긋나지 않게 비교가 상위 쪽이거나 비어 있다`() {
+        listOf(1_350, 1_500, 2_000, 3_412, 18_240).map { count -> numbersOf(count, 1) }.forEach { numbers ->
+            val comparison = numbers.comparison()
+            assertTrue(comparison == null || !comparison.startsWith("하위"), "${numbers.messageCount}: $comparison")
+        }
     }
 
     @Test
@@ -60,6 +76,11 @@ class RecapNumbersTest {
     fun `연속 일수가 없으면 연속 한 줄은 null이다`() {
         assertNull(numbersOf(3_412, null).streakLine(true))
         assertNull(numbersOf(3_412, 0).streakLine(true))
+    }
+
+    @Test
+    fun `999일이 넘는 연속 일수는 999일로 잘라 20자를 지킨다`() {
+        assertEquals("최장 999일 연속, 거의 단톡 상주", numbersOf(3_412, 1_500).streakLine(true))
     }
 
     @Test

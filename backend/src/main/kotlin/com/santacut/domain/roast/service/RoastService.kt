@@ -10,6 +10,7 @@ import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.analysis.model.ScoringFailure
 import com.santacut.domain.dossier.model.DossierCatalog
 import com.santacut.domain.dossier.model.DossierDraft
+import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.exception.SantaCutException
@@ -183,7 +184,7 @@ class RoastService(
      * 집계가 없으면(조서 없음, 옛 집계 판) null이라 숫자 카드를 싣지 않는다. AI를 부르지 않는다.
      */
     fun numbersOf(stats: DossierStats?): RecapNumbers? =
-        stats?.let { counted -> RecapNumbers.of(counted, dossierCatalog.metrics.readings(counted).find(RecapNumbers.MESSAGE_COUNT_KEY)) }
+        stats?.let { counted -> RecapNumbers.of(counted, dossierCatalog.metrics.readings(counted).find(DossierMetric.MESSAGE_COUNT.key)) }
 
     /**
      * 사실과 대체 문장을 고르는 시드. 참가자 [userId]와 [at]의 서울 기준 해로 만든다(String.hashCode는 JVM마다 같다).

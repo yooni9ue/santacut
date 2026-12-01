@@ -52,7 +52,7 @@ data class RecapConclusionCard(
     override fun at(index: Int): RecapCard = copy(index = index)
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
-        index, RecapDeckKind.CONCLUSION, scoreText, top.rank, top.topPercent, verdict = verdict, passed = passed, grade = grade,
+        index, RecapDeckKind.CONCLUSION, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
         heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
     )

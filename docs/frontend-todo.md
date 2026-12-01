@@ -71,7 +71,7 @@
   - 어디:
     - `frontend/src/components/flow/result-extras.tsx:242` 상단 바: 지금 `전국 {rank}등`을 손으로 만든다. 작은 방에서는 `참가자 4명 중 2등` 대신 `전국 2등`으로 읽힌다. `rank_label`로 바꾸고, `rank == null`일 때의 "순위 계산 중" 글 대신 스켈레톤을 둔다.
     - `frontend/src/components/flow/result-extras.tsx:226` 결론 카드 칩: `top_percent`가 있을 때만 `상위 N%` 칩을 찍고 순위 칩이 없다. `rank_label` 칩을 더한다.
-    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다
+    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
   - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(석탄 덱은 `delivery_label`이 `null`이니 대체 문구). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
@@ -92,8 +92,8 @@
   - 기한: 공개 런칭 전(12/3)
 - [ ] **숫자 카드 `NUMBERS`를 두 박자로 그린다** (백엔드 PR 머지 후)
   - 무엇을: 덱 맨 앞(`index` 0, `VERDICT` 앞)에 오는 숫자 카드를 그린다. 첫 박자에는 `teaser`("올해 단톡방에 보낸 말풍선은…")만 띄우고 약 1.2초 뒤 `big_value`("3,412개")가 별 터짐(스타버스트)이나 배지 모양 안에서 튀어나오듯 커진다. 이어서 `comparison`, `streak_line`, `santa_aside`를 차례로 보인다. 화면을 누르면 연출을 건너뛰고 마지막 상태로 간다. `prefers-reduced-motion: reduce`면 연출 없이 마지막 상태를 바로 그린다. 저장 PNG는 늘 마지막 상태(모든 글이 보이는 모습)로 뜬다.
-  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`·`streak_line`은 `null`일 수 있으니 그 줄만 비운다. 숫자를 화면에서 다시 세거나 문구를 덧붙이지 않는다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙, 숨기지 않는다).
-  - 함께 고칠 것: `recapCardName`(`result-extras.tsx:168`)에 `NUMBERS` 키커(예: "올해의 숫자")를 더한다. 지금 코드는 모르는 종류를 건너뛰어 깨지지는 않지만, 그대로 두면 카드가 안 보이고 `VERDICT`가 `index` 1로 온다. 첫 카드를 `index === 0`이나 `kind === "VERDICT"`로 가정하는 곳(첫 장 이동, 진행 표시, e2e)이 있으면 고친다. 저장 이미지 장수("전체 N장")도 한 장 늘어난다.
+  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`·`streak_line`은 `null`일 수 있으니 그 줄만 비운다(보통보다 적게 보낸 사용자는 깎아내리지 않으려고 `comparison`이 늘 `null`이다). 숫자를 화면에서 다시 세거나 문구를 덧붙이지 않는다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙, 숨기지 않는다).
+  - 함께 고칠 것: `recapCardName`(`result-extras.tsx:168`)에 `NUMBERS` 키커(예: "올해의 숫자")를 더한다. 지금 코드는 모르는 종류를 건너뛰어 깨지지는 않지만, 그대로 두면 카드가 안 보이고 `VERDICT`가 `index` 1로 온다. 첫 카드를 `index === 0`이나 `kind === "VERDICT"`로 가정하는 곳(첫 장 이동, 진행 표시, e2e)이 있으면 고친다. 저장 이미지 장수("전체 N장")도 한 장 늘어난다. 저장 PNG 파일 이름은 `index`나 `kind`가 아니라 화면에 그린 배열 순서(1부터)로 매긴다. 그래야 건너뛴 카드가 있어도 이름에 빈 번호가 생기지 않는다.
   - 왜·어디: YouTube Recap 2026처럼 숫자를 먼저 보여 주고 판정은 그다음에 둔다([디자인 문서 레퍼런스](../frontend/docs/design/result-recap.md#레퍼런스)). 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
   - 기한: 공개 런칭 전(12/3)이 좋고, 늦어도 첫 리빌 릴스 촬영 전
 - [ ] **모든 카드와 저장 PNG에 브랜드·주소 꼬리표**

@@ -31,7 +31,7 @@ data class RecapEvidenceCard(
     override fun at(index: Int): RecapCard = copy(index = index)
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
-        index, RecapDeckKind.valueOf(kind.name), scoreText, top.rank, top.topPercent, ordinal = ordinal, quote = quote, chipText = chipText, chipNote = chipNote,
+        index, RecapDeckKind.valueOf(kind.name), scoreText, top.rank, top.topPercent, top.cardLabel(), ordinal = ordinal, quote = quote, chipText = chipText, chipNote = chipNote,
         label = label, line = line, dimTag = dimTag,
     )
 

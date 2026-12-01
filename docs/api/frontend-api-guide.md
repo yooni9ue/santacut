@@ -326,7 +326,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 ### 리캡 카드 덱 `GET /v1/me/recap`
 
-「팩폭 산타」 결과를 9:16 카드 5~8장으로 보여 주는 덱(v9 덱)이다. 이 절만 읽고 화면을 붙일 수 있게 흐름, 응답 예시, 필드, 그리는 규칙을 모았다. 필드 정의의 기준은 OpenAPI의 `getMyRecap`이다. 카드 종류마다 스키마가 하나씩 있다(`VerdictCardResponse`, `CutlineCardResponse`, `ReasonCardResponse`, `CutCardResponse`, `KeepCardResponse`, `ConclusionCardResponse`).
+「팩폭 산타」 결과를 9:16 카드 5~9장(숫자 카드 포함)으로 보여 주는 덱(v9 덱)이다. 이 절만 읽고 화면을 붙일 수 있게 흐름, 응답 예시, 필드, 그리는 규칙을 모았다. 필드 정의의 기준은 OpenAPI의 `getMyRecap`이다. 카드 종류마다 스키마가 하나씩 있다(`NumbersCardResponse`, `VerdictCardResponse`, `CutlineCardResponse`, `ReasonCardResponse`, `CutCardResponse`, `KeepCardResponse`, `ConclusionCardResponse`).
 
 2026-11-27에 덱을 바꿨다. 지난 덱의 `ROAST`, `LETTER`, `STORY`, `ARCHETYPE`, `DIMENSIONS` 카드와 `flip`, "농담 빼고 보기"용 필드(`share_text_mild`, `stamp_mild`, `verdict_mild`)는 응답에서 빠졌다.
 
@@ -350,7 +350,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
    - `404 RESULT_NOT_FOUND`: 점수가 나온 심사가 없다. 업로드 화면으로 보낸다.
    - `404 RECAP_NOT_FOUND`: 최신 결과에 카드 문장이 없다(기능 전 결과). 3번의 `recap_available: false`와 똑같이 처리한다.
    - `401`: 세션이 없다. 참가 안내로 보낸다.
-5. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 채운다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안 상단 바 자리는 비워 두거나 스켈레톤으로 둔다. "순위 집계 전" 같은 문구는 쓰지 않는다.
+5. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 새 `rank_label`로 바꿔 찍는다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안에도 모든 카드의 `rank_label`은 `"곧 나올 등수"`로 오니 그대로 찍는다(2026-12-02부터, 순위는 늘 보인다). 대기 중 모양(흐리게, 깜빡임 등)은 `rank_label` 글이 아니라 응답의 `ranking_pending`으로 고른다. "순위 집계 전" 같은 문구는 쓰지 않는다.
 6. **공유**: 결론 카드(`CONCLUSION`)를 공유 기본 이미지로 쓴다. 카드를 1080×1920 PNG로 그려 Web Share API(`navigator.share({ files, text })`)에 넘기고, `text`는 응답의 `share_text`를 그대로 쓴다. 파일 공유를 못 하면 이미지 내려받기와 `share_text` 복사로 대신한다.
 
 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 온다(참가자가 셋이어도 온다). `rank`가 `null`인 것은 재업로드 직후처럼 최신 결과가 아직 순위에 반영되지 않았을 때(`ranking_pending: true`)뿐이다.
@@ -456,10 +456,10 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `teaser` | string | 첫 박자 문구. `"올해 단톡방에 보낸 말풍선은…"`, 둘이 나눈 대화면 `"올해 갠톡에 보낸 말풍선은…"`이다. 이 줄만 먼저 띄운다 |
 | `big_value` | string | 두 번째 박자에 크게 터뜨리는 숫자. 천 단위 쉼표와 단위가 붙어 있다(`"3,412개"`) |
 | `message_count` | number | `big_value`의 숫자(사진·이모티콘 포함 말풍선 수). 숫자가 올라가는 연출에만 쓰고, 마지막 글은 `big_value`를 찍는다 |
-| `comparison` | string 또는 null | 보통 사람과의 비교. 근거 카드 `chip_note`와 같은 규칙이다(`"남들의 2.3배"`, `"상위 6%급"`, `"상위 50%급"`, `"남들의 7분의 1"`, `"하위 8%급"`). 기준 분포는 손으로 정한 값이라 `전국`을 붙이지 않는다. 말풍선이 30개 아래라 견줄 수 없으면 `null`이고 그 줄을 비운다 |
+| `comparison` | string 또는 null | 보통 사람과의 비교. 근거 카드 `chip_note`와 같은 규칙이다(`"남들의 2.3배"`, `"상위 6%급"`, `"상위 50%급"`). 기준 분포는 손으로 정한 값이라 `전국`을 붙이지 않는다. 리캡은 축하하는 자리라(2026-12-02 오너 방향) 보통보다 많이 보낸 쪽(백분위 50 이상)만 견준다. 보통보다 적게 보냈거나 말풍선이 30개 아래라 견줄 수 없으면 `null`이고 그 줄을 비운다. `"하위 N%급"`, `"남들의 N분의 1"`은 이 카드에 오지 않는다 |
 | `longest_streak_days` | number 또는 null | 하루도 빠짐없이 말풍선을 보낸 가장 긴 연속 일수. 하루 경계는 조서와 같은 새벽 5시(KST)다. 이 값을 세기 전(2026-12-02)에 만든 결과는 `null`이다 |
-| `streak_line` | string 또는 null | 연속 기록 한 줄(20자 이하). `"최장 23일 연속 단톡 출근"`, 30일 이상은 `"최장 45일 연속, 단톡 개근상"`, 100일 이상은 `"최장 120일 연속, 거의 단톡 상주"`, 하루뿐이면 `"연속 출근은 1일, 자유로운 영혼"`이다. 둘이 나눈 대화는 `단톡` 대신 `갠톡`이다. `longest_streak_days`가 `null`이면 `null` |
-| `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 말풍선 수 구간(백분위 85 이상, 55 이상, 40 이상, 그 아래)마다 서버 후보가 있고 참가자마다 하나를 고른다. 적게 보낸 쪽도 깎아내리지 않는다(예: `"말은 아껴도 읽기는 다 읽었다며"`). 고정 문구로 가정하지 않는다 |
+| `streak_line` | string 또는 null | 연속 기록 한 줄(20자 이하, 일수는 999일에서 자른다). `"최장 23일 연속 단톡 출근"`, 30일 이상은 `"최장 45일 연속, 단톡 개근상"`, 100일 이상은 `"최장 120일 연속, 거의 단톡 상주"`, 하루뿐이면 `"연속 출근은 1일, 자유로운 영혼"`이다. 둘이 나눈 대화는 `단톡` 대신 `갠톡`이다. `longest_streak_days`가 `null`이면 `null` |
+| `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 말풍선 수 구간(백분위 85 이상, 55 이상, 45 이상, 그 아래)마다 서버 후보가 있고 참가자마다 하나를 고른다. 적게 보낸 쪽도 깎아내리지 않는다(예: `"말은 아껴도 읽기는 다 읽었다며"`). 고정 문구로 가정하지 않는다 |
 | `total` | number 또는 null | 그 순위 계산의 참가자 수 |
 
 그리는 법:
@@ -467,7 +467,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 - **두 박자**: `teaser`만 먼저 띄우고 약 1.2초 뒤 `big_value`를 별 터짐이나 배지 모양 안에서 튀어나오게 한다. 누르면 바로 마지막 상태로 간다. `prefers-reduced-motion: reduce`면 연출 없이 마지막 상태를 그린다.
 - **저장 PNG는 마지막 상태**: 모든 줄이 보이는 모습으로 뜬다.
 - `teaser`와 `comparison`은 명도 대비가 큰 상자 캡션으로 찍는다.
-- 공유 링크(2판 덱)에도 이 카드가 맨 앞에 저장되고 `/s/{token}` 공개 페이지가 그린다. 이 카드 전에 만든 링크에는 없다.
+- 공유 링크(2판 덱)에도 이 카드가 맨 앞에 저장되고 `/s/{token}` 공개 페이지가 그린다. 공개 페이지는 연출 없이 `teaser`를 제목으로, 그 아래 `big_value`, `comparison`, `streak_line`, `santa_aside`를 차례로 둔다. 이 카드 전에 만든 링크에는 없다.
 
 세 사용자 예시(가상의 값):
 
@@ -480,7 +480,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
    "comparison": "상위 50%급", "longest_streak_days": 9, "streak_line": "최장 9일 연속 단톡 출근",
    "santa_aside": "할 말만 하는 국룰 사용자"},
   {"kind": "NUMBERS", "teaser": "올해 갠톡에 보낸 말풍선은…", "message_count": 400, "big_value": "400개",
-   "comparison": "남들의 3분의 1", "longest_streak_days": 1, "streak_line": "연속 출근은 1일, 자유로운 영혼",
+   "comparison": null, "longest_streak_days": 1, "streak_line": "연속 출근은 1일, 자유로운 영혼",
    "santa_aside": "말은 아껴도 읽기는 다 읽었다며"}
 ]
 ```
@@ -498,7 +498,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `verdict_line` | string | AI 한 줄(24자 이하). 이 사람 버릇을 찌르는 펀치다. 옛 결과는 더 길 수 있다 |
 | `delivery_eta` | string 또는 null | 선물 도착 예정 시각(UTC). 선물이고 순위가 있을 때만 있다 |
 | `delivery_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 서울 시각 도착 표시. 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분이다(예: `"12월 25일 새벽 2:24"`). 그대로 찍는다. `delivery_eta`가 `null`이면 `null` |
-| `rank_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 순위 표시. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 상위 비율이 없는 100명 아래 모집단이면 `"참가자 4명 중 2등"`(2026-11-30 바뀜), 참가자 수도 모르면 `"전국 3등"`이다. 순위 반영 전(`ranking_pending`)이면 `"곧 나올 등수"`(2026-12-02 바뀜, 전에는 `null`). 공통 필드와 같은 값이다 |
+| `rank_label` | string | (2026-11-29 추가) 서버가 만든 순위 표시. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 상위 비율이 없는 100명 아래 모집단이면 `"참가자 4명 중 2등"`(2026-11-30 바뀜), 참가자 수도 모르면 `"전국 3등"`이다. 순위 반영 전(`ranking_pending`)이면 `"곧 나올 등수"`(2026-12-02 바뀜, 전에는 `null`). 공통 필드와 같은 값이다 |
 | `stamp` | string | (2026-11-29 추가) 도장 문구. 구간마다 다른 서버 상수다(예: `"겨우 실었다"`) |
 
 #### `CUTLINE` 산타컷 표 카드

@@ -13,6 +13,6 @@ sealed interface RecapCard {
     /** [index]번 자리로 옮긴 같은 카드. */
     fun at(index: Int): RecapCard
 
-    /** 공유 링크에 저장할 카드 값. 모든 카드에 상단 바 [top]과 총점 표시 [scoreText]를 싣는다. */
+    /** 공유 링크에 저장할 카드 값. 모든 카드에 상단 바 [top]과 그 순위 표시([RecapTopResult.cardLabel]), 총점 표시 [scoreText]를 싣는다. */
     fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard
 }

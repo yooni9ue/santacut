@@ -42,13 +42,13 @@ class ShareDeckReaderTest {
     }
 
     @Test
-    fun `2판 덱 맨 앞의 숫자 카드는 큰 숫자와 첫 박자, 비교, 연속 한 줄, 산타 혼잣말을 순위 바와 함께 그린다`() {
+    fun `2판 덱 맨 앞의 숫자 카드는 첫 박자를 제목으로, 큰 숫자와 비교, 연속 한 줄, 산타 혼잣말을 그 아래 그린다`() {
         val numbers = "{\"index\":0,\"kind\":\"NUMBERS\",\"scoreText\":\"73.73\",\"rank\":3,\"topPercent\":50,\"teaser\":\"올해 단톡방에 보낸 말풍선은…\"," +
             "\"bigValue\":\"3,412개\",\"comparison\":\"남들의 2.3배\",\"streakLine\":\"최장 23일 연속 단톡 출근\",\"santaAside\":\"조용할 틈을 안 주는 타입 인정\"},"
         val html = render(read(V2_JSON.replaceFirst("\"cards\":[", "\"cards\":[$numbers")))
 
         assertTrue(html.contains("공유 당시 리캡 카드 <strong>4장</strong>"), html)
-        listOf("올해의 숫자", "<h3>3,412개</h3>", "올해 단톡방에 보낸 말풍선은…", "남들의 2.3배", "최장 23일 연속 단톡 출근", "조용할 틈을 안 주는 타입 인정")
+        listOf("올해의 숫자", "<h3>올해 단톡방에 보낸 말풍선은…</h3>", "3,412개", "남들의 2.3배", "최장 23일 연속 단톡 출근", "조용할 틈을 안 주는 타입 인정")
             .forEach { fragment -> assertTrue(html.contains(fragment), fragment) }
     }
 
