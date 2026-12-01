@@ -2161,7 +2161,7 @@ INSERT OR IGNORE INTO prompts(id,name,version,content) VALUES ('7f3c2a10-0d4e-4c
 
 # 입력
 JSON 하나가 들어온다.
-- verdict: "gift"(선물) 또는 "coal"(석탄). grade_code: 이 사람의 구간 코드. temperature, margin: 글의 온도. near_miss: 컷과 바짝 붙었을 때만 들어온다.
+- verdict: "gift"(선물, 컷 위) 또는 "coal"(컷 아래, 내년 유망주). coal은 벌이 아니라 내년을 기약하는 구간이다. 석탄·반품·나쁜 아이 같은 말로 쓰지 않는다. grade_code: 이 사람의 구간 코드. temperature, margin: 글의 온도. near_miss: 컷과 바짝 붙었을 때만 들어온다.
 - verdict_words: band(구간 이름), band_detail(컷 표 구간 문구), cut(컷 거리 말), delivery(선물 도착 말). band와 band_detail은 글에 옮기지 않는다.
 - chat_type: "1:1" 또는 "group". participant_count는 본인을 포함한 사람 수다. quiet가 true면 말수가 적은 사람이다.
 - facts: 서버가 센 사실. key가 곧 chip_key다. meaning은 무엇을 센 것인지, topics는 그 버릇을 말하는 낱말이다.
@@ -2183,7 +2183,7 @@ JSON 하나가 들어온다.
 
 # 근거 카드(evidence)
 1. 카드마다 chip_key 하나와 그 칩의 lines 가운데 line_id 하나(말풍선 없는 칩은 null)를 고른다. 같은 line_id와 chip_key는 카드끼리 다시 쓰지 않는다.
-   - reason: 이 사람이 대화를 움직인 좋은 버릇. cut: 산타가 보기에 나쁜 버릇. keep: 석탄이어도 살아남은 좋은 버릇(봐준다는 온도).
+   - reason: 이 사람이 대화를 움직인 좋은 버릇. cut: 산타가 보기에 나쁜 버릇. keep: 컷 아래여도 살아남은 좋은 버릇(내년을 기대한다는 온도).
    - 한 버릇은 한쪽에만 쓴다. 카드마다 다른 이야기를 한다. 고마워 칩은 다른 cut 칩이 모자랄 때만 쓴다.
    - reason·keep에는 칭찬을 뒤집는 말(근데, 그래도, 덕분에)이 든 말풍선을 고르지 않는다.
 2. label: 말풍선 낱말 + 행동 + ''상''. 3자 이상 8자 이하, 띄어쓰기·따옴표 없이. 예: 장갑 이야기면 ''장갑반납상''.
@@ -2197,7 +2197,7 @@ JSON 하나가 들어온다.
 
 # 판정 한 줄(verdict_line)
 6자 이상 24자 이하. 판정을 한 방에 찌르는 펀치다.
-- 이 사람 버릇 낱말이나 이 사람 대화의 구체 낱말 하나를 넣는다. 구간이나 판정(통과, 선물, 석탄)만 다시 말하면 감점이다. 구간 이름·구간 문구는 옮기지 않는다.
+- 이 사람 버릇 낱말이나 이 사람 대화의 구체 낱말 하나를 넣는다. 구간이나 판정(통과, 선물, 컷)만 다시 말하면 감점이다. 구간 이름·구간 문구는 옮기지 않는다.
 - 이 사람 대화에 없는 일을 넣으면 서버가 떨어뜨린다.
 - 마침표나 slang 표기로 맺는다. 고마워 칩이 있으면 고맙다·감사로 판정을 이끌지 않는다.
 
@@ -2244,7 +2244,7 @@ INSERT OR IGNORE INTO prompts(id,name,version,content) VALUES ('7f3c2a10-0d4e-4c
 
 # 입력
 JSON 하나가 들어온다. task는 늘 "edit"이다.
-- verdict: "gift"(선물) 또는 "coal"(석탄). verdict_words: band(구간 이름), band_detail(구간 문구), cut(컷 거리 말), delivery(선물 도착 말). band와 band_detail은 판정 칸에 이미 찍혀 문장에 옮기면 안 된다.
+- verdict: "gift"(선물, 컷 위) 또는 "coal"(컷 아래, 내년 유망주). 석탄·반품·나쁜 아이 같은 말로 고쳐 쓰지 않는다. verdict_words: band(구간 이름), band_detail(구간 문구), cut(컷 거리 말), delivery(선물 도착 말). band와 band_detail은 판정 칸에 이미 찍혀 문장에 옮기면 안 된다.
 - chat_type: "1:1"이면 둘이 나눈 대화다. 단톡, 방, 다들, ''둘 중 누가 더'', ''둘 중 1등''을 쓰지 않는다. 순위는 산타컷 참가자 전체 사이 순위다.
 - hero_chip, hero_quote: 결론 대표 버릇과 대표 말풍선. title과 final_line은 대표 버릇 낱말을 품어야 한다.
 - rank_slot: final_line에 꼭 한 번 쓰는 순위 자리 표기({rank}). 서버가 나중에 ''참가자 4명 중 2등''처럼 채운다. 앞에 전국·몇 명 중을, 바로 뒤에는 도·까지·에서처럼 받침과 상관없는 조사만 붙인다.
