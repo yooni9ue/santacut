@@ -14,6 +14,9 @@ class Graphemes(private val values: List<String>) {
         grapheme.length <= MAX_EMOJI_LENGTH && isEmoji(grapheme.codePointAt(0)) && grapheme.codePoints().allMatch(::isEmojiPart)
     }
 
+    /** 묶음 수. 사람이 보는 글자 수다(가족 이모지도 한 글자). */
+    fun size(): Int = values.size
+
     private fun isEmoji(codePoint: Int): Boolean = codePoint in PICTOGRAPHS || codePoint in SYMBOLS
 
     private fun isEmojiPart(codePoint: Int): Boolean =

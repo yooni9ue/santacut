@@ -30,12 +30,12 @@ object TestRecapStats {
     fun builderOf(stats: DossierStats): RecapStatBuilder {
         val catalog = TestRoasts.dossier
         val refreshed = stats.refreshedBy(catalog.phrases)
-        return RecapStatBuilder(refreshed, catalog.metrics.readings(refreshed), catalog.phrases, copy)
+        return RecapStatBuilder(refreshed, catalog.metrics.readings(refreshed), catalog.phrases, TestRoasts.catalog.phrase.negative.toSet(), copy)
     }
 
     private val base: DossierStats by lazy { TestDossiers.tally(TestDossiers.selves(List(BASE_MESSAGES) { "빨리 와 ㅋㅋ" }), TestRoasts.dossier).stats }
 
-    /** 말풍선 3,412개, 밤 11시에 몰리고 새벽 비율이 높으며 '빨리'를 남들보다 훨씬 자주 치는 단톡 소집러. */
+    /** 말풍선 3,412개, 밤 11시에 몰리고 새벽 비율이 높으며 'ㄱㄱ'을 남들보다 훨씬 자주 치는 단톡 소집러. */
     val heavy: DossierStats by lazy {
         base.copy(
             volume = VolumeStats(3_412, 3_300, 40_000, 187, BusiestDay(214, 8), 23),
@@ -55,7 +55,7 @@ object TestRecapStats {
             emoji = EmojiStats(EmojiTallies(emptyList()), 2.0),
             clock = base.clock.copy(hourly = AVERAGE_HOURLY, monthly = AVERAGE_MONTHLY, weekday = FLAT_WEEKDAY, peakHour = 12, nightRatio = 0.02, busiestMonth = 3),
             style = MessageStyle(12.0, 0.38, 1.9, 12, 0.13, 0.05, 160),
-            words = base.words.copy(phrasesFrequent = AVERAGE_PHRASES, phrasesDistinct = PhraseTallies(emptyList())),
+            words = base.words.copy(phrasesFrequent = AVERAGE_PHRASES, phrasesDistinct = AVERAGE_DISTINCT),
         )
     }
 
@@ -97,9 +97,9 @@ object TestRecapStats {
 
     private val HEAVY_PHRASES = PhraseTallies(
         listOf(
-            PhraseTally("ppalri", "빨리", "filler", 141),
+            PhraseTally("gogo", "ㄱㄱ", "agree", 141),
             PhraseTally("jinjja", "진짜", "reaction", 31),
-            PhraseTally("gogo", "ㄱㄱ", "agree", 23),
+            PhraseTally("ok", "ㅇㅋ", "agree", 23),
         ),
     )
 
@@ -110,6 +110,9 @@ object TestRecapStats {
             PhraseTally("giyeok_q", "ㄱ?", "question", 12),
         ),
     )
+
+    /** 특이도 상위 입버릇. 최소 횟수 max(5, 900/200)을 넘은 말만 담긴다. */
+    private val AVERAGE_DISTINCT = PhraseTallies(listOf(PhraseTally("giyeok_q", "ㄱ?", "question", 12)))
 
     private val QUIET_PHRASES = PhraseTallies(listOf(PhraseTally("chukhahae", "축하해", "polite", 4)))
 }

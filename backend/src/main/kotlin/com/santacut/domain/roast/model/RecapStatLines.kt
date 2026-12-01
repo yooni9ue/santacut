@@ -2,11 +2,13 @@ package com.santacut.domain.roast.model
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
+import com.santacut.domain.dossier.model.Graphemes
 import com.santacut.domain.dossier.model.Slots
 import com.santacut.domain.dossier.model.TemplateSeed
 
 /**
  * 기록 카드 한 자리의 문구 후보(recap/stats.json의 문자열 배열). 슬롯(`{phrase}`, `{room:이}`)을 서버 값으로 채워 쓰고, 채운 뒤 길이 상한을 넘는 후보는 쓰지 않는다.
+ * 길이는 사람이 보는 글자 수([lengthOf], 자소 묶음)로 잰다.
  */
 class RecapStatLines @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
     private val values: List<String>,
@@ -18,6 +20,10 @@ class RecapStatLines @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
 
     /** 앞에서부터 [slots]로 다 채울 수 있고 채운 글이 [maxLength]자 이하인 첫 후보. 없으면 null이다. 선호 순서가 있는 자리(큰 값, 덧붙는 사실)에 쓴다. */
     fun firstFilled(slots: Slots, maxLength: Int): String? = filledWithin(slots, maxLength).firstOrNull()
+
+    /** [firstFilled]로 고른 후보가 첫 후보인지. 큰 값이 줄인 꼴(횟수 없이 입버릇만)로 내려갔는지 볼 때 쓴다. */
+    fun isFirstFilled(slots: Slots, maxLength: Int): Boolean =
+        values.firstOrNull()?.let(slots::fillOrNull)?.let { text -> lengthOf(text) <= maxLength } ?: false
 
     /** 채울 수 있고 [maxLength]자 이하인 후보 가운데 [seed]로 하나를 고른다. 없으면 null이다. */
     fun pick(seed: TemplateSeed, slots: Slots, maxLength: Int): String? = filledWithin(slots, maxLength).let(seed::pickFrom)
@@ -38,9 +44,12 @@ class RecapStatLines @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     fun distinctTexts(): Set<String> = values.toSet()
 
     private fun filledWithin(slots: Slots, maxLength: Int): List<String> =
-        values.mapNotNull(slots::fillOrNull).filter { text -> text.codePointCount(0, text.length) <= maxLength }
+        values.mapNotNull(slots::fillOrNull).filter { text -> lengthOf(text) <= maxLength }
 
     companion object {
         private val DIGIT = Regex("[0-9]")
+
+        /** 사람이 보는 글자 수(자소 묶음 수). 이모지는 결합 이모지도 한 글자다. */
+        fun lengthOf(text: String): Int = Graphemes.of(text).size()
     }
 }

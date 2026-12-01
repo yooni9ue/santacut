@@ -10,6 +10,11 @@ class RecapStatDrafts(private val values: List<RecapStatDraft>) {
     fun firstRendered(templates: RecapStatTemplates, seed: TemplateSeed): RecapStat? =
         values.firstNotNullOfOrNull { draft -> templates.find(draft.templateKey)?.render(draft, seed.of(draft.templateKey)) }
 
+    fun isEmpty(): Boolean = values.isEmpty()
+
+    /** 이 후보 뒤에 [other] 후보를 잇는다. */
+    operator fun plus(other: RecapStatDrafts): RecapStatDrafts = RecapStatDrafts(values + other.values)
+
     companion object {
         val EMPTY = RecapStatDrafts(emptyList())
 

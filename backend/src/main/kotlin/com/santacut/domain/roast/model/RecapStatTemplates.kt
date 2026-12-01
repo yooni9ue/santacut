@@ -20,9 +20,10 @@ class RecapStatTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constr
     /** 지표 방향 key [directionKey]의 스타일 카드 문구가 있는지. */
     fun hasStyle(directionKey: String): Boolean = values.containsKey(STYLE_PREFIX + directionKey)
 
-    /** 템플릿마다의 위반, 모르는 종류, 스타일 카드에 못 쓰는 지표, 서로 다른 변형에 겹친 혼잣말. */
+    /** 템플릿마다의 위반, 빠진 필수 key, 모르는 종류, 스타일 카드에 못 쓰는 지표, 서로 다른 변형에 겹친 혼잣말. */
     fun violations(): List<String> =
         values.flatMap { (key, template) -> template.violations("templates.$key") } +
+            RecapStatKeys.REQUIRED.filterNot(values::containsKey).map { key -> "templates.$key: 꼭 있어야 하는 문구가 없다" } +
             values.keys.filterNot(::isKnownKind).map { key -> "templates.$key: 모르는 기록 종류다" } +
             values.keys.filter { key -> key.startsWith(STYLE_PREFIX) }.filterNot(::isStyleAllowed).map { key -> "templates.$key: 스타일 카드에 쓸 수 없는 지표다" } +
             values.values.flatMap { template -> template.asides.distinctTexts() }.groupBy { text -> text }.filterValues { same -> same.size > 1 }.keys
@@ -40,7 +41,7 @@ class RecapStatTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constr
 
     companion object {
         private const val SEPARATOR = "."
-        const val STYLE_PREFIX = "STYLE."
+        const val STYLE_PREFIX = RecapStatKeys.STYLE_PREFIX
 
         /** 스타일 카드에 절대 쓰지 않는 지표. 삐 처리·답장·울음은 놀릴 거리가 아니고, 나머지는 숫자·시간대·날짜 카드와 겹친다. */
         private val NEVER_STYLE = setOf(

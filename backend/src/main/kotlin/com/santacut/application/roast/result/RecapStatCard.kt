@@ -14,6 +14,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property secondaryLine 숫자가 든 사실 한 줄. 없으면 null이다.
  * @property chart 막대 그래프. 없는 종류면 null이다.
  * @property reveal 큰 값 연출 힌트(COUNT_UP, SLOT, FLIP)
+ * @property secondaryMetricKey 덧붙는 사실이 말하는 다른 지표 key. 없으면 null이다.
  */
 data class RecapStatCard(
     override val index: Int,
@@ -27,6 +28,7 @@ data class RecapStatCard(
     val santaAside: String,
     val chart: RecapStatChartResult?,
     val reveal: String,
+    val secondaryMetricKey: String? = null,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.STAT
 
@@ -40,7 +42,7 @@ data class RecapStatCard(
     companion object {
         fun of(stat: RecapStat): RecapStatCard = RecapStatCard(
             0, stat.kind.name, stat.metricKey, stat.teaser, stat.bigValue, stat.caption, stat.comparison, stat.secondaryLine, stat.santaAside,
-            stat.chart?.let(RecapStatChartResult::from), stat.reveal().name,
+            stat.chart?.let(RecapStatChartResult::from), stat.reveal().name, stat.secondaryMetricKey,
         )
     }
 }

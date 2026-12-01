@@ -3,13 +3,15 @@ package com.santacut.domain.roast.model
 import com.santacut.domain.dossier.model.ChartKind
 import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierMetric
+import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.dossier.model.Slots
 
 /**
- * 시간대 기록 카드(TIME). 가장 많이 보낸 시를 큰 값으로, 그 시가 든 때(새벽, 아침, 점심 등)의 문구를 쓴다.
- * 덧붙는 사실은 새벽·아침·낮 시간·주말 비율 가운데 많은 쪽으로 가장 튀는 하나와 그 비교를 한 줄에 함께 쓰고, 없으면 그 시에 보낸 개수다.
+ * 시간대 기록 카드(TIME). 가장 많이 보낸 시를 큰 값으로, 그 시가 든 때의 문구를 쓴다. 때는 큰 값의 시간대 이름([DossierFormat.hour])과 맞춘다:
+ * 0시는 밤, 1~5시는 새벽, 6~8시는 아침, 9~11시는 오전, 12~13시는 점심, 14~17시는 오후, 18~20시는 저녁, 21~23시는 밤이다.
+ * 덧붙는 사실은 새벽·아침·낮 시간·주말 비율 가운데 많은 쪽으로 가장 튀는 하나와 그 비교를 한 줄에 함께 쓰고([RecapStat.secondaryMetricKey]), 없으면 그 시에 보낸 개수다.
  * 비교를 덧붙는 사실 안에 두어 비교가 어느 숫자를 견준 것인지 헷갈리지 않게 하고, 카드의 비교 칸은 비운다(시각에는 배수가 없다).
- * 말풍선이 [MIN_MESSAGES]개 아래거나 가장 많이 보낸 시가 없으면 카드를 만들지 않는다.
+ * 말풍선이 [MIN_MESSAGES]개 아래거나 가장 많이 보낸 시가 없거나 0~23시 밖이면(깨진 집계) 카드를 만들지 않는다.
  */
 object RecapTimeRule {
     /** 최다 시각 지표(peak_hour)의 최소 메시지 수와 같다. */
@@ -17,11 +19,11 @@ object RecapTimeRule {
 
     /** 비율 지표가 이 백분위 이상일 때만 덧붙는 사실로 쓴다. */
     private const val NOTABLE_PERCENTILE = 70.0
-    private const val PREFIX = "TIME."
     private const val HOUR_BAND_SUFFIX = "대"
     private const val PIECES = "개"
     private const val HOURS = 24
-    private const val DAWN_END = 5
+    private const val MIDNIGHT = 0
+    private const val DAWN_END = 6
     private const val EARLY_END = 9
     private const val MORNING_END = 12
     private const val LUNCH_END = 14
@@ -30,34 +32,37 @@ object RecapTimeRule {
 
     fun draftsOf(context: RecapStatContext, ratios: RecapTimeRatios): RecapStatDrafts {
         val hour = context.stats.clock.peakHour
-        if (hour == null || context.messageCount() < MIN_MESSAGES) return RecapStatDrafts.EMPTY
+        if (hour == null || hour !in 0 until HOURS || context.messageCount() < MIN_MESSAGES) return RecapStatDrafts.EMPTY
         val hourly = context.stats.clock.hourly
         val chart = hourly.takeIf { values -> values.size == HOURS }?.let { values -> RecapStatChart(ChartKind.HOURLY.type, values, hour) }
+        val ratio = context.mostOutlyingHigh(ratios.keys(), NOTABLE_PERCENTILE)
         return RecapStatDrafts.of(
-            RecapStatDraft(RecapStatKind.TIME, PREFIX + daypartOf(hour), DossierMetric.PEAK_HOUR.key, slotsOf(context, ratios, hour), null, chart),
+            RecapStatDraft(
+                RecapStatKind.TIME, daypartKeyOf(hour), DossierMetric.PEAK_HOUR.key, slotsOf(context, ratios, hour, ratio), null, chart, ratio?.key,
+            ),
         )
     }
 
     /** 시 [hour]의 표시. 조서의 시간대 이름에서 '대'를 뗀다(새벽 2시, 밤 11시, 밤 12시). */
     fun hourLabel(hour: Int): String = DossierFormat.hour(hour).removeSuffix(HOUR_BAND_SUFFIX)
 
-    private fun slotsOf(context: RecapStatContext, ratios: RecapTimeRatios, hour: Int): Slots {
-        val ratio = context.mostOutlyingHigh(ratios.keys(), NOTABLE_PERCENTILE)
+    private fun slotsOf(context: RecapStatContext, ratios: RecapTimeRatios, hour: Int, ratio: MetricReading?): Slots {
         val peakCount = context.stats.clock.hourly.getOrNull(hour)?.let { count -> DossierFormat.amount(count.toDouble(), PIECES) }
         return Slots.of(
-            "room" to context.room(), "hour" to hourLabel(hour), "peak_count" to peakCount,
-            "ratio_label" to ratio?.let { found -> ratios.labelOf(found.key) }, "ratio_value" to ratio?.formattedValue(),
-            "ratio_note" to context.highComparisonOf(ratio),
+            RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.HOUR to hourLabel(hour), RecapSlot.PEAK_COUNT to peakCount,
+            RecapSlot.RATIO_LABEL to ratio?.let { found -> ratios.labelOf(found.key) }, RecapSlot.RATIO_VALUE to ratio?.formattedValue(),
+            RecapSlot.RATIO_NOTE to context.highComparisonOf(ratio),
         )
     }
 
-    private fun daypartOf(hour: Int): String = when {
-        hour < DAWN_END -> "dawn"
-        hour < EARLY_END -> "early"
-        hour < MORNING_END -> "morning"
-        hour < LUNCH_END -> "lunch"
-        hour < AFTERNOON_END -> "afternoon"
-        hour < EVENING_END -> "evening"
-        else -> "night"
+    private fun daypartKeyOf(hour: Int): String = when {
+        hour == MIDNIGHT -> RecapStatKeys.TIME_NIGHT
+        hour < DAWN_END -> RecapStatKeys.TIME_DAWN
+        hour < EARLY_END -> RecapStatKeys.TIME_EARLY
+        hour < MORNING_END -> RecapStatKeys.TIME_MORNING
+        hour < LUNCH_END -> RecapStatKeys.TIME_LUNCH
+        hour < AFTERNOON_END -> RecapStatKeys.TIME_AFTERNOON
+        hour < EVENING_END -> RecapStatKeys.TIME_EVENING
+        else -> RecapStatKeys.TIME_NIGHT
     }
 }

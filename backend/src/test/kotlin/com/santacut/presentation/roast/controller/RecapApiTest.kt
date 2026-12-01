@@ -208,7 +208,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[0].message_count").value(BUSY_MESSAGES))
             .andExpect(jsonPath("$.cards[0].big_value").value("2,000개"))
             .andExpect(jsonPath("$.cards[0].teaser").value(endsWith("에 보낸 말풍선은…")))
-            .andExpect(jsonPath("$.cards[0].comparison").value(notNullValue()))
+            .andExpect(jsonPath("$.cards[0].comparison").value(startsWith("남들의 ")))
             .andExpect(jsonPath("$.cards[0].longest_streak_days").value(greaterThanOrEqualTo(MIN_BUSY_STREAK_DAYS)))
             .andExpect(jsonPath("$.cards[0].streak_line").value(endsWith(" 개근상")))
             .andExpect(jsonPath("$.cards[0].santa_aside").isString)

@@ -20,11 +20,10 @@ object RecapDaysRule {
     private const val MID_BUSIEST = 30
     private const val BIG_BUSIEST = 100
     private const val MID_ATTENDANCE = 60
-    private const val HIGH_ATTENDANCE = 200
+    private const val HIGH_ATTENDANCE = 300
 
     /** 가장 많이 보낸 요일이 두 번째의 이 배수 이상일 때만 '주로 ○요일'이라 쓴다. */
-    private const val WEEKDAY_LEAD = 1.1
-    private const val PREFIX = "DAYS."
+    private const val WEEKDAY_LEAD = 1.3
     private const val PIECES = "개"
     private const val DAYS = "일"
     private const val MONTHS = 12
@@ -39,11 +38,11 @@ object RecapDaysRule {
         val volume = context.stats.volume
         val day = volume.busiestDay?.takeIf { context.messageCount() >= MIN_BUSIEST_MESSAGES } ?: return null
         val slots = Slots.of(
-            "room" to context.room(), "busiest" to DossierFormat.amount(day.count.toDouble(), PIECES), "month" to DossierFormat.month(day.month),
-            "active" to DossierFormat.amount(volume.activeDays.toDouble(), DAYS),
+            RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.BUSIEST to DossierFormat.amount(day.count.toDouble(), PIECES),
+            RecapSlot.MONTH to DossierFormat.month(day.month), RecapSlot.ACTIVE to DossierFormat.amount(volume.activeDays.toDouble(), DAYS),
         )
         return RecapStatDraft(
-            RecapStatKind.DAYS, PREFIX + busiestVariant(day.count), DossierMetric.BUSIEST_DAY_MULTIPLE.key, slots,
+            RecapStatKind.DAYS, busiestKeyOf(day.count), DossierMetric.BUSIEST_DAY_MULTIPLE.key, slots,
             ChipNote.ofOwnMultiple(volume.busiestDayMultiple()), monthChart(context, day.month),
         )
     }
@@ -51,23 +50,24 @@ object RecapDaysRule {
     private fun attendanceDraft(context: RecapStatContext): RecapStatDraft? {
         val activeDays = context.stats.volume.activeDays.takeIf { days -> days > 0 } ?: return null
         val slots = Slots.of(
-            "room" to context.room(), "active" to DossierFormat.amount(activeDays.toDouble(), DAYS), "weekday" to topWeekday(context),
+            RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.ACTIVE to DossierFormat.amount(activeDays.toDouble(), DAYS),
+            RecapSlot.WEEKDAY to topWeekday(context),
         )
         val comparison = context.highComparisonOf(context.reading(DossierMetric.ACTIVE_DAYS))
         val chart = context.stats.clock.busiestMonth?.let { month -> monthChart(context, month) }
-        return RecapStatDraft(RecapStatKind.DAYS, PREFIX + attendanceVariant(activeDays), DossierMetric.ACTIVE_DAYS.key, slots, comparison, chart)
+        return RecapStatDraft(RecapStatKind.DAYS, attendanceKeyOf(activeDays), DossierMetric.ACTIVE_DAYS.key, slots, comparison, chart)
     }
 
-    private fun busiestVariant(count: Int): String = when {
-        count >= BIG_BUSIEST -> "busiest_big"
-        count >= MID_BUSIEST -> "busiest_mid"
-        else -> "busiest_small"
+    private fun busiestKeyOf(count: Int): String = when {
+        count >= BIG_BUSIEST -> RecapStatKeys.DAYS_BUSIEST_BIG
+        count >= MID_BUSIEST -> RecapStatKeys.DAYS_BUSIEST_MID
+        else -> RecapStatKeys.DAYS_BUSIEST_SMALL
     }
 
-    private fun attendanceVariant(days: Int): String = when {
-        days >= HIGH_ATTENDANCE -> "attend_high"
-        days >= MID_ATTENDANCE -> "attend_mid"
-        else -> "attend_low"
+    private fun attendanceKeyOf(days: Int): String = when {
+        days >= HIGH_ATTENDANCE -> RecapStatKeys.DAYS_ATTEND_HIGH
+        days >= MID_ATTENDANCE -> RecapStatKeys.DAYS_ATTEND_MID
+        else -> RecapStatKeys.DAYS_ATTEND_LOW
     }
 
     /** 가장 많이 보낸 요일 글자. 두 번째와 [WEEKDAY_LEAD]배 넘게 벌어지지 않았거나 요일 칸이 모자라면(옛 집계) null이다. */

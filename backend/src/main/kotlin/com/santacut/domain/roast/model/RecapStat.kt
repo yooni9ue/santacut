@@ -10,6 +10,7 @@ package com.santacut.domain.roast.model
  * @property secondaryLine 숫자가 든 사실 한 줄. 없으면 null이다.
  * @property santaAside 숫자 없는 산타 혼잣말
  * @property chart 막대 그래프. 없는 종류면 null이다.
+ * @property secondaryMetricKey 덧붙는 사실이 말하는 다른 지표 key(시간대 카드의 새벽 비율 등). 없으면 null이다. 분석과 중복 막기에 쓴다.
  */
 data class RecapStat(
     val kind: RecapStatKind,
@@ -21,6 +22,7 @@ data class RecapStat(
     val secondaryLine: String?,
     val santaAside: String,
     val chart: RecapStatChart?,
+    val secondaryMetricKey: String? = null,
 ) {
     /** 큰 값을 드러내는 연출 힌트. 종류마다 정해져 있다. */
     fun reveal(): RecapReveal = kind.reveal

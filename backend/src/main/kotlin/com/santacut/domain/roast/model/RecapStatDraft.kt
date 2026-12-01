@@ -7,6 +7,7 @@ import com.santacut.domain.dossier.model.Slots
  *
  * @property templateKey recap/stats.json의 템플릿 key(예: TIME.dawn, HABIT.top_gap)
  * @property slots 문구 슬롯 값(서버가 단위까지 붙여 포맷한 값)
+ * @property secondaryMetricKey 덧붙는 사실이 말하는 다른 지표 key. 없으면 null이다.
  * @property comparison 서버가 계산한 비교. 카드에 보이는 숫자와 같은 수로 계산하고, 정직하게 말할 거리가 없으면 null이다.
  */
 data class RecapStatDraft(
@@ -16,4 +17,5 @@ data class RecapStatDraft(
     val slots: Slots,
     val comparison: String?,
     val chart: RecapStatChart?,
+    val secondaryMetricKey: String? = null,
 )

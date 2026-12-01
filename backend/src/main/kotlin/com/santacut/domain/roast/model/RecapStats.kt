@@ -12,8 +12,8 @@ class RecapStats(private val values: List<RecapStat>) {
 
     fun size(): Int = values.size
 
-    /** 카드가 말하는 지표 key. 한 key는 카드 한 장에만 나온다. */
-    fun metricKeys(): List<String> = values.map(RecapStat::metricKey)
+    /** 카드가 말하는 지표 key(덧붙는 사실의 지표 포함). 한 key는 카드 한 장에만 나온다. */
+    fun metricKeys(): List<String> = values.flatMap { stat -> listOfNotNull(stat.metricKey, stat.secondaryMetricKey) }
 
     companion object {
         val EMPTY = RecapStats(emptyList())

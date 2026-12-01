@@ -50,7 +50,7 @@ data class StatCardResponse(
     val caption: String,
     @field:Schema(
         description = "비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산합니다(남들의 N배, 상위 N%급, 내 평소의 N배, 100명 중 N명꼴, 말풍선 N개 중 1개꼴). " +
-            "갠톡이면 '남들의' 대신 '보통 사람의'라 씁니다. 정직하게 말할 거리가 없으면 null입니다. TIME은 늘 null이고 비교는 secondary_line 안에 있습니다.",
+            "갠톡이면 '남들의' 대신 '보통 사람의'라 씁니다. 정직하게 말할 거리가 없으면 null입니다. TIME은 늘 null이고 비교는 secondary_line 안에 있습니다. 배수로 말할 수 있으면 늘 배수이고, 비율은 5%급보다 세게 말하지 않습니다.",
         nullable = true,
         example = "남들의 4.9배",
     )
@@ -65,6 +65,9 @@ data class StatCardResponse(
     val chart: StatChartResponse?,
     @field:Schema(description = "big_value 연출 힌트. 모르는 값이면 연출 없이 그립니다.", allowableValues = ["COUNT_UP", "SLOT", "FLIP"], example = "SLOT")
     val reveal: String,
+    @field:JsonProperty("secondary_metric_key")
+    @field:Schema(description = "secondary_line이 말하는 다른 지표 key(분석·중복 확인용, 화면에 찍지 않음). TIME의 새벽·주말 비율 등이고 없으면 null입니다.", nullable = true, example = "night_ratio")
+    val secondaryMetricKey: String?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "STAT"
@@ -72,7 +75,7 @@ data class StatCardResponse(
         fun from(card: RecapStatCard, top: RecapTopResult, scoreText: String): StatCardResponse = StatCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total, top.cardLabel(),
             card.stat, card.metricKey, card.teaser, card.bigValue, card.caption, card.comparison, card.secondaryLine, card.santaAside,
-            card.chart?.let(StatChartResponse::from), card.reveal,
+            card.chart?.let(StatChartResponse::from), card.reveal, card.secondaryMetricKey,
         )
     }
 }

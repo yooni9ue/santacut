@@ -88,7 +88,8 @@ class ChipNoteTest {
     @Test
     fun `기록 카드의 적은 쪽은 하위 비율 대신 드문 정도로만 말하고 흔하면 말하지 않는다`() {
         assertEquals("100명 중 5명꼴", ChipNote.ofRarity(4.2))
-        assertEquals("100명 중 1명꼴", ChipNote.ofRarity(0.0))
+        assertEquals("100명 중 5명꼴", ChipNote.ofRarity(0.0))
+        assertEquals("100명 중 13명꼴", ChipNote.ofRarity(12.1))
         assertEquals("100명 중 25명꼴", ChipNote.ofRarity(25.0))
         assertNull(ChipNote.ofRarity(25.1))
         assertEquals("100명 중 5명꼴", ChipNote.ofStat(4.2, 0.1))
@@ -100,7 +101,16 @@ class ChipNoteTest {
         assertNull(ChipNote.ofStat(57.0, 1.2))
         assertEquals("남들의 1.6배", ChipNote.ofStat(60.0, 1.6))
         assertEquals("상위 30%급", ChipNote.ofStat(70.0, null))
-        assertEquals("상위 4%급", ChipNote.ofStat(96.0, 3.0))
+        assertEquals("상위 20%급", ChipNote.ofStat(80.0, 1.2))
+    }
+
+    @Test
+    fun `기록 카드는 배수로 말할 수 있으면 늘 배수로 말하고 끝값에서 잘린 백분위는 5퍼센트급보다 세게 말하지 않는다`() {
+        assertEquals("남들의 3배", ChipNote.ofStat(96.0, 3.0))
+        assertEquals("남들의 12배", ChipNote.ofStat(100.0, 12.2))
+        assertEquals("상위 5%급", ChipNote.ofStat(100.0, null))
+        assertEquals("상위 5%급", ChipNote.ofStat(99.2, 1.1))
+        assertEquals("남들의 10배 이상", ChipNote.ofAtLeast(10))
     }
 
     @Test
