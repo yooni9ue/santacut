@@ -39,7 +39,7 @@ data class CutCardResponse(
     val chipText: String,
     @field:JsonProperty("chip_note")
     @field:Schema(
-        description = "칩 아래에 붙는 남들과의 비교 문구(서버가 기준 분포의 백분위·중앙값으로 낸 것). 예: '상위 8%급', '남들의 2.4배', '하위 5%급', " +
+        description = "칩 아래에 붙는 비교 문구(서버 값). 방 집계가 있으면 같은 방과 견주고('방 평균의 2.4배', '이 방에선 나만 씀', 1:1은 '상대의 2.4배'), 없으면 기준 분포와 견줍니다('상위 8%급', '보통 사람의 2.4배', '하위 5%급'). 예: " +
             "'내 최다 입버릇', '말풍선 10개 중 1개꼴'. 견줄 근거가 없으면 null이고, 그때는 칩만 그립니다.",
         nullable = true,
         example = "말풍선 1,204개 중 0번",

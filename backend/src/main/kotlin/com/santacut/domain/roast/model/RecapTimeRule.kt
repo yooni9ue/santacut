@@ -9,7 +9,8 @@ import com.santacut.domain.dossier.model.Slots
 /**
  * 시간대 기록 카드(TIME). 가장 많이 보낸 시를 큰 값으로, 그 시가 든 때의 문구를 쓴다. 때는 큰 값의 시간대 이름([DossierFormat.hour])과 맞춘다:
  * 0시는 밤, 1~5시는 새벽, 6~8시는 아침, 9~11시는 오전, 12~13시는 점심, 14~17시는 오후, 18~20시는 저녁, 21~23시는 밤이다.
- * 덧붙는 사실은 새벽·아침·낮 시간·주말 비율 가운데 많은 쪽으로 가장 튀는 하나와 그 비교를 한 줄에 함께 쓰고([RecapStat.secondaryMetricKey]), 없으면 그 시에 보낸 개수다.
+ * 덧붙는 사실은 새벽·아침·낮 시간·주말 비율 가운데 많은 쪽으로 가장 튀는 하나와 그 비교(방 집계가 있으면 같은 방과, [RecapStatContext.ratioComparisonOf])를
+ * 한 줄에 함께 쓰고([RecapStat.secondaryMetricKey]), 없으면 그 시에 보낸 개수다.
  * 비교를 덧붙는 사실 안에 두어 비교가 어느 숫자를 견준 것인지 헷갈리지 않게 하고, 카드의 비교 칸은 비운다(시각에는 배수가 없다).
  * 말풍선이 [MIN_MESSAGES]개 아래거나 가장 많이 보낸 시가 없거나 0~23시 밖이면(깨진 집계) 카드를 만들지 않는다.
  */
@@ -51,7 +52,7 @@ object RecapTimeRule {
         return Slots.of(
             RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.HOUR to hourLabel(hour), RecapSlot.PEAK_COUNT to peakCount,
             RecapSlot.RATIO_LABEL to ratio?.let { found -> ratios.labelOf(found.key) }, RecapSlot.RATIO_VALUE to ratio?.formattedValue(),
-            RecapSlot.RATIO_NOTE to context.highComparisonOf(ratio),
+            RecapSlot.RATIO_NOTE to context.ratioComparisonOf(ratio),
         )
     }
 

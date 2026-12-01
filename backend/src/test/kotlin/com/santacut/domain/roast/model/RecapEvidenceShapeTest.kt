@@ -49,6 +49,17 @@ class RecapEvidenceShapeTest {
     }
 
     @Test
+    fun `13차 - 컷 아래 덱의 살아남은 말이 항목 점수 대체 카드뿐이면 깎인 말 두 장 대신 그 카드를 싣는다`() {
+        val cuts = evidences(EvidenceKind.CUT to 2).toList()
+        val shaped = RoastEvidences(cuts + filler(EvidenceKind.KEEP)).forRecap(passed = false)
+        val giftFiller = RoastEvidences(evidences(EvidenceKind.REASON to 2).toList() + filler(EvidenceKind.CUT)).forRecap(passed = true)
+
+        assertEquals(listOf(EvidenceKind.CUT, EvidenceKind.KEEP), shaped.toList().map(RoastEvidence::kind))
+        assertEquals("cut_0", shaped.toList().first().chipKey)
+        assertEquals(listOf(EvidenceKind.REASON, EvidenceKind.REASON), giftFiller.toList().map(RoastEvidence::kind), "선물 덱의 깎인 말 대체 카드는 그대로 밀린다")
+    }
+
+    @Test
     fun `같은 종류 안에서는 작가 문장, 말풍선 있는 카드, 대표 버릇이 아닌 카드, 저장 순서 순으로 고른다`() {
         val base = evidences(EvidenceKind.REASON to 1).toList().single()
         val fallbackQuoted = base.copy(chipKey = "fallback", source = RoastSource.FALLBACK)

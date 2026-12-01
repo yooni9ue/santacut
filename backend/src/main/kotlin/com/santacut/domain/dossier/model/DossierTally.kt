@@ -8,6 +8,11 @@ data class DossierTally(val stats: DossierStats, val tone: DossierTone) {
     /** 지금 집계 규칙 판으로 센 값인지. 배포 전에 대기열에 들어간 작업의 집계는 판이 다를 수 있다. */
     fun isCurrentVersion(): Boolean = stats.version == DossierStats.VERSION
 
+    /**
+     * 방 집계를 뺀 값. 제출 한도에 맞춰 고른 표본 이벤트로 다시 센 집계는 남들 메시지가 잘려 방 비교가 실제와 어긋나므로 이것을 쓴다.
+     */
+    fun withoutRoom(): DossierTally = copy(stats = stats.copy(room = null))
+
     /** 저장할 조서. [statsJson]은 [stats]를 JSON으로 쓴 것이다. */
     fun toDraft(statsJson: String): DossierDraft = DossierDraft(statsJson, tone, stats.version)
 }

@@ -3,6 +3,8 @@ package com.santacut.domain.roast.model
 import com.santacut.TestRoastStats
 import com.santacut.TestRoasts
 import com.santacut.domain.dossier.model.DossierStats
+import com.santacut.domain.dossier.model.PhraseTallies
+import com.santacut.domain.dossier.model.PhraseTally
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -10,6 +12,22 @@ import kotlin.test.assertTrue
 /** 시드로 고르는 작가 사실. 같은 시드면 같고, 시드가 다르면 섞이며, 맨 앞은 늘 가장 센 사실이고 계열은 겹치지 않는다. */
 class RoastFactsTest {
     private val heavy = TestRoastStats.heavyUser
+
+    @Test
+    fun `13차 - 입버릇 칩은 본인이 친 꼴과 그 횟수를 찍고 내 최다 입버릇도 그 횟수로 가린다`() {
+        val phrases = PhraseTallies(
+            listOf(PhraseTally("michyeotda", "미쳤다", "reaction", 2_000, "미쳤", 900), PhraseTally("ppalri", "빨리", "filler", 1_500, "ㅃㄹ", 1_500)),
+        )
+        val stats = heavy.copy(words = heavy.words.copy(phrasesFrequent = phrases, phrasesDistinct = PhraseTallies(emptyList())))
+
+        val chips = RoastFacts.candidatesOf(stats, TestRoasts.dossier, TestRoasts.catalog).toList().associate { fact -> fact.key to fact.chip }
+        val fast = chips.getValue("phrase_ppalri")
+        val crazy = chips.getValue("phrase_michyeotda")
+
+        assertEquals(Triple("'ㅃㄹ'", "1,500번", "내 최다 입버릇"), Triple(fast.label, fast.value, fast.note))
+        assertEquals("'미쳤'" to "900번", crazy.label to crazy.value)
+        assertTrue(crazy.note != "내 최다 입버릇", "묶음 횟수(2,000)가 더 커도 찍는 횟수(900)가 작으면 최다가 아니다")
+    }
 
     @Test
     fun `같은 시드면 같은 사실이 같은 순서로 나온다`() {

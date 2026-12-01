@@ -98,7 +98,7 @@ class RoastSheetTest {
         val filled = written.filterNot { card -> card.kind == EvidenceKind.CUT }
         assertEquals(RoastEvidences.MIN_CARDS, filled.size)
         assertEquals(writerless.take(RoastEvidences.MIN_CARDS).map(RoastEvidence::chipKey), filled.map(RoastEvidence::chipKey))
-        assertTrue(written.size - filled.size <= 1, "13차: 선물 덱은 '굳이 깎자면' 깎인 말 한 장을 더할 수 있다 $written")
+        assertTrue(written.size - filled.size <= 1, "13차: 선물 덱은 '굳이 하나 꼽자면' 깎인 말 한 장을 더할 수 있다 $written")
         assertTrue(written.none { card -> card.chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX) })
     }
 

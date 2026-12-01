@@ -20,12 +20,12 @@ class RecapSummary(
         .take(MAX_TRAITS).map(RecapFact::trait)
 
     /**
-     * 요약 칸 많아야 [MAX_HIGHLIGHTS]칸. 말풍선 수, 최장 연속(있으면), 그리고 기록 카드에 없는 사실로 채우고 모자라면 기록 카드 사실을 쓴다.
+     * 요약 칸 많아야 [MAX_HIGHLIGHTS]칸. 말풍선 수, 방 지분(방 집계가 있으면, 13차), 최장 연속(있으면), 그리고 기록 카드에 없는 사실로 채우고 모자라면 기록 카드 사실을 쓴다.
      * 조서 숫자가 없으면 빈 목록이다.
      */
     fun highlights(): List<RecapFact> {
         val found = numbers ?: return emptyList()
-        val head = listOfNotNull(found.messageFact(), found.streakFact())
+        val head = listOfNotNull(found.messageFact(), found.roomFact(), found.streakFact())
         return (head + fresh(emptyList()) + shown.facts()).distinctBy(RecapFact::metricKey).take(MAX_HIGHLIGHTS)
     }
 

@@ -3,6 +3,7 @@ package com.santacut.domain.roast.model
 import com.santacut.TestDossiers
 import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.ScoreDimension
+import com.santacut.domain.dossier.model.DossierMetric
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -167,6 +168,8 @@ class RoastFallbackTest {
             }
 
     companion object {
+        /** ㅋ를 많이 쓴다고 읽히는 말. ㅋ 밀도 이유·살아남은 말 칩은 백분위 10~35(무난한 쪽)에서도 대체 카드로 쓰일 수 있다. */
+        private val HIGH_LAUGH = listOf("데웠", "못 막음", "폭격", "과속", "높은", "살렸", "띄웠")
         private const val MESSAGES = 60
 
         /** 문구를 돌려 쓰는 순번. 후보 목록 길이(최대 둘)보다 넉넉히 본다. */
@@ -180,5 +183,13 @@ class RoastFallbackTest {
 
         /** 입버릇 틀은 그 칩의 입버릇만 따옴표로 든다. 서버가 센 표기라 작가 인용 후보 목록 검사는 보지 않는다. */
         private const val OWN_PHRASE_QUOTE = "목록 밖 인용"
+    }
+
+    @Test
+    fun `회귀 13차 - ㅋ 밀도 칩의 이유·살아남은 말 대체 문구는 높낮이와 상관없이 많이 웃는다고 말하지 않는다`() {
+        val laugh = assertNotNull(fallback.chips.find(DossierMetric.LAUGH_DENSITY.key))
+        val texts = listOf(EvidenceKind.REASON, EvidenceKind.KEEP).flatMap { kind -> laugh.copyOf(kind).plainTexts() } + laugh.titles.toList() + laugh.habits.toList()
+
+        texts.forEach { text -> assertTrue(HIGH_LAUGH.none { word -> word in text }, text) }
     }
 }

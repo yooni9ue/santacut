@@ -3,6 +3,8 @@ package com.santacut.domain.roast.model
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.dossier.model.MetricSpec
+import com.santacut.domain.dossier.model.RoomBuckets
+import com.santacut.domain.dossier.model.RoomStats
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,8 +35,8 @@ class RecapNumbersTest {
 
     @Test
     fun `비교는 칩 비교 문구 규칙으로 기준 분포와 견준다`() {
-        assertEquals("남들의 2.3배", numbersOf(3_412, 1).comparison())
-        assertEquals("남들의 12배", numbersOf(18_240, 1).comparison())
+        assertEquals("보통 사람의 2.3배", numbersOf(3_412, 1).comparison())
+        assertEquals("보통 사람의 12배", numbersOf(18_240, 1).comparison())
         assertNull(numbersOf(1_500, 1).comparison())
         assertNull(numbersOf(2_000, 1).comparison())
     }
@@ -111,6 +113,66 @@ class RecapNumbersTest {
         assertEquals(numbersOf(3_412, 1).santaAside(SEED), numbersOf(3_412, 1).santaAside(SEED))
         assertTrue(numbersOf(3_412, 1).santaAside(-SEED) in VolumeBucket.HIGH.asides)
     }
+
+    @Test
+    fun `13차 - 방 집계가 있으면 단톡은 방 평균 배수와 위쪽 순위, 1대1은 내 말 지분으로 견준다`() {
+        assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).comparison(), "방 평균은 본인을 뺀 남들 한 사람 평균이다")
+        assertEquals("방 평균의 2배 · 4명 중 2위", roomNumbers(300, members = 4, total = 750, rank = 2).comparison())
+        assertEquals("방 평균의 2.6배", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
+        assertEquals("단톡 지분 30% · 4명 중 1위", roomNumbers(300, members = 4, total = 1_000, rank = 1).comparison())
+        assertNull(roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison(), "방 평균보다 적게 보냈으면 지분을 싣지 않는다")
+        assertEquals("대화의 58%가 내 말", roomNumbers(580, members = 2, total = 1_000, rank = 1).comparison())
+        assertEquals("대화의 99%가 내 말", roomNumbers(999, members = 2, total = 1_000, rank = 1).comparison(), "남이 있는 방은 100%로 쓰지 않는다")
+        assertEquals("대화의 1%가 내 말", roomNumbers(2, members = 2, total = 1_000, rank = 2).comparison())
+    }
+
+    @Test
+    fun `13차 - 방 1위에게는 과묵 혼잣말을 붙이지 않고 방에서 적게 보낸 사람만 적은 구간이다`() {
+        assertEquals(VolumeBucket.TOP, roomNumbers(525, members = 5, total = 1_000, rank = 1).bucket(), "nightowl: 백분위로는 적은 쪽이어도 방 1위다")
+        assertEquals(VolumeBucket.HIGH, roomNumbers(300, members = 4, total = 1_000, rank = 1).bucket())
+        assertEquals(VolumeBucket.LOW, roomNumbers(124, members = 4, total = 1_000, rank = 4).bucket())
+        assertEquals(VolumeBucket.MIDDLE, roomNumbers(240, members = 4, total = 1_000, rank = 2).bucket())
+        assertEquals(VolumeBucket.HIGH, roomNumbers(650, members = 2, total = 1_000, rank = 1).bucket())
+        assertEquals(VolumeBucket.LOW, roomNumbers(300, members = 2, total = 1_000, rank = 2).bucket())
+        assertTrue(roomNumbers(525, members = 5, total = 1_000, rank = 1).santaAside(SEED) !in VolumeBucket.LOW.asides)
+    }
+
+    @Test
+    fun `13차 - 방 집계의 사람 수가 둘이면 저장한 대화 종류와 상관없이 갠톡으로 쓴다`() {
+        val pair = roomNumbers(580, members = 2, total = 1_000, rank = 1)
+        assertEquals("올해 갠톡에 보낸 말풍선은…", pair.teaser(true))
+        assertEquals(false, pair.groupChatOf(null))
+    }
+
+    @Test
+    fun `13차 - 판 깔기 유형은 단톡에서 말풍선이 방 위쪽일 때만 붙일 수 있다`() {
+        assertTrue(roomNumbers(525, members = 5, total = 1_000, rank = 1).organizerLike(true))
+        assertTrue(roomNumbers(400, members = 4, total = 1_000, rank = 2).organizerLike(true))
+        assertTrue(!roomNumbers(113, members = 6, total = 621, rank = 2).organizerLike(true), "13차 quietish: 6명 방 평균 남짓이면 총대가 아니다")
+        assertTrue(!roomNumbers(124, members = 4, total = 1_000, rank = 4).organizerLike(true), "말수 적은 사람")
+        assertTrue(!roomNumbers(580, members = 2, total = 1_000, rank = 1).organizerLike(true), "1대1")
+        assertTrue(!numbersOf(400, 1).organizerLike(true), "방 집계가 없으면 말풍선이 적은 구간이 아니어야 한다")
+        assertTrue(numbersOf(3_412, 1).organizerLike(null))
+        assertTrue(!numbersOf(3_412, 1).organizerLike(false))
+    }
+
+    @Test
+    fun `13차 - 요약 칸의 방 지분은 단톡이면 단톡 지분, 1대1이면 내 말 지분이고 방 집계가 없으면 없다`() {
+        assertEquals(RecapFact(RecapNumbers.ROOM_SHARE_KEY, "단톡 지분", "41%", "단톡 지분 41%"), roomNumbers(410, members = 5, total = 1_000, rank = 1).roomFact())
+        assertEquals("내 말 지분 58%", roomNumbers(580, members = 2, total = 1_000, rank = 1).roomFact()?.trait)
+        assertNull(numbersOf(3_412, 1).roomFact())
+        assertNull(roomNumbers(124, members = 4, total = 1_000, rank = 4).roomFact(), "단톡에서 방 평균보다 적으면 싣지 않는다")
+    }
+
+    @Test
+    fun `13차 - 공유 링크 비교는 1대1이면 상대 말에서 나온 지분 대신 보통 사람과 견주고 단톡은 그대로다`() {
+        assertEquals("보통 사람의 2.3배", roomNumbers(3_412, members = 2, total = 6_000, rank = 1).publicComparison())
+        assertNull(roomNumbers(580, members = 2, total = 1_000, rank = 1).publicComparison())
+        assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).publicComparison())
+    }
+
+    private fun roomNumbers(messageCount: Int, members: Int, total: Int, rank: Int): RecapNumbers =
+        numbersOf(messageCount, 1).copy(room = RoomStats(total, members, rank, total - messageCount, RoomBuckets(total - messageCount, 0, 0, 0, 0)))
 
     private fun numbersOf(messageCount: Int, streak: Int?): RecapNumbers {
         val reading = MetricReading(DossierMetric.MESSAGE_COUNT, SPEC, messageCount.toDouble(), SPEC.percentileOf(messageCount.toDouble()))

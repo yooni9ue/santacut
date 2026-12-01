@@ -75,6 +75,16 @@ class ArchetypeTest {
     }
 
     @Test
+    fun `13차 - 총대 메는 애는 방을 이끈 흔적이 있을 때만 남고 없으면 판 깔기를 뺀 가장 높은 항목의 차분한 유형이다`() {
+        val dimensions = components(60, 50, 55, 70)
+
+        assertEquals(Archetype.WORKSHOP_ELF, Archetype.WORKSHOP_ELF.gatedBy(false, dimensions, organizer = true))
+        assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.WORKSHOP_ELF.gatedBy(false, dimensions, organizer = false))
+        assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.RUDOLPH_DRIVER.forCoal().gatedBy(false, dimensions, organizer = false))
+        assertEquals(Archetype.RUDOLPH_DRIVER, Archetype.RUDOLPH_DRIVER.gatedBy(false, dimensions, organizer = false))
+    }
+
+    @Test
     fun `위 두 항목 차이가 5점 경계 근처에서 흔들려도 수축 전 평균이 같으면 유형이 바뀌지 않는다`() {
         // 실제로 같은 파일이 78점대와 80점대로 갈려 트리 꼭대기 별과 산타 후보생으로 나뉜 경우를 본뜬다.
         // 응원이 가장 높고 공감과의 차이가 5점 근처라, 예전 규칙(5점 미만 균형형)이면 흔들림만으로 유형이 바뀐다.

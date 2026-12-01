@@ -18,12 +18,21 @@ class TextForms @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
     fun isMalformed(): Boolean = values.isEmpty() || values.any { form -> form.isBlank() }
 
     /** [text] 안에 나온 모든 표면형의 횟수 합. [wholeWord]면 길이와 상관없이 낱말 경계에서만 센다. */
-    fun countIn(text: String, wholeWord: Boolean = false): Int = values.sumOf { form ->
-        if (wholeWord || form.length < MIN_SUBSTRING_LENGTH) tokenCount(text, form, 0, 0) else substringCount(text, form, 0, 0)
-    }
+    fun countIn(text: String, wholeWord: Boolean = false): Int = values.sumOf { form -> countOf(form, text, wholeWord) }
+
+    /** [text] 안에 나온 표면형마다의 횟수. 순서는 표면형 순서이고 합은 [countIn]과 같다. */
+    fun countsIn(text: String, wholeWord: Boolean = false): IntArray = IntArray(values.size) { index -> countOf(values[index], text, wholeWord) }
+
+    /** [index]번째 표면형. */
+    operator fun get(index: Int): String = values[index]
+
+    fun size(): Int = values.size
 
     /** [text]에 표면형이 하나라도 나왔는지. */
     fun appearsIn(text: String): Boolean = countIn(text) > 0
+
+    private fun countOf(form: String, text: String, wholeWord: Boolean): Int =
+        if (wholeWord || form.length < MIN_SUBSTRING_LENGTH) tokenCount(text, form, 0, 0) else substringCount(text, form, 0, 0)
 
     private tailrec fun tokenCount(text: String, form: String, from: Int, found: Int): Int {
         val index = text.indexOf(form, from)

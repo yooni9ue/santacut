@@ -1,5 +1,6 @@
 package com.santacut.application.roast.result
 
+import com.santacut.TestDossiers
 import com.santacut.TestRecapStats
 import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.Archetype
@@ -11,6 +12,8 @@ import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.ranking.model.ResultPopulation
 import com.santacut.domain.ranking.model.ResultProfile
+import com.santacut.domain.dossier.model.RoomBuckets
+import com.santacut.domain.dossier.model.RoomStats
 import com.santacut.domain.ranking.model.ResultSnapshot
 import com.santacut.domain.share.model.RecapDeckKind
 import com.santacut.domain.roast.model.EvidenceKind
@@ -184,6 +187,21 @@ class RecapResultTest {
         )
         assertTrue(legacy.cards.values.filterIsInstance<RecapConclusionCard>().single().highlights.values.isEmpty())
         assertTrue(legacy.toDeck().cards.convertEach { card -> card.highlights }.all { highlights -> highlights == null })
+    }
+
+    @Test
+    fun `회귀 13차 - 1대1 덱의 공유 스냅숏에는 상대와 견준 값이 어느 칸에도 없고 본인 화면에는 있다`() {
+        val room = RoomStats(PAIR_ROOM_MESSAGES, 2, 1, PAIR_OTHERS, RoomBuckets(PAIR_OTHERS, 0, 0, 0, 0), mapOf("gogo" to 0))
+        val numbers = RecapNumbers(NUMBERS.messageCount, null, 23, room)
+        val noted = cards(EvidenceKind.REASON, 2).map { card -> card.copy(chip = card.chip?.copy(note = "상대의 2배")) }
+        val result = resultOf(GIFT, "[90,80,70,50]", noted + cards(EvidenceKind.CUT, 1), numbers = numbers,
+            stats = TestRecapStats.builderOf(TestRecapStats.heavy.copy(room = room)), groupChat = true)
+
+        val shared = TestDossiers.mapper.writeValueAsString(result.toDeck())
+        val own = TestDossiers.mapper.writeValueAsString(result.cards.values)
+
+        assertTrue(listOf("상대", "내 말").none { word -> word in shared }, shared)
+        assertTrue("대화의" in own && "상대" in own, "본인 화면 리캡은 그대로 싣는다")
     }
 
     @Test
@@ -406,6 +424,8 @@ class RecapResultTest {
         private val HEAVY_TRAITS = listOf("최장 23일 연속", "ㅋㅎ 4,210개", "최고 17연타")
         private const val PERSONA_LINE = "새벽 두 시에 혼자 '빨리'를 외치는 사람."
         private val NUMBERS = RecapNumbers(3_412, null, 23)
+        private const val PAIR_OTHERS = 3_000
+        private const val PAIR_ROOM_MESSAGES = 6_412
         private val QUIET = RecapNumbers(124, null, 2)
         private val HEAVY: RecapStatBuilder by lazy { TestRecapStats.builderOf(TestRecapStats.heavy) }
         private val AT: Instant = Instant.parse("2026-11-01T00:00:00Z")

@@ -190,6 +190,66 @@ class DossierMessagesTest {
     }
 
     @Test
+    fun `13차 - 입버릇은 묶음 횟수와 함께 본인이 가장 많이 친 표면형과 그 횟수를 남긴다`() {
+        val words = tally(selves(List(5) { "고마워" } + List(2) { "땡큐" } + List(3) { "아님" }), TestDossiers.readReal()).stats.words
+        val byKey = words.phrasesFrequent.toList().associateBy(PhraseTally::key)
+
+        assertEquals(PhraseTally("gomawo", "고마워", "polite", 7, "고마워", 5), byKey["gomawo"])
+        assertEquals("아님" to 3, byKey.getValue("anya").let { tally -> tally.shownPhrase() to tally.shownCount() }, "한 번도 안 친 '아냐'로 찍지 않는다")
+    }
+
+    @Test
+    fun `13차 - 방 집계는 사람 수, 말풍선 순위, 남들의 시각 분포와 본인 입버릇의 남들 횟수만 센다`() {
+        val messages = List(3) { index -> partner(at(3, 2, 1).plusMinutes(index.toLong()), "빨리 와", "상대1") } +
+            partner(at(3, 2, 12), "진짜?", "상대2") + List(2) { index -> self(at(3, 2, 13).plusMinutes(index.toLong()), "빨리 빨리") }
+
+        val room = requireNotNull(tally(messages, TestDossiers.readReal()).stats.room)
+
+        assertEquals(Triple(6, 3, 2), Triple(room.messageCount, room.memberCount, room.selfRank))
+        assertEquals(mapOf("ppalri" to 3), room.othersPhrases, "본인 입버릇 목록 밖 말('진짜')은 남기지 않는다")
+        assertEquals(RoomBuckets(total = 4, night = 3, morning = 0, officeHours = 1, weekend = 3), room.othersBuckets, "시간대 칸 네 개만 남긴다(월요일 새벽 1시는 하루 경계로 일요일)")
+        assertEquals(4, room.othersTextCount)
+        assertEquals(2.0 / 6, room.shareOf(2))
+        assertEquals(1.0, room.averageMultipleOf(2), "방 평균은 남들 한 사람 평균(4÷2)이다")
+    }
+
+    @Test
+    fun `13차 - 방 집계는 JSON으로 저장했다 읽어도 같고 계산 값(isPair)이나 남의 원문은 저장하지 않는다`() {
+        val messages = List(3) { index -> partner(at(3, 2, 1).plusMinutes(index.toLong()), "빨리 와 비밀이야", "상대1") } +
+            List(2) { index -> self(at(3, 2, 13).plusMinutes(index.toLong()), "빨리 빨리") }
+        val stats = tally(messages, TestDossiers.readReal()).stats
+
+        val json = TestDossiers.mapper.writeValueAsString(stats)
+
+        val read = TestDossiers.mapper.readValue(json, DossierStats::class.java)
+        assertEquals(stats.room, read.room)
+        assertEquals(json, TestDossiers.mapper.writeValueAsString(read))
+        assertFalse("\"pair\"" in json || "비밀" in json || "상대1" in json, json)
+        assertTrue(requireNotNull(stats.room).isPair())
+    }
+
+    @Test
+    fun `표본 이벤트로 다시 센 집계는 방 집계를 빼고 쓴다`() {
+        val messages = listOf(partner(at(3, 2, 1), "와", "상대1"), self(at(3, 2, 13), "응"))
+
+        assertNull(tally(messages).withoutRoom().stats.room)
+    }
+
+    @Test
+    fun `단골 요일은 두 번째 요일의 1점3배 이상일 때만이다`() {
+        val clock = tally(selves(listOf("안녕"))).stats.clock
+
+        assertEquals("월", clock.copy(weekday = listOf(13, 10, 0, 0, 0, 0, 0)).topWeekday())
+        assertNull(clock.copy(weekday = listOf(12, 10, 0, 0, 0, 0, 0)).topWeekday(), "1.2배는 단골 요일이 아니다(캐릭터 특징과 기록 카드가 같은 규칙)")
+        assertNull(clock.copy(weekday = listOf(13, 10)).topWeekday())
+    }
+
+    @Test
+    fun `다른 사람이 한 번도 말하지 않은 대화는 견줄 방이 없어 방 집계가 null이다`() {
+        assertNull(tally(selves(listOf("안녕", "응"))).stats.room)
+    }
+
+    @Test
     fun `상대 메시지 본문은 입버릇, 주제, 따뜻한 말, 욕설, 위기 표현에 세지 않는다`() {
         val partnerTexts = "진짜 헐 밥 여행 고마워 미안 ㅅㅂ 우울해"
         val messages = List(30) { index -> partner(at(3, 2, 10).plusMinutes(index * 2L), partnerTexts) } + self(at(3, 3, 10), "응")
