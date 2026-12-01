@@ -49,7 +49,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **작은 모집단 순위 표시와 친구 소환 문구**(2026-11-30 추가, 프론트 작업): 순위 계산 참가자가 100명보다 적어 `top_percent`가 `null`이면 `rank_label`이 `"참가자 4명 중 2등"`처럼 온다(2026-11-30 9차: 둘이 나눈 대화에서도 참가자 사이 순위로 읽히게 `참가자`를 붙였다). 상단 바·순위 칩도 `전국 {rank}등`을 직접 만들지 말고 `rank_label`을 그대로 찍는다. `CONCLUSION`의 `friend_call`은 이제 판정과 대화 종류(여럿·둘)마다 참가자별로 다른 문구가 오므로 고정 문구로 비교하거나 바꿔 쓰지 않는다. 근거 `line`은 50자까지 와서 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄인다.
 - [ ] **결론 카드 `final_line` 순위 포함**(2026-11-30 추가, 프론트 작업): `CONCLUSION`의 `final_line`에 서버가 순위를 넣어 보낸다(`"'빨리' 독촉 끝에 참가자 4명 중 4등 찍음."`). 순위는 `rank_label`과 같은 값이고, 순위 반영 전에는 `곧 나올 등수`가 들어간다. `ranking_pending`으로 다시 부를 때 `final_line`도 새로 찍고, 30자 안팎까지 두 줄을 허용한다([프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **결론 카드 산타의 한마디 `santa_memo`**(2026-11-29 추가, 프론트 작업): `CONCLUSION` 카드에 `santa_memo`(40자 이하, 늘 있음)를 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다. 순위 글은 그 카드의 `rank_label`을 그대로 찍는다(순위 반영 전에는 `"곧 나올 등수"`).
-- [ ] **모든 카드의 `rank_label`**(2026-12-02 바뀜, 프론트 작업): `rank_label`이 이제 모든 카드(`NUMBERS`, `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`)에 늘 온다. 값은 `"전국 3등 · 상위 12%"`, `"참가자 4명 중 2등"`, `"전국 3등"` 가운데 하나이고, 순위 반영 전(`ranking_pending: true`)에는 `null` 대신 `"곧 나올 등수"`다. 상단 바와 순위 칩은 각 카드의 `rank_label`을 그대로 찍고, `null` 분기와 스켈레톤 분기는 옛 응답 대비로만 남긴다. 순위는 늘 보인다(오너 규칙).
+- [ ] **모든 카드의 `rank_label`**(2026-12-02 바뀜, 프론트 작업): `rank_label`이 이제 모든 카드(`NUMBERS`, `STAT`, `VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`)에 늘 온다. 값은 `"전국 3등 · 상위 12%"`, `"참가자 4명 중 2등"`, `"전국 3등"` 가운데 하나이고, 순위 반영 전(`ranking_pending: true`)에는 `null` 대신 `"곧 나올 등수"`다. 상단 바와 순위 칩은 각 카드의 `rank_label`을 그대로 찍고, `null` 분기와 스켈레톤 분기는 옛 응답 대비로만 남긴다. 순위는 늘 보인다(오너 규칙).
 - [ ] **기록 카드 `STAT`**(2026-12-02 추가, 프론트 작업) `GET /v1/me/recap`: `NUMBERS` 뒤, `VERDICT` 앞에 기록 카드가 최대 세 장 온다. `stat`(`TIME`, `HABIT`, `DAYS`, `STYLE`)이 달라도 필드 모양은 같아 컴포넌트 하나로 그린다. 모르는 `stat` 값도 같은 모양으로 그린다. 덱은 아홉 장을 넘지 않아서 근거 카드가 많은 덱은 기록 카드가 줄거나 없다(7절 [`STAT` 기록 카드](#stat-기록-카드), [프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **숫자 카드 `NUMBERS`**(2026-12-02 추가, 프론트 작업) `GET /v1/me/recap`: 덱 맨 앞(`index` 0)에 `VERDICT`보다 먼저 숫자 카드가 온다. `teaser` 다음에 `big_value`를 터뜨리는 두 박자로 그리고 `comparison`·`streak_line`·`santa_aside`를 아래에 둔다. 조서 집계가 없는 옛 결과에는 이 카드가 없어 `VERDICT`가 `index` 0이다. 첫 카드를 `VERDICT`로 가정하지 않는다(7절 [`NUMBERS` 숫자 카드](#numbers-숫자-카드), [프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **지역 변경**: 24시간 2번, 시즌 5번까지. 넘으면 `429 REGION_CHANGE_LIMITED`(`retry_at` 있음) 또는 `REGION_CHANGE_SEASON_LIMIT`(없음)(5절).
@@ -475,7 +475,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `teaser` | string | 첫 박자 문구. `"올해 단톡방에 보낸 말풍선은…"`, 둘이 나눈 대화면 `"올해 갠톡에 보낸 말풍선은…"`이다. 이 줄만 먼저 띄운다 |
 | `big_value` | string | 두 번째 박자에 크게 터뜨리는 숫자. 천 단위 쉼표와 단위가 붙어 있다(`"3,412개"`) |
 | `message_count` | number | `big_value`의 숫자(사진·이모티콘 포함 말풍선 수). 숫자가 올라가는 연출에만 쓰고, 마지막 글은 `big_value`를 찍는다 |
-| `comparison` | string 또는 null | 보통 사람과의 비교. 근거 카드 `chip_note`와 같은 규칙이다(`"남들의 2.3배"`, `"상위 6%급"`, `"상위 50%급"`). 기준 분포는 손으로 정한 값이라 `전국`을 붙이지 않는다. 리캡은 축하하는 자리라(2026-12-02 오너 방향) 보통보다 많이 보낸 쪽(백분위 50 이상)만 견준다. 보통보다 적게 보냈거나 말풍선이 30개 아래라 견줄 수 없으면 `null`이고 그 줄을 비운다. `"하위 N%급"`, `"남들의 N분의 1"`은 이 카드에 오지 않는다 |
+| `comparison` | string 또는 null | 보통 사람과의 비교. 기록 카드(`STAT`)와 같은 규칙이다(2026-12-02 바뀜). 중앙값의 1.5배 이상이면 늘 `"남들의 N배"`, 아니면 백분위 70 이상일 때만 `"상위 N%급"`(5%급보다 세게 말하지 않음)이다. `"상위 43%급"` 같은 밋밋한 중간은 `null`이다. 기준 분포는 손으로 정한 값이라 `전국`을 붙이지 않는다. 리캡은 축하하는 자리라(2026-12-02 오너 방향) 보통보다 많이 보낸 쪽(백분위 50 이상)만 견준다. 보통보다 적게 보냈거나 말풍선이 30개 아래라 견줄 수 없으면 `null`이고 그 줄을 비운다. `"하위 N%급"`, `"남들의 N분의 1"`은 이 카드에 오지 않는다 |
 | `longest_streak_days` | number 또는 null | 하루도 빠짐없이 말풍선을 보낸 가장 긴 연속 일수. 하루 경계는 조서와 같은 새벽 5시(KST)다. 이 값을 세기 전(2026-12-02)에 만든 결과는 `null`이다 |
 | `streak_line` | string 또는 null | 연속 기록 한 줄(20자 이하, 일수는 999일에서 자른다). `"최장 23일 연속 단톡 출근"`, 30일 이상은 `"최장 45일 연속, 단톡 개근상"`, 100일 이상은 `"최장 120일 연속, 거의 단톡 상주"`, 하루뿐이면 `"연속 출근은 1일, 자유로운 영혼"`이다. 둘이 나눈 대화는 `단톡` 대신 `갠톡`이다. `longest_streak_days`가 `null`이면 `null` |
 | `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 말풍선 수 구간(백분위 85 이상, 55 이상, 45 이상, 그 아래)마다 서버 후보가 있고 참가자마다 하나를 고른다. 적게 보낸 쪽도 깎아내리지 않는다(예: `"말은 아껴도 읽기는 다 읽었다며"`). 고정 문구로 가정하지 않는다 |
@@ -493,10 +493,10 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 ```json
 [
   {"kind": "NUMBERS", "teaser": "올해 단톡방에 보낸 말풍선은…", "message_count": 18240, "big_value": "18,240개",
-   "comparison": "상위 1%급", "longest_streak_days": 141, "streak_line": "최장 141일 연속, 거의 단톡 상주",
+   "comparison": "남들의 12배", "longest_streak_days": 141, "streak_line": "최장 141일 연속, 거의 단톡 상주",
    "santa_aside": "이 정도면 키보드가 먼저 퇴사함"},
   {"kind": "NUMBERS", "teaser": "올해 단톡방에 보낸 말풍선은…", "message_count": 1500, "big_value": "1,500개",
-   "comparison": "상위 50%급", "longest_streak_days": 9, "streak_line": "최장 9일 연속 단톡 출근",
+   "comparison": null, "longest_streak_days": 9, "streak_line": "최장 9일 연속 단톡 출근",
    "santa_aside": "할 말만 하는 국룰 사용자"},
   {"kind": "NUMBERS", "teaser": "올해 갠톡에 보낸 말풍선은…", "message_count": 400, "big_value": "400개",
    "comparison": null, "longest_streak_days": 1, "streak_line": "연속 출근은 1일, 자유로운 영혼",
@@ -515,20 +515,21 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `stat` | string | `TIME`(가장 많이 보낸 시), `HABIT`(입버릇, 없으면 ㅋ·ㅎ, 그것도 없으면 최애 이모지), `DAYS`(가장 불탄 날, 말풍선 300개 아래면 출석 일수), `STYLE`(가장 튀는 말투 지표). 값이 늘 수 있으니 모르는 값도 같은 모양으로 그린다 |
 | `metric_key` | string | 카드가 말하는 지표 key(`peak_hour`, `phrase_ppalri`, `busiest_day_multiple`, `active_days`, `avg_length` 등). 분석용이라 화면에 찍지 않는다. 한 덱 안에서 겹치지 않는다 |
 | `teaser` | string | 첫 박자 문구(20자 이하, `…`로 끝남). 예: `"올해 가장 자주 출몰한 시간은…"`, `"올해 제일 많이 친 입버릇은…"`, `"올해의 시그니처 멘트는…"` |
-| `big_value` | string | 두 번째 박자에 크게 터뜨리는 값(10자 이하, 단위까지 서버가 붙임). 예: `"밤 11시"`, `"'빨리' 141번"`, `"하루 214개"`, `"41일"`, `"14자"` |
+| `big_value` | string | 두 번째 박자에 크게 터뜨리는 값(10자 이하, 글자 수는 이모지를 한 글자로 센다, 단위까지 서버가 붙임). 예: `"밤 11시"`, `"'빨리' 141번"`, `"하루 214개"`, `"41일"`, `"14자"` |
 | `caption` | string | 큰 값 아래 한 줄(22자 이하) |
-| `comparison` | string 또는 null | 비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산한다. `"남들의 4.1배"`, `"상위 4%급"`, `"내 평소의 12배"`, `"100명 중 1명꼴"`, `"말풍선 12개 중 1개꼴"` 꼴이다. 둘이 나눈 대화는 `"남들의"` 대신 `"보통 사람의"`라 쓴다. 기준은 보통 사람이지 대화 상대가 아니기 때문이다. 적은 쪽 기록은 `"하위 N%급"`이나 `"N분의 1"` 대신 드문 정도(`"100명 중 N명꼴"`)로만 말한다. 상위 30~50% 같은 밋밋한 중간처럼 정직하게 말할 거리가 없으면 `null`이다. `TIME`은 늘 `null`이고 비교는 `secondary_line` 안에 있다 |
-| `secondary_line` | string 또는 null | 숫자가 든 사실 한 줄(24자 이하). 예: `"새벽 비율 31% · 상위 1%급"`, `"2위 '진짜' 31번"`, `"올해 출석 187일"`, `"주로 수요일에 나타남"` |
-| `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 변형(때, 하루 개수 구간, 지표 등)마다 후보가 여섯 개 이상 있고 참가자마다 하나를 고른다. 한 덱 안에서 겹치지 않는다 |
+| `comparison` | string 또는 null | 비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산한다. `"남들의 5.2배"`, `"남들의 10배 이상"`, `"상위 20%급"`, `"내 평소의 12배"`, `"100명 중 5명꼴"`, `"말풍선 12개 중 1개꼴"` 꼴이다. 중앙값의 1.5배 이상이면 늘 배수로 말하고, 비율은 `"상위 5%급"`·`"100명 중 5명꼴"`보다 세게 말하지 않는다(손으로 정한 기준 분포의 끝값에서 잘린 값이라서다). 입버릇 배수가 10배를 넘으면 `"남들의 10배 이상"`으로 묶는다. 최애 이모지 카드와 짧은 쪽 최장 말풍선 카드에는 비교가 없다. 둘이 나눈 대화는 `"남들의"` 대신 `"보통 사람의"`라 쓴다. 기준은 보통 사람이지 대화 상대가 아니기 때문이다. 적은 쪽 기록은 `"하위 N%급"`이나 `"N분의 1"` 대신 드문 정도(`"100명 중 N명꼴"`)로만 말한다. 상위 30~50% 같은 밋밋한 중간처럼 정직하게 말할 거리가 없으면 `null`이다. `TIME`은 늘 `null`이고 비교는 `secondary_line` 안에 있다 |
+| `secondary_line` | string 또는 null | 숫자가 든 사실 한 줄(24자 이하). 예: `"새벽 비율 31% · 남들의 5.2배"`, `"2위 '진짜' 31번"`, `"공동 1위 'ㅇㅋ' 300번"`, `"올해 출석 187일"`, `"주로 수요일에 나타남"`. 입버릇이 길어 `big_value`가 `"'메리크리스마스'"`처럼 횟수 없이 오면 횟수는 여기(`"올해 1,234번 침"`)에 있다 |
+| `secondary_metric_key` | string 또는 null | `secondary_line`이 말하는 다른 지표 key(`TIME`의 `night_ratio` 등). 분석용이라 화면에 찍지 않는다 |
+| `santa_aside` | string | 산타 혼잣말(22자 이하, 숫자 없음). 변형(때, 하루 개수 구간, 지표 등)마다 후보가 여섯 개 이상 있고 참가자마다 하나를 고른다. 한 덱 안에서 겹치지 않는다. 둘이 나눈 대화에는 여럿을 전제하는 문구("다들", "방이 술렁임")를 고르지 않는다 |
 | `chart` | object 또는 null | 막대 그래프 `{type, values, highlight}`. `TIME`은 `bar24`(0~23시), `DAYS`는 `bar12`(1~12월)다. `highlight`는 밝힐 칸 번호(0부터, 시 또는 달-1)다. `HABIT`·`STYLE`이거나 칸이 모자란 옛 집계면 `null` |
 | `reveal` | string | `big_value` 연출 힌트. `COUNT_UP`(숫자 올리기, `DAYS`), `SLOT`(슬롯 돌리기, `TIME`), `FLIP`(뒤집기, `HABIT`·`STYLE`). 모르는 값이면 연출 없이 그린다 |
 | `total` | number 또는 null | 그 순위 계산의 참가자 수 |
 
 카드가 생기는 조건:
 
-- `TIME`: 말풍선 200개 이상이고 가장 많이 보낸 시가 있을 때.
-- `HABIT`: 허용 어휘 입버릇이 3번 이상 있거나, ㅋ·ㅎ가 있고 기준 분포로 읽을 수 있거나(말풍선 100개 이상), 최애 이모지를 3번 이상 썼을 때. 입버릇 1위가 흔한 말이면 1위 대신 남들보다 두 배 넘게 쓴 말을 `"올해의 시그니처 멘트는…"`으로 싣고, `secondary_line`에 1위를 적는다. 1위가 아닌 말을 "제일 많이 친 말"이라 부르지 않는다.
-- `DAYS`: 말풍선 30개 이상일 때. 300개 이상이면 가장 불탄 날(날짜는 저장하지 않아 달만), 아니면 출석 일수다.
+- `TIME`: 말풍선 200개 이상이고 가장 많이 보낸 시가 있을 때. 문구의 때는 `big_value`의 시간대 이름과 맞춘다(0시는 밤, 1~5시는 새벽).
+- `HABIT`: 허용 어휘 입버릇이 3번 이상 있거나, ㅋ·ㅎ가 있고 기준 분포로 읽을 수 있거나(말풍선 100개 이상), 최애 이모지를 10번 이상 썼을 때. 실제 1위만 "제일 많이 친 입버릇"이라 부른다. 1위가 흔한 말이거나 나쁜 쪽 입버릇(`빨리`, `귀찮` 등)이면 특이도 상위 입버릇 가운데 남들보다 두 배 넘게 쓴 말을 `"올해의 시그니처 멘트는…"`으로 싣고, 1위가 내세울 수 있는 말이면 `secondary_line`에 적는다. 1위와 2위가 같으면 공동 1위 문구다. ㅋ·ㅎ 카드는 백분위에 따라 아껴 쓰는 쪽, 무난한 쪽, 많은 쪽 문구가 따로 있다.
+- `DAYS`: 말풍선 30개 이상일 때. 300개 이상이면 가장 불탄 날(날짜는 저장하지 않아 달만), 아니면 출석 일수다. `"주로 ○요일에 나타남"`은 가장 많은 요일이 두 번째의 1.3배 이상일 때만 온다.
 - `STYLE`: 백분위가 50에서 20 넘게 떨어진 말투 지표(연타, 가장 긴 말풍선, 짧은 말풍선 비율, 평균 길이, 물음표, 느낌표, 사진·짤, 따뜻한 말, 이모지)가 있을 때. 삐 처리·답장·울음은 쓰지 않는다.
 
 그리는 법:
@@ -542,13 +543,14 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 ```json
 [
   {"kind": "STAT", "stat": "TIME", "metric_key": "peak_hour", "teaser": "올해 가장 자주 출몰한 시간은…", "big_value": "밤 11시",
-   "caption": "자기 전 수다가 하루 중 최고치", "comparison": null, "secondary_line": "새벽 비율 31% · 상위 1%급",
-   "santa_aside": "내일의 나한테 졸음 떠넘김", "chart": {"type": "bar24", "highlight": 23}, "reveal": "SLOT"},
+   "caption": "자기 전 수다가 하루 중 최고치", "comparison": null, "secondary_line": "새벽 비율 31% · 남들의 5.2배",
+   "santa_aside": "내일의 나한테 졸음 떠넘김", "chart": {"type": "bar24", "highlight": 23}, "reveal": "SLOT",
+   "secondary_metric_key": "night_ratio"},
   {"kind": "STAT", "stat": "HABIT", "metric_key": "phrase_giyeok_q", "teaser": "올해의 시그니처 멘트는…", "big_value": "'ㄱ?' 12번",
    "caption": "이 말 들리면 다들 나인 줄 앎", "comparison": "남들의 4.4배", "secondary_line": "입버릇 1위는 '진짜' 40번",
    "santa_aside": "'ㄱ?' 하면 떠오르는 얼굴", "chart": null, "reveal": "FLIP"},
   {"kind": "STAT", "stat": "STYLE", "metric_key": "longest_message_length", "teaser": "올해 가장 길었던 말풍선도…", "big_value": "14자",
-   "caption": "짧고 굵게가 철칙", "comparison": "100명 중 1명꼴", "secondary_line": "평소 평균은 5.8자",
+   "caption": "짧고 굵게가 철칙", "comparison": null, "secondary_line": "평소 평균은 5.8자",
    "santa_aside": "요점만 남기는 편집 장인", "chart": null, "reveal": "FLIP"}
 ]
 ```
@@ -626,7 +628,7 @@ type StatCard = RecapCardBase & {
   kind: "STAT"; total: number | null; stat: "TIME" | "HABIT" | "DAYS" | "STYLE" | string; metric_key: string;
   teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null;
   santa_aside: string; chart: { type: "bar24" | "bar12" | string; values: number[]; highlight: number } | null;
-  reveal: "COUNT_UP" | "SLOT" | "FLIP" | string;
+  reveal: "COUNT_UP" | "SLOT" | "FLIP" | string; secondary_metric_key: string | null;
 };
 type VerdictCard = RecapCardBase & {
   kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number;
