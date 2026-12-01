@@ -73,10 +73,36 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 - AI 채점은 Spring AI와 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. 채점 뒤 「팩폭 산타」 작가는 따로 설정한 모델(기본 `gemini-3.5-flash`)을 부른다.
 - 채점 프롬프트(`score`)와 작가 프롬프트(`roast`)는 DB(`prompts`)에 판으로 쌓인다. AI를 부를 때마다 최신 판을 읽는다.
 - 같은 입력을 다시 내면 AI를 부르지 않고 지난 결과를 쓴다.
-- 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). 같은 IP는 참가 등록 1시간 10회, 분석 제출 24시간 20회까지다(넘으면 `429 CLIENT_RATE_LIMITED`). 파일이 아닌 요청 본문은 2MB까지 받는다.
+- 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). 같은 클라이언트 IP는 참가 등록 1시간 60회, 분석 제출 24시간 100회까지다(넘으면 `429 CLIENT_RATE_LIMITED`, [클라이언트 IP와 IP별 한도](#클라이언트-ip와-ip별-한도)). 파일이 아닌 요청 본문은 2MB까지 받는다.
 - 운영 프로필은 `SESSION_SECURE=true`가 아니면 뜨지 않고 Swagger를 끈다. HTTPS에서는 CSRF 쿠키 이름이 `__Host-XSRF-TOKEN`이다.
 - 서버는 환경마다 Lightsail `micro_3_0`(1GB) 한 대다. Caddy가 Let's Encrypt 인증서로 HTTPS를 맡고, HTTP는 HTTPS로 넘기며 HSTS를 붙인다.
 - 브라우저는 Vercel 화면의 rewrite로 같은 출처처럼 API를 부른다. API를 바로 부르는 출처는 CORS 허용 목록으로 정한다(dev는 `dev.santacut.me`와 `localhost:3000` 포함).
+
+### 클라이언트 IP와 IP별 한도
+
+브라우저 요청은 Vercel rewrite(`/v1/*`, `/s/*`) → Caddy → 앱으로 온다. 그래서 앱이 보는 연결 주소(`remoteAddr`)는 방문자가 아니라 Vercel 서버 주소다. 2026-12-02 dev에서 확인해 보니 Caddy 앞 주소는 Vercel(AWS 서울) 주소 세 개뿐이었다. IP 한도를 연결 주소로 세면 나라 전체가 IP 세 개를 나눠 쓰는 셈이고, 출시하면 참가 등록은 1시간에 약 30회, 분석은 하루 약 60회에서 막힌다.
+
+`ClientIpFilter`가 요청마다 한도에 쓸 주소를 하나 골라 요청 속성에 두고, 참가 등록과 분석 제출 controller는 그 값만 쓴다.
+
+| 상황 | 한도에 쓰는 주소 |
+| --- | --- |
+| 강제 모드(`PROXY_SHARED_SECRET` 있음), `X-SantaCut-Proxy-Key`가 맞음 | `X-Real-IP`(Vercel이 넣은 방문자 주소) |
+| 강제 모드, 비밀 헤더가 없거나 틀림 | 연결 주소. 틀린 비밀은 1분에 한 번 WARN 로그(가린 주소)를 남긴다 |
+| 전환 모드(`PROXY_SHARED_SECRET` 없음), `X-Real-IP` 있음 | `X-Real-IP`. 원본(`api*.santacut.me`)을 바로 부르면 주소를 속일 수 있다. 앱이 뜰 때 WARN을 한 번 남긴다 |
+| `X-Real-IP`가 없거나, IP 하나가 아니거나(호스트 이름·쉼표 목록·헤더 여러 개) | 연결 주소 |
+
+- IPv4는 주소 하나, IPv6은 앞 64비트(`/64`)를 한 클라이언트로 센다. 가입자 하나가 `/64`를 통째로 받으므로 주소만 바꿔 한도를 피하지 못한다.
+- `X-Forwarded-For`를 쓰지 않는 이유: Caddy는 `trusted_proxies`가 없으면 들어온 `X-Forwarded-*`를 버리고 자기 바로 앞 주소(Vercel)로 다시 쓴다. Tomcat도 이 값을 `remoteAddr`로 쓴다. `X-Real-IP`는 Caddy가 손대지 않고 넘긴다([Caddy reverse_proxy 기본 헤더](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)).
+- 로그에는 IP 원문을 남기지 않는다. IPv4는 마지막 옥텟을, IPv6은 뒤 64비트를 가린다. 한도 초과 오류 메시지에도 주소는 없다(`count=`만).
+- IP 한도는 한 네트워크가 비용을 몰아 쓰지 못하게 막는 큰 울타리다. 국내 이동통신사는 공인 IPv4 하나를 많은 가입자가 나눠 쓰고(CGNAT), 학교·회사·카페 와이파이도 한 주소로 나간다. 그래서 등록 60회/1시간, 제출 100회/24시간으로 넉넉히 둔다. 한 사람의 한도는 참가자별 하루 3회 제출이, 전체 비용 상한은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.monthly-usd` 기본 9달러)가 맡는다.
+
+Vercel 공식 문서 근거(2026-12-02 확인):
+
+- [Rewrites to external origins → Identifying the visitor at your origin](https://vercel.com/docs/rewrites#identifying-the-visitor-at-your-origin): 외부 원본으로 rewrite하면 `x-real-ip`, `x-forwarded-for`에 방문자 공인 IP를, `x-forwarded-host`, `x-forwarded-proto`도 함께 보낸다. `x-vercel-forwarded-for`는 이 목록에 없다.
+- [Request headers → x-forwarded-for](https://vercel.com/docs/headers/request-headers#x-forwarded-for): Vercel은 `X-Forwarded-For`를 덮어쓰고 바깥 IP를 넘기지 않는다(IP 위조 방지). `x-real-ip`는 "`x-forwarded-for`와 같다"고만 적혀 있어, 클라이언트가 보낸 `X-Real-IP`를 덮어쓰는지는 문서에 따로 적혀 있지 않다. 그래서 앱은 `X-Real-IP`가 둘 이상이거나 쉼표 목록이면 믿지 않는다.
+- [Restricting your origin to Vercel traffic](https://vercel.com/docs/rewrites#restricting-your-origin-to-vercel-traffic): 원본이 Vercel을 거친 요청만 믿게 하려면 비밀 헤더를 붙이고 원본에서 시간 차이 없이 비교하라고 권한다. 이 문서의 `routes` transform `set`은 방문자가 보낸 같은 이름의 헤더를 덮어쓴다.
+
+프론트 작업과 배포 순서는 [프론트엔드 TODO](../docs/frontend-todo.md)의 P0 항목과 [배포 운영서](docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)에 있다.
 
 ### AI 채점
 

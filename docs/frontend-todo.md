@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-11-30**(코드 대조 반영)
+마지막 갱신 **2026-12-02**(IP 한도 프록시 비밀 헤더 추가)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -31,6 +31,37 @@
   - 왜: 운영 공개(D1)의 프론트 쪽 몫이다. 근거: [API 가이드 체크리스트 「API 주소」「도메인 연결」, 0절](api/frontend-api-guide.md#프론트-반영-체크리스트-백엔드-계약-요구사항), [Vercel 배포](../frontend/docs/deployment.md)
   - 어디: Vercel Production `BACKEND_ORIGIN=https://api.santacut.me`(운영 서버를 켠 뒤), Settings → Domains에 `santacut.me`, `www.santacut.me`
   - 기한·관문: 12/1, **D1**(백엔드 운영 서버 켜기에 달림)
+
+- [ ] **API rewrite 요청에 프록시 비밀 헤더 붙이기**(백엔드 PR 머지 후)
+  - 왜: 브라우저 요청이 Vercel rewrite를 거쳐 백엔드로 가므로 백엔드가 보는 연결 주소는 Vercel 서버 주소다. 2026-12-02 dev에서 보니 전국 사용자가 주소 세 개를 나눠 쓰고 있었다. 이대로면 출시 날 참가 등록은 1시간에 약 30회, 분석은 하루 약 60회 만에 `429 CLIENT_RATE_LIMITED`가 난다. 백엔드는 이제 Vercel이 넣는 방문자 주소(`X-Real-IP`)로 센다. 다만 원본을 바로 불러 이 헤더를 속이지 못하게, `X-SantaCut-Proxy-Key`가 맞는 요청의 헤더만 믿는다. 근거: [백엔드 README 「클라이언트 IP와 IP별 한도」](../backend/README.md#클라이언트-ip와-ip별-한도), [Vercel: Restricting your origin to Vercel traffic](https://vercel.com/docs/rewrites#restricting-your-origin-to-vercel-traffic)
+  - 어디: 새 파일 `frontend/src/proxy.ts`(Next.js 16에서 `middleware`가 `proxy`로 바뀌었다, [proxy.js 문서](https://nextjs.org/docs/app/api-reference/file-conventions/proxy)). Proxy는 `next.config.ts`의 rewrites보다 먼저 돌고, `NextResponse.next({ request: { headers } })`로 바꾼 요청 헤더는 rewrite 목적지까지 간다. Vercel 환경 변수 `PROXY_SHARED_SECRET`(Preview·Production 각각, 서버 전용, `NEXT_PUBLIC_`을 붙이지 않는다)
+  - 코드 초안:
+
+    ```ts
+    // frontend/src/proxy.ts
+    import { NextResponse, type NextRequest } from "next/server";
+
+    const PROXY_KEY_HEADER = "x-santacut-proxy-key";
+
+    export function proxy(request: NextRequest) {
+      const headers = new Headers(request.headers);
+      // 방문자가 보낸 같은 이름의 헤더는 늘 지운다. 비밀이 없으면(로컬 개발) 붙이지 않는다.
+      headers.delete(PROXY_KEY_HEADER);
+      const secret = process.env.PROXY_SHARED_SECRET;
+      if (secret) headers.set(PROXY_KEY_HEADER, secret);
+      return NextResponse.next({ request: { headers } });
+    }
+
+    export const config = {
+      matcher: ["/v1/:path*", "/s/:path*"],
+    };
+    ```
+
+  - 지킬 것: 비밀을 로그·응답 헤더·클라이언트 번들에 내보내지 않는다(`NextResponse.next({ headers })`가 아니라 `request.headers`에 넣는다). matcher는 `/v1/*`, `/s/*`만 둬서 정적 파일과 화면 요청에는 Proxy가 돌지 않게 한다. `X-Real-IP`는 Vercel이 넣으므로 프론트가 건드리지 않는다.
+  - 다른 방법: `vercel.json`의 `routes` transform(`request.headers` `set`)으로도 붙일 수 있다(위 Vercel 문서). 함수 호출이 없지만 지금 rewrites가 `next.config.ts`에 있어 rewrite를 옮겨야 한다.
+  - 배포 순서(어기면 다시 막힌다): ① 백엔드 이 변경 배포(전환 모드, 이때부터 방문자 주소로 센다) → ② Vercel에 `PROXY_SHARED_SECRET` 설정 → ③ 이 프론트 작업 배포 → ④ 백엔드 `app.env`에 같은 값 설정 후 재시작(강제 모드). 자세한 확인 방법은 [배포 운영서](../backend/docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)에 있다.
+  - 확인: ③ 뒤 dev에서 참가 등록이 정상(201)이고, ④ 뒤 백엔드 로그에 `X-SantaCut-Proxy-Key가 틀린 요청` WARN이 없으면 된다.
+  - 기한·관문: 출시 전(①은 백엔드 배포만으로 바로 효과가 있다. ②~④는 원본 직접 호출로 주소를 속이는 길을 막는 일이다)
 
 ## 출시 전 필요(P1)
 

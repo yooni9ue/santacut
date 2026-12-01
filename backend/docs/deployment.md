@@ -123,8 +123,9 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | `santacut.prompt-admin.enabled` (`PROMPT_ADMIN_ENABLED`) | `false` | dev 전용 프롬프트 관리 API(`/v1/admin/prompts`). dev의 `app.env`에만 `true`를 둔다. 운영은 두지 않아 404다 |
 | `santacut.prompt-admin.token` (`PROMPT_ADMIN_TOKEN`) | 없음 | 관리 API 토큰. 요청은 `X-Admin-Token` 헤더에 이 값을 싣고, 앱은 시간 차이가 나지 않게 비교한다. 없거나 틀리면 `401`이다. 비어 있으면 `PROMPT_ADMIN_ENABLED=true`여도 API가 뜨지 않는다(`404`). dev `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32` |
 | `springdoc.api-docs.enabled`, `springdoc.swagger-ui.enabled` (`SWAGGER_ENABLED`) | `true`(운영 프로필 `false`) | OpenAPI 명세(`/v3/api-docs`)와 Swagger UI. dev와 운영 모두 운영 프로필로 뜨므로 dev `app.env`에만 `SWAGGER_ENABLED=true`를 두고, 운영은 두지 않아 `404`다 |
-| `santacut.rate-limit.registrations-per-client`, `registration-window` | `10`, `1h` | 클라이언트 IP 하나가 창 동안 만들 수 있는 참가자 수. 넘으면 `429 CLIENT_RATE_LIMITED`와 `retry_at` |
-| `santacut.rate-limit.submissions-per-client`, `submission-window` | `20`, `24h` | 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 참가자별 24시간 3회 한도와 함께 본다 |
+| `santacut.rate-limit.registrations-per-client`, `registration-window` | `60`, `1h` | 클라이언트 IP 하나가 창 동안 만들 수 있는 참가자 수. 넘으면 `429 CLIENT_RATE_LIMITED`와 `retry_at`. 이동통신사 CGNAT·공용 와이파이를 생각해 넉넉히 둔다 |
+| `santacut.rate-limit.submissions-per-client`, `submission-window` | `100`, `24h` | 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 참가자별 24시간 3회 한도와 함께 보고, 비용 상한은 AI 비용 가드가 맡는다 |
+| `santacut.client-ip.proxy-secret` (`PROXY_SHARED_SECRET`) | 없음(전환 모드) | 프론트엔드(Vercel)가 `X-SantaCut-Proxy-Key`로 보내는 공유 비밀. 있으면 비밀이 맞는 요청의 `X-Real-IP`만 IP 한도에 쓰고, 없으면 `X-Real-IP`를 확인 없이 믿는다(앱이 뜰 때 WARN). 로그에 남기지 않는다. `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32`. 적용 순서는 아래 절 |
 | `santacut.upload-intake.max-concurrent-uploads`, `retry-after` | `2`, `10s` | 동시에 메모리로 읽어 저장하는 원본 파일 수. 넘으면 기다리지 않고 `503 UPLOAD_BUSY`와 `Retry-After` |
 | `santacut.request-body.max-size` | `2MB` | 파일 업로드가 아닌 요청 본문 상한. 넘으면 `413 REQUEST_TOO_LARGE` |
 | `santacut.ai.budget.daily-usd` (`AI_BUDGET_DAILY_USD`) | `0`(끔) | 앱 안의 AI 비용 가드 하루 한도(달러). 0이면 하루 한도가 없다. Gemini를 선불 크레딧으로 쓰므로 기본으로 끈다 |
@@ -138,6 +139,18 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 IP 한도는 앱 메모리에서 센다. 앱이 하나뿐이라 충분하지만 앱이 다시 뜨면 처음부터 센다. IP는 운영 프로필에서 Tomcat이 믿는 프록시(Caddy)가 붙인 `X-Forwarded-For`로 바꾼 값이다. Caddy는 밖에서 온 `X-Forwarded-For`를 믿지 않고 실제 접속 IP로 덮어쓰므로 클라이언트가 IP를 꾸밀 수 없다. 통신사 NAT처럼 여러 사람이 IP 하나를 함께 쓰면 한도에 먼저 닿을 수 있으니, 문의가 오면 한도를 올린다. 사람인지 확인(Turnstile 같은 캡차)은 후속 과제다.
 
 `poll-delay-ms` 두 키는 Compose에 넣지 않았다. 바꿀 때는 `SANTACUT_AI_POLL_DELAY_MS`, `SANTACUT_UPLOAD_POLL_DELAY_MS` 환경 변수(Spring 완화 바인딩)를 앱 서비스에 더한다.
+
+### 클라이언트 IP 프록시 비밀 적용 순서
+
+브라우저 요청은 Vercel을 거쳐 오므로 IP 한도는 Vercel이 넣은 `X-Real-IP`로 센다. 자세한 동작은 [백엔드 README](../README.md#클라이언트-ip와-ip별-한도)에 있다. 비밀은 dev와 운영에 따로 만든다. 순서를 거꾸로 하면(백엔드 먼저) 프론트가 비밀을 보내기 전까지 모든 요청이 Vercel 주소로 묶여 다시 막힌다.
+
+1. 이 변경을 배포한다. `PROXY_SHARED_SECRET`이 없으니 전환 모드로 뜨고, 앱 로그에 `전환 모드` WARN이 한 번 찍힌다. 이때부터 방문자 주소로 센다.
+2. 비밀을 만든다(`openssl rand -hex 32`). Vercel 프로젝트 환경 변수 `PROXY_SHARED_SECRET`(해당 환경, 서버 전용, `NEXT_PUBLIC_` 아님)에 넣는다.
+3. 프론트의 비밀 헤더 작업([프론트엔드 TODO](../../docs/frontend-todo.md) P0)을 배포한다. 이 시점부터 Vercel이 `X-SantaCut-Proxy-Key`를 붙인다. 전환 모드는 이 헤더를 보지 않으므로 아직 아무것도 바뀌지 않는다.
+4. 같은 값을 인프라 레포 `scripts/put-secrets.sh`로 `app.env`에 `PROXY_SHARED_SECRET=...`로 올리고 앱을 다시 띄운다(재배포 또는 서버 재부팅으로 `app.env`를 다시 받는다). 앱 로그에 `X-SantaCut-Proxy-Key가 맞는 요청의 X-Real-IP만 믿는다`가 찍히면 강제 모드다.
+5. 확인: 앱 로그에 `X-SantaCut-Proxy-Key가 틀린 요청` WARN이 계속 나오면 두 값이 다른 것이다. 원본을 바로 `X-Real-IP`를 바꿔 부르면(`curl -H 'X-Real-IP: 192.0.2.1' https://api-dev.santacut.me/...`) 연결 주소로 세는지도 본다.
+
+비밀을 바꿀 때는 `app.env`에서 `PROXY_SHARED_SECRET`을 잠시 지워 전환 모드로 돌리고, Vercel 값을 바꿔 다시 배포한 뒤, 새 값을 `app.env`에 넣는다. 앱은 비밀을 하나만 받는다.
 
 ### 분석 처리량
 
