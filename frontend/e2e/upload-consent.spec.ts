@@ -10,7 +10,7 @@ test("파일 동의 전에는 업로드하지 않고, 동의 후 한 번만 제�
   await page.route("**/v1/csrf", route => route.fulfill({ json: { headerName: "X-XSRF-TOKEN", token: "test-token" } }));
   await page.goto("/upload");
   await page.getByLabel("분석 파일 선택").setInputFiles({ name: "chat.txt", mimeType: "text/plain", buffer: Buffer.from("[나] [오전 10:00] 안녕\n[친구] [오전 10:01] 반가워") });
-  const speaker = page.getByRole("combobox", { name: "이 대화에서 나는?" });
+  const speaker = page.getByLabel("이 대화에서 나는?");
   await expect(speaker).toBeEnabled();
   await speaker.selectOption({ label: "나" });
   await page.getByRole("link", { name: "이 파일로 계속" }).click();
