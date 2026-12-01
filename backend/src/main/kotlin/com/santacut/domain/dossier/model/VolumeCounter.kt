@@ -24,5 +24,5 @@ class VolumeCounter {
 
     /** 쌓은 양. [textCount]는 글 메시지 수다. */
     fun stats(textCount: Int): VolumeStats =
-        VolumeStats(messageCount, textCount, charCount, days.size(), days.busiest())
+        VolumeStats(messageCount, textCount, charCount, days.size(), days.busiest(), days.longestStreak())
 }
