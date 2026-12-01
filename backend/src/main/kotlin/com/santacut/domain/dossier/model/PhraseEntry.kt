@@ -21,6 +21,9 @@ data class PhraseEntry(
     /** 본인 메시지 본문 [text]에서 이 말을 쓴 횟수. [wholeWord]면 앞뒤에 글자·숫자가 붙지 않은 자리만 센다('ㄱㄱ?' 속 'ㄱ?'는 세지 않는다). */
     fun countIn(text: String): Int = forms.countIn(text, wholeWord)
 
+    /** [countIn]을 표면형마다 나눈 횟수. 순서는 [forms] 순서다. */
+    fun countsIn(text: String): IntArray = forms.countsIn(text, wholeWord)
+
     /** 규칙에 맞지 않는 곳의 설명. 맞으면 빈 목록이다. */
     fun violations(): List<String> = listOfNotNull(
         "phrases.$key: key는 영소문자, 숫자, 밑줄만 쓴다".takeUnless { KEY.matches(key) },
@@ -34,7 +37,20 @@ data class PhraseEntry(
     fun specificity(count: Int, messageCount: Int): Double =
         ln((count * PER_HUNDRED / messageCount + SMOOTHING) / (baselinePer100 + SMOOTHING))
 
-    fun tally(count: Int): PhraseTally = PhraseTally(key, display, category, count)
+    /**
+     * [count]번 쓴 이 말의 저장 값. 표면형마다의 횟수 [formCounts]를 주면 가장 많이 친 표면형(같으면 앞 표면형)과 그 횟수를 함께 담는다.
+     * '고마워' 55번과 '땡큐' 15번을 70번으로 묶어 세도 카드에는 본인이 실제로 친 꼴 '고마워' 55번을 찍으려는 것이다.
+     */
+    fun tally(count: Int, formCounts: IntArray? = null): PhraseTally {
+        val top = formCounts?.indices?.filter { index -> formCounts[index] > 0 }?.maxByOrNull { index -> formCounts[index] }
+        return PhraseTally(key, display, category, count, top?.let(forms::get), top?.let { index -> formCounts[index] })
+    }
+
+    /** 저장한 표면형 [surface]가 지금 사전 표면형에 있으면 그대로 둔 저장 값. 사전에서 빠진 꼴이면 표면형을 비워 대표 표기로 돌아간다. */
+    fun tally(count: Int, surface: String?, surfaceCount: Int?): PhraseTally {
+        val kept = surface?.takeIf { form -> form in forms.toList() }
+        return PhraseTally(key, display, category, count, kept, surfaceCount?.takeIf { kept != null })
+    }
 
     companion object {
         private val KEY = Regex("[a-z0-9_]+")

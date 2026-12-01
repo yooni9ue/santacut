@@ -100,10 +100,10 @@ enum class DossierMetric(val key: String, val family: MetricFamily, val chart: C
         private const val TENTHS = 10.0
 
         /** 아침 6시부터 9시 전까지. */
-        private val MORNING_HOURS = 6..8
+        val MORNING_HOURS = 6..8
 
         /** 아침 9시부터 저녁 6시 전까지. 요일과 시간대를 함께 세지 않아 주말 낮도 들어간다. */
-        private val OFFICE_HOURS = 9..17
+        val OFFICE_HOURS = 9..17
 
         fun ofKey(key: String): DossierMetric? = entries.find { metric -> metric.key == key }
     }

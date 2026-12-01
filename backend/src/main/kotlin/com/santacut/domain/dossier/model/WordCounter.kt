@@ -6,6 +6,7 @@ package com.santacut.domain.dossier.model
  */
 class WordCounter(private val catalog: DossierCatalog) {
     private val phrases = catalog.phrases.emptyCounts()
+    private val phraseForms = catalog.phrases.emptyFormCounts()
     private val kinds = catalog.kinds.emptyCounts()
     private val topics = catalog.topics.emptyCounts()
     private var bleep = 0
@@ -14,7 +15,7 @@ class WordCounter(private val catalog: DossierCatalog) {
 
     /** [act] 막에 보낸 정규화 본문 [text]의 낱말을 더한다. */
     fun add(text: String, act: DossierAct) {
-        catalog.phrases.addCountsIn(text, phrases)
+        catalog.phrases.addCountsIn(text, phrases, phraseForms)
         catalog.kinds.addCountsIn(text, kinds)
         catalog.topics.addCountsIn(text, act, topics)
         bleep += catalog.bleep.countIn(text)
@@ -24,7 +25,7 @@ class WordCounter(private val catalog: DossierCatalog) {
 
     /** 쌓은 낱말 집계. 특이도의 분모는 글 메시지 수 [textCount]다. */
     fun stats(textCount: Int): WordStats {
-        val hits = catalog.phrases.hitsOf(phrases)
+        val hits = catalog.phrases.hitsOf(phrases, phraseForms)
         return WordStats(hits.frequent(), hits.distinctive(textCount), catalog.kinds.countsOf(kinds), catalog.topics.countsOf(topics), bleep, thanks)
     }
 

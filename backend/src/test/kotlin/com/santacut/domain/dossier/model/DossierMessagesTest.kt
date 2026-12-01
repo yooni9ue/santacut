@@ -190,6 +190,33 @@ class DossierMessagesTest {
     }
 
     @Test
+    fun `13차 - 입버릇은 묶음 횟수와 함께 본인이 가장 많이 친 표면형과 그 횟수를 남긴다`() {
+        val words = tally(selves(List(5) { "고마워" } + List(2) { "땡큐" } + List(3) { "아님" }), TestDossiers.readReal()).stats.words
+        val byKey = words.phrasesFrequent.toList().associateBy(PhraseTally::key)
+
+        assertEquals(PhraseTally("gomawo", "고마워", "polite", 7, "고마워", 5), byKey["gomawo"])
+        assertEquals("아님" to 3, byKey.getValue("anya").let { tally -> tally.shownPhrase() to tally.shownCount() }, "한 번도 안 친 '아냐'로 찍지 않는다")
+    }
+
+    @Test
+    fun `13차 - 방 집계는 사람 수, 말풍선 순위, 남들의 시각 분포와 본인 입버릇의 남들 횟수만 센다`() {
+        val messages = List(3) { index -> partner(at(3, 2, 1).plusMinutes(index.toLong()), "빨리 와", "상대1") } +
+            partner(at(3, 2, 12), "진짜?", "상대2") + List(2) { index -> self(at(3, 2, 13).plusMinutes(index.toLong()), "빨리 빨리") }
+
+        val room = requireNotNull(tally(messages, TestDossiers.readReal()).stats.room)
+
+        assertEquals(Triple(6, 3, 2), Triple(room.messageCount, room.memberCount, room.selfRank))
+        assertEquals(mapOf("ppalri" to 3), room.othersPhrases, "본인 입버릇 목록 밖 말('진짜')은 남기지 않는다")
+        assertEquals(0.75, room.othersRatioOf(DossierMetric.NIGHT_RATIO))
+        assertEquals(2.0 / 6, room.shareOf(2))
+    }
+
+    @Test
+    fun `다른 사람이 한 번도 말하지 않은 대화는 견줄 방이 없어 방 집계가 null이다`() {
+        assertNull(tally(selves(listOf("안녕", "응"))).stats.room)
+    }
+
+    @Test
     fun `상대 메시지 본문은 입버릇, 주제, 따뜻한 말, 욕설, 위기 표현에 세지 않는다`() {
         val partnerTexts = "진짜 헐 밥 여행 고마워 미안 ㅅㅂ 우울해"
         val messages = List(30) { index -> partner(at(3, 2, 10).plusMinutes(index * 2L), partnerTexts) } + self(at(3, 3, 10), "응")
