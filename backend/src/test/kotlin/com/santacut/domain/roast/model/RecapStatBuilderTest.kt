@@ -292,6 +292,15 @@ class RecapStatBuilderTest {
         assertEquals(listOf(RecapStatKind.HABIT, RecapStatKind.DAYS), cardsOf(broken).map(RecapStat::kind))
     }
 
+    @Test
+    fun `카드마다 요약 칸 이름과 캐릭터 특징 한 줄을 싣는다`() {
+        val stats = cardsOf(TestRecapStats.heavy)
+
+        assertEquals(listOf("출몰", "입버릇", "최다 하루"), stats.map(RecapStat::label))
+        assertEquals(listOf("밤 11시 출몰", "'ㄱㄱ' 141번", "하루 214개"), stats.map(RecapStat::trait))
+        cardsOf(TestRecapStats.quiet).forEach { stat -> assertTrue(length(stat.trait) <= RecapStat.MAX_TRAIT_LENGTH, stat.trait) }
+    }
+
     private fun cardsOf(stats: DossierStats): List<RecapStat> = TestRecapStats.builderOf(stats).cards(true, SEED, LIMIT).toList()
 
     private fun cardOf(stats: DossierStats, kind: RecapStatKind): RecapStat = cardsOf(stats).single { stat -> stat.kind == kind }

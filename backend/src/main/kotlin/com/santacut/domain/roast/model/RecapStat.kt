@@ -10,6 +10,8 @@ package com.santacut.domain.roast.model
  * @property secondaryLine 숫자가 든 사실 한 줄. 없으면 null이다.
  * @property santaAside 숫자 없는 산타 혼잣말
  * @property chart 막대 그래프. 없는 종류면 null이다.
+ * @property label 요약 칸 이름(예: 출몰, 입버릇). 결론 카드 요약(highlights)에서 [bigValue]와 짝을 이룬다.
+ * @property trait 캐릭터 카드 특징 한 줄(12자 이하, 예: 밤 11시 출몰, '빨리' 141번)
  * @property secondaryMetricKey 덧붙는 사실이 말하는 다른 지표 key(시간대 카드의 새벽 비율 등). 없으면 null이다. 분석과 중복 막기에 쓴다.
  */
 data class RecapStat(
@@ -22,6 +24,8 @@ data class RecapStat(
     val secondaryLine: String?,
     val santaAside: String,
     val chart: RecapStatChart?,
+    val label: String,
+    val trait: String,
     val secondaryMetricKey: String? = null,
 ) {
     /** 큰 값을 드러내는 연출 힌트. 종류마다 정해져 있다. */
@@ -34,5 +38,7 @@ data class RecapStat(
         const val MAX_COMPARISON_LENGTH = 14
         const val MAX_SECONDARY_LENGTH = 24
         const val MAX_ASIDE_LENGTH = 22
+        const val MAX_TRAIT_LENGTH = 12
+        const val MAX_LABEL_LENGTH = 6
     }
 }

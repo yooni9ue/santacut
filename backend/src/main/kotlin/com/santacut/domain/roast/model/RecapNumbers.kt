@@ -55,6 +55,16 @@ data class RecapNumbers(
     /** 말풍선 수 구간. 읽기가 없으면(최소 메시지 수 미달) 적게 보낸 구간이다. */
     fun bucket(): VolumeBucket = VolumeBucket.of(reading?.percentileRank())
 
+    /** 말수 적은 사람인지(말풍선 [QUIET_MESSAGES]개 아래). 리캡 근거 카드를 두 장으로 줄인다([RoastEvidences.forRecap]). */
+    fun isQuiet(): Boolean = messageCount < QUIET_MESSAGES
+
+    /** 최장 연속 일수 표시(예: 23일). 이틀 이상 이어 간 적이 없으면 자랑할 거리가 아니라 null이다. 캐릭터 특징과 요약 칸에 쓴다. */
+    fun streakValue(): String? =
+        longestStreakDays?.takeIf { days -> days >= MIN_TRAIT_STREAK_DAYS }?.coerceAtMost(MAX_SHOWN_DAYS)?.let { days -> DossierFormat.amount(days.toDouble(), DAYS) }
+
+    /** 캐릭터 카드 특징 한 줄(예: 최장 23일 연속, 12자 이하). [streakValue]가 없으면 null이다. */
+    fun streakTrait(): String? = streakValue()?.let { value -> STREAK_PREFIX + value + STREAK_TRAIT_SUFFIX }
+
     private fun roomWord(groupChat: Boolean?): String = if (groupChat == false) PAIR_ROOM else GROUP_ROOM
 
     companion object {
@@ -63,6 +73,17 @@ data class RecapNumbers(
 
         /** 연속 한 줄에 찍는 일수 상한. 세 자리면 가장 긴 문구도 20자 안이다. */
         private const val MAX_SHOWN_DAYS = 999
+
+        /** 이 수 아래로 보낸 사람은 말수 적은 사람이다(리캡 계획 2.10). */
+        const val QUIET_MESSAGES = 300
+
+        /** 요약 칸에서 말풍선 수 이름. */
+        const val HIGHLIGHT_LABEL = "말풍선"
+
+        /** 요약 칸에서 최장 연속 일수 이름. */
+        const val STREAK_HIGHLIGHT_LABEL = "최장 연속"
+        private const val MIN_TRAIT_STREAK_DAYS = 2
+        private const val STREAK_TRAIT_SUFFIX = " 연속"
 
         /** 연속 한 줄 길이 상한. */
         const val MAX_STREAK_LENGTH = 20

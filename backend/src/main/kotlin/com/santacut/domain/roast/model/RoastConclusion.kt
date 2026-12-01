@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property finalLine 마지막 한 줄(22자 이하, 숫자 없음)
  * @property santaMemo 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 장난스러운 맺음말이다. 작가 문장이거나 대표 버릇으로 만든 대체 문장이고,
  * 이 필드 전에 저장한 결과면 null이다(덱에 실을 때 대체 문장으로 채운다, [RoastContent.forDeck]).
+ * @property personaLine 캐릭터 카드 한 줄(올해의 단톡 캐릭터 설명). 이 필드를 쓰는 작가 프롬프트 전에 저장한 결과면 null이고, 그때 캐릭터 카드는 칭호와 특징만 싣는다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastConclusion(
@@ -27,12 +28,14 @@ data class RoastConclusion(
     @JsonProperty("final_line") val finalLine: RoastText,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("santa_memo") val santaMemo: RoastText? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("persona_line") val personaLine: RoastText? = null,
 ) {
-    /** 대체 문장으로 채운 문장 수(칭호, 마지막 한 줄, 산타의 한마디). */
-    fun fallbackCount(): Int = title.fallbackCount() + finalLine.fallbackCount() + (santaMemo?.fallbackCount() ?: 0)
+    /** 대체 문장으로 채운 문장 수(칭호, 마지막 한 줄, 산타의 한마디, 캐릭터 한 줄). */
+    fun fallbackCount(): Int = title.fallbackCount() + finalLine.fallbackCount() + (santaMemo?.fallbackCount() ?: 0) + (personaLine?.fallbackCount() ?: 0)
 
-    /** 문장 수. 칭호와 마지막 한 줄에 산타의 한마디가 있으면 하나를 더한다. */
-    fun textCount(): Int = BASE_TEXTS + (if (santaMemo == null) 0 else 1)
+    /** 문장 수. 칭호와 마지막 한 줄에 산타의 한마디·캐릭터 한 줄이 있으면 하나씩 더한다. */
+    fun textCount(): Int = BASE_TEXTS + listOfNotNull(santaMemo, personaLine).size
 
     /** 대표 말·대표 칩을 작가 결론 [draft]의 것으로 바꾼 결론. 말풍선 표시와 칩 값은 [brief]에서 서버가 채운다. */
     fun withHero(draft: ConclusionDraft, brief: RoastBrief): RoastConclusion = copy(

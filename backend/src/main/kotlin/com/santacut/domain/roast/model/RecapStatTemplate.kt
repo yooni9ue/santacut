@@ -8,9 +8,13 @@ import com.santacut.domain.dossier.model.TemplateSeed
  * 첫 박자·큰 값·덧붙는 사실은 앞 후보부터 맞는 것을 쓰고, 한 줄과 산타 혼잣말은 참가자 시드로 고른다.
  * 큰 값이 첫 후보로 상한에 들지 않아 줄인 꼴(예: 횟수 없이 `'메리크리스마스'`)로 내려가면, 빠진 값을 싣는 [shortSecondaries]를 덧붙는 사실로 먼저 쓴다.
  *
+ * @property label 요약 칸 이름(결론 카드 highlights의 label, 예: 출몰, 입버릇)
+ * @property traits 캐릭터 카드 특징 후보(예: `{hour} 출몰`). 채운 글이 [RecapStat.MAX_TRAIT_LENGTH]자를 넘으면 다음 후보, 다 넘으면 큰 값을 쓴다.
  * @property shortSecondaries 큰 값이 줄인 꼴일 때의 덧붙는 사실 후보(예: `올해 {count} 침`). 없으면 비운다.
  */
 data class RecapStatTemplate(
+    val label: String,
+    val traits: RecapStatLines,
     val teaser: RecapStatLines,
     val big: RecapStatLines,
     val captions: RecapStatLines,
@@ -29,12 +33,18 @@ data class RecapStatTemplate(
         val shortened = !big.isFirstFilled(slots, RecapStat.MAX_BIG_VALUE_LENGTH)
         val secondary = (if (shortened) shortSecondaries.firstFilled(slots, RecapStat.MAX_SECONDARY_LENGTH) else null)
             ?: secondaries.firstFilled(slots, RecapStat.MAX_SECONDARY_LENGTH)
-        return RecapStat(draft.kind, draft.metricKey, teaserText, bigValue, caption, comparison, secondary, aside, draft.chart, draft.secondaryMetricKey)
+        val trait = traits.firstFilled(slots, RecapStat.MAX_TRAIT_LENGTH) ?: bigValue
+        return RecapStat(
+            draft.kind, draft.metricKey, teaserText, bigValue, caption, comparison, secondary, aside, draft.chart, label, trait, draft.secondaryMetricKey,
+        )
     }
 
     /** 후보 수와 슬롯·숫자 위반. 한 줄은 [MIN_CAPTIONS]개, 혼잣말은 [MIN_ASIDES]개 이상이어야 덱마다 다르게 고를 수 있다. */
     fun violations(path: String): List<String> =
         listOfNotNull(
+            "$path: label이 없다".takeIf { label.isBlank() },
+            "$path: label은 ${RecapStat.MAX_LABEL_LENGTH}자 이하다".takeIf { label.length > RecapStat.MAX_LABEL_LENGTH },
+            "$path: traits가 없다".takeIf { traits.size() == 0 },
             "$path: teaser가 없다".takeIf { teaser.size() == 0 },
             "$path: big이 없다".takeIf { big.size() == 0 },
             "$path: captions는 ${MIN_CAPTIONS}개 이상이다".takeIf { captions.size() < MIN_CAPTIONS },
@@ -44,7 +54,7 @@ data class RecapStatTemplate(
     private fun slotViolations(path: String): List<String> =
         teaser.violations("$path.teaser", RecapSlot.ALL) + big.violations("$path.big", RecapSlot.ALL) + captions.violations("$path.captions", RecapSlot.ALL) +
             secondaries.violations("$path.secondary", RecapSlot.ALL) + shortSecondaries.violations("$path.secondary_short", RecapSlot.ALL) +
-            asides.violations("$path.asides", RecapSlot.ALL)
+            asides.violations("$path.asides", RecapSlot.ALL) + traits.violations("$path.traits", RecapSlot.ALL)
 
     companion object {
         const val MIN_CAPTIONS = 3

@@ -90,6 +90,20 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         return withRequired.filledTo(if (passed) EvidenceKind.REASON else EvidenceKind.CUT, dimensions, fallback, avoidRoom, seed).inDeckOrder()
     }
 
+    /**
+     * 리캡 덱(2판)에 싣는 근거 카드("산타 픽" 상 카드). [completedFor]로 채운 카드를 누구나 같은 모양으로 자른다.
+     * 선물 덱은 이유 둘·깎인 말 하나, 컷 아래 덱은 깎인 말 둘·살아남은 말 하나로 많아야 [RECAP_CARDS]장이고 깎인 말이 셋인 덱은 없다.
+     * 말수 적은 사람([quiet])은 [QUIET_RECAP_CARDS]장인데, 종류마다 한 장씩 먼저 남겨 이유(살아남은 말)와 깎인 말이 한 장씩이 된다.
+     * 저장한 카드는 그대로 두고 조회할 때만 자르므로 옛 결과도 같은 모양이 된다.
+     */
+    fun forRecap(passed: Boolean, quiet: Boolean): RoastEvidences {
+        val capped = EvidenceKind.entries.flatMap { kind -> values.filter { evidence -> evidence.kind == kind }.take(recapLimitOf(kind, passed)) }
+        if (!quiet) return RoastEvidences(capped)
+        val firstOfKind = capped.indices.filter { index -> capped.indexOfFirst { evidence -> evidence.kind == capped[index].kind } == index }
+        val kept = (firstOfKind + capped.indices.filterNot(firstOfKind::contains)).take(QUIET_RECAP_CARDS).sorted()
+        return RoastEvidences(kept.map(capped::get))
+    }
+
     private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean, seed: Int): RoastEvidences {
         if (values.size >= MIN_CARDS) return this
         val next = withDimension(kind, dimensions, fallback, avoidRoom, seed)
@@ -120,6 +134,16 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         /** 덱이 다섯 장(판정, 컷 표, 결론 + 근거 두 장) 아래로 내려가지 않게 하는 근거 카드 최소 수. */
         const val MIN_CARDS = 2
 
+        /** 리캡 덱(2판) 근거 카드 상한. */
+        const val RECAP_CARDS = 3
+
+        /** 말수 적은 사람의 리캡 덱 근거 카드 수. */
+        const val QUIET_RECAP_CARDS = 2
+        private const val RECAP_GIFT_REASONS = 2
+        private const val RECAP_GIFT_CUTS = 1
+        private const val RECAP_COAL_CUTS = 2
+        private const val RECAP_COAL_KEEPS = 1
+
         /** 항목 점수 칩 key 머리말. */
         const val DIMENSION_KEY_PREFIX = "dimension_"
         private const val MAX_GIFT_REASONS = 3
@@ -138,6 +162,13 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
             EvidenceKind.REASON -> if (passed) MAX_GIFT_REASONS else 0
             EvidenceKind.CUT -> if (passed) MAX_GIFT_CUTS else MAX_COAL_CUTS
             EvidenceKind.KEEP -> if (passed) 0 else MAX_COAL_KEEPS
+        }
+
+        /** 리캡 덱(2판)의 [kind] 근거 카드 상한([forRecap]). */
+        private fun recapLimitOf(kind: EvidenceKind, passed: Boolean): Int = when (kind) {
+            EvidenceKind.REASON -> if (passed) RECAP_GIFT_REASONS else 0
+            EvidenceKind.CUT -> if (passed) RECAP_GIFT_CUTS else RECAP_COAL_CUTS
+            EvidenceKind.KEEP -> if (passed) 0 else RECAP_COAL_KEEPS
         }
 
         private fun dimensionFact(dimension: ScoreDimension, dimensions: ScoreComponents): RoastChipFact {
