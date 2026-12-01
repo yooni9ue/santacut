@@ -6,7 +6,7 @@ import com.santacut.application.roast.result.RecapTopResult
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
-    description = "기록 카드(STAT). NUMBERS 뒤, 근거 카드 앞에 최대 4장 옵니다(덱이 9장을 넘지 않는 만큼만). stat마다 올해의 기록 하나를 같은 모양으로 담습니다. " +
+    description = "기록 카드(STAT). NUMBERS 뒤, 근거 카드 앞에 최대 3장 옵니다(덱이 9장, 말풍선 300개 아래면 8장을 넘지 않는 만큼만). stat마다 올해의 기록 하나를 같은 모양으로 담습니다. " +
         "첫 박자 teaser 다음에 big_value를 reveal 연출로 터뜨리고 caption, comparison, secondary_line, santa_aside를 차례로 보입니다. " +
         "값은 모두 서버가 조서 집계로 만든 것이고 AI 문장이 아닙니다. 모르는 stat 값이 와도 같은 모양으로 그립니다.",
 )

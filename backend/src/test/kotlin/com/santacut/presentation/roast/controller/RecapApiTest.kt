@@ -32,6 +32,7 @@ import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.everyItem
 import org.hamcrest.Matchers.greaterThanOrEqualTo
 import org.hamcrest.Matchers.hasItems
+import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.`in`
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.lessThanOrEqualTo
@@ -262,6 +263,7 @@ class RecapApiTest @Autowired constructor(
                 .andExpect(jsonPath("$.cards[-1].highlights[0].label").value("말풍선"))
                 .andExpect(jsonPath("$.cards[-1].highlights[0].value").value("2,000개"))
                 .andExpect(jsonPath("$.cards[-1].highlights.length()").value(allOf(greaterThanOrEqualTo(2), lessThanOrEqualTo(4))))
+                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kind", hasSize<String>(2)))
                 .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kicker", everyItem(startsWith("산타 픽 · "))))
                 .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].dim_tag", everyItem(nullValue())))
                 .andExpect(jsonPath("$.cards[*].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))

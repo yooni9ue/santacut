@@ -55,7 +55,7 @@ data class RecapNumbers(
     /** 말풍선 수 구간. 읽기가 없으면(최소 메시지 수 미달) 적게 보낸 구간이다. */
     fun bucket(): VolumeBucket = VolumeBucket.of(reading?.percentileRank())
 
-    /** 말수 적은 사람인지(말풍선 [QUIET_MESSAGES]개 아래). 리캡 근거 카드를 두 장으로 줄인다([RoastEvidences.forRecap]). */
+    /** 말수 적은 사람인지(말풍선 [QUIET_MESSAGES]개 아래). 리캡 덱을 여덟 장 안으로 줄인다. */
     fun isQuiet(): Boolean = messageCount < QUIET_MESSAGES
 
     /** 최장 연속 일수 표시(예: 23일). 이틀 이상 이어 간 적이 없으면 자랑할 거리가 아니라 null이다. 캐릭터 특징과 요약 칸에 쓴다. */

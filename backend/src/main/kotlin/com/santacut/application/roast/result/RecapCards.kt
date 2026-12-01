@@ -4,6 +4,7 @@ import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.ranking.model.ResultProfile
 import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RecapStatBuilder
+import com.santacut.domain.roast.model.RecapStatKind
 import com.santacut.domain.roast.model.RecapStats
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastEvidence
@@ -13,10 +14,11 @@ import java.time.Instant
 
 /**
  * 리캡 카드 덱의 순서. 카드 종류 순서를 정하는 유일한 곳이다. 덱은 "올해의 단톡 리캡"이라 숫자로 시작해 판정은 뒤에 가볍게 둔다(리캡 2판).
- * 숫자 카드, 기록 카드(시간대, 입버릇, 날짜, 스타일), "산타 픽" 근거 카드(선물 덱은 이유 둘·깎인 말 하나, 컷 아래 덱은 깎인 말 둘·살아남은 말 하나,
- * 말수 적은 사람은 한 장씩, [RoastEvidences.forRecap]), 캐릭터 카드, 판정(미니 컷 표를 싣는다), 결론 순이다. 컷 표 카드는 따로 두지 않는다.
+ * 숫자 카드, 기록 카드(시간대, 입버릇, 날짜, 스타일), "산타 픽" 근거 카드 두 장(선물 덱은 이유·깎인 말, 컷 아래 덱은 깎인 말·살아남은 말,
+ * [RoastEvidences.forRecap]), 캐릭터 카드, 판정(미니 컷 표를 싣는다), 결론 순이다. 컷 표 카드는 따로 두지 않는다.
  * 조서 집계가 없으면 숫자·기록 카드가 빠지고, 특징도 캐릭터 한 줄도 없으면 캐릭터 카드가 빠진다.
- * 덱은 [MAX_DECK_CARDS]장을 넘지 않는다(오너 결정 2026-12-02). 근거 카드를 먼저 세 장으로 자른 뒤 남는 자리만큼 기록 카드를 우선순위(입버릇, 시간대, 날짜, 스타일)로 싣는다.
+ * 덱은 [MAX_DECK_CARDS]장을 넘지 않고(오너 결정 2026-12-02), 말수 적은 사람([RecapNumbers.isQuiet])은 [MAX_QUIET_DECK_CARDS]장을 넘지 않는다.
+ * 남는 자리만큼 기록 카드를 많아야 [MAX_STAT_CARDS]장, 우선순위(입버릇, 시간대, 날짜, 스타일)로 싣는다. 헤비 사용자는 숫자 1 + 기록 3 + 근거 2 + 캐릭터·판정·결론 3 = 9장이다.
  * 로그인 사용자 리캡 응답과 공유 링크 카드 스냅숏([toDeckCards])이 모두 이 목록을 따른다.
  */
 data class RecapCards(val values: List<RecapCard>) {
@@ -28,8 +30,11 @@ data class RecapCards(val values: List<RecapCard>) {
         /** 덱 장수 상한. 기록 카드는 이 안에 남는 자리만큼만 싣는다. */
         const val MAX_DECK_CARDS = 9
 
-        /** 기록 카드 장수 상한(종류 넷). */
-        const val MAX_STAT_CARDS = 4
+        /** 말수 적은 사람의 덱 장수 상한. 근거가 두 장이면 기록 카드는 두 장까지다. */
+        const val MAX_QUIET_DECK_CARDS = 8
+
+        /** 기록 카드 장수 상한. */
+        const val MAX_STAT_CARDS = 3
 
         /**
          * 판정 [gift], 덱에 맞춘 팩폭 내용 [content], 꾸밈 값 [profile], 선물 도착 예정 시각 [eta]로 덱을 만든다. [seed]는 참가자마다 다른 값으로,
@@ -48,8 +53,8 @@ data class RecapCards(val values: List<RecapCard>) {
             stats: RecapStatBuilder? = null,
         ): RecapCards {
             val groupChat = content.groupChat
-            val allStats = stats?.cards(groupChat, seed, MAX_STAT_CARDS) ?: RecapStats.EMPTY
-            val evidence = content.evidence.forRecap(gift.passed, numbers?.isQuiet() == true).toList()
+            val allStats = stats?.cards(groupChat, seed, RecapStatKind.entries.size) ?: RecapStats.EMPTY
+            val evidence = content.evidence.forRecap(gift.passed).toList()
             val conclusion = content.conclusion?.let { found ->
                 RecapConclusionCard.of(gift, profile, found, content.isShortReplier(), groupChat, seed, rank, RecapHighlightResults.of(numbers, allStats))
             }
@@ -57,7 +62,8 @@ data class RecapCards(val values: List<RecapCard>) {
             val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed) })
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
                 listOfNotNull(persona, RecapVerdictCard.of(gift, content.verdictLine.text, eta), conclusion)
-            val statCards = allStats.limitedTo(MAX_DECK_CARDS - head.size - tail.size).toList().map(RecapStatCard::of)
+            val deckLimit = if (numbers?.isQuiet() == true) MAX_QUIET_DECK_CARDS else MAX_DECK_CARDS
+            val statCards = allStats.limitedTo((deckLimit - head.size - tail.size).coerceAtMost(MAX_STAT_CARDS)).toList().map(RecapStatCard::of)
             return RecapCards((head + statCards + tail).mapIndexed { index, card -> card.at(index) })
         }
 
