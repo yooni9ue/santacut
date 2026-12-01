@@ -37,7 +37,7 @@ import kotlin.math.ceil
  * @property frames 이 덱에 시드로 돌려 둔 지금 도는 밈 틀 후보([RoastRules.currentFramesFor]). 앞 세 개를 필드 자리마다 하나씩 정해 준다([angles]).
  * @property hidesVerdictTemplate 정해 준 판정 틀이 닳은 밈(티~원, 딸깍 등)을 써 작가에게 판정 틀을 보내지 않는지. 대체 판정 한 줄은 그대로 그 틀로 만든다.
  * @property hooks 본인 줄마다의 훅 표시([LineHooks], 13차). 칩마다 표시 붙은 줄을 앞세우고 작가·편집 입력에 표시를 싣는다.
- * @property finalShape 이 덱에 정해 준 마지막 한 줄 꼴([RoastRules.finalShapeFor], 13차). 작가 첫 후보와 서버 대체 마지막 한 줄이 이 꼴을 쓴다.
+ * @property finalShapes 이 덱에 정해 준 마지막 한 줄 꼴부터 돌린 꼴 전부([RoastRules.finalShapesFor], 13차). 작가 첫 후보는 첫 꼴을 쓰고, 서버 대체 마지막 한 줄은 첫 꼴부터 차례로 채워 본다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -69,7 +69,7 @@ class RoastBrief(
     private val frames: List<FrameHint> = emptyList(),
     private val hidesVerdictTemplate: Boolean = false,
     private val hooks: LineHooks = LineHooks.EMPTY,
-    private val finalShape: FinalShape? = null,
+    private val finalShapes: List<FinalShape> = emptyList(),
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
@@ -78,24 +78,24 @@ class RoastBrief(
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null },
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
-            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds()), angles().frameMenu(), finalShapeTemplate(),
+            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
             quietFlag(),
         )
 
     /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
-    private fun finalShapeTemplate(): String? = finalShape?.templateFor((heroKey() ?: signatureKey())?.let(::phraseOf) != null)
+    private fun finalShapeTemplate(): String? = finalShapes.firstOrNull()?.templateFor((heroKey() ?: signatureKey())?.let(::phraseOf) != null)
 
     /**
-     * 대표 칩 [key](없으면 [heroKey], 대표 사실 칩)로 정해 준 꼴을 채운 대체 마지막 한 줄(13차). 입버릇 칩이면 입버릇과 칩 값, 아니면 칩 이름과 칩 값으로 채운다.
-     * 가장 긴 순위 말로 채워도 [ConclusionDraft]의 상한 안이고 떨어뜨리는 검증 사유가 없을 때만 쓴다. 대체 마지막 한 줄도 순위를 품게 한다. 없으면 null이다.
+     * 대표 칩 [key](없으면 [heroKey], 대표 사실 칩)로 꼴을 채운 대체 마지막 한 줄(13차). 입버릇 칩이면 입버릇과 칩 값, 아니면 칩 이름과 칩 값으로 채운다.
+     * 정해 준 꼴부터 차례로 채워, 가장 긴 순위 말로 채워도 [ConclusionDraft]의 상한 안이고 떨어뜨리는 검증 사유가 없는 첫 문장을 쓴다. 대체 마지막 한 줄도 순위를 품게 한다. 없으면 null이다.
      */
     fun shapedFinal(key: String?, rules: RoastRules): String? {
-        val shape = finalShape ?: return null
         val chipKey = key?.takeIf(::hasFact) ?: heroKey() ?: signatureKey() ?: return null
         val chip = chipOf(chipKey) ?: return null
         val phrase = phraseOf(chipKey)
-        val filled = shape.filledWith(phrase ?: chip.label, chip.value, phrase != null)
-        return filled.takeIf { line -> ConclusionDraft.isShapedFinalSafe(line, this, rules) }
+        return finalShapes.asSequence()
+            .map { shape -> shape.filledWith(phrase ?: chip.label, chip.value, phrase != null) }
+            .firstOrNull { line -> ConclusionDraft.isShapedFinalSafe(line, this, rules) }
     }
 
     /** 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles]). 근거 카드 수는 지금 슬롯 수를 따른다. 편집 호출([RoastEditRequest])도 같은 각도를 본다. */
@@ -682,11 +682,11 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말이 한 장도 없는 덱에 '굳이 깎자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
+     * 깎인 말이 한 장도 없는 선물 덱에 '굳이 깎자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
      * 붙일 칩·줄이 없으면 그대로다. 12차 실측 선물 덱 둘이 이유 카드 두 장으로만 나가 놀림이 하나도 없었다.
      */
     private fun withNitpickCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
-        if (cards.countOf(EvidenceKind.CUT) > 0 || placeableTopicCount() < MIN_WRITTEN_CARDS) return cards
+        if (!verdict.passed || cards.countOf(EvidenceKind.CUT) > 0 || placeableTopicCount() < MIN_WRITTEN_CARDS) return cards
         val nitpick = nitpickCard(cards, null, fallback, reserved) ?: return cards
         return RoastEvidences(cards.toList() + nitpick).inDeckOrder()
     }
@@ -927,7 +927,7 @@ class RoastBrief(
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
         verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
-        finalShape,
+        finalShapes,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -937,7 +937,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate, hooks, finalShape,
+            hidesVerdictTemplate, hooks, finalShapes,
         )
     }
 
@@ -1207,7 +1207,7 @@ class RoastBrief(
                 frames = catalog.rules.currentFramesFor(seed),
                 hidesVerdictTemplate = verdictPunch?.let { punch -> punch.isWorn(catalog.rules) || catalog.rules.verdictBannedIn(punch.template) != null } == true,
                 hooks = hooks,
-                finalShape = catalog.rules.finalShapeFor(seed),
+                finalShapes = catalog.rules.finalShapesFor(seed),
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()

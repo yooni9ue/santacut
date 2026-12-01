@@ -86,9 +86,10 @@ object RoastCandidates {
     }
 
     /**
-     * 모든 후보가 떨어진 근거 카드 [first]를 지우지 않고 살린 것(13차). 먼저 같은 말풍선에 맞는 다른 칩으로 바꿔 끼우고([RoastBrief.reassignableChips]:
-     * 깎인 말과 이유가 같은 버릇을 말하거나 앞 카드와 칩이 겹친 카드), 그래도 떨어지면 대화에 없는 낱말 하나만 걸린 후보에서 그 낱말이 든 어절을 뺀 문장([EvidenceDraft.withoutWord])을 다시 잰다.
-     * 살릴 수 없으면 [first] 그대로다. 받아 둔 카드 [passing]의 칩은 쓰지 않는다.
+     * 모든 후보가 떨어진 근거 카드 [first]를 지우지 않고 살린 것(13차). 떨어뜨린 사유가 모두 칩 자리 사유([CHIP_REASONS]: 깎인 말과 이유가 같은 버릇, 앞 카드와 같은 칩,
+     * 칩과 맞지 않는 말풍선, 쓰지 못하는 칩)일 때만 같은 말풍선에 맞는 다른 칩으로 바꿔 끼운다([RoastBrief.reassignableChips]). 받아 둔 카드 [passing]의 칩과
+     * 그 카드와 버릇이 겹치는 칩은 쓰지 않는다. 그래도 떨어지면 대화에 없는 낱말 하나만 걸린 후보에서 그 낱말이 든 꾸밈 어절을 뺀 문장([EvidenceDraft.withoutWord])을 다시 잰다.
+     * 살릴 수 없으면 [first] 그대로다.
      */
     private fun rescued(
         first: Ranked<EvidenceDraft>,
@@ -98,7 +99,11 @@ object RoastCandidates {
         pick: (EvidenceDraft) -> Ranked<EvidenceDraft>,
         problems: (EvidenceDraft) -> List<String>,
     ): Ranked<EvidenceDraft> {
+        val chipOnly = RoastSeverity.hardOf(first.chosen.reasons).all { reason -> CHIP_REASONS.any(reason::contains) }
+        val quote = draft.lineId?.let(brief::quoteOf)
         val swapped = brief.reassignableChips(draft, passing.map(EvidenceDraft::chipKey).toSet()).asSequence()
+            .filter { chipOnly }
+            .filter { key -> passing.none { card -> brief.sharesHabit(key, quote, card.chipKey, card.lineId?.let(brief::quoteOf)) } }
             .map { key -> pick(draft.copy(chipKey = key)) }
             .firstOrNull { ranked -> ranked.chosen.passes }
         return swapped ?: trimmed(first, problems) ?: first
@@ -155,6 +160,9 @@ object RoastCandidates {
             .value
         return Ranked(scored, chosen)
     }
+
+    /** 칩을 바꿔 끼우면 풀리는 사유의 표지(칩 자리 사유). 문장 사유가 섞이면 칩을 바꾸지 않는다. */
+    private val CHIP_REASONS = listOf("chip_key", "이 칩(", "칩 입버릇", "칩과 맞지 않는다", "같은 버릇", "같은 이야기")
 
     /** 다시 쓰기 때 앞 응답에서 받아 둔 근거 카드 [evidence], 결론 조각 [conclusion], 판정 한 줄 [verdict]. */
     data class Kept(

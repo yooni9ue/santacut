@@ -56,7 +56,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         return listOfNotNull(
             "$FINAL_LINE: 순위 자리를 두 번 넘게 썼다(${RANK_SLOT}은 한 번만 쓴다)".takeIf { finalLine.split(RANK_SLOT).size > 2 },
             "$FINAL_LINE: 순위 자리 앞에 순위 말을 붙였다(전국·몇 명 중은 서버가 채운다)".takeIf { RANK_PREFIX.containsMatchIn(finalLine) },
-            "$FINAL_LINE: 순위 자리 뒤에 한글을 바로 붙였다(띄어 쓰거나 도·은·이라 같은 받침 뒤 조사만 붙인다)".takeIf { RANK_SUFFIX.containsMatchIn(finalLine) },
+            "$FINAL_LINE: 순위 자리 뒤에 한글을 바로 붙였다(띄어 쓰거나 도·까지·에서처럼 받침과 상관없는 조사만 붙인다)".takeIf { RANK_SUFFIX.containsMatchIn(finalLine) },
             filledLength().takeIf { length -> length > MAX_RANKED_LENGTH }?.let { length -> "$FINAL_LINE: 순위를 채우면 글자 수 ${length}자(${MAX_RANKED_LENGTH}자까지)" },
         )
     }
@@ -240,7 +240,7 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
                     },
                     memoInventedProblem(brief, rules),
                     brief.silenceClaimIn(santaMemo, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
-                    brief.crossDayFactsIn(santaMemo, rules)?.let { pair -> "다른 날 장면을 한마디에 엮었다($pair, 한 장면만 쓴다)" },
+                    brief.crossDayFactsIn(santaMemo, rules)?.let { pair -> "$CROSS_DAY($pair, 한 장면만 쓴다)" },
                 ),
         )
     }
@@ -372,10 +372,10 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
         private val RANK_PREFIX = Regex("(?:전국|참가자|명\\s*중)\\s*\\{rank}")
 
         /**
-         * 순위 자리 바로 뒤에 붙인 한글(등, 위, 받침 없는 말 뒤 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). 순위 말은 늘 '등'이나 '등수'로 끝나
-         * 받침 있는 말 뒤 조사(도, 은, 이라 등)는 붙여도 된다(13차: '{rank}도 본인 말론 '레전드'.'는 '4명 중 4등도'로 읽힌다).
+         * 순위 자리 바로 뒤에 붙인 한글(등, 위, 조사)이나 띄어 쓴 '등'·'위'('{rank} 등'). 순위 말은 '4등'(받침 있음)과 '곧 나올 등수'(받침 없음) 둘 다라
+         * 받침과 상관없는 조사(도, 까지, 에서, 에도, 에, 부터, 만)만 붙여도 된다(13차: '{rank}도'는 '4명 중 4등도', '곧 나올 등수도' 모두 맞다).
          */
-        private val RANK_SUFFIX = Regex("\\{rank}(?!(?:도|은|이|을|으로|과|이라|이야|이고|인데|이면|이지만|까지|에서|에도|에|이니까)(?![가-힣]))(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
+        private val RANK_SUFFIX = Regex("\\{rank}(?!(?:도|까지|에서|에도|에|부터|만)(?![가-힣]))(?:[가-힣]|\\s+(?:등|위)(?![가-힣]))")
 
         /**
          * 마지막 한 줄에 순위 자리([RANK_SLOT])가 없는 사유(떨어진다, 작가 프롬프트 18판). 17판은 순위 자리나 선물 도착 말 가운데 하나를 받아
@@ -414,6 +414,9 @@ data class ConclusionDraft(val title: String, val heroLineId: Int?, val heroChip
             return reasons.none(RoastSeverity::isHard)
         }
         private const val TITLE_UNGROUNDED = "title: 칭호가 이 사람의 버릇·말풍선과 겹치는 낱말이 없다(대표 버릇이나 입버릇을 부르는 사람 이름으로 쓴다)"
+
+        /** 산타의 한마디가 다른 날 장면을 엮은 사유(떨어진다, 13차). 값이 대화 낱말이라 로그에서 늘 가린다([RoastChecks]). */
+        const val CROSS_DAY = "다른 날 장면을 한마디에 엮었다"
 
         /** 칭호에 대표 칩 버릇 낱말이 없는 사유(떨어진다, 13차, [RoastBrief.titleMissesHero]). */
         private const val TITLE_WITHOUT_HERO = "title: 칭호에 대표 버릇 낱말이 없다(대표 칩이나 대표 말풍선의 낱말을 넣어 부른다)"

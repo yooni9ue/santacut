@@ -130,7 +130,7 @@ object TestRoastAnswers {
         val word = chipWordOf(brief, heroChipKey)
         val marker = brief.suggestedPunches.markers().firstOrNull { mark -> TestRoasts.catalog.rules.punchClashIn(verdictLine, mark) == null }
             ?: return "$word 덕에 {rank}, 요이~"
-        return if (marker == "야~") "$word 덕에 {rank}이야~" else "$word 덕에 {rank}. ${PUNCH_WORDS[marker] ?: marker}"
+        return if (marker == "야~") "$word 덕에 {rank}, 그게 너야~" else "$word 덕에 {rank}. ${PUNCH_WORDS[marker] ?: marker}"
     }
 
     /** 규칙을 지킨 응답 JSON. 필드마다 바꿔 넣을 수 있다. */

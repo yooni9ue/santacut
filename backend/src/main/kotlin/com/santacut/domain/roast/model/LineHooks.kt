@@ -18,9 +18,15 @@ class LineHooks(private val values: Map<Int, Set<HookFlag>>) {
     /** [lineId]번 줄을 앞세우는 무게(표시 무게의 합). 표시가 없으면 0이다. */
     fun weightOf(lineId: Int): Int = values[lineId].orEmpty().sumOf(HookFlag::weight)
 
-    /** 작가 입력에 싣는 표시. [lineIds] 가운데 표시가 있는 줄만 `줄번호 → 표시 목록`으로 싣는다. */
-    fun toInput(lineIds: Collection<Int>): Map<String, List<HookFlag>> =
-        lineIds.distinct().mapNotNull { id -> flagsOf(id).takeIf(List<HookFlag>::isNotEmpty)?.let { flags -> id.toString() to flags } }.toMap()
+    /**
+     * 작가 입력에 싣는 표시. [lineIds] 가운데 표시가 있는 줄만 `줄번호 → 표시 목록`으로 싣는다. 대화 속 반전 표시(다음 답·본인 앞뒤 말)는 앞뒤 창을 함께 싣는 줄 [windowed]에만 싣고,
+     * 창이 없는 줄에는 칩 숫자 표시만 싣는다(13차 리뷰: 작가가 볼 수 없는 답을 지어내지 않게 한다).
+     */
+    fun toInput(lineIds: Collection<Int>, windowed: Set<Int>): Map<String, List<HookFlag>> =
+        lineIds.distinct().mapNotNull { id ->
+            val flags = flagsOf(id).filter { flag -> id in windowed || flag == HookFlag.CHIP_NUMBER }
+            flags.takeIf(List<HookFlag>::isNotEmpty)?.let { shown -> id.toString() to shown }
+        }.toMap()
 
     companion object {
         val EMPTY = LineHooks(emptyMap())

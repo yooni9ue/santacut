@@ -62,7 +62,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private val EMBEDDED = Regex("\\(((?:[^()]|\\([^()]*\\))*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE, ConclusionDraft.SHARED_WITH_VERDICT)
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE, ConclusionDraft.SHARED_WITH_VERDICT, ConclusionDraft.CROSS_DAY)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "

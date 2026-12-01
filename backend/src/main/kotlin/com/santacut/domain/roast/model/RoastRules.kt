@@ -246,7 +246,7 @@ data class RoastRules(
                 val stem = particle?.let { token.dropLast(particle.length) } ?: token
                 stem.takeUnless { particle in VOCATIVE_PARTICLES && stem.last() in VERB_BEFORE_VOCATIVE }
             }
-            .filterNot { stem -> stem.endsWith(WEEKDAY_TAIL) }
+            .filterNot { stem -> stem.endsWith(WEEKDAY_TAIL) || stem.last() in ORDINAL_ENDINGS }
             .filter { stem -> stem.length == FULL_NAME && stem.first() in nameSurnames && stem !in nameExceptions && !common(stem) && !isOwnedWordForm(stem) }
             .filterNot { stem -> stem.last() in NOT_NAME_ENDINGS }
             .distinct().toList()
@@ -555,8 +555,19 @@ data class RoastRules(
         return found.filterNot { stem -> found.any { other -> other != stem && stem in other } }.toSet()
     }
 
-    /** 덱에 정해 줄 마지막 한 줄 꼴([finalShapes]). 시드 [seed]로 고르고 밈 틀 순서와 겹치지 않게 시드를 섞는다. 꼴이 없으면 null이다. */
-    fun finalShapeFor(seed: Int): FinalShape? = finalShapes.takeIf(List<FinalShape>::isNotEmpty)?.let { shapes -> shapes[Math.floorMod(seed xor SHAPE_SALT, shapes.size)] }
+    /** 덱에 정해 줄 마지막 한 줄 꼴([finalShapes]). [finalShapesFor]의 첫 꼴이다. 꼴이 없으면 null이다. */
+    fun finalShapeFor(seed: Int): FinalShape? = finalShapesFor(seed).firstOrNull()
+
+    /**
+     * 시드 [seed]로 정한 꼴부터 돌린 마지막 한 줄 꼴 전부. 시드를 곱셈으로 섞어(밈 틀 순서 [currentFramesFor]와 따로 돌게) 시작 꼴을 고르고,
+     * 서버 대체 마지막 한 줄은 정해 준 꼴을 채울 수 없으면 다음 꼴을 차례로 써 본다.
+     */
+    fun finalShapesFor(seed: Int): List<FinalShape> {
+        if (finalShapes.isEmpty()) return finalShapes
+        val mixed = (seed * SHAPE_MULTIPLIER) xor (seed ushr SHAPE_SHIFT)
+        val start = Math.floorMod(mixed, finalShapes.size)
+        return finalShapes.drop(start) + finalShapes.take(start)
+    }
 
     /** [text]가 끝에 쓴 닳은 결론 끝말([finalBannedEndings]). 끝 문장 부호와 띄어쓰기는 떼고 본다. 없으면 null이다. */
     fun bannedFinalEndingIn(text: String): String? {
@@ -657,8 +668,9 @@ data class RoastRules(
         private val OBSERVERS = listOf("산타", "남들", "보는 사람", "구경꾼")
         private const val SYNONYM_PAIR = 2
 
-        /** 마지막 한 줄 꼴을 고를 때 시드에 섞는 값. 밈 틀([currentFramesFor])과 다른 순서로 돌게 한다. */
-        private const val SHAPE_SALT = 0x5A17
+        /** 마지막 한 줄 꼴을 고를 때 시드를 섞는 곱수(황금비 상수)와 자리 이동. 밈 틀([currentFramesFor])과 다른 순서로 돌게 한다. */
+        private const val SHAPE_MULTIPLIER = -0x61c88647
+        private const val SHAPE_SHIFT = 16
         private const val NEVER = "(?!)"
 
         /** 예시 문장과 이어서 같으면 베낀 것으로 보는 글자 수(한글만 센다, 13차). */

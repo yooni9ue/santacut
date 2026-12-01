@@ -43,6 +43,7 @@ class RecapRound13Test {
     @Test
     fun `앞뒤 창의 요일과 해야 꼴은 이름으로 가리지 않고 성명 꼴은 그대로 가린다`() {
         assertTrue(rules.bareFullNamesIn("오늘 신청해야 목요일 도착함") { false }.isEmpty())
+        assertTrue(rules.bareFullNamesIn("이제 김번째 시도함") { false }.isEmpty(), "차례 말 끝은 세 글자도 이름이 아니다")
         assertEquals(listOf("박서진"), rules.bareFullNamesIn("박서진 오늘 신청해야 목요일 도착함") { false })
     }
 
@@ -62,8 +63,9 @@ class RecapRound13Test {
     }
 
     @Test
-    fun `순위 자리 뒤에는 받침 뒤 조사만 붙일 수 있다`() {
+    fun `순위 자리 뒤에는 받침과 상관없는 조사만 붙일 수 있다`() {
         assertFalse(finalReasons("{rank}도 결국 '가자'.").any { reason -> "순위 자리 뒤에" in reason })
+        assertTrue(finalReasons("{rank}은 '가자' 덕.").any { reason -> "순위 자리 뒤에" in reason }, "'곧 나올 등수은'이 된다")
         assertTrue(finalReasons("{rank}로 끝난 '가자'.").any { reason -> "순위 자리 뒤에" in reason && RoastSeverity.isHard(reason) })
         assertTrue(finalReasons("{rank}등 찍은 '가자'.").any { reason -> "순위 자리 뒤에" in reason })
     }
@@ -91,7 +93,7 @@ class RecapRound13Test {
     @Test
     fun `다른 사람이 뒤집은 말과 본인이 뒤집은 말과 바로 실행한 말에 훅 표시를 붙인다`() {
         val messages = listOf(
-            message(0, "5분 안에 도착한다 진짜로"), message(1, "아직 집이라며", PARTNER),
+            message(0, "5분 안에 도착한다 진짜로"), message(1, "아니 아직 집이라며", PARTNER),
             message(30, "오늘 저녁은 샐러드만 먹음"), message(31, "아 근데 치킨 남은 거 있음"),
             message(70, "회의실 내가 잡을게"), message(71, "방금 예약 완료"),
             message(120, "다들 고생했어 오늘"),
@@ -102,6 +104,9 @@ class RecapRound13Test {
         assertTrue(HookFlag.SELF_FLIP in hooks.flagsOf(2), hooks.flagsOf(2).toString())
         assertTrue(HookFlag.FOLLOW_THROUGH in hooks.flagsOf(4), hooks.flagsOf(4).toString())
         assertTrue(hooks.flagsOf(6).isEmpty())
+        val asked = LineContexts.hooksOf(listOf(message(0, "주말에 바둑 두러 감"), message(1, "몇 시에 끝나는지 알려 줄 수 있어?", PARTNER)), rules.hookMarks)
+        assertTrue(asked.flagsOf(1).isEmpty(), "긴 새 질문은 뒤집는 답이 아니다")
+        assertEquals(mapOf("1" to listOf(HookFlag.CHIP_NUMBER)), LineHooks(mapOf(1 to setOf(HookFlag.REPLY_FLIP, HookFlag.CHIP_NUMBER))).toInput(listOf(1), emptySet()))
     }
 
     @Test
@@ -153,6 +158,7 @@ class RecapRound13Test {
         val trimmed = EvidenceDraft(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 요트처럼 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.").withoutWord("요트")
         assertEquals("아침 수영 일정을 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.", trimmed?.line)
         assertNull(EvidenceDraft(REASON, 1, GAJA, "수영소집상", "요트처럼 올림. 끝.").withoutWord("요트"))
+        assertNull(EvidenceDraft(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 요트가 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음.").withoutWord("요트"), "주어 어절은 빼지 않는다")
 
         val answer = answerOf(
             card(REASON, 1, GAJA, "수영소집상", "아침 수영 일정을 요트처럼 혼자 정해 올림. 단톡에 온 건 출석부가 전부였음."),

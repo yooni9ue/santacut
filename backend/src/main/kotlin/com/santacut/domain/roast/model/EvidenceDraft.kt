@@ -198,12 +198,12 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     fun toKept(): KeptCard = KeptCard(kindKey, lineId, chipKey, label, line)
 
     /**
-     * 한 줄에서 대화에 없는 낱말 [word]가 든 어절을 뺀 카드(13차, 서버가 카드를 지우지 않고 고쳐 살릴 때). 뺀 뒤 한 줄이 [MIN_WRITTEN_LINE]자보다 짧거나
-     * 낱말을 찾지 못하면 null이다. 뺀 문장도 모든 검증을 다시 거친다([RoastCandidates]).
+     * 한 줄에서 대화에 없는 낱말 [word]가 든 꾸밈 어절('요트처럼', '요트급', '요트 같은'의 요트 같은 꼴, [MODIFIER_TAILS])을 뺀 카드(13차, 서버가 카드를 지우지 않고 고쳐 살릴 때).
+     * 주어·목적어 어절은 빼면 문장이 깨지므로 빼지 않는다. 뺀 뒤 한 줄이 [MIN_WRITTEN_LINE]자보다 짧거나 꾸밈 어절을 찾지 못하면 null이다. 뺀 문장도 모든 검증을 다시 거친다([RoastCandidates]).
      */
     fun withoutWord(word: String): EvidenceDraft? {
         val tokens = line.split(SPACE)
-        val index = tokens.indexOfFirst { token -> word in token && !token.endsWith(PERIOD) }.takeIf { found -> found >= 0 } ?: return null
+        val index = tokens.indexOfFirst { token -> token.startsWith(word) && token.removePrefix(word) in MODIFIER_TAILS }.takeIf { found -> found >= 0 } ?: return null
         val trimmed = (tokens.take(index) + tokens.drop(index + 1)).joinToString(SPACE)
         return copy(line = trimmed).takeIf { trimmed.codePointCount(0, trimmed.length) >= MIN_WRITTEN_LINE }
     }
@@ -244,7 +244,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         private const val MIN_RESTATED_WORDS = 2
         private const val STEM = 2
         private const val SPACE = " "
-        private const val PERIOD = "."
+
+        /** 꾸밈 어절로 보고 뺄 수 있는 낱말 뒤 꼬리('처럼', '같은', '급', '의'). */
+        private val MODIFIER_TAILS = setOf("처럼", "같은", "같이", "급", "풍", "의")
         private val HANGUL_RUN = Regex("[가-힣]{2,}")
         private val TRAILING = Regex("[\\s.,~…?!'\"‘’“”]+$")
     }
