@@ -64,7 +64,7 @@ class RoastSheet(
     }
 
     /**
-     * 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 빈 필드마다 그 필드가 직전 응답 [review]에서 떨어진 사유(받지 않은 사유 포함, 앞 [MAX_REPAIR_REASONS]개)를 싣고,
+     * 빈 필드만 맡기는 좁은 고쳐 쓰기 요청([RoastRepair]). 빈 필드마다 그 필드가 직전 응답 [review]에서 떨어진 사유(받지 않은 사유 포함, 떨어뜨린 사유를 먼저 [MAX_REPAIR_REASONS]개)를 싣고,
      * 근거 카드는 빈 종류마다 더 채울 수와 그 종류에 쓸 수 있는 칩·맞는 줄(받아 둔 칩·줄 제외)을, 대표는 대표로 쓸 수 있는 칩·맞는 줄을 싣는다.
      */
     fun repairFor(review: RoastReview, brief: RoastBrief): RoastRepair {
@@ -73,7 +73,8 @@ class RoastSheet(
     }
 
     private fun repairFieldsOf(field: String, review: RoastReview, brief: RoastBrief): List<RepairPart> {
-        val failed = (review.checks.reasonsFor(listOf(field)) + rejections.filter { reason -> reason.startsWith(field) }).take(MAX_REPAIR_REASONS)
+        val failed = (review.checks.reasonsFor(listOf(field)) + rejections.filter { reason -> reason.startsWith(field) })
+            .sortedBy { reason -> !RoastSeverity.isHard(reason) }.take(MAX_REPAIR_REASONS)
         val usedLines = evidence.lineIds() + setOfNotNull(conclusion.hero?.heroLineId)
         return when (field) {
             EvidenceDrafts.FIELD -> EvidenceKind.entries.mapNotNull { kind ->

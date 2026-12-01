@@ -32,7 +32,7 @@ import com.santacut.domain.dossier.model.DossierTally
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
-import com.santacut.domain.roast.model.PunchTemplate
+import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.QuoteRule
 import com.santacut.domain.roast.model.RoastAnswer
 import com.santacut.domain.ranking.model.Season
@@ -726,7 +726,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
      * 칭찬을 뒤집는 '덕분에'가 있어 이유·살아남은 말 근거가 못 된다). 말풍선이 필요한 칩은 그 말이 든 본인 줄로 쓴다.
      * 대표 칩은 본인 말 대표 칩(hero_quote_chip_key), 없으면 대표 사실 칩(signature_chip_key)이고(둘 다 없으면 첫 칩 후보),
      * 대표 말은 그 칩에 맞는 마지막 본인 줄이다(말풍선 없이 쓰는 칩이면 없다).
-     * 판정 한 줄과 마지막 한 줄은 정해 준 틀의 빈칸을 채워 쓴다.
+     * 판정 한 줄은 정해 준 틀의 빈칸을 채워 쓰고, 마지막 한 줄은 대표 버릇 낱말과 순위 자리로 쓴다(작가 프롬프트 18판부터 순위 자리가 꼭 있어야 한다).
      */
     private fun roastJson(input: String, title: String): String {
         val root = objectMapper.readTree(input)
@@ -752,28 +752,18 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val hero = chips.firstOrNull { chip -> chip.path("chip_key").asString() == signature } ?: chips.firstOrNull()
         val heroLine = if (hero == null) lines.lastOrNull() else lines.lastOrNull { line -> fits(hero, line) }
         val heroWord = hero?.let { chip -> topicOf(root, chip.path("chip_key").asString()) } ?: HERO_WORD
-        val punch = root.path("punch_templates").values().firstOrNull()?.asString()?.let { template ->
-            filledPunch(template, heroWord, title).takeIf { line -> line.length >= MIN_FINAL_LENGTH } ?: filledPunch(template, "$heroWord $LEDGER", title)
-        } ?: "$heroWord 값으로 배송 확정."
-        val verdictLine = root.path("verdict_template").asString().ifEmpty { "(판정) 덕에 장부 마감." }.replace(PUNCH_BLANK, VERDICT_WORD)
+        val verdictLine = root.path("verdict_template").asString().ifEmpty { "(판정) 덕에 올해 결산 마감." }.replace(PUNCH_BLANK, VERDICT_WORD)
         return objectMapper.writeValueAsString(
             mapOf(
                 "verdict_line" to verdictLine,
                 "evidence" to evidence,
                 "conclusion" to mapOf(
                     "title" to title, "hero_line_id" to heroLine?.let(::lineIdOf), "hero_chip_key" to hero?.path("chip_key")?.asString().orEmpty(),
-                    "final_line" to punch,
+                    "final_line" to "$heroWord 덕에 ${ConclusionDraft.RANK_SLOT} 찍음.",
                 ),
             ),
         )
     }
-
-    /**
-     * 펀치 틀 [template]의 빈칸을 채운 마지막 한 줄. 칭호 틀((칭호))은 실릴 칭호 [title]을 그대로 품어야 해 [title]로, 나머지 빈칸은 [word]로 채우고 조사는 받침에 맞춘다.
-     * 시드(참가자 id)로 칭호 틀이 첫 추천이 돼도 다시 쓰기 없이 한 번에 통과하게 하려는 것이다.
-     */
-    private fun filledPunch(template: String, word: String, title: String): String =
-        PunchTemplate(template, "", "").filledWith(word, word, title) ?: template
 
     /** 작가 입력 [root]의 [key] 사실이 실은 첫 버릇 낱말(topics). 한 줄이 칩과 뜻을 나누게(일반론 검사) 쓴다. 없으면 null이다. */
     private fun topicOf(root: JsonNode, key: String): String? =
@@ -897,8 +887,6 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private val PUNCH_BLANK = Regex("'?\\([^)]*\\)'?")
         private const val HERO_WORD = "고마움"
         private const val VERDICT_WORD = "결산"
-        private const val LEDGER = "장부"
-        private const val MIN_FINAL_LENGTH = 8
         private val ROAST_USAGE = ModelUsage(5_000, 400, "STOP")
         private val FAILED_ROAST_USAGE = ModelUsage(0, 0, "FAILED")
         private const val LATEST_PROMPT = "채점 프롬프트 2판"
