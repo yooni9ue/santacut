@@ -12,7 +12,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * 결론 카드. 덱에서 가장 큰 글자인 구간 이름, 칭호·산타 유형, 대표 말풍선과 칩, 마지막 한 줄, 점수·컷 거리 칩, 친구 소환 고정문을 싣는다.
  * 공유할 때 기본으로 고르는 카드다.
  *
- * @property verdict 판정 큰 글자(착한 아이, 나쁜 아이)
+ * @property verdict 판정 큰 글자(착한 아이, 내년 유망주)
  * @property grade 구간 이름(가장 큰 글자)
  * @property gradeCode 구간 코드
  * @property bandTag 해시태그 낱말(예: 걸쳐서통과)

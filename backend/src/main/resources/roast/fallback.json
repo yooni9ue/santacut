@@ -26,28 +26,28 @@
    "plain_verdict_template": "{habit} 들고 겨우 굴뚝 넘었음."
   },
   "ONE_STEP_SHORT": {
-   "verdict_line": "굴뚝 앞 유턴. 아 줴줴이야~",
-   "plain_verdict_line": "굴뚝 앞에서 썰매가 돌았음.",
-   "title": "핸들 급회전",
-   "final_line": "굴뚝 코앞에서 핸들 꺾었음. 엄…",
-   "plain_final_line": "굴뚝 코앞에서 핸들 꺾었음.",
-   "plain_verdict_template": "{habit} 탓에 코앞에서 멈췄음."
+   "verdict_line": "선발은 내년부터. 아 줴줴이야~",
+   "plain_verdict_line": "내년 개막전 선발로 뽑혔음.",
+   "title": "벤치 에이스",
+   "final_line": "개막전 선발 예약함. 엄…",
+   "plain_final_line": "올해 썰매는 내년 쪽으로 핸들 꺾었음.",
+   "plain_verdict_template": "{habit} 들고 선발 대기 중."
   },
   "OFF_LIST": {
-   "verdict_line": "명단에 이름이 없다고요? 예?",
-   "plain_verdict_line": "산타 명단에서 이름이 빠졌음.",
-   "title": "읽씹 피해자",
-   "final_line": "명단 실종, 영원할 건가 보다.",
-   "plain_final_line": "명단 넘겨 봐도 이름이 안 보임.",
-   "plain_verdict_template": "{habit} 찾다가 이름이 빠졌음."
+   "verdict_line": "판 뒤집을 타입이라고요? 예?",
+   "plain_verdict_line": "내년 판을 뒤집을 타입임.",
+   "title": "히든카드",
+   "final_line": "산타 별표, 영원할 건가 보다.",
+   "plain_final_line": "다크호스라 아직 이름이 안 보임.",
+   "plain_verdict_template": "{habit} 들고 판 뒤집을 타입."
   },
   "COAL": {
-   "verdict_line": "석탄 특송 출발. 체포하겠어.",
-   "plain_verdict_line": "석탄 특송이 출발했음.",
-   "title": "석탄 수집가",
-   "final_line": "산타 장부 완패임. L을 가져가.",
-   "plain_final_line": "착한 아이 명단에서 퇴사할게여.",
-   "plain_verdict_template": "{habit} 혐의로 석탄 확정임."
+   "verdict_line": "늦게 터질 혐의로 체포하겠어.",
+   "plain_verdict_line": "크게 될 타입이라 늦게 터짐.",
+   "title": "슬로 스타터",
+   "final_line": "올해는 산타 승. L을 가져가.",
+   "plain_final_line": "올해 시즌은 이만 퇴사할게여.",
+   "plain_verdict_template": "{habit} 들고 늦게 터지는 중."
   }
  },
  "evidence": {

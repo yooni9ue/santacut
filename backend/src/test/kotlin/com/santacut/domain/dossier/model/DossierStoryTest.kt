@@ -84,11 +84,21 @@ class DossierStoryTest {
 
         val verdict = scene(view, "verdict")
         val lines = verdict.lines.toList()
-        assertEquals("반품 불가 · 석탄 당첨", verdict.headline)
+        assertEquals("크게 될 상 · 대기만성형", verdict.headline)
         assertEquals("사유 공감 '괜찮아?' 200번이", lines[0].text)
         assertEquals(LineDraft("하위 판정 줄", false), LineDraft(lines.last().text, lines.last().shareable))
         assertEquals("전국 12위", verdict.bigValue)
         assertEquals("종로구", verdict.memo)
+    }
+
+    @Test
+    fun `컷 아래 판결 제목은 내년을 기대하는 말로 쓰고 석탄·읽씹 같은 말을 쓰지 않으며 담백 톤은 내년 명단 예약이다`() {
+        val headlines = listOf(6000, 5200, LOW_SCORE).map { score -> scene(write(richMessages(400), scoreHundredths = score), "verdict").headline }
+        val mild = scene(write(richMessages(400), DossierTone.MILD, LOW_SCORE), "verdict")
+
+        assertEquals(listOf("아깝다 진짜 · 내년 맨 앞줄 대기", "판 뒤집을 상 · 내년 다크호스", "크게 될 상 · 대기만성형"), headlines)
+        assertTrue(headlines.none { headline -> listOf("석탄", "반품", "읽씹", "유턴", "명단에 없", "찜", "관찰").any { word -> headline.orEmpty().contains(word) } }, headlines.toString())
+        assertEquals("내년 명단 예약", mild.headline)
     }
 
     @Test
