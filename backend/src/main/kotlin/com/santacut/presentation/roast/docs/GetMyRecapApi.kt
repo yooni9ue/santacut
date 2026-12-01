@@ -19,8 +19,10 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "모든 카드에 상단 바 값(rank, top_percent, rank_label)과 score_text가 있습니다. rank_label은 순위를 숨기지 않고 늘 있으며, 순위 반영 전에는 '곧 나올 등수'입니다. rank는 순위 계산이 끝나면 참가자 수와 상관없이 늘 있고, " +
         "재업로드 직후처럼 최신 결과가 아직 순위에 반영되지 않았을 때(ranking_pending true)만 null입니다. 그동안은 이 API를 다시 불러 순위를 기다립니다. " +
         "top_percent는 순위 계산 참가자가 100명보다 적으면 null이고, 그때 상단 바는 '전국 N등'만 씁니다. " +
-        "cards는 순서가 고정입니다. 선물 덱: (NUMBERS), VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. 컷 아래 덱(COAL): (NUMBERS), VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION. " +
+        "cards는 순서가 고정입니다. 선물 덱: (NUMBERS), (STAT…), VERDICT, CUTLINE, REASON(최대 3), CUT(최대 2), CONCLUSION. 컷 아래 덱(COAL): (NUMBERS), (STAT…), VERDICT, CUTLINE, CUT(최대 3), KEEP(1), CONCLUSION. " +
         "NUMBERS(숫자 카드)는 조서 집계가 있는 결과에만 맨 앞에 붙고, 말풍선 수·보통 사람과의 비교·최장 연속 일수를 서버가 AI 없이 만듭니다. " +
+        "STAT(기록 카드)은 NUMBERS 뒤, VERDICT 앞에 최대 3장 붙고(덱이 9장을 넘지 않는 만큼만) stat 값(TIME, HABIT, DAYS, STYLE)마다 올해의 기록 하나를 같은 모양(teaser, big_value, caption, comparison, secondary_line, santa_aside, chart, reveal)으로 담습니다. " +
+        "역시 서버가 조서 집계로 만들며, 모르는 stat 값이 와도 같은 모양으로 그리면 됩니다. " +
         "근거 카드(REASON, CUT, KEEP)의 quote는 서버가 본인 말에서 이름을 가리고 20자에서 자른 말풍선이고, null이면 칩을 크게 찍는 통계 카드입니다. 상대 말은 싣지 않습니다. " +
         "AI 문장(verdict_line, label, line, title, final_line, santa_memo)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다. 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. 다만 결론 final_line의 순위 자리는 서버가 rank_label과 같은 순위로 채웁니다. " +
         "옛 작가 프롬프트로 만든 결과도 통계 카드와 구간별 대체 결론으로 바꿔 돌려줍니다. " +

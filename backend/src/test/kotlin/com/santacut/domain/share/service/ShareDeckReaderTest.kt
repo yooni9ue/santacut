@@ -53,6 +53,27 @@ class ShareDeckReaderTest {
     }
 
     @Test
+    fun `2판 덱의 기록 카드는 첫 박자를 제목으로, 큰 값과 한 줄, 비교, 덧붙는 사실, 산타 혼잣말을 그 아래 그린다`() {
+        val stat = "{\"index\":1,\"kind\":\"STAT\",\"scoreText\":\"73.73\",\"rank\":3,\"rankLabel\":\"전국 3등 · 상위 50%\",\"stat\":\"HABIT\"," +
+            "\"metricKey\":\"phrase_ppalri\",\"teaser\":\"올해 제일 많이 친 입버릇은…\",\"bigValue\":\"'빨리' 41번\",\"caption\":\"2위랑 격차가 꽤 남\"," +
+            "\"comparison\":\"남들의 4.9배\",\"secondaryLine\":\"2위 '진짜' 31번\",\"santaAside\":\"산타도 읽다가 '빨리' 옮음\"},"
+        val html = render(read(V2_JSON.replaceFirst("\"cards\":[", "\"cards\":[$stat")))
+
+        assertTrue(html.contains("공유 당시 리캡 카드 <strong>4장</strong>"), html)
+        listOf("올해의 기록", "<h3>올해 제일 많이 친 입버릇은…</h3>", "&#39;빨리&#39; 41번", "2위랑 격차가 꽤 남", "남들의 4.9배", "산타도 읽다가")
+            .forEach { fragment -> assertTrue(html.contains(fragment) || html.contains(fragment.replace("&#39;", "'")), fragment) }
+    }
+
+    @Test
+    fun `2판 덱 안의 모르는 종류 카드는 그 카드만 건너뛰어 되돌린 뒤에도 공유 페이지가 열린다`() {
+        val unknown = "{\"index\":0,\"kind\":\"PERSONA\",\"scoreText\":\"73.73\",\"title\":\"레전드 자칭왕\",\"traits\":[\"새벽 2시 출몰\"]},"
+        val html = render(read(V2_JSON.replaceFirst("\"cards\":[", "\"cards\":[$unknown")))
+
+        assertTrue(html.contains("공유 당시 리캡 카드 <strong>3장</strong>"), html)
+        assertFalse(html.contains("레전드 자칭왕"), html)
+    }
+
+    @Test
     fun `저장한 순위 표시가 있으면 상단 바에 그대로 그린다`() {
         val html = render(read(V2_JSON.replace(",\"topPercent\":50", ",\"topPercent\":50,\"rankLabel\":\"참가자 4명 중 3등\"")))
 

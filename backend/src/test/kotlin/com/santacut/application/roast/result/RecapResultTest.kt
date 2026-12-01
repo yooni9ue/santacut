@@ -1,5 +1,6 @@
 package com.santacut.application.roast.result
 
+import com.santacut.TestRecapStats
 import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.Archetype
 import com.santacut.domain.analysis.model.Assessment
@@ -13,6 +14,7 @@ import com.santacut.domain.ranking.model.ResultSnapshot
 import com.santacut.domain.share.model.RecapDeckKind
 import com.santacut.domain.roast.model.EvidenceKind
 import com.santacut.domain.roast.model.RecapNumbers
+import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RoastChip
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastEvidence
@@ -55,6 +57,40 @@ class RecapResultTest {
         assertEquals(RecapDeckKind.NUMBERS, deckCard.kind)
         assertEquals(RANK, deckCard.rank)
         assertEquals("3,412개", deckCard.bigValue)
+    }
+
+    @Test
+    fun `기록 카드는 숫자 카드 뒤, 판정 앞에 시간대·입버릇·날짜 순으로 많아야 세 장 두고 덱은 아홉 장을 넘지 않는다`() {
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), numbers = NUMBERS, stats = TestRecapStats.builderOf(TestRecapStats.heavy))
+
+        assertEquals(
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "CONCLUSION"),
+            result.cards.values.map { card -> card.kind.name },
+        )
+        assertEquals(listOf("TIME", "HABIT", "DAYS"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat))
+        assertEquals((0 until result.cards.values.size).toList(), result.cards.values.map(RecapCard::index))
+        val deckCards = result.toDeck().cards.convertEach { found -> found }.filter { found -> found.kind == RecapDeckKind.STAT }
+        assertEquals(3, deckCards.size)
+        assertTrue(deckCards.all { found -> found.rank == RANK && found.rankLabel != null && found.caption != null && found.stat != null })
+    }
+
+    @Test
+    fun `덱은 아홉 장을 넘지 않아 근거 카드가 많으면 기록 카드를 입버릇부터 남는 자리만큼만 싣는다`() {
+        val stats = TestRecapStats.builderOf(TestRecapStats.heavy)
+        val full = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2), numbers = NUMBERS, stats = stats)
+        val one = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 1), numbers = NUMBERS, stats = stats)
+
+        assertEquals(MAX_DECK, full.cards.values.size)
+        assertTrue(full.cards.values.none { card -> card is RecapStatCard })
+        assertEquals(MAX_DECK, one.cards.values.size)
+        assertEquals(listOf("HABIT"), one.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat))
+    }
+
+    @Test
+    fun `기록 카드 재료가 없으면 지금 덱 그대로다`() {
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), numbers = NUMBERS)
+
+        assertTrue(result.cards.values.none { card -> card is RecapStatCard })
     }
 
     @Test
@@ -164,7 +200,10 @@ class RecapResultTest {
     @Test
     fun `모든 카드 종류의 공유 카드에 순위 표시를 싣고 순위 반영 전이면 곧 나올 등수다`() {
         val numbers = RecapNumbers(3_412, null, 23)
-        val gift = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 2) + cards(EvidenceKind.CUT, 1), numbers = numbers)
+        val gift = resultOf(
+            GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 2) + cards(EvidenceKind.CUT, 1), numbers = numbers,
+            stats = TestRecapStats.builderOf(TestRecapStats.heavy),
+        )
         val coal = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 2) + cards(EvidenceKind.KEEP, 1), numbers = numbers)
         val pending = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), snapshot = null, participants = 0, numbers = numbers)
 
@@ -225,6 +264,7 @@ class RecapResultTest {
         participants: Long = PARTICIPANTS,
         finalLine: String? = null,
         numbers: RecapNumbers? = null,
+        stats: RecapStatBuilder? = null,
     ): RecapResult {
         val assessment = Assessment("me", "me", DataSource.KAKAO, hundredths, "판정", "한마디", components, AT, 6, null, 50, 2, null, null)
         val gift = GiftVerdict(hundredths)
@@ -232,7 +272,7 @@ class RecapResultTest {
         val base = RoastContent.fallbackOf(gift, fallback)
         val conclusion = finalLine?.let { line -> base.conclusion?.copy(finalLine = RoastText(line, RoastSource.AI)) } ?: base.conclusion
         val content = base.copy(evidence = RoastEvidences(evidence), conclusion = conclusion).forDeck(gift, assessment.dimensionScores(), fallback)
-        return assertNotNull(RecapResult.of(assessment, snapshot, profile, content, numbers))
+        return assertNotNull(RecapResult.of(assessment, snapshot, profile, content, numbers, stats))
     }
 
     private fun cards(kind: EvidenceKind, count: Int): List<RoastEvidence> = List(count) { index ->
@@ -248,6 +288,8 @@ class RecapResultTest {
         private const val RANK = 3
         private const val PARTICIPANTS = 10L
         private const val MAX_CARDS = 8
+        private const val MAX_DECK = 9
+        private val NUMBERS = RecapNumbers(3_412, null, 23)
         private val AT: Instant = Instant.parse("2026-11-01T00:00:00Z")
     }
 }

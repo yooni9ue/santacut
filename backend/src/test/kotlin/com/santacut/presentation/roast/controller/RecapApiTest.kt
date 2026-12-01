@@ -214,8 +214,28 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[0].santa_aside").isString)
             .andExpect(jsonPath("$.cards[0].rank").value(notNullValue()))
             .andExpect(jsonPath("$.cards[0].rank_label").isString)
-            .andExpect(jsonPath("$.cards[1].kind").value("VERDICT"))
+            .andExpect(jsonPath("$.cards[1].kind").value("STAT"))
             .andExpect(jsonPath("$.cards[1].index").value(1))
+    }
+
+    @Test
+    fun `조서 집계가 있으면 숫자 카드 뒤, 판정 앞에 기록 카드를 서버 값으로 싣고 덱은 아홉 장을 넘지 않는다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards.length()").value(lessThanOrEqualTo(MAX_DECK_CARDS)))
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[1].kind").value("STAT"))
+            .andExpect(jsonPath("$.cards[1].stat").value(`in`(listOf("TIME", "HABIT", "DAYS", "STYLE"))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].teaser", everyItem(endsWith("…"))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].big_value", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].caption", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].reveal", everyItem(`in`(listOf("COUNT_UP", "SLOT", "FLIP")))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].metric_key", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'VERDICT')].index", everyItem(greaterThanOrEqualTo(2))))
     }
 
     @Test
@@ -297,6 +317,7 @@ class RecapApiTest @Autowired constructor(
         private val EMPTY_SUBMISSION = AnalysisSubmission(DataSource.KAKAO, AnalysisEvents(emptyList()))
         private val DOSSIER_TEXTS = List(40) { "진짜 ㅋㅋㅋ 고마워" }
         private const val BUSY_MESSAGES = 2_000
+        private const val MAX_DECK_CARDS = 9
 
         /** 30분 간격 2,000개는 3월 2일부터 40일 넘게 하루도 빠짐없이 이어져 개근상 줄이 나온다. 기준 분포 중앙값(1,500개) 위라 비교 문구가 붙는다. */
         private const val MIN_BUSY_STREAK_DAYS = 30

@@ -8,6 +8,7 @@ package com.santacut.domain.share.model
  */
 enum class RecapDeckKind(val label: String) {
     NUMBERS("올해의 숫자"),
+    STAT("올해의 기록"),
     VERDICT("판정"),
     CUTLINE("산타컷 표"),
     REASON("선물 받는 이유"),

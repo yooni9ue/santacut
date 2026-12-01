@@ -15,6 +15,7 @@ import com.santacut.domain.participant.service.ParticipantService
 import com.santacut.domain.ranking.model.ResultProfile
 import com.santacut.domain.ranking.model.ResultSnapshot
 import com.santacut.domain.ranking.service.RankingService
+import com.santacut.domain.roast.service.RecapStatService
 import com.santacut.domain.roast.service.RoastService
 import com.santacut.domain.share.model.RecapDeck
 import com.santacut.domain.share.model.Share
@@ -36,6 +37,7 @@ class ShareFacade(
     private val assessmentService: AssessmentService,
     private val roastService: RoastService,
     private val dossierService: DossierService,
+    private val recapStatService: RecapStatService,
     private val shareService: ShareService,
     private val clock: Clock,
 ) {
@@ -96,7 +98,10 @@ class ShareFacade(
         return try {
             val stats = dossierService.findStats(assessment.id)
             val content = roastService.get(assessment, stats)
-            RecapResult.of(assessment, snapshot, profile ?: rankingService.findProfile(assessment, snapshot), content, roastService.numbersOf(stats)).toDeck()
+            RecapResult.of(
+                assessment, snapshot, profile ?: rankingService.findProfile(assessment, snapshot), content, roastService.numbersOf(stats),
+                recapStatService.builderOf(stats),
+            ).toDeck()
         } catch (exception: RuntimeException) {
             logger.warn("공유 링크에 실을 리캡 카드를 만들지 못해 카드 없이 둔다: {}", exception.javaClass.simpleName)
             null
