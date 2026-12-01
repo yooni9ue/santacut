@@ -204,6 +204,22 @@ class RecapRound13Test {
         assertEquals(3, deck.size())
     }
 
+    @Test
+    fun `회귀 - 따옴표로 쪼개거나 띄어쓰기를 바꿔도 다른 사람 말을 여덟 자 넘게 옮기면 베낌이다`() {
+        val messages = listOf(message(0, "주말에 장갑 꼭 돌려줄게 진짜로"), message(2, "지난번에도 그 소리 들었는데", PARTNER)) +
+            (1..GYM_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
+        val brief = TestRoasts.brief(messages)
+
+        assertTrue(brief.copiedIn("돌아온 답은 '지난번에도' 그 소리 들었다는 말임.") != null, "따옴표로 쪼갠 상대 말")
+        assertTrue(brief.copiedIn("돌아온 답은 지난 번에도 그소리 들었다는 말임.") != null, "띄어쓰기만 바꾼 상대 말")
+        assertNull(brief.copiedIn("돌아온 답은 같은 약속을 또 들었다는 말임."))
+
+        val quoted = TextProblems.of("돌아온 답은 '지난번에도'였음.", RoastTextKind.EVIDENCE_LINE, brief, rules, null, emptyList(), brief.ownSceneOf(1), brief.partnerSceneOf(1))
+        assertTrue(quoted.toList().any { reason -> "목록 밖 인용(지난번에도)" in reason }, "다른 사람 말은 한 어절 네 자까지만 든다 $quoted")
+        val short = TextProblems.of("돌아온 답은 '소리' 한마디였음.", RoastTextKind.EVIDENCE_LINE, brief, rules, null, emptyList(), brief.ownSceneOf(1), brief.partnerSceneOf(1))
+        assertTrue(short.toList().none { reason -> "목록 밖 인용" in reason }, short.toString())
+    }
+
     private fun swimMessages(): List<ScoringMessage> = listOf(message(0, "오늘 빨리 모여 하체 하는 날"), message(1, "아니 어제도 하체였잖아", PARTNER)) +
         (1..GYM_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
 

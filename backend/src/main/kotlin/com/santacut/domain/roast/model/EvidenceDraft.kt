@@ -51,7 +51,8 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedExampleRun(line, brief, rules).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
-            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), sceneOf(brief, quote)).labeled(LINE) +
+            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), brief.ownSceneOf(lineId), brief.partnerSceneOf(lineId))
+                .labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
@@ -99,8 +100,6 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     private fun numberSources(brief: RoastBrief, quote: String?): List<String> =
         listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId)
 
-    /** 작은따옴표로 짧게 들 수 있는 장면: 고른 말풍선 [quote]와 그 앞뒤 창 메시지(13차, [TextProblems.of]). */
-    private fun sceneOf(brief: RoastBrief, quote: String?): List<String> = listOfNotNull(quote) + brief.contextTextsOf(lineId)
 
     /**
      * 시간대 낱말의 칩 근거. 말풍선을 붙인 카드는 칩이 아니라 그 말풍선을 실제로 보낸 시간대([RoastBrief.timeWordsOfLine])와 말풍선 글로만 잰다(12차).

@@ -839,14 +839,21 @@ class RoastBrief(
      * [text]가 본인 말풍선(가린 뒤)에서 [COPIED_LENGTH]자 이상 그대로 베낀 첫 구간. 따옴표 없이 옮겨 쓴 인용을 막는다. 없으면 null이다.
      * 따옴표 안의 [SHORT_QUOTE]자 이하 조각(입버릇 인용, '○○' ← 이 부분 진짜 감동)은 베낀 글자로 세지 않는다(12차: 밈 틀이 말풍선 베낌으로 떨어졌다).
      * 따옴표 밖에서 입버릇을 품은 채 말풍선을 이어 옮긴 구간은 그대로 베낌이다. 앞뒤 창의 메시지(상대 말 포함)를 옮긴 구간도 베낌이다(상대 말이 저장되는 카드에 실리지 않게 한다).
+     * 앞뒤 창은 따옴표 글자만 지운 문장을 띄어쓰기·문장 부호 없이 견준다([LineContexts.sharedBareRun], 13차). 따옴표로 쪼개 넣어 상대 말을 8자 넘게 옮기는 길을 막는다.
      */
     fun copiedIn(text: String): String? {
         val bare = TextProblems.QUOTE.replace(text) { match ->
             val inner = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
             if (inner.length <= SHORT_QUOTE) COPY_FILL.repeat(match.value.length) else match.value
         }
-        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedRun(bare, COPIED_LENGTH)
+        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedBareRun(QUOTE_MARKS.replace(text, ""), COPIED_LENGTH)
     }
+
+    /** [lineId]번 줄 앞뒤 창의 본인 메시지. 작은따옴표로 짧게 들 수 있는 본인 장면이다(13차). */
+    fun ownSceneOf(lineId: Int?): List<String> = listOfNotNull(lineId?.let(::quoteOf)) + contexts.textsOf(lineId, selfOnly = true)
+
+    /** [lineId]번 줄 앞뒤 창의 다른 사람 메시지. 이 말은 한 어절 [PARTNER_QUOTE_MAX]자까지만 작은따옴표로 들 수 있다(13차). */
+    fun partnerSceneOf(lineId: Int?): List<String> = contexts.partnerTextsOf(lineId)
 
     /**
      * 칭호 [title]에 든 횟수 적은 칩([RoastChip.isFewTimes])의 낱말(칩 이름·입버릇의 앞 두 글자). 10차 실측 quietish 칭호 '축하 릴레이 왕'이 네 번뿐인 '축하' 칩으로 지어졌다. 없으면 null이다.
@@ -1101,6 +1108,12 @@ class RoastBrief(
         /** 베낌을 셀 때 빼는 따옴표 안 조각의 글자 수 상한과 그 자리를 채우는 글자(말풍선에 없는 글자). */
         private const val SHORT_QUOTE = 6
         private const val COPY_FILL = "□"
+
+        /** 베낌을 견줄 때 지우는 따옴표 글자. */
+        private val QUOTE_MARKS = Regex("['\"‘’“”「」『』]")
+
+        /** 다른 사람 말에서 작은따옴표로 들 수 있는 조각의 최대 글자 수(한 어절, 13차). */
+        const val PARTNER_QUOTE_MAX = 4
 
         /** 컷과 이만큼(100분의 1점) 안으로 붙어야 칭호에 턱걸이 같은 아슬아슬하다는 말을 쓸 수 있다. 작가에게 near_miss를 주는 거리와 같다. 컷 +8점에 턱걸이를 붙이지 않게 한다. */
         const val CLOSE_HUNDREDTHS = 100

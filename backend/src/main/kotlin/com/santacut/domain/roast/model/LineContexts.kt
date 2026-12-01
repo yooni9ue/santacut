@@ -53,8 +53,20 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
         return text.windowed(length).firstOrNull { window -> window.isNotBlank() && window in joined }
     }
 
+    /**
+     * [text]에서 띄어쓰기·문장 부호를 뺀 [length]자 이상 구간이 어느 창 메시지(같은 방식으로 뺀 것)에 그대로 있는 첫 구간(13차).
+     * 띄어쓰기를 바꾸거나 따옴표로 쪼개 상대 말을 옮기는 길을 막는다. 없으면 null이다.
+     */
+    fun sharedBareRun(text: String, length: Int): String? {
+        val bare = NOT_WORD.replace(text, "")
+        if (bare.length < length) return null
+        val joined = values.values.flatten().joinToString(LINE_BREAK) { line -> NOT_WORD.replace(line.text, "") }
+        return bare.windowed(length).firstOrNull { window -> window in joined }
+    }
+
     companion object {
         val EMPTY = LineContexts(emptyMap())
+        private val NOT_WORD = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]")
 
         /** 작가 입력과 검증이 보는 앞뒤 메시지 수. */
         const val RADIUS = 2
