@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { createShare, resultError } from "@/lib/results";
+import { trackEvent } from "@/lib/analytics";
 
 export function ResultLinkShare({ ranked }: { ranked: boolean }) {
   const [url, setUrl] = useState("");
@@ -20,7 +21,9 @@ export function ResultLinkShare({ ranked }: { ranked: boolean }) {
     try {
       const link = url || (await createShare()).url;
       setUrl(link);
-      if (navigator.share) {
+      const canShareNatively = typeof navigator.share === "function";
+      trackEvent("share_link_created", { method: canShareNatively ? "native" : "copy" });
+      if (canShareNatively) {
         try {
           await navigator.share({ title: "나의 산타컷 결과", url: link });
           return;
