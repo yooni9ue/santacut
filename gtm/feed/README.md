@@ -4,6 +4,8 @@
 
 ## 결과물
 
+**영상은 [renders/ 갤러리](renders/README.md)에서 미리보기(GIF)로 바로 볼 수 있다.** GitHub은 저장소 안 MP4를 페이지에서 재생하지 않아서, 갤러리의 그림이나 「MP4 받기」를 누르면 원본을 내려받는다.
+
 | slug | 길이 | 기둥·아이디어 | 게시(캘린더) | 게시 시트 |
 | --- | --- | --- | --- | --- |
 | `r1-santa-read-groupchat` | 18.7초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
@@ -45,6 +47,7 @@ node scripts/render-all.mjs teaser  # 티저만 다시 만들기(git 제외 파�
 npm run studio                      # 브라우저 미리보기(Remotion Studio)
 npm run typecheck
 npm run check:chips                 # 칩 글자·비교 문구를 서버 규칙과 대조(화면·게시 시트). 실패하면 render도 멈춤
+npm run previews                    # 본편마다 GIF 미리보기(previews/)를 만들고 renders/README.md 갤러리를 다시 씀
 ```
 
 `render`, `stills`, `studio`는 먼저 `npm run assets`를 돈다. 폰트를 `public/fonts/`에 복사하고 효과음을 `public/sfx/`에 합성한다. 둘 다 만들어지는 파일이라 git에 넣지 않는다.
@@ -113,7 +116,7 @@ npm run check:chips                 # 칩 글자·비교 문구를 서버 규칙
 
 ## 저장소 용량
 
-`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. 2차 묶음(R5~R9)은 CRF 23으로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-11-30 기준 합계는 약 27.7MB다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다.
+`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. 2차 묶음(R5~R9)은 CRF 23으로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-11-30 기준 합계는 약 27.7MB다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다. GitHub 갤러리용 GIF 미리보기(`previews/`, 216px·6fps·소리 없음)는 한 편에 0.4~0.6MB, 모두 약 5MB이고 이 한도와 따로 센다. 렌더를 바꾸면 `npm run previews`로 함께 다시 만든다.
 
 ## 파일 구성
 
@@ -126,6 +129,8 @@ src/GridCover.tsx          그리드 커버
 scripts/make-sfx.mjs       효과음·배경 비트 합성
 scripts/render-all.mjs     MP4·커버 렌더
 scripts/chips.mjs          칩 글자·비교 문구 계산과 검사(서버 규칙)
+scripts/make-previews.mjs  GitHub 갤러리용 GIF 미리보기와 renders/README.md
+previews/*.gif             GIF 미리보기
 scripts/qa-stills.mjs      QA 스틸
 scripts/contact-sheet.py   QA 접촉 시트
 posts/*.md                 게시 시트(캡션, 해시태그, 자막 대본, 게시 시각, 링크 계획)
