@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property verdict gift 또는 coal
  * @property margin 컷과의 거리 말(넉넉, 아슬아슬, 한참). 등급 경계를 따른다.
  * @property gradeCode 등급 코드([com.santacut.domain.analysis.model.GiftGrade] 이름). 판정 한 줄의 구간 템플릿을 고른다.
- * @property temperature 등급 온도(넉넉한 통과, 아슬아슬 통과, 아깝게 탈락, 석탄)
+ * @property temperature 등급 온도(넉넉한 통과, 아슬아슬 통과, 내년 유망주, 내년 다크호스, 애정 어린 놀림)
  * @property facts 서버가 센 사실 목록. key가 곧 chip_key다.
  * @property chips 근거 카드에 고를 수 있는 칩 후보와 서버 값(참고용)
  * @property slots 서버가 정한 근거 카드 수. kind별로 정확히 이만큼 쓴다.

@@ -10,7 +10,7 @@ import com.santacut.domain.analysis.model.GiftVerdict
  * @property band 구간 이름(굴뚝에 걸쳐서 통과)
  * @property bandDetail 컷 표에 찍히는 구간 문구(바지 걸렸는데 통과)
  * @property cut 컷 거리 말(컷 위로 아슬아슬)
- * @property delivery 선물 도착 말(크리스마스 선물 배송, 크리스마스 석탄 특송). 시간대 낱말은 넣지 않는다(도착 시각은 순위 계산 뒤 정해지고, 시간대 검사와 부딪힌다).
+ * @property delivery 선물 도착 말(크리스마스 선물 배송, 내년 예약 배송). 시간대 낱말은 넣지 않는다(도착 시각은 순위 계산 뒤 정해지고, 시간대 검사와 부딪힌다).
  */
 data class VerdictWords(
     val band: String,
@@ -20,7 +20,7 @@ data class VerdictWords(
 ) {
     companion object {
         private const val GIFT_DELIVERY = "크리스마스 선물 배송"
-        private const val COAL_DELIVERY = "크리스마스 석탄 특송"
+        private const val COAL_DELIVERY = "내년 예약 배송"
         private const val ABOVE = "컷 위로 "
         private const val BELOW = "컷 아래로 "
 

@@ -22,7 +22,7 @@ class ScoreVerdictTest {
         assertEquals("이 정도면 선물 말고 상속을 기다려라.", ScoreVerdict.SANTA_FAMILY.comment)
         assertEquals("선물 배송 출발", ScoreVerdict.GIFT_DEPARTED.title)
         assertEquals("굴뚝 앞 배송 보류", ScoreVerdict.DELIVERY_ON_HOLD.title)
-        assertEquals("석탄 착불 배송", ScoreVerdict.COAL_ON_DELIVERY.title)
+        assertEquals("내년 예약 배송", ScoreVerdict.COAL_ON_DELIVERY.title)
         assertEquals("크리스마스 선물인데 새해 복 많이 받아라.", ScoreVerdict.COAL_ON_DELIVERY.comment)
     }
 }

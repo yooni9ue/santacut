@@ -141,7 +141,7 @@ class RecapResultTest {
         assertEquals(listOf(1, 2, 1), evidence.map(RecapEvidenceCard::ordinal))
         assertEquals(listOf(null, null, null), evidence.map(RecapEvidenceCard::dimTag))
         assertTrue(conclusion.friendCall in GiftVerdict.friendCallsOf(false, null), conclusion.friendCall)
-        assertEquals("석탄당첨", conclusion.bandTag)
+        assertEquals("대기만성형", conclusion.bandTag)
         assertTrue(result.cards.values.filterIsInstance<RecapCutlineCard>().single().bands.values.single { band -> band.current }.code == "COAL")
     }
 

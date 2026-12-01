@@ -60,6 +60,14 @@ class ShareDeckReaderTest {
     }
 
     @Test
+    fun `회귀 - 문구를 바꾸기 전에 저장한 컷 아래 덱은 저장 당시 문구 그대로 그린다`() {
+        val html = render(read(V2_COAL_JSON))
+
+        listOf("나쁜 아이", "석탄 당첨", "석탄 특송 출발", "우리 방 석탄 동기 구함 #산타컷 #석탄당첨").forEach { fragment -> assertTrue(html.contains(fragment), fragment) }
+        assertFalse(html.contains("내년 유망주"), html)
+    }
+
+    @Test
     fun `모르는 판은 예외 없이 null이라 요약 화면으로 보인다`() {
         assertNull(ShareDeckReader.read("{\"version\":99,\"skin\":\"GIFT\",\"cards\":[]}", mapper))
         assertNull(ShareDeckReader.read("{\"skin\":\"GIFT\"}", mapper))
@@ -101,6 +109,15 @@ class ShareDeckReaderTest {
             {"index":0,"kind":"VERDICT","scoreText":"73.73","rank":3,"topPercent":50,"verdict":"착한 아이","passed":true,"grade":"굴뚝에 걸쳐서 통과","cutDistance":"+8.73","verdictLine":"판정 한 줄."},
             {"index":1,"kind":"REASON","scoreText":"73.73","rank":3,"topPercent":50,"ordinal":1,"quote":"내일 몇 시에 볼까","chipText":"'ㄱ?' 발사 횟수 19번","label":"약속발사상","line":"판은 늘 여기서 열렸다.","dimTag":"협력 +"},
             {"index":2,"kind":"CONCLUSION","scoreText":"73.73","rank":3,"topPercent":50,"verdict":"착한 아이","passed":true,"grade":"굴뚝에 걸쳐서 통과","title":"약속 발사대","bandTag":"걸쳐서통과","finalLine":"마지막 한 줄.","friendCall":"우리 방에서 나보다 착한 애 나와"}
+            ]}
+        """.trimIndent()
+
+        /** 컷 아래 덱 문구를 바꾸기(2026-12-02) 전에 저장한 2판 석탄 덱 JSON(합성 예시). 저장 문구는 고치지 않는다. */
+        private val V2_COAL_JSON = """
+            {"version":2,"skin":"COAL","cards":[
+            {"index":0,"kind":"VERDICT","scoreText":"42.10","rank":9,"topPercent":80,"verdict":"나쁜 아이","passed":false,"grade":"석탄 당첨","cutDistance":"-22.90","verdictLine":"판정 한 줄."},
+            {"index":1,"kind":"CUTLINE","scoreText":"42.10","rank":9,"topPercent":80,"grade":"석탄 당첨","bandDetail":"석탄 특송 출발"},
+            {"index":2,"kind":"CONCLUSION","scoreText":"42.10","rank":9,"topPercent":80,"verdict":"나쁜 아이","passed":false,"grade":"석탄 당첨","title":"재촉 왕","bandTag":"석탄당첨","finalLine":"마지막 한 줄.","friendCall":"우리 방 석탄 동기 구함"}
             ]}
         """.trimIndent()
     }
