@@ -1,5 +1,6 @@
 package com.santacut.domain.roast.model
 
+import com.santacut.domain.dossier.model.DossierCatalog
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReadings
 import com.santacut.domain.dossier.model.PhraseEntries
@@ -32,4 +33,15 @@ class RecapStatBuilder(
 
     /** 기록 카드에 싣지 않은 덧붙는 사실([RecapExtraFacts]). */
     fun extraFacts(): List<RecapFact> = RecapExtraFacts.of(stats)
+
+    companion object {
+        /**
+         * 조서 집계 [stats]를 지금 입버릇 사전으로 다시 읽고 기준 분포로 지표를 읽어 만든다. 리캡 조회([com.santacut.domain.roast.service.RecapStatService])와
+         * 작가 입력(기록 카드 사실, [StatCardHints])이 같은 규칙으로 만들게 한 곳에 둔다.
+         */
+        fun of(stats: DossierStats, dossier: DossierCatalog, copy: RecapStatCopy): RecapStatBuilder {
+            val refreshed = stats.refreshedBy(dossier.phrases)
+            return RecapStatBuilder(refreshed, dossier.metrics.readings(refreshed), dossier.phrases, copy)
+        }
+    }
 }

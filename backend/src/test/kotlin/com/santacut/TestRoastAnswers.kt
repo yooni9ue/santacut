@@ -143,13 +143,14 @@ object TestRoastAnswers {
         title: String = titleFor(brief, heroChipKey),
         finalLine: String = finalLineFor(brief, heroChipKey, verdictLine),
         santaMemo: String = memoFor(brief, heroChipKey),
+        personaLine: String? = null,
     ): String = TestRoasts.mapper.writeValueAsString(
         mapOf(
             "verdict_line" to verdictLine,
             "evidence" to evidence,
             "conclusion" to mapOf(
                 "title" to title, "hero_line_id" to heroLineId, "hero_chip_key" to heroChipKey, "final_line" to finalLine, "santa_memo" to santaMemo,
-            ),
+            ) + listOfNotNull(personaLine?.let { line -> "persona_line" to line }),
         ),
     )
 

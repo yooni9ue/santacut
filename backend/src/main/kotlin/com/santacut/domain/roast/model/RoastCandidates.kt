@@ -119,7 +119,7 @@ object RoastCandidates {
             .firstOrNull { scored -> scored.passes }
             ?.let { scored -> Ranked(card.all + scored, scored) }
 
-    /** 칭호, 마지막 한 줄(고른 칭호와 함께), 산타의 한마디(고른 칭호·마지막 한 줄과 함께) 순서로 고른다. */
+    /** 칭호, 마지막 한 줄(고른 칭호와 함께), 산타의 한마디(고른 칭호·마지막 한 줄과 함께), 캐릭터 한 줄(고른 칭호와 함께, 19판) 순서로 고른다. */
     private fun pickConclusion(
         draft: ConclusionDraft,
         options: RoastOptions,
@@ -144,7 +144,13 @@ object RoastCandidates {
             draft.copy(title = title.chosen.value, finalLine = finalLine.chosen.value, santaMemo = text).memoCheck(brief, rules, context).reasons
         }
         fields += FieldCandidates.of(memoField, textsOf(memo))
-        return draft.copy(title = title.chosen.value, finalLine = finalLine.chosen.value, santaMemo = memo.chosen.value)
+        val chosen = draft.copy(title = title.chosen.value, finalLine = finalLine.chosen.value, santaMemo = memo.chosen.value)
+        val personaField = ConclusionDraft.PERSONA_FIELD
+        val persona = best(preferences.ordered(personaField, options.personas.ifEmpty { listOf(draft.personaLine) }), { text -> preferences.rankOf(personaField, text) }) { text ->
+            chosen.copy(personaLine = text).personaCheck(brief, rules, context).reasons
+        }
+        if (persona.all.any { scored -> scored.value.isNotBlank() }) fields += FieldCandidates.of(personaField, textsOf(persona))
+        return chosen.copy(personaLine = persona.chosen.value)
     }
 
     private fun textsOf(ranked: Ranked<String>): List<CandidateText> = ranked.all.mapIndexed { position, scored -> CandidateText(position, scored.value, scored.reasons) }

@@ -122,6 +122,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
          * 응답 [output]의 모든 필드를 입력 [brief] 기준으로 검사한다. 근거 카드는 kind별 개수가 서버 슬롯 수와 같아야 하고,
          * 덱 전체 허용 유행어는 [RoastSlang.maxPerDeck]개까지다(필드 deck). 결론은 판정 한 줄·근거 카드와 함께 본다(펀치 되풀이, 다섯 장 덱의 대표 말 되풀이),
          * 근거 카드 라벨은 판정 한 줄을 옮기면 떨어진다. 결론은 칭호·대표·마지막 한 줄로 나눠([ConclusionDraft.checks]), 산타의 한마디(필드 santa_memo)는 따로 검사한다.
+         * 캐릭터 한 줄(필드 persona_line, 19판)은 응답에 있을 때만 따로 검사한다. 18판까지의 응답에는 없어 검사도 없고 받지도 않는다.
          * 대표 사실 칩과 덱 근거 겹침은 앞 응답에서 받아 둔 근거 카드 [kept]도 본다. 결론 조각끼리 걸린 검사는 받아 둔 결론 조각 [keptConclusion]과
          * 이 응답에서 통과한 조각·카드처럼 실제로 실릴 것만 본다([ConclusionContext]). 근거 카드의 밈 틀 되풀이는 실릴 판정 한 줄(받아 둔 [keptVerdict],
          * 없으면 이 응답에서 통과한 판정 한 줄)과 받아 둔 결론 조각에만 견준다.
@@ -145,11 +146,12 @@ class RoastChecks(private val values: List<RoastCheck>) {
                     output.evidence.countCheck(brief),
                     output.conclusion.memoCheck(brief, rules, context),
                     deckCheck(output, rules),
-                ) + output.conclusion.checks(brief, rules, context) + cards,
+                ) + listOfNotNull(output.conclusion.takeIf { draft -> draft.personaLine.isNotBlank() }?.personaCheck(brief, rules, context)) +
+                    output.conclusion.checks(brief, rules, context) + cards,
             )
         }
 
-        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨와 구간 문구 되읽기는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
+        /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨와 구간 문구 되읽기는 떨어지고, 기록 카드 숫자 되풀이는 19판부터 무거운 벌점이다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
         fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
             TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
                 TextProblems.copiedExample(text, brief).toList() + TextProblems.copiedExampleRun(text, brief, rules).toList() +
@@ -159,6 +161,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
                     bandLabelProblem(text, brief),
                     brief.inventedNounIn(text, rules)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 판정 한 줄도 이 사람 말풍선·칩에 나온 일로 찌른다)" },
                     brief.silenceClaimIn(text, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
+                    brief.restatedStatNumberIn(text)?.let { number -> "판정 한 줄: ${ConclusionDraft.RESTATED_STAT}($number, 올해 한 줄 평은 숫자 없이 쓴다)" },
                 )
 
         /**

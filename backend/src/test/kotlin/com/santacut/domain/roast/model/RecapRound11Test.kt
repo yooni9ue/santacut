@@ -171,14 +171,14 @@ class RecapRound11Test {
     }
 
     @Test
-    fun `말풍선과 칩 값에 있는 수, 넷째, 54000은 숫자로 떨어지지 않고 지어낸 수는 떨어진다`() {
+    fun `말풍선과 칩 값에 있는 수와 넷째는 숫자로 떨어지지 않고 지어낸 수와 은퇴한 54000은 떨어진다`() {
         val quoted = EvidenceDraft(REASON, 2, REJEONDEU, "프레임자랑상", "프레임 144 찍히자 레전드부터 박음. 그래픽 카드가 먼저 운 각.").problems(nightowl, rules)
         val invented = EvidenceDraft(REASON, 2, REJEONDEU, "프레임자랑상", "프레임 세 번 찍히자 레전드부터 박음. 그래픽 카드가 먼저 운 각.").problems(nightowl, rules)
 
         assertFalse(quoted.any { reason -> "숫자 표현" in reason }, quoted.toString())
         assertTrue(invented.any { reason -> "숫자 표현" in reason }, invented.toString())
         assertNull(rules.numberIn("넷째 줄에서 또 레전드."))
-        assertNull(rules.numberIn("오늘 밤 레전드 54000개 보낼 거야."))
+        assertNotNull(rules.numberIn("오늘 밤 레전드 54000개 보낼 거야."), "19판: 54000 틀은 은퇴해 숫자 허용 말에서 뺐다")
         assertNotNull(rules.numberIn("오늘 밤 레전드 500개 보낼 거야."))
         assertNotNull(rules.numberIn("레전드 5번 외침.", sources = listOf("53번")), "숫자는 통째로 같아야 받쳐 준다")
         assertNull(rules.numberIn("레전드 53번 외침.", sources = listOf("53번")))

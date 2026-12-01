@@ -13,6 +13,7 @@ import com.santacut.domain.roast.model.RoastTextKind
  * 문장 후보마다 서버 검증과 같은 글자 수 상한([RoastTextKind.maxLength])을 `maxLength`로, 허용 범위를 `description`으로 싣는다. Gemini 구조화 출력은
  * 지원하지 않는 제약을 조용히 빼거나 지키지 않을 수 있어 `maxLength`를 강제 장치로 믿지 않고, 지키는지는 도메인 모델([com.santacut.domain.roast.model.RoastReview])이 검증한다.
  * 근거 카드 수는 서버 슬롯 수가 입력마다 달라 스키마에 박지 않는다. 16판부터 근거 카드마다 서버가 읽지 않는 웃음 각도(angle)를 한 줄 후보보다 먼저 받는다.
+ * 19판부터 결론에 캐릭터 카드 한 줄 후보(persona_line_options)를 받는다. 서버는 비거나 모두 떨어지면 캐릭터 한 줄 없이 둔다.
  */
 object RoastResponseSchema {
     private const val STRING = """{"type":"string"}"""
@@ -33,8 +34,9 @@ object RoastResponseSchema {
             """"label_options":${options(RoastTextKind.LABEL)},"line_options":${options(RoastTextKind.EVIDENCE_LINE)}},""" +
             """"required":["kind","line_id","chip_key","angle","label_options","line_options"]}"""
         val conclusion = """{"type":"object","properties":{"title_options":${options(RoastTextKind.TITLE)},"hero_line_id":$NULLABLE_INTEGER,""" +
-            """"hero_chip_key":$STRING,"final_line_options":${options(RoastTextKind.FINAL_LINE)},"santa_memo_options":${options(RoastTextKind.SANTA_MEMO)}},""" +
-            """"required":["title_options","hero_line_id","hero_chip_key","final_line_options","santa_memo_options"]}"""
+            """"hero_chip_key":$STRING,"final_line_options":${options(RoastTextKind.FINAL_LINE)},"santa_memo_options":${options(RoastTextKind.SANTA_MEMO)},""" +
+            """"persona_line_options":${options(RoastTextKind.PERSONA_LINE)}},""" +
+            """"required":["title_options","hero_line_id","hero_chip_key","final_line_options","santa_memo_options","persona_line_options"]}"""
         return """{"type":"object","properties":{"verdict_line_options":${options(RoastTextKind.VERDICT_LINE)},""" +
             """"evidence":{"type":"array","items":$evidence},"conclusion":$conclusion},""" +
             """"required":["verdict_line_options","evidence","conclusion"]}"""

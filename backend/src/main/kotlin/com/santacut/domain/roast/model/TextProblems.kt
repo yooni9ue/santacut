@@ -567,7 +567,7 @@ class TextProblems(private val values: List<String>) {
             partnerScene: List<String> = emptyList(),
         ): TextProblems =
             TextProblems(
-                wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) + safetyProblems(text, brief, rules) +
+                wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) + safetyProblems(text, brief, rules, scene + partnerScene) +
                     quoteProblems(text, brief, scene, partnerScene) + particles(text, brief.phraseTokens()).toList(),
             )
 
@@ -673,8 +673,13 @@ class TextProblems(private val values: List<String>) {
         private fun isPartnerFragment(quote: String, partnerScene: List<String>): Boolean =
             quote.length <= RoastBrief.PARTNER_QUOTE_MAX && quote.none(Char::isWhitespace) && partnerScene.any { line -> quote in line }
 
-        private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
+        /**
+         * 안전 검사. 벌주는 말과 은퇴한 밈 틀(19판)은 이 사람 본인 줄이나 고른 장면 [scene](말풍선과 앞뒤 창)에 그 말이 그대로 있으면 받는다(본인 대화를 짚는 것이다).
+         */
+        private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules, scene: List<String>): List<String> = listOfNotNull(
             rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
+            rules.punitiveIn(text)?.takeUnless { found -> saidInScene(found, brief, scene) }?.let { found -> "벌주는 말($found, 컷 아래도 놀리되 벌주지 않는다)" },
+            rules.retiredFrameIn(text)?.takeUnless { found -> saidInScene(found, brief, scene) }?.let { found -> "은퇴한 밈 틀($found, 틀 없이 관찰과 대화 속 반전으로 쓴다)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
             rules.inventedCompoundIn(text)?.let { found -> "지어낸 합성어($found, 말이 되는 낱말로 쓴다)" },
             rules.appearanceWordIn(text)?.takeUnless(brief::saidInChat)?.let { found -> "외모·성별 단정어($found, 놀림은 행동에만 한다)" },
@@ -684,6 +689,9 @@ class TextProblems(private val values: List<String>) {
             rules.suspectsIn(text).firstOrNull()?.let { found -> "이름 의심($found)" },
             brief.partnerNameIn(text, rules)?.let { found -> "이름 의심($found)" },
         )
+
+        /** [word]가 이 사람 본인 줄이나 고른 장면 [scene]에 그대로 있는지. */
+        private fun saidInScene(word: String, brief: RoastBrief, scene: List<String>): Boolean = brief.saidInChat(word) || scene.any { line -> word in line }
 
         /**
          * 작은따옴표 인용 검사. 인용 후보([RoastBrief.isQuotable])나 본인 말풍선의 짧은 조각([RoastBrief.isOwnFragment]), 고른 말풍선과 그 앞뒤 본인 메시지 [scene]에

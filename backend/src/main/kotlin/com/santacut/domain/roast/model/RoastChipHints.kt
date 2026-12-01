@@ -11,6 +11,10 @@ class RoastChipHints(private val values: List<RoastChipHint>) {
     fun withLines(linesOf: (String) -> List<Int>): RoastChipHints =
         RoastChipHints(values.map { hint -> hint.copy(lines = linesOf(hint.chipKey).take(MAX_LINES).ifEmpty { null }) })
 
+    /** 기록 카드 [statCards]에 이미 찍힌 지표의 칩에 표시(on_stat_card)를 붙인 목록(19판). */
+    fun withStatCards(statCards: StatCardHints): RoastChipHints =
+        RoastChipHints(values.map { hint -> hint.copy(onStatCard = true.takeIf { statCards.covers(hint.chipKey, RoastChip(hint.label, hint.value)) }) })
+
     companion object {
         /** 칩마다 싣는 맞는 줄 번호 수 상한(입력 토큰 상한). */
         const val MAX_LINES = 12

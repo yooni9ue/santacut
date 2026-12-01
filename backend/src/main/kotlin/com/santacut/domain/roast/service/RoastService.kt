@@ -16,8 +16,11 @@ import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.exception.SantaCutException
 import com.santacut.domain.global.model.SeoulTime
 import com.santacut.domain.prompt.model.Prompt
+import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.Roast
 import com.santacut.domain.roast.model.RecapNumbers
+import com.santacut.domain.roast.model.RecapStatBuilder
+import com.santacut.domain.roast.model.RecapStatCopy
 import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastCatalog
 import com.santacut.domain.roast.model.RoastContent
@@ -27,6 +30,7 @@ import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
+import com.santacut.domain.roast.model.StatCardHints
 import com.santacut.infrastructure.global.config.RoastModelProperties
 import com.santacut.infrastructure.roast.client.RoastClient
 import com.santacut.infrastructure.roast.repository.RoastRepository
@@ -57,6 +61,7 @@ class RoastService(
     private val objectMapper: ObjectMapper,
     private val properties: RoastModelProperties,
     private val clock: Clock,
+    private val statCopy: RecapStatCopy,
 ) {
     private val logger = LoggerFactory.getLogger(RoastService::class.java)
 
@@ -72,13 +77,33 @@ class RoastService(
     /**
      * 작업 페이로드의 메시지와 미리 만든 조서 [dossier], 총점 [hundredths], 항목 점수 [dimensions]로 작가 입력을 조립한다.
      * 작업 성공이 페이로드를 지우므로 그 전에 부른다. [seed]([seedOf])로 작가에게 보낼 사실을 고른다.
+     * 리캡 덱 앞에 찍힐 숫자·기록 카드 사실([statCardsOf])도 싣는다(작가 프롬프트 19판).
      */
     fun brief(job: AnalysisJob, hundredths: Int, dimensions: ScoreComponents, dossier: DossierDraft?, seed: Int): RoastBrief {
         val submission = objectMapper.readValue(job.requirePayload(), AnalysisSubmission::class.java)
         val messages = submission.events.toScoringSequence(SeoulTime.ZONE).toList()
         val participants = catalog.rules.participantNames(submission.speakerNames)
         val speakers = submission.speakerNames.distinct().size.takeIf { count -> count > 0 }
-        return RoastBrief.compose(messages, statsOf(dossier), GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed, speakers)
+        val stats = statsOf(dossier)
+        val groupChat = speakers?.let { count -> count > PAIR_SPEAKERS }
+        return RoastBrief.compose(
+            messages, stats, GiftVerdict(hundredths), dimensions, catalog, dossierCatalog, participants, seed, speakers, statCardsOf(stats, seed, groupChat),
+        )
+    }
+
+    /**
+     * 조서 집계 [stats]로 만든 숫자 카드·기록 카드 사실([StatCardHints]). 조회 때 덱이 만드는 카드와 같은 규칙([RecapStatBuilder.of])이고,
+     * 대화 종류 [groupChat](둘이면 false, 모르면 null)에 맞춰 갠톡 문구와 공개 비교만 싣는다. 집계가 없거나 만들다 실패하면 빈 목록이고 작가는 기록 카드 없이 쓴다.
+     * 로그에는 예외 종류만 남긴다.
+     */
+    internal fun statCardsOf(stats: DossierStats?, seed: Int, groupChat: Boolean?): StatCardHints {
+        stats ?: return StatCardHints.EMPTY
+        return try {
+            StatCardHints.of(numbersOf(stats), RecapStatBuilder.of(stats, dossierCatalog, statCopy).cards(groupChat, seed, Int.MAX_VALUE), groupChat)
+        } catch (exception: RuntimeException) {
+            logger.warn("작가 입력용 기록 카드 사실을 만들지 못해 빼고 쓴다: {}", exception.javaClass.simpleName)
+            StatCardHints.EMPTY
+        }
     }
 
     /** 첫 호출 뒤 편집 호출을 부르도록 켜져 있는지([RoastModelProperties.editorEnabled]). 꺼져 있으면 편집 프롬프트를 읽지 않는다. */
@@ -236,7 +261,7 @@ class RoastService(
         }
         val preferences = RoastEdit.from(answer.text, objectMapper).toPreferences(edit)
         val review = if (preferences.size() == 0) first else RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
-        val worse = review.checks.failedFields().size > first.checks.failedFields().size
+        val worse = review.checks.failedFields().count(::countsForRevert) > first.checks.failedFields().count(::countsForRevert)
         logger.info(
             "팩폭 편집 {}번째 호출(편집 프롬프트 {}판): 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 맡긴 필드 {}개, 고른 필드 {}개, 다듬은 문장 {}개, 실린 다듬은 문장 {}개, 첫 응답으로 되돌림 {}",
             call, editor.version, answer.usage.inputTokens, answer.usage.cachedInputTokens, answer.usage.outputTokens, answer.usage.thoughtTokens,
@@ -244,6 +269,9 @@ class RoastService(
         )
         return if (worse) first else review
     }
+
+    /** 편집을 따른 결과가 더 나빠졌는지 셀 때 보는 필드인지. 캐릭터 한 줄(19판)은 대체 문장 없이 비울 수 있는 덤이라 세지 않는다. */
+    private fun countsForRevert(field: String): Boolean = field != ConclusionDraft.PERSONA_FIELD
 
     /** 다음 호출의 사용자 메시지. 직전 응답을 읽었으면 빈 필드만 맡기는 고쳐 쓰기 요청, 읽지 못했으면 다시 쓰기 사유를 실은 전체 입력이다. */
     private fun nextRequest(brief: RoastBrief, sheet: RoastSheet, review: RoastReview): String =
@@ -295,6 +323,9 @@ class RoastService(
         const val MAX_CONSECUTIVE_FAILURES = 3
 
         private const val SEED_SEPARATOR = ":"
+
+        /** 이 수를 넘는 사람이 말한 대화가 여럿이 나눈 대화다(본인 포함 둘이면 1:1). */
+        private const val PAIR_SPEAKERS = 2
 
         /** 연속 실패 뒤 작가를 부르지 않는 시간. */
         val PAUSE: Duration = Duration.ofMinutes(5)

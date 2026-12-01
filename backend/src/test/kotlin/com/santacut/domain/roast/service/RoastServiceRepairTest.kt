@@ -3,6 +3,7 @@ package com.santacut.domain.roast.service
 import com.santacut.TestRecapFacts.briefOf
 import com.santacut.TestRecapFacts.metric
 import com.santacut.TestRecapFacts.phrase
+import com.santacut.TestRecapStats
 import com.santacut.TestRoasts
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
@@ -36,7 +37,7 @@ class RoastServiceRepairTest {
     private fun serviceOf(model: ScriptedChatModel, properties: RoastModelProperties = RoastModelProperties()): RoastService {
         return RoastService(
             mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier,
-            TestRoasts.mapper, properties, Clock.systemUTC(),
+            TestRoasts.mapper, properties, Clock.systemUTC(), TestRecapStats.copy,
         )
     }
 

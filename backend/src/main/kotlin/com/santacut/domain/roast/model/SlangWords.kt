@@ -13,6 +13,9 @@ class SlangWords @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor(
     /** 작가 입력용 표기 → 뜻. 예문은 문장에 그대로 새지 않게 보내지 않는다. */
     fun hints(): Map<String, String> = values.associate { word -> word.word to word.meaning }
 
+    /** 표기에 은퇴한 밈 틀 표지 [markers]를 품은 항목을 뺀 목록(19판). 작가 입력에 은퇴한 틀을 싣지 않는다. */
+    fun without(markers: List<String>): SlangWords = SlangWords(values.filterNot { word -> markers.any { marker -> marker in word.word } })
+
     /** 사람용 예문. 작가에게 보내지 않지만 베끼면 안 되는 예시 문장([ExampleLines])에 넣는다. */
     fun examples(): List<String> = values.map(SlangWord::example)
 

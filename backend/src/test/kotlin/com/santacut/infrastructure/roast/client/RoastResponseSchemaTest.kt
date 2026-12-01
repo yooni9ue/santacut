@@ -26,6 +26,7 @@ class RoastResponseSchemaTest {
         assertOptions(RoastTextKind.TITLE, conclusion.getValue("title_options"))
         assertOptions(RoastTextKind.FINAL_LINE, conclusion.getValue("final_line_options"))
         assertOptions(RoastTextKind.SANTA_MEMO, conclusion.getValue("santa_memo_options"))
+        assertOptions(RoastTextKind.PERSONA_LINE, conclusion.getValue("persona_line_options"))
         assertTrue(evidence.getValue("chip_key").maxLength().isEmpty)
     }
 
@@ -37,7 +38,7 @@ class RoastResponseSchemaTest {
             properties.getValue("evidence").items().orElseThrow().required().orElseThrow(),
         )
         assertEquals(
-            listOf("title_options", "hero_line_id", "hero_chip_key", "final_line_options", "santa_memo_options"),
+            listOf("title_options", "hero_line_id", "hero_chip_key", "final_line_options", "santa_memo_options", "persona_line_options"),
             properties.getValue("conclusion").required().orElseThrow(),
         )
         assertTrue("verdict_mild" !in RoastResponseSchema.JSON)

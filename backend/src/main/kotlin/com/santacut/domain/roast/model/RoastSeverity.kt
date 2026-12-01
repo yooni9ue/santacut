@@ -28,7 +28,7 @@ enum class RoastSeverity {
             "앞 카드 라벨과 첫머리", "판정 한 줄을 그대로 옮긴 라벨", "같은 줄기를 되풀이", "앞 카드와 같은 낱말", "같은 밈 틀", "칭찬 카드가 모두",
             "방·단톡·분위기·공기로 열었다", "앞 카드와 같은 이야기", "예시 상투 문구", "어색한 말 짝", "같은 펀치", "칭찬 뒤집기 말", "유행어는 필드마다 하나까지",
             "대표 사실 칩", "다른 말풍선의 일을", "닳은 판결 끝말", "첫 문장이 말풍선을 다시 말한다", "지어낸 장면 낱말",
-            "부인 꼬리표를 또", "밋밋한 인사말", "닳은 결론 끝말", "대표 버릇 낱말이 빠졌다",
+            "부인 꼬리표를 또", "밋밋한 인사말", "닳은 결론 끝말", "대표 버릇 낱말이 빠졌다", ConclusionDraft.RESTATED_STAT, ConclusionDraft.PERSONA_RESTATED,
         )
 
         /**
@@ -38,6 +38,7 @@ enum class RoastSeverity {
          */
         private val HEAVY_MARKS = listOf(
             "둘째 박자가 칭찬 평가로 끝난다", "둘째 박자가 버릇 묘사로 끝난다", "닳은 판결 끝말", "지어낸 장면 낱말", "닳은 결론 끝말", "대표 버릇 낱말이 빠졌다",
+            ConclusionDraft.RESTATED_STAT,
         )
         private const val HEAVY_PENALTY = 5
         private const val PENALTY = 1
