@@ -363,16 +363,16 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 | 덱 | 순서 | 장수 |
 | --- | --- | --- |
-| 선물(`skin: "GIFT"`) | (`NUMBERS`) → (`STAT` 0~4장) → `REASON`(1~2장) → `CUT`(0~1장) → (`PERSONA`) → `VERDICT` → `CONCLUSION` | 4~9장 |
-| 컷 아래(`skin: "COAL"`) | (`NUMBERS`) → (`STAT` 0~4장) → `CUT`(1~2장) → `KEEP`(1장) → (`PERSONA`) → `VERDICT` → `CONCLUSION` | 4~9장 |
+| 선물(`skin: "GIFT"`) | (`NUMBERS`) → (`STAT` 0~3장) → `REASON`(1~2장) → `CUT`(0~1장) → (`PERSONA`) → `VERDICT` → `CONCLUSION` | 4~9장 |
+| 컷 아래(`skin: "COAL"`) | (`NUMBERS`) → (`STAT` 0~3장) → `CUT`(1장) → `KEEP`(1장) → (`PERSONA`) → `VERDICT` → `CONCLUSION` | 4~9장 |
 
 2026-12-02 리캡 2판부터의 순서다. 그 전 덱은 `VERDICT` → `CUTLINE` → 근거 카드(최대 5장) → `CONCLUSION`이었다. 자세한 바뀐 점은 [리캡 2판 덱 모양](#리캡-2판-덱-모양)에 있다.
 
-- 근거 카드는 누구나 같은 모양이다. 선물 덱은 이유 둘·깎인 말 하나, 컷 아래 덱은 깎인 말 둘·살아남은 말 하나다. 깎인 말 세 장인 덱은 없다. 말풍선 300개 아래인 사람은 종류마다 한 장씩 두 장이다.
+- 근거 카드는 누구나 두 장이다. 선물 덱은 이유 하나·깎인 말 하나, 컷 아래 덱은 깎인 말 하나·살아남은 말 하나다. 선물 덱에 깎인 말이 없으면 이유 두 장이다.
 - 근거 카드는 늘 두 장 이상이다. 근거가 모자라면 말풍선 없이 칩만 크게 찍는 통계 카드로 채운다.
 - 선물 덱은 `CUT` 카드가 0장일 수 있다(2026-11-30 11차). 말풍선 없는 항목 점수 깎인 말("존중 점수가 꼴찌 줄에 섰음")을 다른 버릇 칩 카드로 바꿀 수 없으면 서버가 뺀다. 작가 프롬프트 17판(12차)부터는 나쁜 버릇 칩이 없어도 아직 안 쓴 버릇 칩으로 '굳이 깎자면' 카드를 만들어 0장은 드물다. `CUT` 구간이 비어도 빈 자리나 안내 문구를 그리지 않고 `REASON` 다음 카드를 바로 잇는다.
 - `NUMBERS`(2026-12-02 추가)는 조서 집계가 있는 결과에만 맨 앞에 붙는다. 조서가 없거나 집계 판이 지난 옛 결과는 이 카드 없이 근거 카드부터 시작한다. 말풍선이 적은 사용자도 집계만 있으면 카드를 받는다.
-- `STAT`(2026-12-02 추가)은 조서 집계가 있는 결과에만 `NUMBERS` 뒤에 붙는다. 시간대·입버릇·날짜·스타일 순이고 많아야 네 장이다. 덱 전체가 아홉 장을 넘지 않는 만큼만 붙고 자리가 모자라면 입버릇, 시간대, 날짜, 스타일 순으로 남긴다. 헤비 사용자(근거 세 장)는 보통 두 장, 말수 적은 사용자(근거 두 장)는 세 장까지 받는다.
+- `STAT`(2026-12-02 추가)은 조서 집계가 있는 결과에만 `NUMBERS` 뒤에 붙는다. 시간대·입버릇·날짜·스타일 순이고 많아야 세 장이다. 덱 전체가 아홉 장(말풍선 300개 아래면 여덟 장)을 넘지 않는 만큼만 붙고 자리가 모자라면 입버릇, 시간대, 날짜, 스타일 순으로 남긴다. 말풍선 300개 이상이면 숫자 1 + 기록 3 + 근거 2 + 캐릭터·판정·결론 3 = 9장, 300개 아래면 기록이 두 장까지라 7~8장이다.
 - `PERSONA`(2026-12-02 추가)는 칭호와 특징(또는 캐릭터 한 줄)이 있을 때만 붙는다. 조서 집계가 없는 옛 결과에는 없다.
 - `index`는 0부터 순서대로다. 모르는 `kind`가 오면 그 카드는 건너뛰고 나머지를 그린다.
 
@@ -418,17 +418,18 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
     {"index": 2, "kind": "STAT", "rank_label": "전국 48,213등 · 상위 38%", "stat": "HABIT", "metric_key": "phrase_giyeok_q",
      "teaser": "올해 제일 많이 친 입버릇은…", "big_value": "'ㄱ?' 19번", "caption": "2위랑 격차가 꽤 남", "comparison": "남들의 4.4배",
      "secondary_line": "2위 '진짜' 12번", "santa_aside": "'ㄱ?' 하면 떠오르는 얼굴", "chart": null, "reveal": "FLIP"},
-    {"index": 3, "kind": "REASON", "rank_label": "전국 48,213등 · 상위 38%", "kicker": "산타 픽 · 훈훈 부문",
+    {"index": 3, "kind": "STAT", "rank_label": "전국 48,213등 · 상위 38%", "stat": "DAYS", "metric_key": "busiest_day_multiple",
+     "teaser": "가장 불탔던 하루엔…", "big_value": "하루 214개", "caption": "8월의 어느 날이었음", "comparison": "내 평소의 12배",
+     "secondary_line": "올해 출석 187일", "santa_aside": "그날 단톡은 사실상 개인 방송",
+     "chart": {"type": "bar12", "values": [250, 240, 260, 270, 280, 290, 300, 420, 280, 270, 260, 292], "highlight": 7}, "reveal": "COUNT_UP"},
+    {"index": 4, "kind": "REASON", "rank_label": "전국 48,213등 · 상위 38%", "kicker": "산타 픽 · 훈훈 부문",
      "ordinal": 1, "quote": "○○이는 언제 가능?", "chip_text": "'ㄱ?' 19번", "chip_note": "내 최다 입버릇", "label": "약속발사상",
      "line": "판은 늘 여기서 열렸다. 거절은 받아 본 적 없다.", "dim_tag": null},
-    {"index": 4, "kind": "REASON", "rank_label": "전국 48,213등 · 상위 38%", "kicker": "산타 픽 · 훈훈 부문",
-     "ordinal": 2, "quote": "다들 조심히 들어가", "chip_text": "따뜻한 말 87번", "chip_note": "상위 8%급", "label": "귀가확인상",
-     "line": "모임 끝나면 귀가 점호부터 했다. 산타보다 먼저 챙겼다.", "dim_tag": null},
     {"index": 5, "kind": "CUT", "rank_label": "전국 48,213등 · 상위 38%", "kicker": "산타 픽 · 뻔뻔 부문",
      "ordinal": 1, "quote": null, "chip_text": "'고마워' 0번", "chip_note": "말풍선 1,204개 중 0번", "label": "감사품절상",
      "line": "고맙다는 말이 품절됐다. 산타가 서운하다.", "dim_tag": null},
     {"index": 6, "kind": "PERSONA", "rank_label": "전국 48,213등 · 상위 38%", "kicker": "올해의 단톡 캐릭터",
-     "title": "약속 발사대", "persona_line": null, "traits": ["밤 11시 출몰", "'ㄱ?' 19번", "최장 23일 연속"],
+     "title": "약속 발사대", "persona_line": null, "traits": ["밤 11시 출몰", "'ㄱ?' 19번", "하루 214개"],
      "archetype_code": "CAROL_LEADER", "archetype_name": "호들갑 원탑", "type_percent": 12,
      "hero_quote": "○○이는 언제 가능?", "hero_chip_text": "'ㄱ?' 19번"},
     {"index": 7, "kind": "VERDICT", "rank_label": "전국 48,213등 · 상위 38%", "teaser": "그래서 산타의 올해 판정은…",
@@ -455,7 +456,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 }
 ```
 
-구간 이름은 서버 문구를 그대로 찍는다. 컷 아래 덱은 `CUT` 두 장, `KEEP` 한 장이고 `VERDICT`의 `delivery_label`이 `null`, `delivery_note`가 `"선물은 내년 12월 25일로 예약됨"`이다.
+구간 이름은 서버 문구를 그대로 찍는다. 컷 아래 덱은 `CUT` 한 장, `KEEP` 한 장이고 `VERDICT`의 `delivery_label`이 `null`, `delivery_note`가 `"선물은 내년 12월 25일로 예약됨"`이다.
 
 #### 최상위 필드
 
@@ -577,13 +578,13 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 | 바뀐 점 | 내용 |
 | --- | --- |
-| 순서 | 숫자 → 기록(최대 4) → 근거(최대 3) → 캐릭터 → 판정 → 결론. 판정은 끝에서 두 번째다 |
+| 순서 | 숫자 → 기록(최대 3) → 근거(2) → 캐릭터 → 판정 → 결론. 판정은 끝에서 두 번째다 |
 | `CUTLINE` | 새 응답에는 없다. 여섯 칸 표는 `VERDICT`의 `bands`, `band_position`으로 옮겼다. 옛 공유 링크(`/s/{token}`)에 저장된 `CUTLINE`은 그대로 보인다 |
-| 근거 카드 | 선물 덱은 이유 2·깎인 말 1, 컷 아래 덱은 깎인 말 2·살아남은 말 1, 말풍선 300개 아래는 한 장씩. 새 필드 `kicker`(`"산타 픽 · 훈훈 부문"`, `"산타 픽 · 뻔뻔 부문"`, `"산타 픽 · 의외 부문"`)를 그대로 찍고 "점수 깎인 말" 같은 고정 문구는 쓰지 않는다. 깎인 말은 애정 섞인 놀림으로 둔다. `dim_tag`는 늘 `null`이다(필드는 남김) |
+| 근거 카드 | 두 장. 선물 덱은 이유 1·깎인 말 1, 컷 아래 덱은 깎인 말 1·살아남은 말 1. 새 필드 `kicker`(`"산타 픽 · 훈훈 부문"`, `"산타 픽 · 뻔뻔 부문"`, `"산타 픽 · 의외 부문"`)를 그대로 찍고 "점수 깎인 말" 같은 고정 문구는 쓰지 않는다. 깎인 말은 애정 섞인 놀림으로 둔다. `dim_tag`는 늘 `null`이다(필드는 남김) |
 | `PERSONA` | 새 카드. 아래 표 |
 | `VERDICT` | `teaser`, `bands`, `band_position`, `delivery_note`를 더했다. 큰 글자는 가볍게, 미니 표는 작게 그린다 |
 | `CONCLUSION` | 요약 칸 `highlights`(최대 4칸)를 더했다. 2×2 격자로 그린다 |
-| 장수 | 4~9장. 9장을 넘으면 근거 카드를 세 장으로 먼저 자른 뒤 기록 카드를 입버릇, 시간대, 날짜, 스타일 순으로 남긴다 |
+| 장수 | 4~9장. 말풍선 300개 이상은 보통 9장(기록 3), 300개 아래는 8장 안(기록 2까지)이다. 자리가 모자라면 기록 카드를 입버릇, 시간대, 날짜, 스타일 순으로 남긴다 |
 
 모두 더하기만 한 필드다. 판정 카드 위치와 `CUTLINE`이 빠진 것만 화면 흐름에 영향을 준다. 모르는 `kind`는 건너뛰는 규칙이라 지금 프론트는 `PERSONA`를 빼고 그린다.
 

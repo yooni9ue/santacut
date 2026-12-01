@@ -107,7 +107,7 @@
   - 왜·어디: YouTube Recap 2026처럼 숫자를 먼저 보여 주고 판정은 그다음에 둔다([디자인 문서 레퍼런스](../frontend/docs/design/result-recap.md#레퍼런스)). 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
   - 기한: 공개 런칭 전(12/3)이 좋고, 늦어도 첫 리빌 릴스 촬영 전
 - [ ] **기록 카드 `STAT`을 숫자 카드 컴포넌트로 그린다** (백엔드 PR 머지 후, 2026-12-02 추가)
-  - 무엇을: `NUMBERS` 뒤, 근거 카드 앞에 오는 기록 카드(많아야 네 장)를 그린다. `stat`이 `TIME`·`HABIT`·`DAYS`·`STYLE` 가운데 무엇이든 필드 모양이 같으니 `NUMBERS` 두 박자 컴포넌트를 그대로 쓴다. 첫 박자에 `teaser`만 띄우고 약 1.2초 뒤 `big_value`를 터뜨린 다음 `caption`, `comparison`, `secondary_line`, `santa_aside`를 차례로 보인다. 누르면 건너뛰고 `prefers-reduced-motion: reduce`면 연출 없이 그린다. 저장 PNG는 마지막 상태다.
+  - 무엇을: `NUMBERS` 뒤, 근거 카드 앞에 오는 기록 카드(많아야 세 장)를 그린다. `stat`이 `TIME`·`HABIT`·`DAYS`·`STYLE` 가운데 무엇이든 필드 모양이 같으니 `NUMBERS` 두 박자 컴포넌트를 그대로 쓴다. 첫 박자에 `teaser`만 띄우고 약 1.2초 뒤 `big_value`를 터뜨린 다음 `caption`, `comparison`, `secondary_line`, `santa_aside`를 차례로 보인다. 누르면 건너뛰고 `prefers-reduced-motion: reduce`면 연출 없이 그린다. 저장 PNG는 마지막 상태다.
   - 연출: `reveal`이 `COUNT_UP`이면 숫자를 올리고, `SLOT`이면 슬롯처럼 돌리고, `FLIP`이면 카드를 뒤집어 `big_value`를 보인다. 모르는 값이면 연출 없이 그린다.
   - 그래프: `chart`가 있으면(`TIME`은 `bar24`, `DAYS`는 `bar12`) 큰 값 아래에 작은 막대로 그리고 `highlight` 칸만 강조색으로 칠한다. 축 글자는 없어도 된다. `chart`가 `null`이면 그래프 자리를 비우지 말고 줄을 위로 당긴다.
   - 모르는 `stat`: 앞으로 종류가 늘 수 있으니 `stat` 값으로 분기하지 말고 같은 모양으로 그린다. 키커가 필요하면 "올해의 기록" 하나로 둔다.
@@ -116,7 +116,7 @@
   - 왜·어디: YouTube Recap 2026처럼 판정 전에 올해의 기록을 여러 장 보여 준다(리캡 v2 S1). 필드는 [API 가이드 7절 `STAT` 기록 카드](api/frontend-api-guide.md#stat-기록-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
   - 기한: `NUMBERS` 카드 작업과 함께
 - [ ] **리캡 2판 덱 모양으로 그린다** (백엔드 PR 머지 후, 2026-12-02 추가)
-  - 무엇을: 덱 순서가 숫자 → 기록 → 근거(최대 3) → 캐릭터 → 판정 → 결론으로 바뀌었다. 판정은 끝에서 두 번째다. 아래 네 가지를 한다.
+  - 무엇을: 덱 순서가 숫자 → 기록(최대 3) → 근거(2) → 캐릭터 → 판정 → 결론으로 바뀌었다. 판정은 끝에서 두 번째다. 아래 네 가지를 한다.
     - **`CUTLINE` 카드 빼기**: 새 응답에는 `CUTLINE`이 오지 않는다. 실시간 덱(`RecapContent`)에서 따로 그리는 산타컷 표 카드를 빼고 표는 판정 카드 안 미니 표로 옮긴다. `result-extras.tsx`의 `CUTLINE` 분기와 `results.ts` 타입은 옛 응답 대비로 남겨도 되지만 새 덱에서 그 카드를 기다리지 않는다. 공유 링크의 옛 `CUTLINE` 카드는 서버 공개 페이지가 그리니 프론트 일은 없다.
     - **판정 카드 미니 표**: `VERDICT`에 `teaser`(`"그래서 산타의 올해 판정은…"`), `bands`, `band_position`, `delivery_note`가 온다. `teaser`를 먼저 띄우고 `verdict` 큰 글자를 드러내되 덱 첫 장일 때보다 가볍게 그린다. `bands` 여섯 칸을 작은 표로 그리고 `current` 칸만 밝힌다. 컷 아래 덱은 `delivery_label`이 `null`이고 `delivery_note`(`"선물은 내년 12월 25일로 예약됨"`)를 그대로 찍는다. 화면에서 "석탄은 택배로 감" 같은 대체 문구를 만들지 않는다.
     - **캐릭터 카드 `PERSONA`**: 키커 `kicker`(`"올해의 단톡 캐릭터"`), 큰 칭호 `title`, 한 줄 `persona_line`, 특징 `traits`(0~3줄), 산타 유형(`archetype_name`, `type_percent`), 대표 말풍선(`hero_quote`)을 그린다. `persona_line`은 작가가 쓰기 전 결과면 `null`이라 그 줄만 비운다. 특징은 칩 모양 세 줄로 찍는다.
