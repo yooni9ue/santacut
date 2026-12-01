@@ -135,3 +135,10 @@ scripts/qa-stills.mjs      QA 스틸
 scripts/contact-sheet.py   QA 접촉 시트
 posts/*.md                 게시 시트(캡션, 해시태그, 자막 대본, 게시 시각, 링크 계획)
 ```
+
+## R10. 산타·루돌프 체포하겠어 릴스
+
+- [MP4](renders/r10-arrest-dance.mp4) · [커버](renders/r10-arrest-dance-cover.png) · [게시 시트](posts/r10-arrest-dance.md)
+- 서비스의 `center-motion.json` 872프레임을 그대로 사용한 1080×1920, 30fps, 약 29.1초 영상이다. 산타·루돌프 그림체와 호루라기도 기존 `santa-dance.tsx` 기준이다.
+- 무음 마스터이므로 인스타 릴스 편집기에서 원하는 음원을 선택해 붙인다. 원곡이나 보컬을 합성하거나 포함하지 않았다. 동작 원본 0초부터 시작한다.
+- `npm run render:dance`로 R10과 확인용 스틸(80·250·600프레임)을 렌더한다. 기존 전체 렌더 명령과는 별도다. Chrome 경로가 필요하면 `REMOTION_CHROME`에 실행 파일 경로를 지정한다.

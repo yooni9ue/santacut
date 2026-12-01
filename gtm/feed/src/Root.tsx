@@ -1,4 +1,5 @@
 import React from "react";
+import { ArrestDance, ARREST_DANCE_FRAMES } from "./reels/ArrestDance";
 import { Composition, Still } from "remotion";
 import { FPS, H, W } from "./brand";
 import { GridCover } from "./GridCover";
@@ -28,6 +29,7 @@ const reels = [
 
 export const Root: React.FC = () => (
   <>
+    <Composition id="r10-arrest-dance" component={ArrestDance} durationInFrames={ARREST_DANCE_FRAMES} fps={FPS} width={W} height={H} />
     {reels.map((r) => (
       <React.Fragment key={r.id}>
         <Composition id={r.id} component={r.component} durationInFrames={r.frames} fps={FPS} width={W} height={H} defaultProps={{ guides: false, teaser: false }} />

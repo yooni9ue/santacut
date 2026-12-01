@@ -10,7 +10,8 @@
     "stills": "npm run assets && node scripts/qa-stills.mjs",
     "typecheck": "tsc --noEmit",
     "check:chips": "node scripts/chips.mjs",
-    "previews": "node scripts/make-previews.mjs"
+    "previews": "node scripts/make-previews.mjs",
+    "render:dance": "node scripts/copy-fonts.mjs && node scripts/render-dance.mjs"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.547",
