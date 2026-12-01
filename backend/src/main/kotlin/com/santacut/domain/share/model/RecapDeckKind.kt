@@ -7,6 +7,7 @@ package com.santacut.domain.share.model
  * @property label 공개 페이지에 보일 카드 종류 이름
  */
 enum class RecapDeckKind(val label: String) {
+    NUMBERS("올해의 숫자"),
     VERDICT("판정"),
     CUTLINE("산타컷 표"),
     REASON("선물 받는 이유"),

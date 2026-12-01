@@ -1,0 +1,67 @@
+package com.santacut.presentation.roast.response
+
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.santacut.application.roast.result.RecapNumbersCard
+import com.santacut.application.roast.result.RecapTopResult
+import io.swagger.v3.oas.annotations.media.Schema
+
+@Schema(
+    description = "숫자 카드(NUMBERS). 덱 맨 앞, 판정 카드보다 먼저 옵니다. 첫 박자 teaser 다음에 big_value를 크게 터뜨리고, comparison, streak_line, santa_aside를 차례로 보입니다. " +
+        "값은 모두 서버가 조서 집계로 만든 것이고 AI 문장이 아닙니다. 조서 집계가 없는 결과에는 이 카드가 없습니다.",
+)
+data class NumbersCardResponse(
+    @field:Schema(description = "카드 순서(0부터). 있으면 늘 0입니다.", example = "0")
+    override val index: Int,
+    @field:Schema(description = "카드 종류", allowableValues = ["NUMBERS"])
+    override val kind: String,
+    @field:Schema(description = "카드 가로 픽셀", example = "1080")
+    override val width: Int,
+    @field:Schema(description = "카드 세로 픽셀", example = "1920")
+    override val height: Int,
+    @field:JsonProperty("score_text")
+    @field:Schema(description = "총점 표시", example = "73.73")
+    override val scoreText: String,
+    @field:Schema(description = "상단 바의 전국 순위. 순위 계산이 끝나면 늘 있고, 최신 결과가 아직 순위에 반영되지 않았으면 null입니다.", nullable = true)
+    override val rank: Int?,
+    @field:JsonProperty("top_percent")
+    @field:Schema(description = "상단 바의 상위 비율(%, 1~100). 순위가 없거나 참가자가 100명 아래면 null입니다.", nullable = true, example = "38")
+    override val topPercent: Int?,
+    @field:Schema(description = "그 순위 계산의 참가자 수. 순위가 없으면 null입니다.", nullable = true)
+    val total: Long?,
+    @field:JsonProperty("rank_label")
+    @field:Schema(description = "순위 표시(서버가 만든 글). VERDICT의 rank_label과 같습니다. 순위가 없으면(순위 반영 전) null입니다.", nullable = true, example = "전국 3등 · 상위 12%")
+    val rankLabel: String?,
+    @field:Schema(description = "첫 박자 문구. 둘이 나눈 대화면 단톡방 대신 갠톡이라 씁니다.", example = "올해 단톡방에 보낸 말풍선은…")
+    val teaser: String,
+    @field:JsonProperty("message_count")
+    @field:Schema(description = "올해 보낸 말풍선 수(사진·이모티콘 포함). 숫자가 올라가는 연출에만 쓰고 글은 big_value를 찍습니다.", example = "3412")
+    val messageCount: Int,
+    @field:JsonProperty("big_value")
+    @field:Schema(description = "큰 숫자 표시(천 단위 쉼표와 단위)", example = "3,412개")
+    val bigValue: String,
+    @field:Schema(
+        description = "보통 사람과의 비교. 근거 카드 chip_note와 같은 규칙으로 기준 분포와 견줘 서버가 냅니다(상위 N%급, 남들의 N배, 남들의 N분의 1, 하위 N%급). " +
+            "말풍선이 30개 아래라 견줄 수 없으면 null입니다.",
+        nullable = true,
+        example = "남들의 2.3배",
+    )
+    val comparison: String?,
+    @field:JsonProperty("longest_streak_days")
+    @field:Schema(description = "하루도 빠짐없이 말풍선을 보낸 가장 긴 연속 일수(하루 경계 새벽 5시). 이 값을 세기 전에 만든 결과면 null입니다.", nullable = true, example = "23")
+    val longestStreakDays: Int?,
+    @field:JsonProperty("streak_line")
+    @field:Schema(description = "최장 연속 한 줄(20자 이하). longest_streak_days가 null이면 null입니다.", nullable = true, example = "최장 23일 연속 단톡 출근")
+    val streakLine: String?,
+    @field:JsonProperty("santa_aside")
+    @field:Schema(description = "말풍선 수 구간별 산타 혼잣말(22자 이하, 숫자 없음). 서버 후보 가운데 참가자마다 하나를 고릅니다.", example = "조용할 틈을 안 주는 타입 인정")
+    val santaAside: String,
+) : RecapCardResponse {
+    companion object {
+        private const val KIND = "NUMBERS"
+
+        fun from(card: RecapNumbersCard, top: RecapTopResult, scoreText: String): NumbersCardResponse = NumbersCardResponse(
+            card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total,
+            top.rankLabel(), card.teaser, card.messageCount, card.bigValue, card.comparison, card.longestStreakDays, card.streakLine, card.santaAside,
+        )
+    }
+}

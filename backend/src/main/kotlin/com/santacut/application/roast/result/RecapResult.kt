@@ -4,6 +4,7 @@ import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.ranking.model.ResultProfile
 import com.santacut.domain.ranking.model.ResultSnapshot
+import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.share.model.RecapDeck
 import java.math.BigDecimal
@@ -36,18 +37,20 @@ data class RecapResult(
 
         /**
          * 최신 평가 [latest]와 그 평가의 순위 스냅숏 [snapshot](아직 순위에 오르지 않았으면 null), 꾸밈 값 [profile],
-         * 덱에 맞춘 팩폭 내용 [content]([com.santacut.domain.roast.model.RoastContent.forDeck])로 만든다.
+         * 덱에 맞춘 팩폭 내용 [content]([com.santacut.domain.roast.model.RoastContent.forDeck]), 조서 숫자 [numbers](조서 집계가 없으면 null이라 숫자 카드를 뺀다)로 만든다.
          * 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 싣고, 최신 평가가 아직 순위에 반영되지 않았을 때만 null이다.
          * 상위 비율은 참가자가 [ResultProfile.MIN_PARTICIPANTS_FOR_TOP_PERCENT]명 아래면 null이다(작은 모집단의 '상위 100%'는 꼴찌로 읽힌다).
-         * 결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 순위로 채운다([RecapTopResult.rankWording]). 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구를 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
+         * 결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 순위로 채운다([RecapTopResult.rankWording]). 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구와 숫자 카드의 산타 혼잣말을 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
          */
-        fun of(latest: Assessment, snapshot: ResultSnapshot?, profile: ResultProfile, content: RoastContent): RecapResult {
+        fun of(latest: Assessment, snapshot: ResultSnapshot?, profile: ResultProfile, content: RoastContent, numbers: RecapNumbers?): RecapResult {
             val gift = GiftVerdict(latest.scoreHundredths)
             val rank = snapshot?.rank
             val top = RecapTopResult(rank, profile.topPercent, profile.participantCount.takeIf { rank != null }, snapshot == null)
             return RecapResult(
                 latest.id, gift.skin(), BigDecimal.valueOf(latest.scoreHundredths.toLong(), HUNDREDTHS_SCALE), gift.scoreText(), gift.shareText(content.groupChat),
-                top, RecapCards.of(gift, content, profile, snapshot?.eta, "${latest.userId}$SEED_SEPARATOR${latest.scoreHundredths}".hashCode(), top.rankWording()),
+                top, RecapCards.of(gift, content, profile, snapshot?.eta, "${latest.userId}$SEED_SEPARATOR${latest.scoreHundredths}".hashCode(), top.rankWording(),
+                    numbers,
+                ),
             )
         }
     }

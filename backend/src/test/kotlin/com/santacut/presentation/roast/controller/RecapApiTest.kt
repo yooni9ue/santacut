@@ -18,6 +18,7 @@ import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.Score
 import com.santacut.domain.analysis.model.ScoredAssessment
 import com.santacut.domain.analysis.service.AssessmentService
+import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.service.RoastService
@@ -52,6 +53,7 @@ class RecapApiTest @Autowired constructor(
     private val participantFacade: ParticipantFacade,
     private val assessmentService: AssessmentService,
     private val roastService: RoastService,
+    private val dossierService: DossierService,
     private val rankingService: RankingService,
     private val transactionTemplate: TransactionTemplate,
     private val clock: Clock,
@@ -191,7 +193,27 @@ class RecapApiTest @Autowired constructor(
      * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
      * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
      */
-    private fun participantWithResult(scores: List<Int>, withRoast: Boolean, legacyJson: String? = null): Cookie {
+    @Test
+    fun `조서 집계가 있으면 판정 앞 맨 앞에 숫자 카드를 두고 말풍선 수와 최장 연속 일수, 순위를 싣는다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[0].index").value(0))
+            .andExpect(jsonPath("$.cards[0].message_count").value(DOSSIER_TEXTS.size))
+            .andExpect(jsonPath("$.cards[0].big_value").value("${DOSSIER_TEXTS.size}개"))
+            .andExpect(jsonPath("$.cards[0].teaser").value(endsWith("에 보낸 말풍선은…")))
+            .andExpect(jsonPath("$.cards[0].longest_streak_days").value(2))
+            .andExpect(jsonPath("$.cards[0].streak_line").value(startsWith("최장 2일 연속")))
+            .andExpect(jsonPath("$.cards[0].santa_aside").isString)
+            .andExpect(jsonPath("$.cards[0].rank").value(notNullValue()))
+            .andExpect(jsonPath("$.cards[0].rank_label").isString)
+            .andExpect(jsonPath("$.cards[1].kind").value("VERDICT"))
+            .andExpect(jsonPath("$.cards[1].index").value(1))
+    }
+
+    private fun participantWithResult(scores: List<Int>, withRoast: Boolean, legacyJson: String? = null, withDossier: Boolean = false): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
         val job = AnalysisJob.enqueue(participant.id, IdempotencyKey.from("key-" + UUID.randomUUID()), EMPTY_SUBMISSION, AnalysisPayload("{}"), now)
@@ -200,6 +222,7 @@ class RecapApiTest @Autowired constructor(
         transactionTemplate.executeWithoutResult {
             val assessment = assessmentService.record(job, ScoredAssessment(score, 1, null, EarnedBadges(emptyList())), now)
             if (withRoast) roastService.record(assessment, roastService.fallbackDraft(score.hundredths, score.components, dossier, 0), now)
+            if (withDossier) dossierService.record(assessment, dossier, now)
             if (legacyJson != null) roastService.record(assessment, RoastDraft(legacyJson, LEGACY_PROMPT_VERSION, LEGACY_MODEL), now)
             rankingService.rebuild(now)
         }

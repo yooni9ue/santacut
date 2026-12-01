@@ -10,7 +10,9 @@ import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.ranking.model.ResultPopulation
 import com.santacut.domain.ranking.model.ResultProfile
 import com.santacut.domain.ranking.model.ResultSnapshot
+import com.santacut.domain.share.model.RecapDeckKind
 import com.santacut.domain.roast.model.EvidenceKind
+import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RoastChip
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastEvidence
@@ -37,6 +39,29 @@ class RecapResultTest {
             result.cards.values.map { card -> card.kind.name },
         )
         assertEquals((0 until MAX_CARDS).toList(), result.cards.values.map(RecapCard::index))
+    }
+
+    @Test
+    fun `조서 숫자가 있으면 판정 앞 맨 앞에 숫자 카드를 두고 순위를 싣는다`() {
+        val numbers = RecapNumbers(3_412, null, 23)
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), numbers = numbers)
+
+        val card = result.cards.values.first() as RecapNumbersCard
+        assertEquals(listOf("NUMBERS", "VERDICT", "CUTLINE"), result.cards.values.take(3).map { found -> found.kind.name })
+        assertEquals((0 until result.cards.values.size).toList(), result.cards.values.map(RecapCard::index))
+        assertEquals("3,412개", card.bigValue)
+        assertEquals("최장 23일 연속 단톡 출근", card.streakLine)
+        val deckCard = result.toDeck().cards.convertEach { found -> found }.first()
+        assertEquals(RecapDeckKind.NUMBERS, deckCard.kind)
+        assertEquals(RANK, deckCard.rank)
+        assertEquals("3,412개", deckCard.bigValue)
+    }
+
+    @Test
+    fun `조서 숫자가 없으면 숫자 카드 없이 판정부터 시작한다`() {
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1))
+
+        assertEquals("VERDICT", result.cards.values.first().kind.name)
     }
 
     @Test
@@ -184,6 +209,7 @@ class RecapResultTest {
         snapshot: ResultSnapshot? = snapshot(RANK),
         participants: Long = PARTICIPANTS,
         finalLine: String? = null,
+        numbers: RecapNumbers? = null,
     ): RecapResult {
         val assessment = Assessment("me", "me", DataSource.KAKAO, hundredths, "판정", "한마디", components, AT, 6, null, 50, 2, null, null)
         val gift = GiftVerdict(hundredths)
@@ -191,7 +217,7 @@ class RecapResultTest {
         val base = RoastContent.fallbackOf(gift, fallback)
         val conclusion = finalLine?.let { line -> base.conclusion?.copy(finalLine = RoastText(line, RoastSource.AI)) } ?: base.conclusion
         val content = base.copy(evidence = RoastEvidences(evidence), conclusion = conclusion).forDeck(gift, assessment.dimensionScores(), fallback)
-        return assertNotNull(RecapResult.of(assessment, snapshot, profile, content))
+        return assertNotNull(RecapResult.of(assessment, snapshot, profile, content, numbers))
     }
 
     private fun cards(kind: EvidenceKind, count: Int): List<RoastEvidence> = List(count) { index ->

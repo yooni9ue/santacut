@@ -37,6 +37,7 @@ object ShareDeckConverter {
     fun of(deck: RecapDeck): ShareDeck = ShareDeck(deck.isGift(), ShareSlides(deck.cards.convertEach(::slideOf)))
 
     private fun slideOf(card: RecapDeckCard): ShareSlide = when (card.kind) {
+        RecapDeckKind.NUMBERS -> slide(card, card.bigValue.orEmpty()).copy(rows = numbersRows(card))
         RecapDeckKind.VERDICT -> slide(card, card.verdict.orEmpty()).copy(rows = verdictRows(card))
         RecapDeckKind.CUTLINE -> slide(card, card.grade.orEmpty()).copy(rows = cutlineRows(card))
         RecapDeckKind.REASON, RecapDeckKind.CUT, RecapDeckKind.KEEP ->
@@ -53,6 +54,11 @@ object ShareDeckConverter {
         val percent = card.topPercent?.let { value -> "$TOP_SEPARATOR$value$PERCENT" }.orEmpty()
         return "$RANK_PREFIX$rank$RANK_SUFFIX$percent"
     }
+
+    /** 숫자 카드. 큰 숫자를 제목으로 두고, 첫 박자 문구를 맨 위에, 비교·연속 한 줄·산타 혼잣말을 아래에 둔다. 서버 페이지는 연출 없이 마지막 상태로 그린다. */
+    private fun numbersRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
+        listOfNotNull(card.teaser, card.comparison, card.streakLine, card.santaAside).map { text -> ShareSlideRow(EMPTY, text) },
+    )
 
     private fun verdictRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
         listOfNotNull(
