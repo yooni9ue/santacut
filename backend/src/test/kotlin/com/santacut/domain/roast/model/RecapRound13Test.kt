@@ -63,7 +63,7 @@ class RecapRound13Test {
 
     @Test
     fun `순위 자리 뒤에는 받침 뒤 조사만 붙일 수 있다`() {
-        assertFalse(finalReasons("{rank}도 본인 말론 '가자'.").any { reason -> "순위 자리 뒤에" in reason })
+        assertFalse(finalReasons("{rank}도 결국 '가자'.").any { reason -> "순위 자리 뒤에" in reason })
         assertTrue(finalReasons("{rank}로 끝난 '가자'.").any { reason -> "순위 자리 뒤에" in reason && RoastSeverity.isHard(reason) })
         assertTrue(finalReasons("{rank}등 찍은 '가자'.").any { reason -> "순위 자리 뒤에" in reason })
     }
@@ -228,7 +228,7 @@ class RecapRound13Test {
         assertTrue(finalReasons("'가자' 외치다 선물 배송 출발.").any { reason -> "순위 자리가 빠졌다" in reason && RoastSeverity.isHard(reason) })
         val ended = finalReasons("'가자' 남발 끝에 {rank} 확정.")
         assertTrue(ended.any { reason -> "닳은 결론 끝말(확정" in reason && RoastSeverity.penaltyOf(listOf(reason)) >= HEAVY }, ended.toString())
-        assertTrue(finalReasons("{rank}도 본인 말론 '가자'.").none(RoastSeverity::isHard), finalReasons("{rank}도 본인 말론 '가자'.").toString())
+        assertTrue(finalReasons("{rank}도 결국 '가자'.").none(RoastSeverity::isHard), finalReasons("{rank}도 결국 '가자'.").toString())
     }
 
     @Test
@@ -279,9 +279,9 @@ class RecapRound13Test {
 
     @Test
     fun `칭호에 대표 칩 버릇 낱말이 없으면 떨어진다`() {
-        val missing = ConclusionDraft("수영왕", 3, GAJA, "{rank}도 본인 말론 '가자'.").checks(gym, rules).first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
+        val missing = ConclusionDraft("수영왕", 3, GAJA, "{rank}도 결국 '가자'.").checks(gym, rules).first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
         assertTrue(missing.any { reason -> "칭호에 대표 버릇 낱말이 없다" in reason && RoastSeverity.isHard(reason) }, missing.toString())
-        val named = ConclusionDraft("가자 소집왕", 3, GAJA, "{rank}도 본인 말론 '가자'.").checks(gym, rules).first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
+        val named = ConclusionDraft("가자 소집왕", 3, GAJA, "{rank}도 결국 '가자'.").checks(gym, rules).first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
         assertTrue(named.none { reason -> "칭호에 대표 버릇 낱말이 없다" in reason }, named.toString())
     }
 
@@ -292,9 +292,9 @@ class RecapRound13Test {
             GIFT, listOf(phrase("gaja", "가자", "27번")), listOf("내일 아침 수영 가자 일곱 시 반", "헉 수영복 놓고 옴 큰일남", "다들 헬스 가자 오늘은 하체"),
             RoastSlots(2, 1, 0), quotes = listOf("가자"), transcript = true, times = days,
         )
-        val crossed = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 본인 말론 '가자'.", "수영복 챙기고 헬스까지 '가자'로 끝냄.").memoCheck(brief, rules).reasons
+        val crossed = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 결국 '가자'.", "수영복 챙기고 헬스까지 '가자'로 끝냄.").memoCheck(brief, rules).reasons
         assertTrue(crossed.any { reason -> "다른 날 장면을" in reason && RoastSeverity.isHard(reason) }, crossed.toString())
-        val invented = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 본인 말론 '가자'.", "요트 타러도 '가자'부터 칠 사람.").memoCheck(brief, rules).reasons
+        val invented = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 결국 '가자'.", "요트 타러도 '가자'부터 칠 사람.").memoCheck(brief, rules).reasons
         assertTrue(invented.any { reason -> "${EvidenceDraft.INVENTED}(요트" in reason && RoastSeverity.isHard(reason) }, invented.toString())
     }
 
@@ -326,7 +326,7 @@ class RecapRound13Test {
     private fun answerOf(vararg cards: Map<String, Any>): String = TestRoasts.mapper.writeValueAsString(
         mapOf(
             "verdict_line" to "수영 소집하다 산타까지 불러냄.", "evidence" to cards.toList(),
-            "conclusion" to mapOf("title" to "가자왕", "hero_line_id" to 3, "hero_chip_key" to GAJA, "final_line" to "{rank}도 본인 말론 '가자'.", "santa_memo" to "선물 두고 감. 답장은 '가자' 하나면 됨."),
+            "conclusion" to mapOf("title" to "가자왕", "hero_line_id" to 3, "hero_chip_key" to GAJA, "final_line" to "{rank}도 결국 '가자'.", "santa_memo" to "선물 두고 감. 답장은 '가자' 하나면 됨."),
         ),
     )
 

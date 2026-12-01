@@ -723,7 +723,7 @@ class RecapRuleHarnessTest {
                     Card(REASON, 4, "phrase_rejeondeu", "감탄도장상", "오늘 경기 끝나자마자 '레전드' 도장 찍었음. 하이라이트 편집자 자리 예약함."),
                     Card(CUT, 3, "phrase_michyeotda", "야식감탄상", "새벽 라면 앞에서 '미쳤' 터뜨렸음. 위장보다 감탄사가 먼저 깨어 있음."),
                 ),
-                "'레전드' 감별사", 1, "phrase_rejeondeu", "{rank}도 본인 말론 경기 '레전드'.", "'레전드' 도장 찍는 손이 안 쉼. 내년 경기도 산타가 기대함.",
+                "'레전드' 감별사", 1, "phrase_rejeondeu", "{rank}에도 경기 '레전드' 타령.", "'레전드' 도장 찍는 손이 안 쉼. 내년 경기도 산타가 기대함.",
             ),
         )
 
@@ -755,7 +755,7 @@ class RecapRuleHarnessTest {
             LooseConclusion(ROASTER, "뭐임 리액터", 3, "phrase_mwoim", "자신감 보고 '뭐임' 치다 {rank}.", "'뭐임' 한마디로 대화 살리는 리액션, 산타도 따라 함."),
             LooseConclusion(SWEET, "화이팅 응원단", 4, "phrase_hwaiting", "면접 전날 화이팅 보내고 {rank}.", "'화이팅' 한마디로 면접까지 끌고 간 사람, 산타도 응원함."),
             LooseConclusion(SWEET, "화이팅 배송러", 2, "phrase_hwaiting", "면접 응원 보내고 {rank} 찍음.", "점심까지 챙기는 '화이팅', 산타한테도 하나 보내 주셈."),
-            LooseConclusion(NIGHTOWL, "'레전드' 감별사", 4, "phrase_rejeondeu", "{rank}도 본인 말론 경기 '레전드'.", "'레전드' 도장 찍는 손이 안 쉼. 산타 장면도 찍어 주셈."),
+            LooseConclusion(NIGHTOWL, "'레전드' 감별사", 4, "phrase_rejeondeu", "{rank}에도 경기 '레전드' 타령.", "'레전드' 도장 찍는 손이 안 쉼. 산타 장면도 찍어 주셈."),
             LooseConclusion(NIGHTOWL, "레전드 제조기", 1, "phrase_rejeondeu", "크래미에도 '레전드' 치고 {rank}.", "장면마다 '레전드' 붙이는 감탄 센스, 산타가 인정함."),
         )
 
