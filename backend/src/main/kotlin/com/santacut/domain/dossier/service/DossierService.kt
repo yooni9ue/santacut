@@ -48,12 +48,13 @@ class DossierService(
 
     /**
      * 작업 페이로드로 저장할 조서를 만든다. 원본 파일 제출은 정규화 때 전체로 센 집계를 쓰고, 그 값이 없거나(이벤트 JSON 제출,
-     * 정규화 때 집계 실패) 집계 규칙 판이 다르면 페이로드의 이벤트로 센다. 쓰기 트랜잭션 밖에서 부른다. 실패하면 null이다.
+     * 정규화 때 집계 실패) 집계 규칙 판이 다르면 페이로드의 이벤트로 센다. 페이로드 이벤트는 제출 한도에 맞춰 고른 표본이라 방 집계는 빼고 저장한다.
+     * 쓰기 트랜잭션 밖에서 부른다. 실패하면 null이다.
      */
     fun draft(job: AnalysisJob): DossierDraft? = tallying(job.id) {
         val submission = objectMapper.readValue(job.requirePayload(), AnalysisSubmission::class.java)
         val tally = submission.dossier?.takeIf(DossierTally::isCurrentVersion)
-            ?: DossierMessages.of(submission.events).tally(catalog, submission.source)
+            ?: DossierMessages.of(submission.events).tally(catalog, submission.source).withoutRoom()
         tally.toDraft(objectMapper.writeValueAsString(tally.stats))
     }
 

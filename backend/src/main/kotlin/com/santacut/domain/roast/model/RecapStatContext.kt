@@ -52,9 +52,8 @@ class RecapStatContext(
      */
     fun ratioComparisonOf(reading: MetricReading?): String? {
         val found = reading?.takeIf(MetricReading::isHigh) ?: return null
-        val room = stats.room
-        if (room == null || !ChipNote.hasRoomRatio(room, found.key)) return highComparisonOf(found)
-        return ChipNote.ofRoomRatio(room, found.key, found.rawValue())
+        if (!ChipNote.hasRoomRatio(stats, found.key)) return highComparisonOf(found)
+        return ChipNote.ofRoomRatio(stats, found.key)
     }
 
     /** 입버릇 [tally]를 보통 사람 사용 빈도와 견준 배수. 사전에 없거나 기준이 0이면 null이다. 카드에 찍는 횟수([PhraseTally.shownCount])로 계산한다. */

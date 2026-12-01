@@ -32,7 +32,7 @@ enum class VolumeBucket(private val minPercentile: Double, val asides: List<Stri
 
         /**
          * 방 집계 [room] 안에서 본인 말풍선 [selfCount]개의 구간. 둘이 나눈 대화는 지분 60% 이상이면 [HIGH], 40% 이하면 [LOW]다.
-         * 여럿이면 1위는 한 사람 평균의 [TOP_MULTIPLE]배 이상일 때 [TOP], 아니면 [HIGH]라 절대 적은 쪽이 아니다. 1위가 아니면 평균의 1.5배 이상 [HIGH],
+         * 여럿이면 1위는 방 평균(남들 한 사람 평균)의 [TOP_MULTIPLE]배 이상일 때 [TOP], 아니면 [HIGH]라 절대 적은 쪽이 아니다. 1위가 아니면 평균의 1.5배 이상 [HIGH],
          * [LOW_MULTIPLE]배 아래 [LOW], 그 사이 [MIDDLE]이다.
          */
         fun ofRoom(room: RoomStats, selfCount: Int): VolumeBucket {

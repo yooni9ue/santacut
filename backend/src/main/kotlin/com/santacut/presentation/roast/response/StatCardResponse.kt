@@ -49,10 +49,10 @@ data class StatCardResponse(
     @field:Schema(description = "큰 값 아래 한 줄(22자 이하)", example = "씻고 누운 뒤가 본게임")
     val caption: String,
     @field:Schema(
-        description = "비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산합니다(남들의 N배, 상위 N%급, 내 평소의 N배, 100명 중 N명꼴, 말풍선 N개 중 1개꼴). " +
-            "갠톡이면 '남들의' 대신 '보통 사람의'라 씁니다. 정직하게 말할 거리가 없으면 null입니다. TIME은 늘 null이고 비교는 secondary_line 안에 있습니다. 배수로 말할 수 있으면 늘 배수이고, 비율은 5%급보다 세게 말하지 않습니다.",
+        description = "비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산합니다(방 평균의 N배, 이 방에선 나만 씀, 상대의 N배, 상대는 0번, 보통 사람의 N배, 상위 N%급, 내 평소의 N배, 100명 중 N명꼴, 말풍선 N개 중 1개꼴). " +
+            "방 집계가 있으면 같은 방과, 없으면 기준 분포와 견주고 기준 분포 비교는 늘 '보통 사람의'라 씁니다. 정직하게 말할 거리가 없으면 null입니다. TIME은 늘 null이고 비교는 secondary_line 안에 있습니다. 배수로 말할 수 있으면 늘 배수이고, 비율은 5%급보다 세게 말하지 않습니다.",
         nullable = true,
-        example = "남들의 4.9배",
+        example = "방 평균의 4.9배",
     )
     val comparison: String?,
     @field:JsonProperty("secondary_line")

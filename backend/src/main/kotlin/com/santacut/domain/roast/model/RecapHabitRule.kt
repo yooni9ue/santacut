@@ -48,12 +48,16 @@ object RecapHabitRule {
         return phrases + laugh + emoji
     }
 
-    /** 1위 카드와 시그니처 카드. 1위가 넉넉히 튀면 1위가 먼저, 아니면 시그니처가 먼저다. */
+    /**
+     * 1위 카드와 시그니처 카드. 1위가 넉넉히 튀면 1위가 먼저, 아니면 시그니처가 먼저다.
+     * 실제 1위가 내세우지 않는 말('오늘', '노답')이고 튀는 시그니처도 없으면, 그다음 내세울 수 있는 입버릇을 1위라 부르지 않는 시그니처 문구로 쓴다(13차).
+     */
     private fun phraseDrafts(context: RecapStatContext): RecapStatDrafts {
         val frequent = context.stats.words.phrasesFrequent.byShownCount()
         val actualTop = frequent.at(FIRST)
         val top = actualTop?.takeIf(context::canHeadline)
         val signature = context.stats.words.phrasesDistinct.firstMatching { tally -> isSignature(context, tally, actualTop) }
+            ?: frequent.firstMatching { tally -> tally.key != actualTop?.key && context.canHeadline(tally) }.takeIf { top == null }
         val topDraft = top?.let { found -> phraseDraftOf(context, found, topVariant(found, frequent.at(SECOND)), rankSlots(context, frequent)) }
         val signatureDraft = signature?.let { found -> phraseDraftOf(context, found, RecapStatKeys.HABIT_SIGNATURE, topSlots(top)) }
         val topStrong = (top?.let(context::phraseMultiple) ?: 0.0) >= SIGNATURE_MULTIPLE

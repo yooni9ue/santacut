@@ -2,6 +2,8 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierMetric
+import com.santacut.domain.dossier.model.DossierStats
+import com.santacut.domain.dossier.model.RoomBuckets
 import com.santacut.domain.dossier.model.RoomStats
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -101,43 +103,64 @@ object ChipNote {
         val multiple = if (baselinePer100 > 0.0) count * PER_HUNDRED / messageCount / baselinePer100 else null
         if (multiple != null && multiple >= MAX_PHRASE_MULTIPLE) return ofAtLeast(MAX_PHRASE_MULTIPLE.toInt())
         if (multiple != null && multiple >= PHRASE_MULTIPLE_MIN) return OTHERS + multipleOf(multiple)
-        val every = (messageCount.toDouble() / count).roundToInt()
-        return (EVERY_PREFIX + every + EVERY_SUFFIX).takeIf { every in MIN_EVERY..MAX_EVERY }
+        return everyOf(count, messageCount)
     }
 
     /**
      * 입버릇 [key]를 [count]번 친 사람의 비교 문구. 기록 카드·근거 칩·결론이 한 입버릇에 늘 같은 값을 찍게 이 하나로 낸다.
-     * 방 집계 [room]에 그 입버릇의 남들 횟수가 있으면 방과 견준다: 남들이 한 번도 안 썼으면 "이 방에선 나만 씀"(둘이면 "상대는 0번"),
-     * 아니면 본인 횟수가 남들 한 사람 평균의 몇 배인지([ofRoom], 둘이면 "상대의 N배")이고 [MULTIPLE_MIN]배에 못 미치면 null이다(보통 사람과 견주면 방과 어긋날 수 있어 대신 쓰지 않는다).
-     * 방 집계가 없으면(옛 집계, 목록 밖 입버릇) 보통 사람과 견준다([ofPhrase]). [count]는 카드에 찍는 횟수다.
+     * 방 집계 [room]에 그 입버릇의 남들 횟수가 있고 남들 글 메시지가 넉넉하면([RoomStats.comparesPhrases]) 방과 견준다:
+     * 남들이 한 번도 안 썼으면(개수 0) "이 방에선 나만 씀"(둘이면 "상대는 0번"), 아니면 본인 100개당 빈도가 남들 글 메시지를 합친 100개당 빈도(방 평균)의
+     * 몇 배인지다(둘이면 "상대의 N배", [MAX_PHRASE_MULTIPLE]배 이상은 "방 평균의 10배 이상"으로 묶는다). [MULTIPLE_MIN]배에 못 미치면 본인 값만 쓰는 "말풍선 N개 중 1개꼴"이다.
+     * 방 집계가 없으면(옛 집계, 목록 밖 입버릇, 남들 표본이 적음) 보통 사람과 견준다([ofPhrase]). [count]는 카드에 찍는 횟수, [messageCount]는 본인 글 메시지 수다.
      */
     fun ofPhraseIn(room: RoomStats?, key: String, count: Int, messageCount: Int, baselinePer100: Double): String? {
-        val others = room?.othersPhraseCount(key)
-        if (room == null || others == null || room.otherMembers() <= 0) return ofPhrase(false, count, messageCount, baselinePer100)
-        if (count <= 0) return null
+        val others = room?.takeIf(RoomStats::comparesPhrases)?.othersPhraseCount(key)
+        if (room == null || others == null) return ofPhrase(false, count, messageCount, baselinePer100)
+        if (count <= 0 || messageCount <= 0) return null
         if (others == 0) return if (room.isPair()) PARTNER_NONE else ROOM_ONLY_PHRASE
-        return ofRoom(count.toDouble() * room.otherMembers() / others, room.isPair())
+        val multiple = count.toDouble() * room.othersTextCount / (messageCount.toDouble() * others)
+        return ofRoomCapped(multiple, room.isPair()) ?: everyOf(count, messageCount)
     }
 
     /**
-     * 시간대 비율 지표 [metricKey]의 본인 값 [mine](0~1)을 방 집계 [room]의 남들 값과 견준 문구. 남들 값을 낼 수 없으면(옛 집계, 시간대 비율이 아님) null이라
-     * 보통 사람과 견준다([hasRoomRatio]로 먼저 가린다). 남들이 그 시간대에 한 번도 안 보냈으면 "이 방에선 나뿐"(둘이면 "상대는 0번")이다.
+     * 시간대 비율 지표 [metricKey]를 방 남들과 견준 문구. 본인([stats]의 시간·요일 분포)과 남들([RoomStats.othersBuckets]) 모두 개수로 견준다:
+     * 남들이 그 시간대에 한 번도 안 보냈으면(개수 0) "이 방에선 나뿐"(둘이면 "상대는 0번"), 아니면 (본인 칸 ÷ 본인 말풍선) ÷ (남들 칸 ÷ 남들 말풍선)의
+     * 배수가 [MULTIPLE_MIN] 이상일 때 "방 평균의 N배"(둘이면 "상대의 N배")다. 본인 칸이 0이거나 배수가 모자라면 null이다. 견줄 수 있는지는 [hasRoomRatio]로 먼저 가린다.
      */
-    fun ofRoomRatio(room: RoomStats, metricKey: String, mine: Double): String? {
+    fun ofRoomRatio(stats: DossierStats, metricKey: String): String? {
+        val room = stats.room ?: return null
         val metric = DossierMetric.ofKey(metricKey) ?: return null
-        val others = room.othersRatioOf(metric) ?: return null
-        if (mine <= 0.0) return null
-        if (others <= 0.0) return if (room.isPair()) PARTNER_NONE else ROOM_ONLY
-        return ofRoom(mine / others, room.isPair())
+        val mine = RoomBuckets.of(stats.clock.hourly, stats.clock.weekday) ?: return null
+        val own = mine.countOf(metric)?.takeIf { count -> count > 0 } ?: return null
+        val others = room.othersBuckets.countOf(metric) ?: return null
+        if (others == 0) return if (room.isPair()) PARTNER_NONE else ROOM_ONLY
+        return ofRoom(own.toDouble() * room.othersCount() / (mine.total.toDouble() * others), room.isPair())
     }
 
-    /** 방 집계 [room]으로 시간대 비율 지표 [metricKey]를 견줄 수 있는지. */
-    fun hasRoomRatio(room: RoomStats?, metricKey: String): Boolean =
-        room != null && DossierMetric.ofKey(metricKey)?.let(room::othersRatioOf) != null
+    /** [stats]의 방 집계로 시간대 비율 지표 [metricKey]를 견줄 수 있는지. 남들 말풍선이 넉넉해야 한다([RoomStats.comparesBuckets]). */
+    fun hasRoomRatio(stats: DossierStats, metricKey: String): Boolean {
+        val room = stats.room?.takeIf(RoomStats::comparesBuckets) ?: return false
+        return DossierMetric.ofKey(metricKey)?.let(room.othersBuckets::countOf) != null
+    }
 
     /** 같은 방 사람들과 견준 배수 문구. [multiple]이 [MULTIPLE_MIN] 이상이면 "방 평균의 N배"(둘이 나눈 대화 [pair]면 "상대의 N배"), 아니면 null이다. */
     fun ofRoom(multiple: Double, pair: Boolean): String? =
-        multiple.takeIf { value -> value >= MULTIPLE_MIN }?.let { value -> (if (pair) PARTNER else ROOM_AVERAGE) + multipleOf(value) }
+        multiple.takeIf { value -> value >= MULTIPLE_MIN }?.let { value -> roomPrefix(pair) + multipleOf(value) }
+
+    /** [ofRoom]과 같되 [MAX_PHRASE_MULTIPLE]배 이상은 "방 평균의 10배 이상"으로 묶는다. 보통 사람과 견준 입버릇 비교와 같은 상한이다. */
+    private fun ofRoomCapped(multiple: Double, pair: Boolean): String? =
+        if (multiple >= MAX_PHRASE_MULTIPLE) roomPrefix(pair) + MAX_PHRASE_MULTIPLE.toInt() + AT_LEAST else ofRoom(multiple, pair)
+
+    private fun roomPrefix(pair: Boolean): String = if (pair) PARTNER else ROOM_AVERAGE
+
+    /** "말풍선 N개 중 1개꼴". 본인 값만 쓴다. 하나꼴 간격이 [MIN_EVERY]~[MAX_EVERY]가 아니면 null이다. */
+    private fun everyOf(count: Int, messageCount: Int): String? {
+        val every = (messageCount.toDouble() / count).roundToInt()
+        return (EVERY_PREFIX + every + EVERY_SUFFIX).takeIf { every in MIN_EVERY..MAX_EVERY }
+    }
+
+    /** [text]가 둘이 나눈 대화의 상대 말에서 나온 비교("상대의 N배", "상대는 0번")를 품는지. 공유 링크에서 뺄 때 쓴다. */
+    fun isPartnerNote(text: String): Boolean = PARTNER in text || PARTNER_NONE in text
 
     /** 고마워 칩(한 번도 없음)의 비교 문구. 본인 글 메시지 [textCount]개 동안 한 번도 없었다는 말이다. 예: "말풍선 1,234개 중 0번" */
     fun ofThanks(textCount: Int): String =

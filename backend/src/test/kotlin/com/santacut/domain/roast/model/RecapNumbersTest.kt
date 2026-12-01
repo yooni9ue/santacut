@@ -1,9 +1,9 @@
 package com.santacut.domain.roast.model
 
-import com.santacut.domain.dossier.model.ClockStats
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.dossier.model.MetricSpec
+import com.santacut.domain.dossier.model.RoomBuckets
 import com.santacut.domain.dossier.model.RoomStats
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -116,12 +116,14 @@ class RecapNumbersTest {
 
     @Test
     fun `13차 - 방 집계가 있으면 단톡은 방 평균 배수와 위쪽 순위, 1대1은 내 말 지분으로 견준다`() {
-        assertEquals("방 평균의 2.6배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).comparison())
-        assertEquals("방 평균의 1.6배 · 4명 중 2위", roomNumbers(300, members = 4, total = 750, rank = 2).comparison())
-        assertEquals("방 평균의 2.2배", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
+        assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).comparison(), "방 평균은 본인을 뺀 남들 한 사람 평균이다")
+        assertEquals("방 평균의 2배 · 4명 중 2위", roomNumbers(300, members = 4, total = 750, rank = 2).comparison())
+        assertEquals("방 평균의 2.6배", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
         assertEquals("단톡 지분 30% · 4명 중 1위", roomNumbers(300, members = 4, total = 1_000, rank = 1).comparison())
-        assertEquals("단톡 지분 12%", roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison())
+        assertNull(roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison(), "방 평균보다 적게 보냈으면 지분을 싣지 않는다")
         assertEquals("대화의 58%가 내 말", roomNumbers(580, members = 2, total = 1_000, rank = 1).comparison())
+        assertEquals("대화의 99%가 내 말", roomNumbers(999, members = 2, total = 1_000, rank = 1).comparison(), "남이 있는 방은 100%로 쓰지 않는다")
+        assertEquals("대화의 1%가 내 말", roomNumbers(2, members = 2, total = 1_000, rank = 2).comparison())
     }
 
     @Test
@@ -159,12 +161,18 @@ class RecapNumbersTest {
         assertEquals(RecapFact(RecapNumbers.ROOM_SHARE_KEY, "단톡 지분", "41%", "단톡 지분 41%"), roomNumbers(410, members = 5, total = 1_000, rank = 1).roomFact())
         assertEquals("내 말 지분 58%", roomNumbers(580, members = 2, total = 1_000, rank = 1).roomFact()?.trait)
         assertNull(numbersOf(3_412, 1).roomFact())
+        assertNull(roomNumbers(124, members = 4, total = 1_000, rank = 4).roomFact(), "단톡에서 방 평균보다 적으면 싣지 않는다")
     }
 
-    private fun roomNumbers(messageCount: Int, members: Int, total: Int, rank: Int): RecapNumbers {
-        val clock = ClockStats(List(24) { 0 }, List(12) { 0 }, List(7) { 0 }, null, 0.0, null, null, null)
-        return numbersOf(messageCount, 1).copy(room = RoomStats(total, members, rank, clock))
+    @Test
+    fun `13차 - 공유 링크 비교는 1대1이면 상대 말에서 나온 지분 대신 보통 사람과 견주고 단톡은 그대로다`() {
+        assertEquals("보통 사람의 2.3배", roomNumbers(3_412, members = 2, total = 6_000, rank = 1).publicComparison())
+        assertNull(roomNumbers(580, members = 2, total = 1_000, rank = 1).publicComparison())
+        assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).publicComparison())
     }
+
+    private fun roomNumbers(messageCount: Int, members: Int, total: Int, rank: Int): RecapNumbers =
+        numbersOf(messageCount, 1).copy(room = RoomStats(total, members, rank, total - messageCount, RoomBuckets(total - messageCount, 0, 0, 0, 0)))
 
     private fun numbersOf(messageCount: Int, streak: Int?): RecapNumbers {
         val reading = MetricReading(DossierMetric.MESSAGE_COUNT, SPEC, messageCount.toDouble(), SPEC.percentileOf(messageCount.toDouble()))

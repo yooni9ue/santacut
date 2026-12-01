@@ -3,10 +3,9 @@ package com.santacut.domain.roast.model
 import com.santacut.TestDossiers
 import com.santacut.TestRecapFacts.metric
 import com.santacut.TestRoasts
-import com.santacut.domain.dossier.model.ClockStats
-import com.santacut.domain.dossier.model.DossierRatios
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.PhraseTally
+import com.santacut.domain.dossier.model.RoomBuckets
 import com.santacut.domain.dossier.model.RoomStats
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -131,43 +130,51 @@ class ChipNoteTest {
     }
 
     @Test
-    fun `13차 - 입버릇 비교는 방 집계가 있으면 같은 방과 견주고 남들이 0번이면 나만 쓴 말이라 한다`() {
-        val group = room(members = 5, phrases = mapOf("ppalri" to 3, "gaeut" to 0))
-        assertEquals("방 평균의 55배", ChipNote.ofPhraseIn(group, "ppalri", 41, 592, 1.0))
+    fun `13차 - 입버릇 비교는 100개당 빈도를 남들 빈도와 견주고 남들이 0번일 때만 나만 쓴 말이라 한다`() {
+        val group = room(members = 5, othersText = 1_000, phrases = mapOf("ppalri" to 3, "gaeut" to 0, "jinjja" to 400, "geunde" to 60))
+        assertEquals("방 평균의 10배 이상", ChipNote.ofPhraseIn(group, "ppalri", 41, 592, 1.0), "41/592와 3/1000을 견주면 23배라 묶는다")
+        assertEquals("방 평균의 2.8배", ChipNote.ofPhraseIn(group, "geunde", 100, 592, 4.5))
         assertEquals("이 방에선 나만 씀", ChipNote.ofPhraseIn(group, "gaeut", 9, 592, 0.2))
-        assertNull(ChipNote.ofPhraseIn(room(members = 5, phrases = mapOf("jinjja" to 400)), "jinjja", 100, 592, 5.0), "방 평균 아래면 보통 사람과 견주지 않는다")
-        val pair = room(members = 2, phrases = mapOf("bogosip" to 0, "gomawo" to 10))
+        assertEquals("말풍선 6개 중 1개꼴", ChipNote.ofPhraseIn(group, "jinjja", 100, 592, 5.0), "방 평균의 1.5배에 못 미치면 본인 값만 쓴다")
+        val pair = room(members = 2, othersText = 1_000, phrases = mapOf("bogosip" to 0, "gomawo" to 10))
         assertEquals("상대는 0번", ChipNote.ofPhraseIn(pair, "bogosip", 23, 569, 0.3))
-        assertEquals("상대의 4.4배", ChipNote.ofPhraseIn(pair, "gomawo", 44, 569, 1.5))
+        assertEquals("상대의 7.7배", ChipNote.ofPhraseIn(pair, "gomawo", 44, 569, 1.5))
     }
 
     @Test
-    fun `13차 - 방 집계가 없으면 보통 사람과 견주고 10배가 넘는 입버릇은 어느 카드에서나 10배 이상으로 묶는다`() {
+    fun `13차 - 남들 글 메시지가 100개보다 적거나 방 집계가 없으면 보통 사람과 견주고 10배가 넘으면 묶는다`() {
         assertEquals("보통 사람의 6.9배", ChipNote.ofPhraseIn(null, "ppalri", 41, 592, 1.0), "41/592 = 100개당 6.9번, 기준 1번의 6.9배다(백분율이 아니다)")
+        assertEquals("보통 사람의 6.9배", ChipNote.ofPhraseIn(room(members = 3, othersText = 99, phrases = mapOf("ppalri" to 0)), "ppalri", 41, 592, 1.0))
         assertEquals("보통 사람의 10배 이상", ChipNote.ofPhraseIn(null, "nodap", 27, 543, 0.1))
         assertEquals("보통 사람의 10배 이상", ChipNote.ofPhrase(false, 27, 543, 0.1))
-        assertEquals("보통 사람의 10배 이상", ChipNote.ofPhraseIn(room(members = 3, phrases = emptyMap()), "nodap", 27, 543, 0.1), "목록 밖 입버릇은 보통 사람과 견준다")
+        assertEquals("보통 사람의 10배 이상", ChipNote.ofPhraseIn(room(members = 3, othersText = 1_000), "nodap", 27, 543, 0.1), "목록 밖 입버릇은 보통 사람과 견준다")
     }
 
     @Test
-    fun `13차 - 시간대 비율은 방 남들의 같은 비율과 견주고 방 평균의 1점5배에 못 미치면 말하지 않는다`() {
-        val night = room(members = 5, hourly = hours(night = 40, day = 60))
+    fun `13차 - 시간대 비율은 개수로 견주고 남들 칸이 0개일 때만 나뿐이라 하며 1점5배에 못 미치면 말하지 않는다`() {
+        val night = withRoom(selfNight = 83, room(members = 5, othersNight = 40))
         assertTrue(ChipNote.hasRoomRatio(night, "night_ratio"))
-        assertEquals("방 평균의 2.1배", ChipNote.ofRoomRatio(night, "night_ratio", 0.83), "13차 nightowl: 남들 40%라 '남들의 14배'가 아니라 2.1배다")
-        assertNull(ChipNote.ofRoomRatio(room(members = 5, hourly = hours(night = 26, day = 74)), "night_ratio", 0.33))
-        assertEquals("이 방에선 나뿐", ChipNote.ofRoomRatio(room(members = 4, hourly = hours(night = 0, day = 50)), "night_ratio", 0.2))
+        assertEquals("방 평균의 2.1배", ChipNote.ofRoomRatio(night, "night_ratio"), "13차 nightowl: 남들 40%라 '남들의 14배'가 아니라 2.1배다")
+        assertNull(ChipNote.ofRoomRatio(withRoom(selfNight = 33, room(members = 5, othersNight = 26)), "night_ratio"))
+        assertEquals("이 방에선 나뿐", ChipNote.ofRoomRatio(withRoom(selfNight = 20, room(members = 4, othersNight = 0)), "night_ratio"))
+        assertEquals("상대는 0번", ChipNote.ofRoomRatio(withRoom(selfNight = 20, room(members = 2, othersNight = 0)), "night_ratio"))
+        assertEquals("방 평균의 100배", ChipNote.ofRoomRatio(withRoom(selfNight = 20, room(members = 4, othersNight = 1, othersTotal = 500)), "night_ratio"), "비율이 0.002라도 1개면 0으로 보지 않는다")
+        assertNull(ChipNote.ofRoomRatio(withRoom(selfNight = 0, room(members = 4, othersNight = 0)), "night_ratio"))
         assertTrue(!ChipNote.hasRoomRatio(night, "laugh_density"))
-        assertTrue(!ChipNote.hasRoomRatio(null, "night_ratio"))
+        assertTrue(!ChipNote.hasRoomRatio(withRoom(selfNight = 83, room(members = 5, othersNight = 40, othersTotal = 99)), "night_ratio"), "남들 말풍선이 100개보다 적다")
+        assertTrue(!ChipNote.hasRoomRatio(base, "night_ratio"))
     }
 
-    private fun hours(night: Int, day: Int): List<Int> = List(24) { hour -> if (hour == 0) night else if (hour == 12) day else 0 }
+    private val base: DossierStats by lazy { TestDossiers.tally(TestDossiers.selves(listOf("안녕")), dossier).stats }
 
-    private fun room(members: Int, phrases: Map<String, Int> = emptyMap(), hourly: List<Int> = hours(night = 0, day = 10)): RoomStats {
-        val total = hourly.sum()
-        val clock = ClockStats(hourly, List(12) { month -> if (month == 0) total else 0 }, List(7) { day -> if (day == 0) total else 0 }, null,
-            DossierRatios.ratio(hourly.take(5).sum(), total), 1, 1, 1.0)
-        return RoomStats(total + 100, members, 1, clock, phrases)
+    /** 본인 말풍선 100개 가운데 [selfNight]개를 새벽에 보낸 집계에 방 집계 [room]을 붙인다. */
+    private fun withRoom(selfNight: Int, room: RoomStats): DossierStats {
+        val hourly = List(24) { hour -> if (hour == 0) selfNight else if (hour == 12) 100 - selfNight else 0 }
+        return base.copy(clock = base.clock.copy(hourly = hourly, weekday = List(7) { day -> if (day == 0) 100 else 0 }), room = room)
     }
+
+    private fun room(members: Int, othersText: Int = 1_000, phrases: Map<String, Int> = emptyMap(), othersNight: Int = 0, othersTotal: Int = 100): RoomStats =
+        RoomStats(othersTotal + 100, members, 1, othersText, RoomBuckets(othersTotal, othersNight, 0, 0, 0), phrases)
 
     private fun topPhraseOf(stats: DossierStats): String? =
         (stats.words.phrasesDistinct.toList() + stats.words.phrasesFrequent.toList()).maxByOrNull(PhraseTally::count)?.key

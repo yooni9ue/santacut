@@ -22,10 +22,13 @@ import java.time.Instant
  * 남는 자리만큼 기록 카드를 많아야 [MAX_STAT_CARDS]장, 우선순위(입버릇, 시간대, 날짜, 스타일)로 싣는다. 헤비 사용자는 숫자 1 + 기록 3 + 근거 2 + 캐릭터·판정·결론 3 = 9장이다.
  * 로그인 사용자 리캡 응답과 공유 링크 카드 스냅숏([toDeckCards])이 모두 이 목록을 따른다.
  */
-data class RecapCards(val values: List<RecapCard>) {
-    /** 공유 링크에 저장할 카드 목록. 순서와 index는 그대로이고 모든 카드에 상단 바 [top]과 그 순위 표시([RecapTopResult.cardLabel])를 싣는다. */
+data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
+    /**
+     * 공유 링크에 저장할 카드 목록. 순서와 index는 그대로이고 모든 카드에 상단 바 [top]과 그 순위 표시([RecapTopResult.cardLabel])를 싣는다.
+     * 둘이 나눈 대화([pair])면 상대 말에서 나온 비교를 뺀다([RecapPartnerNotes]).
+     */
     fun toDeckCards(top: RecapTopResult, scoreText: String): RecapDeckCards =
-        RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText) })
+        RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText).let { deck -> if (pair) RecapPartnerNotes.publicOf(deck) else deck } })
 
     companion object {
         /** 덱 장수 상한. 기록 카드는 이 안에 남는 자리만큼만 싣는다. */
@@ -45,6 +48,7 @@ data class RecapCards(val values: List<RecapCard>) {
          * 친구 소환 문구([GiftVerdict.friendCall])와 숫자·기록 카드 문구를 고른다. 조서 숫자 [numbers]가 없으면(조서 집계 없음) 숫자 카드를 빼고,
          * 기록 카드 재료 [stats]가 없으면 기록 카드를 뺀다. [rank]는 결론 마지막 한 줄의 순위 자리를 채울 순위 말([RecapTopResult.rankWording])이다.
          * 캐릭터 특징과 결론 요약 칸은 덱의 기록 카드가 보여 준 사실을 되도록 피해 고른다([RecapSummary]). 근거 카드는 대표 버릇이 아닌 카드를 먼저 고른다.
+         * 대화 종류는 여기서 한 번 정해 모든 카드에 넘긴다: 방 집계가 있으면 사람 수로, 없으면 저장한 값으로([RecapNumbers.groupChatOf]).
          */
         fun of(
             gift: GiftVerdict,
@@ -56,7 +60,7 @@ data class RecapCards(val values: List<RecapCard>) {
             numbers: RecapNumbers?,
             stats: RecapStatBuilder? = null,
         ): RecapCards {
-            val groupChat = content.groupChat
+            val groupChat = numbers?.groupChatOf(content.groupChat) ?: content.groupChat
             val allStats = stats?.cards(groupChat, seed, RecapStatKind.entries.size) ?: RecapStats.EMPTY
             val evidence = content.evidence.forRecap(gift.passed, content.conclusion?.heroChipKey).toList()
             val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed) })
@@ -71,7 +75,7 @@ data class RecapCards(val values: List<RecapCard>) {
             val persona = conclusion?.let { card -> RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, summary.traits(), groupChat) }
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
                 listOfNotNull(persona, RecapVerdictCard.of(gift, content.verdictLine.text, eta), conclusion)
-            return RecapCards((head + shown.toList().map(RecapStatCard::of) + tail).mapIndexed { index, card -> card.at(index) })
+            return RecapCards((head + shown.toList().map(RecapStatCard::of) + tail).mapIndexed { index, card -> card.at(index) }, groupChat == false)
         }
 
         /** 기록 카드 자리. 덱 상한(말수 적은 사람은 [MAX_QUIET_DECK_CARDS])에서 앞뒤 카드 [others]장과 캐릭터·판정·결론을 뺀 만큼, 많아야 [MAX_STAT_CARDS]장이다. */

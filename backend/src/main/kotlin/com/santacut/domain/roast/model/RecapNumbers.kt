@@ -5,6 +5,7 @@ import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.dossier.model.RoomStats
+import kotlin.math.roundToInt
 
 /**
  * 리캡 숫자 카드에 실을 서버 숫자와 고정문. 조서 집계에서 바로 만들고 AI를 부르지 않는다.
@@ -34,27 +35,42 @@ data class RecapNumbers(
     fun bigValue(): String = DossierFormat.amount(messageCount.toDouble(), PIECES)
 
     /**
-     * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선):
-     * 둘이 나눈 대화면 "대화의 58%가 내 말", 여럿이면 한 사람 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위"(순위는 [SHOWN_RANKS]위까지만 붙인다),
-     * 배수가 안 되면 1위일 때만 "단톡 지분 41% · 5명 중 1위", 그 밖에는 "단톡 지분 12%"다. 적게 보낸 쪽을 깎아내리지 않게 순위는 위쪽만 적는다.
-     * 방 집계가 없으면 보통 사람과 견준다: 기록 카드와 같은 규칙([ChipNote.ofStat], 예: 보통 사람의 2.3배, 상위 20%급)이라 "상위 43%급" 같은 밋밋한 중간은 null이고,
-     * 리캡은 축하하는 자리라(오너 방향 2026-12-02) 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주며, 기준 분포로 읽을 수 없어도 null이다.
+     * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선). 방 평균은 본인을 뺀 사람들의 한 사람 평균이다([RoomStats.averageMultipleOf]).
+     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다), 여럿이면 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위"(순위는 [SHOWN_RANKS]위까지만 붙인다),
+     * 배수가 안 되어도 방 평균 이상이면 "단톡 지분 41%"(1위면 순위를 붙인다)다. 방 평균보다 적게 보냈으면 깎아내리지 않게 null이다.
+     * 방 집계가 없으면 보통 사람과 견준다([globalComparison]).
      */
     fun comparison(): String? {
-        val found = room ?: return reading?.takeIf { read -> read.percentileRank() >= MIDDLE_PERCENTILE }
-            ?.let { read -> ChipNote.ofStat(read.percentileRank(), read.medianMultiple()) }
-        val share = found.shareOf(messageCount) ?: return null
-        if (found.isPair()) return PAIR_SHARE_PREFIX + DossierFormat.percent(share * PERCENT) + PAIR_SHARE_SUFFIX
+        val found = room ?: return globalComparison()
+        val share = sharePercent() ?: return null
+        if (found.isPair()) return PAIR_SHARE_PREFIX + share + PERCENT_UNIT + PAIR_SHARE_SUFFIX
+        val multiple = found.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE } ?: return null
         val rank = RANK_JOIN + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
-        val multiple = found.averageMultipleOf(messageCount)?.let { value -> ChipNote.ofRoom(value, false) }
-        if (multiple != null) return multiple + (if (found.selfRank <= SHOWN_RANKS) rank else "")
-        val shareText = GROUP_SHARE_LABEL + SPACE + DossierFormat.percent(share * PERCENT)
-        return shareText + (if (found.selfRank == 1) rank else "")
+        ChipNote.ofRoom(multiple, false)?.let { note -> return note + (if (found.selfRank <= SHOWN_RANKS) rank else "") }
+        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + (if (found.selfRank == 1) rank else "")
     }
 
     /**
+     * 공유 링크(남이 보는 화면)에 싣는 비교. 둘이 나눈 대화는 상대 말에서 나온 비교("대화의 58%가 내 말")를 남에게 보이지 않고 보통 사람과 견준 값을 쓴다.
+     * 여럿이 나눈 대화는 [comparison]과 같다.
+     */
+    fun publicComparison(): String? = if (room?.isPair() == true) globalComparison() else comparison()
+
+    /**
+     * 보통 사람과의 비교. 기록 카드와 같은 규칙([ChipNote.ofStat], 예: 보통 사람의 2.3배, 상위 20%급)이라 "상위 43%급" 같은 밋밋한 중간은 null이고,
+     * 리캡은 축하하는 자리라(오너 방향 2026-12-02) 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주며, 기준 분포로 읽을 수 없어도 null이다.
+     */
+    fun globalComparison(): String? = reading?.takeIf { read -> read.percentileRank() >= MIDDLE_PERCENTILE }
+        ?.let { read -> ChipNote.ofStat(read.percentileRank(), read.medianMultiple()) }
+
+    /**
+     * 방 말풍선 가운데 본인 몫(%). 남이 있는 방이라 0%·100%로 읽히지 않게 [MIN_SHARE_PERCENT]~[MAX_SHARE_PERCENT]로 자른다. 방 집계가 없으면 null이다.
+     */
+    fun sharePercent(): Int? = room?.shareOf(messageCount)?.let { share -> (share * PERCENT).roundToInt().coerceIn(MIN_SHARE_PERCENT, MAX_SHARE_PERCENT) }
+
+    /**
      * 판 깔기(총대) 유형을 붙여도 될 만큼 방을 이끈 흔적이 있는지. 둘이 나눈 대화면 아니다. 방 집계가 있으면 말풍선 수가 방 1위이거나
-     * 한 사람 평균의 [ORGANIZER_MULTIPLE]배 이상일 때, 없으면 말풍선 수가 적은 구간([VolumeBucket.LOW])이 아닐 때다.
+     * 방 평균(남들 한 사람 평균)의 [ORGANIZER_MULTIPLE]배 이상일 때, 없으면 말풍선 수가 적은 구간([VolumeBucket.LOW])이 아닐 때다.
      * 13차: 1:1·말수 적은 사람(6명 방에서 평균 남짓)에게 '총대 메는 애'가 붙었다.
      */
     fun organizerLike(groupChat: Boolean?): Boolean {
@@ -99,11 +115,13 @@ data class RecapNumbers(
     fun messageFact(): RecapFact = RecapFact(DossierMetric.MESSAGE_COUNT.key, HIGHLIGHT_LABEL, bigValue(), HIGHLIGHT_LABEL + " " + bigValue())
 
     /**
-     * 요약 칸의 방 지분 사실("단톡 지분 41%", 1:1은 "내 말 지분 58%"). 방 집계가 없으면 null이다. 숫자 카드 비교와 같은 방 집계 값이다.
+     * 요약 칸의 방 지분 사실("단톡 지분 41%", 1:1은 "내 말 지분 58%"). 방 집계가 없거나, 단톡에서 방 평균보다 적게 보냈으면(깎아내리지 않게) null이다.
+     * 숫자 카드 비교와 같은 값이다.
      */
     fun roomFact(): RecapFact? {
         val found = room ?: return null
-        val share = found.shareOf(messageCount)?.let { value -> DossierFormat.percent(value * PERCENT) } ?: return null
+        if (!found.isPair() && (found.averageMultipleOf(messageCount) ?: 0.0) < AT_AVERAGE) return null
+        val share = sharePercent()?.let { value -> value.toString() + PERCENT_UNIT } ?: return null
         val label = if (found.isPair()) PAIR_SHARE_LABEL else GROUP_SHARE_LABEL
         return RecapFact(ROOM_SHARE_KEY, label, share, label + SPACE + share)
     }
@@ -119,6 +137,12 @@ data class RecapNumbers(
 
         /** 방 순위는 이 순위까지만 적는다. 그 아래는 지분만 적어 깎아내리지 않는다. */
         private const val SHOWN_RANKS = 2
+        private const val MIN_SHARE_PERCENT = 1
+
+        /** 방 평균과 같은 배수. 이보다 적게 보냈으면 단톡 지분을 싣지 않는다. */
+        private const val AT_AVERAGE = 1.0
+        private const val MAX_SHARE_PERCENT = 99
+        private const val PERCENT_UNIT = "%"
 
         /** 방 1위가 아니어도 한 사람 평균의 이 배수 이상 보냈으면 방을 이끈 흔적으로 본다. */
         private const val ORGANIZER_MULTIPLE = 1.5
@@ -131,6 +155,9 @@ data class RecapNumbers(
 
         /** 방 지분 사실의 key. 지표 사전에는 없다. */
         const val ROOM_SHARE_KEY = "room_share"
+
+        /** [text]가 둘이 나눈 대화의 내 말 지분("대화의 58%가 내 말", "내 말 지분 58%")을 품는지. 공유 링크에서 뺄 때 쓴다. */
+        fun isPairShare(text: String): Boolean = PAIR_SHARE_SUFFIX in text || PAIR_SHARE_LABEL in text
         private const val RANK_JOIN = " · "
         private const val RANK_INFIX = "명 중 "
         private const val RANK_SUFFIX = "위"

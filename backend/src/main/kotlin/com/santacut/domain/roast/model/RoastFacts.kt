@@ -211,8 +211,8 @@ class RoastFacts(private val values: List<RoastFact>) {
         )
 
         private fun withRoomNote(fact: RoastFact, reading: MetricReading, stats: DossierStats): RoastFact {
-            val room = stats.room?.takeIf { found -> reading.isHigh() && ChipNote.hasRoomRatio(found, reading.key) } ?: return fact
-            return fact.copy(chip = fact.chip.copy(note = ChipNote.ofRoomRatio(room, reading.key, reading.rawValue())))
+            if (!reading.isHigh() || !ChipNote.hasRoomRatio(stats, reading.key)) return fact
+            return fact.copy(chip = fact.chip.copy(note = ChipNote.ofRoomRatio(stats, reading.key)))
         }
 
         /**

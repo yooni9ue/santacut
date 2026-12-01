@@ -207,8 +207,32 @@ class DossierMessagesTest {
 
         assertEquals(Triple(6, 3, 2), Triple(room.messageCount, room.memberCount, room.selfRank))
         assertEquals(mapOf("ppalri" to 3), room.othersPhrases, "본인 입버릇 목록 밖 말('진짜')은 남기지 않는다")
-        assertEquals(0.75, room.othersRatioOf(DossierMetric.NIGHT_RATIO))
+        assertEquals(RoomBuckets(total = 4, night = 3, morning = 0, officeHours = 1, weekend = 3), room.othersBuckets, "시간대 칸 네 개만 남긴다(월요일 새벽 1시는 하루 경계로 일요일)")
+        assertEquals(4, room.othersTextCount)
         assertEquals(2.0 / 6, room.shareOf(2))
+        assertEquals(1.0, room.averageMultipleOf(2), "방 평균은 남들 한 사람 평균(4÷2)이다")
+    }
+
+    @Test
+    fun `13차 - 방 집계는 JSON으로 저장했다 읽어도 같고 계산 값(isPair)이나 남의 원문은 저장하지 않는다`() {
+        val messages = List(3) { index -> partner(at(3, 2, 1).plusMinutes(index.toLong()), "빨리 와 비밀이야", "상대1") } +
+            List(2) { index -> self(at(3, 2, 13).plusMinutes(index.toLong()), "빨리 빨리") }
+        val stats = tally(messages, TestDossiers.readReal()).stats
+
+        val json = TestDossiers.mapper.writeValueAsString(stats)
+
+        val read = TestDossiers.mapper.readValue(json, DossierStats::class.java)
+        assertEquals(stats.room, read.room)
+        assertEquals(json, TestDossiers.mapper.writeValueAsString(read))
+        assertFalse("\"pair\"" in json || "비밀" in json || "상대1" in json, json)
+        assertTrue(requireNotNull(stats.room).isPair())
+    }
+
+    @Test
+    fun `표본 이벤트로 다시 센 집계는 방 집계를 빼고 쓴다`() {
+        val messages = listOf(partner(at(3, 2, 1), "와", "상대1"), self(at(3, 2, 13), "응"))
+
+        assertNull(tally(messages).withoutRoom().stats.room)
     }
 
     @Test
