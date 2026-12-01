@@ -50,6 +50,9 @@ data class GiftVerdict(val hundredths: Int) {
     /** 리캡 판정 카드의 큰 글자. 선물이면 "착한 아이", 컷 아래면 "내년 유망주"다. 못 받았다는 말 대신 내년을 기대하는 말로 쓴다. */
     fun childLabel(): String = if (passed) GOOD_CHILD else NEXT_YEAR_PROSPECT
 
+    /** 리캡 판정 카드의 배송 한 줄. 컷 아래면 내년 크리스마스 예약 말이고, 선물이면 도착 시각 표시를 쓰므로 null이다. */
+    fun deliveryNote(): String? = NEXT_YEAR_DELIVERY.takeUnless { passed }
+
     /**
      * 결론 카드의 친구 소환 문구. 판정과 대화 종류([groupChat]: 여럿이면 true, 둘이면 false, 모르면 여럿으로 본다)마다 후보를 두고 시드 [seed]로 하나 고른다.
      * 둘이 나눈 대화에 '우리 방에서'를 붙이지 않고, 모든 덱이 같은 문구로 끝나지 않게 한다. 시드 0이면 각 후보 목록의 첫 문구다.
@@ -70,6 +73,10 @@ data class GiftVerdict(val hundredths: Int) {
         const val CUT_POINTS = CUT_HUNDREDTHS / 100
         const val GIFT_KEY = "gift"
         const val COAL_KEY = "coal"
+
+        /** 리캡 판정 카드의 첫 박자. 이 글 다음에 큰 글자([childLabel])를 드러낸다. */
+        const val VERDICT_TEASER = "그래서 산타의 올해 판정은…"
+        private const val NEXT_YEAR_DELIVERY = "선물은 내년 크리스마스로 예약됨"
         private const val HUNDRED = 100
         private const val ZERO = '0'
         private const val PLUS = "+"

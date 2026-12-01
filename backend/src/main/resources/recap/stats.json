@@ -16,6 +16,8 @@
  },
  "templates": {
   "TIME.dawn": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -44,6 +46,8 @@
    ]
   },
   "TIME.early": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -72,6 +76,8 @@
    ]
   },
   "TIME.morning": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -98,6 +104,8 @@
    ]
   },
   "TIME.lunch": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -125,6 +133,8 @@
    ]
   },
   "TIME.afternoon": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -151,6 +161,8 @@
    ]
   },
   "TIME.evening": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -177,6 +189,8 @@
    ]
   },
   "TIME.night": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
    "teaser": [
     "올해 가장 자주 출몰한 시간은…"
    ],
@@ -203,6 +217,9 @@
    ]
   },
   "HABIT.top_gap": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -232,6 +249,9 @@
    ]
   },
   "HABIT.top_close": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -261,6 +281,9 @@
    ]
   },
   "HABIT.top_solo": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -288,6 +311,9 @@
    ]
   },
   "HABIT.signature": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해의 시그니처 멘트는…"
    ],
@@ -317,6 +343,8 @@
    ]
   },
   "HABIT.laugh": {
+   "label": "웃음",
+   "traits": ["ㅋㅎ {laugh}"],
    "teaser": [
     "올해 친 ㅋ·ㅎ를 다 모으면…"
    ],
@@ -344,6 +372,8 @@
    ]
   },
   "HABIT.laugh_low": {
+   "label": "웃음",
+   "traits": ["ㅋㅎ {laugh}"],
    "teaser": [
     "올해 친 ㅋ·ㅎ를 다 모으면…"
    ],
@@ -370,6 +400,8 @@
    ]
   },
   "HABIT.emoji": {
+   "label": "최애 이모지",
+   "traits": ["{emoji} {emoji_count}"],
    "teaser": [
     "올해의 최애 이모지는…"
    ],
@@ -394,6 +426,8 @@
    ]
   },
   "DAYS.busiest_small": {
+   "label": "불탄 날",
+   "traits": ["하루 {busiest}"],
    "teaser": [
     "가장 불탔던 하루엔…"
    ],
@@ -418,6 +452,8 @@
    ]
   },
   "DAYS.busiest_mid": {
+   "label": "불탄 날",
+   "traits": ["하루 {busiest}"],
    "teaser": [
     "가장 불탔던 하루엔…"
    ],
@@ -442,6 +478,8 @@
    ]
   },
   "DAYS.busiest_big": {
+   "label": "불탄 날",
+   "traits": ["하루 {busiest}"],
    "teaser": [
     "가장 불탔던 하루엔…"
    ],
@@ -468,6 +506,8 @@
    ]
   },
   "DAYS.attend_high": {
+   "label": "출석",
+   "traits": ["출석 {active}"],
    "teaser": [
     "올해 {room}에 출석한 날은…"
    ],
@@ -494,6 +534,8 @@
    ]
   },
   "DAYS.attend_mid": {
+   "label": "출석",
+   "traits": ["출석 {active}"],
    "teaser": [
     "올해 {room}에 출석한 날은…"
    ],
@@ -518,6 +560,8 @@
    ]
   },
   "DAYS.attend_low": {
+   "label": "출석",
+   "traits": ["출석 {active}"],
    "teaser": [
     "올해 {room}에 출석한 날은…"
    ],
@@ -544,6 +588,8 @@
    ]
   },
   "STYLE.burst_max": {
+   "label": "최고 연타",
+   "traits": ["최고 {burst}연타"],
    "teaser": [
     "입 열면 연속으로…"
    ],
@@ -568,6 +614,8 @@
    ]
   },
   "STYLE.longest_message_length": {
+   "label": "최장 말풍선",
+   "traits": ["최장 말풍선 {longest}", "최장 {longest}"],
    "teaser": [
     "올해 가장 길었던 말풍선은…"
    ],
@@ -593,6 +641,8 @@
    ]
   },
   "STYLE.longest_message_length_low": {
+   "label": "최장 말풍선",
+   "traits": ["최장 말풍선 {longest}", "최장 {longest}"],
    "teaser": [
     "올해 가장 길었던 말풍선도…"
    ],
@@ -617,6 +667,8 @@
    ]
   },
   "STYLE.short_ratio": {
+   "label": "짧은 말풍선",
+   "traits": ["짧은 말풍선 {value}"],
    "teaser": [
     "짧은 말풍선 비율은…"
    ],
@@ -641,6 +693,8 @@
    ]
   },
   "STYLE.avg_length": {
+   "label": "평균 길이",
+   "traits": ["평균 {avg}"],
    "teaser": [
     "말풍선 평균 길이는…"
    ],
@@ -665,6 +719,8 @@
    ]
   },
   "STYLE.avg_length_low": {
+   "label": "평균 길이",
+   "traits": ["평균 {avg}"],
    "teaser": [
     "말풍선 평균 길이는…"
    ],
@@ -689,6 +745,8 @@
    ]
   },
   "STYLE.question_ratio": {
+   "label": "물음표",
+   "traits": ["물음표 {value}"],
    "teaser": [
     "물음표가 붙은 말풍선은…"
    ],
@@ -711,6 +769,8 @@
    ]
   },
   "STYLE.exclaim_ratio": {
+   "label": "느낌표",
+   "traits": ["느낌표 {value}"],
    "teaser": [
     "느낌표가 붙은 말풍선은…"
    ],
@@ -733,6 +793,8 @@
    ]
   },
   "STYLE.media_ratio": {
+   "label": "짤 비율",
+   "traits": ["짤 비율 {value}"],
    "teaser": [
     "말 대신 사진·짤로 답한 비율…"
    ],
@@ -755,6 +817,8 @@
    ]
   },
   "STYLE.kind_words_density": {
+   "label": "따뜻한 말",
+   "traits": ["따뜻한 말 {kind}"],
    "teaser": [
     "올해 건넨 따뜻한 말은…"
    ],
@@ -779,6 +843,8 @@
    ]
   },
   "STYLE.emoji_density": {
+   "label": "이모지",
+   "traits": ["이모지 {chip}", "{chip}"],
    "teaser": [
     "이모지가 붙는 빈도는…"
    ],
@@ -803,6 +869,9 @@
    ]
   },
   "HABIT.top_lead": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -832,6 +901,9 @@
    ]
   },
   "HABIT.top_tie": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
    "teaser": [
     "올해 제일 많이 친 입버릇은…"
    ],
@@ -860,6 +932,8 @@
    ]
   },
   "HABIT.laugh_mid": {
+   "label": "웃음",
+   "traits": ["ㅋㅎ {laugh}"],
    "teaser": [
     "올해 친 ㅋ·ㅎ를 다 모으면…"
    ],

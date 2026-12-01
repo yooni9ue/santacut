@@ -36,6 +36,9 @@ data class RoastEvidence(
     /** 대체 문장이면 1, 작가 문장이면 0. */
     fun fallbackCount(): Int = if (source == RoastSource.FALLBACK) 1 else 0
 
+    /** 말풍선 없는 항목 점수 대체 카드(`dimension_` 칩)인지. 근거가 모자랄 때 채우는 카드라 리캡 덱에서 작가 카드를 밀어내지 않는다. */
+    fun isDimensionFiller(): Boolean = quote == null && chipKey.startsWith(RoastEvidences.DIMENSION_KEY_PREFIX)
+
     /** 본인 말풍선을 붙인 입버릇 칩 깎인 말 카드인지. 석탄·선물 덱 모두 이런 카드가 하나는 있어야 한다([RoastBrief.quoteCutKey]). */
     fun isQuotedPhraseCut(): Boolean = kind == EvidenceKind.CUT && quote != null && chipKey.startsWith(PhraseFactSpec.KEY_PREFIX)
 

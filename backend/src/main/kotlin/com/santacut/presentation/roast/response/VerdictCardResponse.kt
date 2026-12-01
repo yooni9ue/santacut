@@ -3,10 +3,11 @@ package com.santacut.presentation.roast.response
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.santacut.application.roast.result.RecapTopResult
 import com.santacut.application.roast.result.RecapVerdictCard
+import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
 
-@Schema(description = "판정 카드(VERDICT). 큰 글자(착한 아이·내년 유망주), 점수·컷 거리 칩, 선물 도착일 칩, AI 한 줄을 싣습니다.")
+@Schema(description = "판정 카드(VERDICT). 덱 뒤쪽(캐릭터 카드 다음, 결론 앞)에 들어갑니다. 첫 박자 teaser, 미니 컷 표(bands), 큰 글자(착한 아이·내년 유망주), 점수·컷 거리 칩, 선물 도착일 칩, AI 한 줄을 싣습니다.")
 data class VerdictCardResponse(
     @field:Schema(description = "카드 순서(0부터)", example = "0")
     override val index: Int,
@@ -66,6 +67,19 @@ data class VerdictCardResponse(
     override val rankLabel: String,
     @field:Schema(description = "도장 문구. 구간마다 다른 서버 상수입니다.", example = "겨우 실었다")
     val stamp: String,
+    @field:Schema(description = "첫 박자 문구(서버 상수). 이 글 다음에 큰 글자(verdict)를 드러냅니다.", example = "그래서 산타의 올해 판정은…")
+    val teaser: String,
+    @field:JsonProperty("band_position")
+    @field:Schema(description = "미니 컷 표에서 내 칸의 자리(0부터, 0이 가장 높은 구간)", example = "2")
+    val bandPosition: Int,
+    @field:ArraySchema(
+        arraySchema = Schema(description = "미니 컷 표 여섯 칸(높은 구간부터). 예전 CUTLINE 카드의 표를 이 카드에 작게 그립니다."),
+        schema = Schema(implementation = BandResponse::class),
+    )
+    val bands: BandResponses,
+    @field:JsonProperty("delivery_note")
+    @field:Schema(description = "컷 아래 덱의 배송 한 줄(서버 상수). 선물 덱이면 null이고, 그때는 delivery_label을 씁니다.", nullable = true, example = "선물은 내년 크리스마스로 예약됨")
+    val deliveryNote: String?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "VERDICT"
@@ -73,7 +87,8 @@ data class VerdictCardResponse(
         fun from(card: RecapVerdictCard, top: RecapTopResult, scoreText: String): VerdictCardResponse = VerdictCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.verdict,
             card.passed, card.score, card.cut, card.cutDistance, card.cutDistanceValue, card.grade, card.gradeCode, card.verdictLine,
-            card.deliveryEta?.toString(), card.deliveryLabel, top.cardLabel(), card.stamp,
+            card.deliveryEta?.toString(), card.deliveryLabel, top.cardLabel(), card.stamp, card.teaser, card.bandPosition, BandResponses.from(card.bands),
+            card.deliveryNote,
         )
     }
 }

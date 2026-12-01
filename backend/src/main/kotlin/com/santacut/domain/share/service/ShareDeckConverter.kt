@@ -3,6 +3,7 @@ package com.santacut.domain.share.service
 import com.santacut.domain.share.model.RecapDeck
 import com.santacut.domain.share.model.RecapDeckBand
 import com.santacut.domain.share.model.RecapDeckCard
+import com.santacut.domain.share.model.RecapDeckHighlight
 import com.santacut.domain.share.model.RecapDeckKind
 import com.santacut.infrastructure.share.render.ShareDeck
 import com.santacut.infrastructure.share.render.ShareSlide
@@ -23,8 +24,10 @@ object ShareDeckConverter {
     private const val CHIP_LABEL = "칩"
     private const val TITLE_LABEL = "칭호"
     private const val ARCHETYPE_LABEL = "산타 유형"
+    private const val TRAIT_LABEL = "특징"
     private const val POINT_SUFFIX = "점"
     private const val ORDINAL_SEPARATOR = " "
+    private const val FIRST_ORDINAL = 1
     private const val CURRENT_BAND = "◀ 여기"
     private const val QUOTE_OPEN = "“"
     private const val QUOTE_CLOSE = "”"
@@ -42,8 +45,16 @@ object ShareDeckConverter {
         RecapDeckKind.VERDICT -> slide(card, card.verdict.orEmpty()).copy(rows = verdictRows(card))
         RecapDeckKind.CUTLINE -> slide(card, card.grade.orEmpty()).copy(rows = cutlineRows(card))
         RecapDeckKind.REASON, RecapDeckKind.CUT, RecapDeckKind.KEEP ->
-            slide(card, card.label.orEmpty()).copy(label = card.kind.label + ORDINAL_SEPARATOR + card.ordinal, rows = evidenceRows(card))
+            slide(card, card.label.orEmpty()).copy(label = evidenceLabelOf(card), rows = evidenceRows(card))
+        RecapDeckKind.PERSONA -> slide(card, card.title.orEmpty()).copy(label = card.kicker ?: card.kind.label, rows = personaRows(card))
         RecapDeckKind.CONCLUSION -> slide(card, card.grade.orEmpty()).copy(rows = conclusionRows(card))
+    }
+
+    /** 근거 카드 키커. 새 덱은 저장한 상 부문 키커이고 같은 종류 둘째 장부터 순번을 붙인다. 옛 덱은 `선물 받는 이유 1`처럼 종류 이름과 순번이다. */
+    private fun evidenceLabelOf(card: RecapDeckCard): String {
+        val ordinal = card.ordinal ?: FIRST_ORDINAL
+        return card.kicker?.let { kicker -> if (ordinal > FIRST_ORDINAL) kicker + ORDINAL_SEPARATOR + ordinal else kicker }
+            ?: (card.kind.label + ORDINAL_SEPARATOR + ordinal)
     }
 
     private fun slide(card: RecapDeckCard, headline: String): ShareSlide =
@@ -70,13 +81,26 @@ object ShareDeckConverter {
         listOfNotNull(card.bigValue, card.caption, card.comparison, card.secondaryLine, card.santaAside).map { text -> ShareSlideRow(EMPTY, text) },
     )
 
+    /** 판정 카드. 새 덱은 첫 박자, 배송 한 줄과 미니 컷 표(여섯 칸)를 더 싣는다. 옛 덱은 그 값이 없어 전과 같다. */
     private fun verdictRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
         listOfNotNull(
+            card.teaser?.let { ShareSlideRow(EMPTY, it) },
             card.verdictLine?.let { ShareSlideRow(EMPTY, it) },
             card.grade?.let { ShareSlideRow(GRADE_LABEL, it) },
             card.cutDistance?.let { ShareSlideRow(CUT_LABEL, it + POINT_SUFFIX) },
             card.displayDeliveryEta()?.let { ShareSlideRow(ETA_LABEL, it) },
-        ),
+            card.deliveryNote?.let { ShareSlideRow(EMPTY, it) },
+        ) + card.bands?.convertEach(::bandRow).orEmpty(),
+    )
+
+    /** 캐릭터 카드. 칭호를 제목으로 두고 한 줄, 특징, 산타 유형, 대표 말풍선을 차례로 둔다. */
+    private fun personaRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
+        listOfNotNull(card.personaLine?.let { ShareSlideRow(EMPTY, it) }) +
+            card.traits.orEmpty().map { trait -> ShareSlideRow(TRAIT_LABEL, trait) } +
+            listOfNotNull(
+                card.archetypeName?.let { ShareSlideRow(ARCHETYPE_LABEL, it) },
+                card.heroQuote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
+            ),
     )
 
     private fun cutlineRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
@@ -101,8 +125,12 @@ object ShareDeckConverter {
             card.archetypeName?.let { ShareSlideRow(ARCHETYPE_LABEL, it) },
             card.heroQuote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
             card.heroChipText?.let { ShareSlideRow(CHIP_LABEL, it) },
-            card.finalLine?.let { ShareSlideRow(EMPTY, it) },
-            card.friendCall?.let { call -> ShareSlideRow(EMPTY, call + ORDINAL_SEPARATOR + HASH + card.bandTag.orEmpty()) },
-        ),
+        ) + card.highlights?.convertEach(::highlightRow).orEmpty() +
+            listOfNotNull(
+                card.finalLine?.let { ShareSlideRow(EMPTY, it) },
+                card.friendCall?.let { call -> ShareSlideRow(EMPTY, call + ORDINAL_SEPARATOR + HASH + card.bandTag.orEmpty()) },
+            ),
     )
+
+    private fun highlightRow(highlight: RecapDeckHighlight): ShareSlideRow = ShareSlideRow(highlight.label, highlight.value)
 }

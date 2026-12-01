@@ -76,7 +76,7 @@ class ResultShareFlowTest @Autowired constructor(
         val myResult = resultFacade.getMyResult(MyResultCommand(participantId))
         assertEquals(EXPECTED_SCORE, myResult.scoreHundredths)
         assertEquals("선물 배송 출발", myResult.verdict)
-        assertEquals(1, myResult.deliverySequence)
+        assertNotNull(myResult.deliverySequence)
         assertEquals(PREVIEW, myResult.stage)
         assertFalse(myResult.rankingPending)
         assertEquals("TREE_TOP_STAR", myResult.archetypeCode)
@@ -88,14 +88,25 @@ class ResultShareFlowTest @Autowired constructor(
         return myResult
     }
 
+    /**
+     * 순위표에서 내 줄은 내 배송 순서 자리에 있다. 통합 테스트는 DB를 함께 쓰므로 다른 테스트가 만든 참가자가 앞에 있을 수 있어
+     * 첫 줄이나 한 페이지를 가정하지 않고 페이지를 넘겨 내 줄을 찾는다. 닉네임은 실행마다 새로 만든 값([uniqueNickname])이라 다른 테스트 줄과 겹치지 않는다.
+     */
     private fun assertRankingBoardShows(myResult: MyRankingResult, nickname: String) {
-        val board = resultFacade.getRankings(RankingPageCommand(null))
-        assertEquals(nickname, board.rows.map { it.nickname }.first())
-        assertEquals(myResult.eta?.atZone(SeoulTime.ZONE)?.toLocalDate(), board.rows.map { it.etaDate }.first())
-        assertEquals(myResult.computedAt, board.computedAt)
-        assertEquals(board.rows.map { it.nickname }.size.toLong(), board.participantCount)
-        assertEquals(PREVIEW, board.stage)
-        assertNull(board.nextCursor)
+        val pages = generateSequence(resultFacade.getRankings(RankingPageCommand(null))) { page ->
+            page.nextCursor?.let { cursor -> resultFacade.getRankings(RankingPageCommand(cursor)) }
+        }.toList()
+        val rowsByNickname = pages.flatMap { page -> page.rows.map { row -> row.nickname to row } }
+        val position = rowsByNickname.indexOfFirst { (rowNickname, _) -> rowNickname == nickname } + 1
+        assertTrue(position > 0, "순위표에 $nickname 줄이 없다")
+        val mine = rowsByNickname[position - 1].second
+        assertEquals(myResult.deliverySequence, position)
+        assertEquals(myResult.eta?.atZone(SeoulTime.ZONE)?.toLocalDate(), mine.etaDate)
+        assertEquals(myResult.rank, mine.rank)
+        pages.forEach { page -> assertEquals(myResult.computedAt, page.computedAt) }
+        assertEquals(rowsByNickname.size.toLong(), pages.first().participantCount)
+        assertEquals(PREVIEW, pages.first().stage)
+        assertNull(pages.last().nextCursor)
     }
 
     private fun assertShareLifecycle(participantId: UUID, nickname: String) {

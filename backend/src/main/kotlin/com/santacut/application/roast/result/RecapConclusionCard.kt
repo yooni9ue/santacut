@@ -26,6 +26,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property finalLine 마지막 한 줄
  * @property santaMemo 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 맺음말이다. 옛 결과도 대체 문장으로 채워 늘 있다.
  * @property cutDistance 컷 거리 표시
+ * @property highlights 요약 칸(많아야 네 칸, 말풍선 수·최장 연속과 기록 카드에 없는 사실). 조서 집계가 없으면 비어 있다.
  * @property friendCall 친구 소환 문구(서버 문구, 판정·대화 종류마다 시드로 고른다, [GiftVerdict.friendCall])
  */
 data class RecapConclusionCard(
@@ -46,6 +47,7 @@ data class RecapConclusionCard(
     val santaMemo: String,
     val cutDistance: String,
     val friendCall: String,
+    val highlights: RecapHighlightResults,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.CONCLUSION
 
@@ -55,13 +57,14 @@ data class RecapConclusionCard(
         index, RecapDeckKind.CONCLUSION, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
         heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
+        highlights = highlights.toDeckHighlights(),
     )
 
     companion object {
         /**
          * 판정 [gift]와 꾸밈 값 [profile](산타 유형), 저장한 결론 문장 [conclusion]으로 만든다. 석탄 덱은 유형을 석탄 덱용([Archetype.forCoal])으로 바꾸고,
          * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거 [shortReplier]가 있을 때만 싣는다([Archetype.gatedBy]). 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
-         * 친구 소환 문구는 대화 종류 [groupChat]과 시드 [seed]로 고른다. 마지막 한 줄의 순위 자리({rank})는 순위 말 [rank]로 채운다(작가 프롬프트 17판).
+         * 친구 소환 문구는 대화 종류 [groupChat]과 시드 [seed]로 고른다. 요약 칸은 [highlights]다. 마지막 한 줄의 순위 자리({rank})는 순위 말 [rank]로 채운다(작가 프롬프트 17판).
          */
         fun of(
             gift: GiftVerdict,
@@ -71,6 +74,7 @@ data class RecapConclusionCard(
             groupChat: Boolean? = null,
             seed: Int = 0,
             rank: String,
+            highlights: RecapHighlightResults = RecapHighlightResults.EMPTY,
         ): RecapConclusionCard {
             val grade = gift.grade()
             val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores)
@@ -79,6 +83,7 @@ data class RecapConclusionCard(
                 0, gift.childLabel(), gift.passed, grade.label, grade.name, grade.tag, grade.ordinal, conclusion.title.text,
                 archetype.name, archetype.koreanName, sharePercent, conclusion.heroQuote,
                 conclusion.heroChip?.text(), ConclusionDraft.withRank(conclusion.finalLine.text, rank), conclusion.santaMemo?.text.orEmpty(), gift.cutDistanceText(), gift.friendCall(groupChat, seed),
+                highlights,
             )
         }
     }

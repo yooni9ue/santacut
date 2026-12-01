@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-12-02**(컷 아래 덱 석탄 문구 빼기, COAL 스킨 밤하늘 톤, 리캡 기록 카드 `STAT` 추가)
+마지막 갱신 **2026-12-02**(컷 아래 덱 석탄 문구 빼기, COAL 스킨 밤하늘 톤, 리캡 기록 카드 `STAT` 추가, 리캡 2판 덱 모양: `PERSONA`·판정 미니 표·요약 칸·키커, `CUTLINE` 은퇴)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -63,6 +63,37 @@
   - 확인: ④~⑤에서 백엔드 로그에 `X-SantaCut-Proxy-Key가 맞는 요청` INFO가 나오고, Vercel 주소에서 온 `없는 요청`·`틀린 요청` WARN이 없으면 된다.
   - 기한·관문: 소프트 런칭 링크를 돌리기 전, 늦어도 **2026-12-06**(유료 광고 전). ①만으로도 출시 막힘은 풀리지만 그동안은 원본을 바로 불러 주소를 속일 수 있다. ②~⑦이 그 길을 막는다
 
+- [ ] **리캡 덱을 서버 2판에 맞춘다(배포 순서 주의)** (2026-12-02 추가, 리캡 v2 S3)
+  - 무엇을: 아래 세 항목(`NUMBERS`, `STAT`, 리캡 2판 덱 모양)을 함께 끝낸다.
+  - 왜 P0인가: 백엔드가 먼저 배포돼도 깨지지는 않는다. 지금 프론트는 모르는 `kind`를 건너뛰기 때문이다(`results.ts`의 `recapKinds`). 대신 새 덱에서 `NUMBERS`·`STAT`·`PERSONA`가 모두 빠져 실시간 덱이 근거 두 장, 판정, 결론 **네 장만** 보이고, `CUTLINE`도 더 오지 않는다. 프론트가 세 종류를 그릴 때까지 리캡이 빈약해 보이므로 공개 채널에 리캡을 내보내기 전에 끝낸다.
+  - 배포 순서: 백엔드 먼저 배포해도 된다. 그 뒤 프론트를 최대한 빨리 배포한다. 프론트를 먼저 배포하면 옛 응답(`CUTLINE` 포함)도 그대로 그려야 하니 `CUTLINE` 분기를 지우지 않는다.
+
+- [ ] **숫자 카드 `NUMBERS`를 두 박자로 그린다** (백엔드 PR 머지 후)
+  - 무엇을: 덱 맨 앞(`index` 0)에 오는 숫자 카드를 그린다. 첫 박자에는 `teaser`("올해 단톡방에 보낸 말풍선은…")만 띄우고 약 1.2초 뒤 `big_value`("3,412개")가 별 터짐(스타버스트)이나 배지 모양 안에서 튀어나오듯 커진다. 이어서 `comparison`, `streak_line`, `santa_aside`를 차례로 보인다. 화면을 누르면 연출을 건너뛰고 마지막 상태로 간다. `prefers-reduced-motion: reduce`면 연출 없이 마지막 상태를 바로 그린다. 저장 PNG는 늘 마지막 상태(모든 글이 보이는 모습)로 뜬다.
+  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`·`streak_line`은 `null`일 수 있으니 그 줄만 비운다(보통보다 적게 보낸 사용자는 깎아내리지 않으려고 `comparison`이 늘 `null`이다). 숫자를 화면에서 다시 세거나 문구를 덧붙이지 않는다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙, 숨기지 않는다).
+  - 함께 고칠 것: `recapCardName`(`result-extras.tsx:168`)에 `NUMBERS` 키커(예: "올해의 숫자")를 더한다. 지금 코드는 모르는 종류를 건너뛰어 깨지지는 않지만, 그대로 두면 카드가 안 보이고 `VERDICT`가 `index` 1로 온다. 첫 카드를 `index === 0`이나 `kind === "VERDICT"`로 가정하는 곳(첫 장 이동, 진행 표시, e2e)이 있으면 고친다. 저장 이미지 장수("전체 N장")도 한 장 늘어난다. 저장 PNG 파일 이름은 `index`나 `kind`가 아니라 화면에 그린 배열 순서(1부터)로 매긴다. 그래야 건너뛴 카드가 있어도 이름에 빈 번호가 생기지 않는다.
+  - 왜·어디: YouTube Recap 2026처럼 숫자를 먼저 보여 주고 판정은 그다음에 둔다([디자인 문서 레퍼런스](../frontend/docs/design/result-recap.md#레퍼런스)). 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
+  - 기한: 공개 런칭 전(12/3)이 좋고, 늦어도 첫 리빌 릴스 촬영 전
+- [ ] **기록 카드 `STAT`을 숫자 카드 컴포넌트로 그린다** (백엔드 PR 머지 후, 2026-12-02 추가)
+  - 무엇을: `NUMBERS` 뒤, 근거 카드 앞에 오는 기록 카드(많아야 세 장)를 그린다. `stat`이 `TIME`·`HABIT`·`DAYS`·`STYLE` 가운데 무엇이든 필드 모양이 같으니 `NUMBERS` 두 박자 컴포넌트를 그대로 쓴다. 첫 박자에 `teaser`만 띄우고 약 1.2초 뒤 `big_value`를 터뜨린 다음 `caption`, `comparison`, `secondary_line`, `santa_aside`를 차례로 보인다. 누르면 건너뛰고 `prefers-reduced-motion: reduce`면 연출 없이 그린다. 저장 PNG는 마지막 상태다.
+  - 연출: `reveal`이 `COUNT_UP`이면 숫자를 올리고, `SLOT`이면 슬롯처럼 돌리고, `FLIP`이면 카드를 뒤집어 `big_value`를 보인다. 모르는 값이면 연출 없이 그린다.
+  - 그래프: `chart`가 있으면(`TIME`은 `bar24`, `DAYS`는 `bar12`) 큰 값 아래에 작은 막대로 그리고 `highlight` 칸만 강조색으로 칠한다. 축 글자는 없어도 된다. `chart`가 `null`이면 그래프 자리를 비우지 말고 줄을 위로 당긴다.
+  - 모르는 `stat`: 앞으로 종류가 늘 수 있으니 `stat` 값으로 분기하지 말고 같은 모양으로 그린다. 키커가 필요하면 "올해의 기록" 하나로 둔다.
+  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`, `secondary_line`, `chart`는 `null`일 수 있으니 그 줄만 비운다. 숫자를 화면에서 다시 세거나 비교 문구를 덧붙이지 않는다. `metric_key`와 `secondary_metric_key`는 분석용이라 화면에 찍지 않는다. `big_value`가 횟수 없이 입버릇만 올 수 있고(긴 입버릇), 그때 횟수는 `secondary_line`에 있다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙).
+  - 함께 고칠 것: `recapCardName`(`result-extras.tsx`)에 `STAT` 키커를 더한다. 덱이 아홉 장까지 늘 수 있으니 진행 표시와 저장 이미지 장수를 고정값으로 두지 않는다. `VERDICT`의 `index`를 1로 가정하지 않는다.
+  - 왜·어디: YouTube Recap 2026처럼 판정 전에 올해의 기록을 여러 장 보여 준다(리캡 v2 S1). 필드는 [API 가이드 7절 `STAT` 기록 카드](api/frontend-api-guide.md#stat-기록-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
+  - 기한: `NUMBERS` 카드 작업과 함께
+- [ ] **리캡 2판 덱 모양으로 그린다** (백엔드 PR 머지 후, 2026-12-02 추가)
+  - 무엇을: 덱 순서가 숫자 → 기록(최대 3) → 근거(2) → 캐릭터 → 판정 → 결론으로 바뀌었다. 판정은 끝에서 두 번째다. 아래 다섯 가지를 한다.
+    - **`CUTLINE` 카드 빼기**: 새 응답에는 `CUTLINE`이 오지 않는다. 실시간 덱(`RecapContent`)에서 따로 그리는 산타컷 표 카드를 빼고 표는 판정 카드 안 미니 표로 옮긴다. `result-extras.tsx`의 `CUTLINE` 분기와 `results.ts` 타입은 옛 응답 대비로 남겨도 되지만 새 덱에서 그 카드를 기다리지 않는다. 공유 링크의 옛 `CUTLINE` 카드는 서버 공개 페이지가 그리니 프론트 일은 없다.
+    - **판정 카드 미니 표**: `VERDICT`에 `teaser`(`"그래서 산타의 올해 판정은…"`), `bands`, `band_position`, `delivery_note`가 온다. `teaser`를 먼저 띄우고 `verdict` 큰 글자를 드러내되 덱 첫 장일 때보다 가볍게 그린다. `bands` 여섯 칸을 작은 표로 그리고 `current` 칸만 밝힌다. 컷 아래 덱은 `delivery_label`이 `null`이고 `delivery_note`(`"선물은 내년 크리스마스로 예약됨"`)를 그대로 찍는다. 화면에서 "석탄은 택배로 감" 같은 대체 문구를 만들지 않는다.
+    - **캐릭터 카드 `PERSONA`**: 키커 `kicker`(`"올해의 단톡 캐릭터"`), 큰 칭호 `title`, 한 줄 `persona_line`, 특징 `traits`(0~3줄), 산타 유형(`archetype_name`, `type_percent`), 대표 말풍선(`hero_quote`)을 그린다. `persona_line`은 작가가 쓰기 전 결과면 `null`이라 그 줄만 비운다. 특징은 칩 모양 세 줄로 찍는다.
+    - **결론 카드 요약 칸**: `CONCLUSION`의 `highlights`(0~4칸 `{label, value}`)를 2×2 격자로 그린다. 이 카드가 공유 기본 이미지라 한 해가 한 화면에 담기게 한다. 빈 배열이면 격자를 그리지 않는다.
+    - **근거 카드 키커**: `REASON`·`CUT`·`KEEP`의 새 필드 `kicker`(`"산타 픽 · 훈훈 부문"`, `"산타 픽 · 뻔뻔 부문"`, `"산타 픽 · 의외 부문"`)를 그대로 찍고 `recapCardName`이 만들던 `"점수 깎인 말 {n}"` 같은 키커를 쓰지 않는다. `dim_tag`는 늘 `null`이라 태그 자리를 그리지 않는다.
+  - 함께 고칠 것: 판정 카드를 `index` 1이나 덱 앞쪽으로 가정하는 곳(첫 장 이동, 진행 표시, e2e `result.spec.ts`)을 고친다. 덱은 4~9장이다. `results.ts`의 `recapKinds`에 `PERSONA`를 더한다(지금은 모르는 종류로 건너뛴다). 순위는 모든 카드 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙, `PERSONA` 포함).
+  - 왜·어디: 리캡을 "선물 못 받은 판정"이 아니라 YouTube Recap 같은 올해의 단톡 리캡으로 바꾼다(리캡 v2 S3, 오너 방향 2026-12-02). 필드는 [API 가이드 7절 리캡 2판 덱 모양](api/frontend-api-guide.md#리캡-2판-덱-모양)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`·판정·결론 카드, `frontend/src/lib/results.ts` 타입이다.
+  - 기한: `NUMBERS`·`STAT` 카드 작업과 함께
+
 ## 출시 전 필요(P1)
 
 - [ ] **순위를 항상 보여 준다(오너 규칙)**
@@ -71,7 +102,7 @@
   - 어디:
     - `frontend/src/components/flow/result-extras.tsx:242` 상단 바: 지금 `전국 {rank}등`을 손으로 만든다. 작은 방에서는 `참가자 4명 중 2등` 대신 `전국 2등`으로 읽힌다. `rank_label`로 바꾸고, `rank == null`일 때의 "순위 계산 중" 글 대신 스켈레톤을 둔다.
     - `frontend/src/components/flow/result-extras.tsx:226` 결론 카드 칩: `top_percent`가 있을 때만 `상위 N%` 칩을 찍고 순위 칩이 없다. `rank_label` 칩을 더한다.
-    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`STAT`·`VERDICT`·`CUTLINE`·`REASON`·`CUT`·`KEEP`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
+    - API: `GET /v1/me/recap`의 모든 카드(2026-12-02부터 `NUMBERS`·`STAT`·`REASON`·`CUT`·`KEEP`·`PERSONA`·`VERDICT`·`CONCLUSION` 모두), 필드 `rank_label`, `rank`, `top_percent`. `rank_label`은 늘 있고 순위 반영 전에는 `null` 대신 `"곧 나올 등수"`다. 지금 상단 바(`result-extras.tsx:251`)가 모든 카드에서 `card.rank_label`을 읽으므로 서버 쪽 빈칸은 더 없다. 대기 중 모양(`is-pending` 등)은 `rank_label`이 비었는지가 아니라 `recap.ranking_pending`으로 고른다. 라벨은 이제 `null`이 아니라서 지금 조건(`card.rank_label ? undefined : "is-pending"`)으로는 대기 모양이 켜지지 않는다
   - 기한·관문: 공개 런칭 전(12/3). 모든 소재에 순위를 넣기로 했으므로 D3 실기기 검증 화면에도 보여야 한다
 - [ ] **리캡 v11 새 필드 그리기**
   - 무엇을: 판정 카드 `rank_label`·`delivery_label`·`stamp`를 크게 찍는다(컷 아래 덱은 `delivery_label`이 `null`이니 도착 칩만 뺀다). 근거 카드 칩 아래 `chip_note`, 결론 카드 `santa_memo`(40자 이하).
@@ -93,28 +124,13 @@
   - 어디: `REASON`, `CUT`, `KEEP` 카드의 `line`
   - 기한: 공개 런칭 전(12/3)
 - [ ] **선물 덱에 `CUT` 카드가 0장일 때**
-  - 무엇을: 선물 덱의 점수 깎인 말(`CUT`) 카드는 0~2장이다(API 가이드 7절, 리캡 11차). 17판부터 서버가 나쁜 버릇 칩이 없는 덱에도 '굳이 깎자면' 카드를 만들고, 13차(작가 프롬프트 18판)부터는 깎인 말이 한 장도 없는 덱에 놓을 수 있는 버릇이 셋 이상이면 중립 칩으로도 한 장을 더해 0장은 더 드물다. 붙일 칩·말풍선이 없으면 아직 나온다. 빈 자리나 깨진 넘김 없이 판정 → 산타컷 표 → 선물 받는 이유 → 결론으로 이어지게 한다.
+  - 무엇을: 선물 덱의 점수 깎인 말(`CUT`) 카드는 0~2장이다(API 가이드 7절, 리캡 11차). 17판부터 서버가 나쁜 버릇 칩이 없는 덱에도 '굳이 깎자면' 카드를 만들고, 13차(작가 프롬프트 18판)부터는 깎인 말이 한 장도 없는 덱에 놓을 수 있는 버릇이 셋 이상이면 중립 칩으로도 한 장을 더해 0장은 더 드물다. 붙일 칩·말풍선이 없으면 아직 나온다. 빈 자리나 깨진 넘김 없이 선물 받는 이유 다음 카드(캐릭터 또는 판정)로 이어지게 한다.
   - 기한: 공개 런칭 전(12/3)
 - [ ] **결론 카드 `final_line`이 순위를 품는다**
   - 무엇을: 작가 프롬프트 17판부터 `CONCLUSION`의 `final_line`에 서버가 순위를 넣어 보낸다(예: `"'빨리' 41번 쳤는데 참가자 4명 중 4등."`). 13차(18판)부터는 거의 모든 덱의 `final_line`이 순위를 품는다(대체 문장도 순위 꼴로 채운다). 순위 자리는 문장 앞·가운데·끝 어디에나 올 수 있다(`"참가자 4명 중 3등. 소감은 '헐' 한마디."`). 순위 반영 전(`ranking_pending: true`)에는 `"곧 나올 등수"`가 들어가고, 순위가 들어온 뒤 다시 부르면 바뀐다. 화면에서 `final_line`을 고정 글로 캐시하지 말고 `rank_label`과 함께 다시 불러 찍는다. 22자를 넘을 수 있어(많아야 30자 안팎) 두 줄까지 허용한다.
   - 왜: API 가이드 7절 결론 카드 `final_line` 설명(2026-11-30, 17판·18판), 리캡 12차·13차 PR
   - 어디: `CONCLUSION` 카드 `final_line`(`result-extras.tsx`의 결론 카드)
   - 기한: 공개 런칭 전(12/3)
-- [ ] **숫자 카드 `NUMBERS`를 두 박자로 그린다** (백엔드 PR 머지 후)
-  - 무엇을: 덱 맨 앞(`index` 0, `VERDICT` 앞)에 오는 숫자 카드를 그린다. 첫 박자에는 `teaser`("올해 단톡방에 보낸 말풍선은…")만 띄우고 약 1.2초 뒤 `big_value`("3,412개")가 별 터짐(스타버스트)이나 배지 모양 안에서 튀어나오듯 커진다. 이어서 `comparison`, `streak_line`, `santa_aside`를 차례로 보인다. 화면을 누르면 연출을 건너뛰고 마지막 상태로 간다. `prefers-reduced-motion: reduce`면 연출 없이 마지막 상태를 바로 그린다. 저장 PNG는 늘 마지막 상태(모든 글이 보이는 모습)로 뜬다.
-  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`·`streak_line`은 `null`일 수 있으니 그 줄만 비운다(보통보다 적게 보낸 사용자는 깎아내리지 않으려고 `comparison`이 늘 `null`이다). 숫자를 화면에서 다시 세거나 문구를 덧붙이지 않는다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙, 숨기지 않는다).
-  - 함께 고칠 것: `recapCardName`(`result-extras.tsx:168`)에 `NUMBERS` 키커(예: "올해의 숫자")를 더한다. 지금 코드는 모르는 종류를 건너뛰어 깨지지는 않지만, 그대로 두면 카드가 안 보이고 `VERDICT`가 `index` 1로 온다. 첫 카드를 `index === 0`이나 `kind === "VERDICT"`로 가정하는 곳(첫 장 이동, 진행 표시, e2e)이 있으면 고친다. 저장 이미지 장수("전체 N장")도 한 장 늘어난다. 저장 PNG 파일 이름은 `index`나 `kind`가 아니라 화면에 그린 배열 순서(1부터)로 매긴다. 그래야 건너뛴 카드가 있어도 이름에 빈 번호가 생기지 않는다.
-  - 왜·어디: YouTube Recap 2026처럼 숫자를 먼저 보여 주고 판정은 그다음에 둔다([디자인 문서 레퍼런스](../frontend/docs/design/result-recap.md#레퍼런스)). 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
-  - 기한: 공개 런칭 전(12/3)이 좋고, 늦어도 첫 리빌 릴스 촬영 전
-- [ ] **기록 카드 `STAT`을 숫자 카드 컴포넌트로 그린다** (백엔드 PR 머지 후, 2026-12-02 추가)
-  - 무엇을: `NUMBERS` 뒤, `VERDICT` 앞에 오는 기록 카드(많아야 세 장)를 그린다. `stat`이 `TIME`·`HABIT`·`DAYS`·`STYLE` 가운데 무엇이든 필드 모양이 같으니 `NUMBERS` 두 박자 컴포넌트를 그대로 쓴다. 첫 박자에 `teaser`만 띄우고 약 1.2초 뒤 `big_value`를 터뜨린 다음 `caption`, `comparison`, `secondary_line`, `santa_aside`를 차례로 보인다. 누르면 건너뛰고 `prefers-reduced-motion: reduce`면 연출 없이 그린다. 저장 PNG는 마지막 상태다.
-  - 연출: `reveal`이 `COUNT_UP`이면 숫자를 올리고, `SLOT`이면 슬롯처럼 돌리고, `FLIP`이면 카드를 뒤집어 `big_value`를 보인다. 모르는 값이면 연출 없이 그린다.
-  - 그래프: `chart`가 있으면(`TIME`은 `bar24`, `DAYS`는 `bar12`) 큰 값 아래에 작은 막대로 그리고 `highlight` 칸만 강조색으로 칠한다. 축 글자는 없어도 된다. `chart`가 `null`이면 그래프 자리를 비우지 말고 줄을 위로 당긴다.
-  - 모르는 `stat`: 앞으로 종류가 늘 수 있으니 `stat` 값으로 분기하지 말고 같은 모양으로 그린다. 키커가 필요하면 "올해의 기록" 하나로 둔다.
-  - 값 규칙: 글은 모두 서버 값을 그대로 찍는다. `comparison`, `secondary_line`, `chart`는 `null`일 수 있으니 그 줄만 비운다. 숫자를 화면에서 다시 세거나 비교 문구를 덧붙이지 않는다. `metric_key`와 `secondary_metric_key`는 분석용이라 화면에 찍지 않는다. `big_value`가 횟수 없이 입버릇만 올 수 있고(긴 입버릇), 그때 횟수는 `secondary_line`에 있다. 순위는 다른 카드처럼 상단 바에 `rank_label`을 그대로 찍는다(오너 규칙).
-  - 함께 고칠 것: `recapCardName`(`result-extras.tsx`)에 `STAT` 키커를 더한다. 덱이 아홉 장까지 늘 수 있으니 진행 표시와 저장 이미지 장수를 고정값으로 두지 않는다. `VERDICT`의 `index`를 1로 가정하지 않는다.
-  - 왜·어디: YouTube Recap 2026처럼 판정 전에 올해의 기록을 여러 장 보여 준다(리캡 v2 S1). 필드는 [API 가이드 7절 `STAT` 기록 카드](api/frontend-api-guide.md#stat-기록-카드)에 있다. 고칠 곳은 `frontend/src/components/flow/result-extras.tsx`의 `RecapContent`·`recapCardName`, `frontend/src/lib/results.ts` 타입이다.
-  - 기한: `NUMBERS` 카드 작업과 함께
 - [ ] **모든 카드와 저장 PNG에 브랜드·주소 꼬리표**
   - 무엇을: 카드 아래쪽 한 줄 왼쪽에 "산타컷" 워드마크, 오른쪽에 `santacut.me`를 둔다. 화면 카드와 저장 PNG(현재 카드 저장, 전체 N장 저장) 모두에 넣는다. 캡처가 스토리로 돌아다녀도 어디서 왔는지 보이게 하려는 것이다. 주소는 운영 도메인 `santacut.me`로 고정하고 개발 서버 주소나 공유 토큰은 넣지 않는다.
   - 지금 상태(코드 대조, 2026-12-02): `result-extras.tsx:251` 카드 위쪽 왼쪽에 "산타컷" 글자가 있고 아래쪽(`flow-recap-card-bottom`)에는 `SANTA CUT · CHRISTMAS 2026`만 있다. 주소는 어느 카드에도 없고 `result-share.tsx`의 공유 경로도 PNG에 주소를 넣지 않는다. 아래쪽 줄을 "산타컷 … santacut.me"로 바꾸는 일이 남았다.

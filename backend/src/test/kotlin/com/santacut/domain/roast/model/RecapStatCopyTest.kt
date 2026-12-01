@@ -68,6 +68,16 @@ class RecapStatCopyTest {
     }
 
     @Test
+    fun `변형마다 요약 칸 이름이 있고 캐릭터 특징은 가장 긴 슬롯 값에서도 상한 안인 후보가 있다`() {
+        templates.forEach { (key, template) ->
+            assertTrue(template.label.isNotBlank() && template.label.length <= RecapStat.MAX_LABEL_LENGTH, "$key.label")
+            assertTrue(fitting(template.traits, WORST, RecapStat.MAX_TRAIT_LENGTH).isNotEmpty(), "$key.traits")
+        }
+        assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"label\": \"출몰\"", "\"label\": \"\"")) }
+        assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"traits\": [\"{hour} 출몰\"]", "\"traits\": [\"{name} 출몰\"]")) }
+    }
+
+    @Test
     fun `혼잣말은 변형마다 여섯 개 이상이고 숫자가 없으며 변형끼리나 숫자 카드 혼잣말과 겹치지 않는다`() {
         val asides = templates.values.flatMap { template -> template.asides.toList() }
         val numbersAsides = VolumeBucket.entries.flatMap(VolumeBucket::asides)

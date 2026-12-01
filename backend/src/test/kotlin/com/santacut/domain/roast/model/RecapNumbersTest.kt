@@ -5,6 +5,7 @@ import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.dossier.model.MetricSpec
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -18,6 +19,16 @@ class RecapNumbersTest {
         assertEquals("올해 단톡방에 보낸 말풍선은…", numbers.teaser(true))
         assertEquals("올해 단톡방에 보낸 말풍선은…", numbers.teaser(null))
         assertEquals("올해 갠톡에 보낸 말풍선은…", numbers.teaser(false))
+    }
+
+    @Test
+    fun `말풍선이 삼백 개 아래면 말수 적은 사람이고 최장 연속은 이틀부터 특징으로 쓴다`() {
+        assertTrue(numbersOf(299, 1).isQuiet())
+        assertFalse(numbersOf(300, 1).isQuiet())
+        assertEquals(RecapFact("longest_streak_days", "최장 연속", "23일", "최장 23일 연속"), numbersOf(3_412, 23).streakFact())
+        assertNull(numbersOf(3_412, 1).streakFact())
+        assertNull(RecapNumbers(3_412, null, null).streakFact())
+        assertEquals(RecapFact("message_count", "말풍선", "3,412개", "말풍선 3,412개"), numbersOf(3_412, 23).messageFact())
     }
 
     @Test

@@ -50,15 +50,17 @@ data class KeepCardResponse(
     @field:Schema(description = "한 줄(50자 이하, 숫자 없음). 관찰 한 문장과 펀치·결과 한 문장을 마침표로 끊은 두 문장입니다. 옛 결과는 32자 이하이거나 한 박자일 수 있습니다.")
     val line: String,
     @field:JsonProperty("dim_tag")
-    @field:Schema(description = "영역 태그. 칩이 가리키는 항목에 '+'를 붙여 싣고, 이어 둔 항목이 없는 칩은 null입니다.", nullable = true, example = "공감 +")
+    @field:Schema(description = "영역 태그. 점수 장부라 리캡 덱에는 싣지 않아 늘 null입니다(옛 클라이언트 호환으로 필드만 남깁니다).", nullable = true, example = "협력 +")
     val dimTag: String?,
+    @field:Schema(description = "상 부문 키커(서버 상수). 카드 위에 그대로 찍습니다. '점수 깎인 말' 같은 고정 문구 대신 씁니다.", example = "산타 픽 · 의외 부문")
+    val kicker: String,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "KEEP"
 
         fun from(card: RecapEvidenceCard, top: RecapTopResult, scoreText: String): KeepCardResponse = KeepCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.ordinal,
-            card.quote, card.chipText, card.chipNote, card.label, card.line, card.dimTag,
+            card.quote, card.chipText, card.chipNote, card.label, card.line, card.dimTag, card.kicker,
         )
     }
 }
