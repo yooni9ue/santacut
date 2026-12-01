@@ -18,24 +18,30 @@ import java.time.format.DateTimeFormatter
  * @property cutDistance 판정·결론 카드의 컷 거리 표시("+8.73")
  * @property verdictLine 판정 카드의 한 줄
  * @property deliveryEta 판정 카드의 선물 도착 예정 시각(UTC, ISO-8601). 석탄이거나 순위 계산 전이면 null이다.
- * @property bandDetail 컷 표 카드의 구간 고정 문구
- * @property bands 컷 표 카드의 여섯 칸
+ * @property bandDetail 컷 표 카드(옛 덱)의 구간 고정 문구
+ * @property bands 판정 카드(옛 덱은 컷 표 카드)의 여섯 칸
+ * @property bandPosition 판정 카드 미니 컷 표에서 내 칸의 자리(0부터). 이 필드 전에 공유했으면 null이다.
+ * @property deliveryNote 판정 카드의 배송 한 줄(컷 아래 덱만, 예: 선물은 내년 12월 25일로 예약됨)
  * @property ordinal 근거 카드의 같은 종류 안 순번(1부터)
  * @property quote 근거 카드의 본인 말풍선(이름 가림). 통계 카드면 null이다.
  * @property chipText 근거 카드의 서버 칩 글자
  * @property chipNote 근거 카드의 칩 아래 비교 문구("상위 8%급"). 견줄 근거가 없거나 이 필드 전에 공유했으면 null이다.
  * @property label 근거 카드의 상 이름 라벨
  * @property line 근거 카드의 한 줄
- * @property dimTag 근거 카드의 영역 태그("협력 +")
- * @property title 결론 카드의 칭호
- * @property archetypeName 결론 카드의 산타 유형 이름
+ * @property dimTag 근거 카드의 영역 태그("협력 +"). 새 덱은 싣지 않는다.
+ * @property kicker 근거 카드("산타 픽 · 훈훈 부문")·캐릭터 카드("올해의 단톡 캐릭터")의 키커. 이 필드 전에 공유했으면 null이다.
+ * @property title 결론·캐릭터 카드의 칭호
+ * @property archetypeName 결론·캐릭터 카드의 산타 유형 이름
+ * @property personaLine 캐릭터 카드의 한 줄. 작가가 쓰기 전 결과면 null이다.
+ * @property traits 캐릭터 카드의 특징(많아야 세 줄)
+ * @property highlights 결론 카드의 요약 칸(많아야 네 칸)
  * @property bandTag 결론 카드의 해시태그 낱말
  * @property heroQuote 결론 카드의 대표 말풍선
  * @property heroChipText 결론 카드의 대표 칩 글자
  * @property finalLine 결론 카드의 마지막 한 줄
  * @property santaMemo 결론 카드의 산타의 한마디. 이 필드 전에 공유했으면 null이다.
  * @property friendCall 결론 카드의 친구 소환 고정문
- * @property teaser 숫자·기록 카드의 첫 박자 문구
+ * @property teaser 숫자·기록·판정 카드의 첫 박자 문구
  * @property bigValue 숫자·기록 카드의 큰 값(예: 3,412개, 새벽 2시)
  * @property comparison 숫자·기록 카드의 비교. 견줄 근거가 없으면 null이다.
  * @property streakLine 숫자 카드의 최장 연속 한 줄. 연속 일수를 세기 전 집계면 null이다.
@@ -62,6 +68,8 @@ data class RecapDeckCard(
     val deliveryEta: String? = null,
     val bandDetail: String? = null,
     val bands: RecapDeckBands? = null,
+    val bandPosition: Int? = null,
+    val deliveryNote: String? = null,
     val ordinal: Int? = null,
     val quote: String? = null,
     val chipText: String? = null,
@@ -69,8 +77,12 @@ data class RecapDeckCard(
     val label: String? = null,
     val line: String? = null,
     val dimTag: String? = null,
+    val kicker: String? = null,
     val title: String? = null,
     val archetypeName: String? = null,
+    val personaLine: String? = null,
+    val traits: List<String>? = null,
+    val highlights: RecapDeckHighlights? = null,
     val bandTag: String? = null,
     val heroQuote: String? = null,
     val heroChipText: String? = null,

@@ -6,7 +6,7 @@ import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
 
 /**
- * 근거 카드(선물 받는 이유, 점수 깎인 말, 살아남은 말). 본인 말풍선과 서버 칩, 상 이름 라벨, 한 줄, 영역 태그를 싣는다.
+ * 근거 카드(선물 받는 이유, 점수 깎인 말, 살아남은 말). "산타 픽" 상 카드로 키커, 본인 말풍선과 서버 칩, 상 이름 라벨, 한 줄을 싣는다.
  * 말풍선이 없으면([quote] null) 칩을 크게 찍는 통계 카드다.
  *
  * @property ordinal 같은 종류 안 순번(1부터). 키커("선물 받는 이유 1")에 쓴다.
@@ -15,7 +15,8 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property chipNote 칩 아래 비교 문구(예: "상위 8%급"). 견줄 근거가 없으면 null이다.
  * @property label 상 이름 라벨(예: 답장독촉상)
  * @property line 한 줄(숫자 없음)
- * @property dimTag 영역 태그(예: "협력 +", "존중 −"). 칩 방향이 가리키는 항목이 있을 때만 있고, 없으면 null이다.
+ * @property dimTag 영역 태그. 점수 장부라 리캡 덱(2판)에는 싣지 않아 늘 null이다. 응답 필드는 남겨 둔다.
+ * @property kicker 상 부문 키커(서버 상수, 예: 산타 픽 · 훈훈 부문). 점수 깎인 말도 애정 섞인 놀림으로 부른다.
  */
 data class RecapEvidenceCard(
     override val index: Int,
@@ -27,24 +28,36 @@ data class RecapEvidenceCard(
     val label: String,
     val line: String,
     val dimTag: String?,
+    val kicker: String,
 ) : RecapCard {
     override fun at(index: Int): RecapCard = copy(index = index)
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.valueOf(kind.name), scoreText, top.rank, top.topPercent, top.cardLabel(), ordinal = ordinal, quote = quote, chipText = chipText, chipNote = chipNote,
-        label = label, line = line, dimTag = dimTag,
+        label = label, line = line, dimTag = dimTag, kicker = kicker,
     )
 
     companion object {
-        /** 저장한 근거 [evidence]를 같은 종류 안 [ordinal]번째 카드로 만든다. 영역 태그는 [dimTag]다. */
-        fun of(evidence: RoastEvidence, ordinal: Int, dimTag: String?): RecapEvidenceCard = RecapEvidenceCard(
-            0, kindOf(evidence.kind), ordinal, evidence.quote, evidence.chip?.text().orEmpty(), evidence.chip?.note, evidence.label, evidence.line, dimTag,
+        private const val REASON_KICKER = "산타 픽 · 훈훈 부문"
+        private const val CUT_KICKER = "산타 픽 · 뻔뻔 부문"
+        private const val KEEP_KICKER = "산타 픽 · 의외 부문"
+
+        /** 저장한 근거 [evidence]를 같은 종류 안 [ordinal]번째 카드로 만든다. 영역 태그는 싣지 않는다. */
+        fun of(evidence: RoastEvidence, ordinal: Int): RecapEvidenceCard = RecapEvidenceCard(
+            0, kindOf(evidence.kind), ordinal, evidence.quote, evidence.chip?.text().orEmpty(), evidence.chip?.note, evidence.label, evidence.line, null,
+            kickerOf(evidence.kind),
         )
 
         private fun kindOf(kind: EvidenceKind): RecapCardKind = when (kind) {
             EvidenceKind.REASON -> RecapCardKind.REASON
             EvidenceKind.CUT -> RecapCardKind.CUT
             EvidenceKind.KEEP -> RecapCardKind.KEEP
+        }
+
+        private fun kickerOf(kind: EvidenceKind): String = when (kind) {
+            EvidenceKind.REASON -> REASON_KICKER
+            EvidenceKind.CUT -> CUT_KICKER
+            EvidenceKind.KEEP -> KEEP_KICKER
         }
     }
 }

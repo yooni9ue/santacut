@@ -5,7 +5,7 @@ import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
 
 /**
- * 기록 카드(STAT). 숫자 카드 다음, 판정 앞에서 올해의 기록 한 가지(시간대, 입버릇, 날짜, 스타일)를 두 박자로 보인다.
+ * 기록 카드(STAT). 숫자 카드 다음, 근거 카드 앞에서 올해의 기록 한 가지(시간대, 입버릇, 날짜, 스타일)를 두 박자로 보인다.
  * 값은 모두 서버가 조서 집계로 만든 것이고 AI를 부르지 않는다([com.santacut.domain.roast.model.RecapStatBuilder]).
  *
  * @property stat 기록 종류(TIME, HABIT, DAYS, STYLE)

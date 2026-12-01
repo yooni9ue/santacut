@@ -3,6 +3,7 @@ package com.santacut.presentation.roast.response
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.santacut.application.roast.result.RecapConclusionCard
 import com.santacut.application.roast.result.RecapTopResult
+import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
@@ -81,6 +82,13 @@ data class ConclusionCardResponse(
     @field:JsonProperty("friend_call")
     @field:Schema(description = "친구 소환 문구(서버 문구). 판정(선물·컷 아래)과 대화 종류(여럿·둘)마다 후보를 두고 참가자마다 하나를 고릅니다. 예: '우리 방에서 나보다 착한 애 나와', 둘이 나눈 대화면 '너도 해 보고 몇 등인지 알려 줘'.")
     val friendCall: String,
+    @field:ArraySchema(
+        arraySchema = Schema(
+            description = "요약 칸(0~4칸, 서버 값). 말풍선 수, 기록 카드 큰 값(덱에 싣지 못한 기록 포함), 최장 연속 일수 순입니다. 2×2 격자로 그립니다. 조서 집계가 없는 결과면 빈 배열입니다.",
+        ),
+        schema = Schema(implementation = HighlightResponse::class),
+    )
+    val highlights: HighlightResponses,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "CONCLUSION"
@@ -89,7 +97,7 @@ data class ConclusionCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.verdict,
             card.passed, card.grade, card.gradeCode, card.bandTag, card.bandPosition, card.title, card.archetypeCode, card.archetypeName,
             card.archetypeSharePercent, card.heroQuote, card.heroChipText, card.finalLine, card.santaMemo, card.cutDistance,
-            card.friendCall,
+            card.friendCall, HighlightResponses.from(card.highlights),
         )
     }
 }

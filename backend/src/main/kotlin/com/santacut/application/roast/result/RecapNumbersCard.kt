@@ -5,7 +5,7 @@ import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
 
 /**
- * 숫자 카드. 덱 맨 앞에서 판정보다 먼저 올해의 숫자를 두 박자로 보인다. 첫 박자 [teaser] 다음에 큰 숫자 [bigValue]가 터지고,
+ * 숫자 카드. 덱 맨 앞에서 올해의 숫자를 두 박자로 보인다. 첫 박자 [teaser] 다음에 큰 숫자 [bigValue]가 터지고,
  * 보통 사람과의 비교 [comparison], 최장 연속 한 줄 [streakLine], 산타 혼잣말 [santaAside]가 따라온다. 값은 모두 서버 것이고 AI를 부르지 않는다.
  *
  * @property messageCount 올해 보낸 말풍선 수

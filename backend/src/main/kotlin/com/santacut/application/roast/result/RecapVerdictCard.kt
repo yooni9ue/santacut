@@ -8,7 +8,7 @@ import java.math.BigDecimal
 import java.time.Instant
 
 /**
- * 판정 카드. 큰 글자(착한 아이, 내년 유망주)와 점수·컷 거리 칩, 선물 도착일 칩, AI 한 줄을 싣는다.
+ * 판정 카드. 덱 뒤쪽(캐릭터 카드 다음, 결론 앞)에서 첫 박자 [teaser] 다음에 판정을 가볍게 보인다. 큰 글자(착한 아이, 내년 유망주)와 점수·컷 거리 칩, 선물 도착일 칩, AI 한 줄을 싣는다.
  *
  * @property verdict 큰 글자. 선물이면 "착한 아이", 컷 아래면 "내년 유망주"다.
  * @property cutDistance 컷 거리 표시("+8.73", "-3.20")
@@ -19,6 +19,10 @@ import java.time.Instant
  * @property deliveryEta 선물 도착 예정 시각. 컷 아래이거나 순위 계산 전이면 null이다.
  * @property deliveryLabel 선물 도착 표시(한국 시각, 예: "12월 25일 새벽 2:24", [DossierFormat.deliveryLabel]). [deliveryEta]가 없으면 null이다.
  * @property stamp 도장 문구(등급마다 다르다, [GiftVerdict.stamp])
+ * @property teaser 첫 박자 문구(서버 상수)
+ * @property bandPosition 미니 컷 표에서 내 칸의 자리(0부터, 0이 가장 높은 구간)
+ * @property bands 미니 컷 표 여섯 칸(옛 컷 표 카드의 표를 이 카드에 작게 싣는다)
+ * @property deliveryNote 컷 아래 덱의 배송 한 줄(서버 상수). 선물 덱이면 null이다.
  */
 data class RecapVerdictCard(
     override val index: Int,
@@ -34,6 +38,10 @@ data class RecapVerdictCard(
     val deliveryEta: Instant?,
     val deliveryLabel: String?,
     val stamp: String,
+    val teaser: String,
+    val bandPosition: Int,
+    val bands: RecapBandResults,
+    val deliveryNote: String?,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.VERDICT
 
@@ -41,19 +49,24 @@ data class RecapVerdictCard(
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.VERDICT, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
-        cutDistance = cutDistance, verdictLine = verdictLine, deliveryEta = deliveryEta?.toString(),
+        cutDistance = cutDistance, verdictLine = verdictLine, deliveryEta = deliveryEta?.toString(), bands = bands.toDeckBands(), teaser = teaser,
+        bandPosition = bandPosition, deliveryNote = deliveryNote,
     )
 
     companion object {
         private const val HUNDREDTHS_SCALE = 2
+        const val TEASER = "그래서 산타의 올해 판정은…"
+        const val NEXT_YEAR_DELIVERY = "선물은 내년 12월 25일로 예약됨"
 
         /** 판정 [gift]와 AI 한 줄 [verdictLine], 도착 예정 시각 [eta](순위 계산 전이면 null)로 만든다. */
         fun of(gift: GiftVerdict, verdictLine: String, eta: Instant?): RecapVerdictCard {
             val delivery = eta?.takeIf { gift.passed }
+            val grade = gift.grade()
             return RecapVerdictCard(
                 0, gift.childLabel(), gift.passed, BigDecimal.valueOf(gift.hundredths.toLong(), HUNDREDTHS_SCALE), GiftVerdict.CUT_POINTS,
                 gift.cutDistanceText(), BigDecimal.valueOf(gift.cutDistanceHundredths().toLong(), HUNDREDTHS_SCALE), gift.grade().label,
-                gift.grade().name, verdictLine, delivery, delivery?.let(DossierFormat::deliveryLabel), gift.stamp(),
+                gift.grade().name, verdictLine, delivery, delivery?.let(DossierFormat::deliveryLabel), gift.stamp(), TEASER, grade.ordinal,
+                RecapBandResults.of(grade), NEXT_YEAR_DELIVERY.takeUnless { gift.passed },
             )
         }
     }

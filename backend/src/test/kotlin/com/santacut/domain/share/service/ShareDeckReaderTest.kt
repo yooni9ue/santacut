@@ -66,11 +66,34 @@ class ShareDeckReaderTest {
 
     @Test
     fun `2판 덱 안의 모르는 종류 카드는 그 카드만 건너뛰어 되돌린 뒤에도 공유 페이지가 열린다`() {
-        val unknown = "{\"index\":0,\"kind\":\"PERSONA\",\"scoreText\":\"73.73\",\"title\":\"레전드 자칭왕\",\"traits\":[\"새벽 2시 출몰\"]},"
+        val unknown = "{\"index\":0,\"kind\":\"TROPHY\",\"scoreText\":\"73.73\",\"title\":\"레전드 자칭왕\",\"traits\":[\"새벽 2시 출몰\"]},"
         val html = render(read(V2_JSON.replaceFirst("\"cards\":[", "\"cards\":[$unknown")))
 
         assertTrue(html.contains("공유 당시 리캡 카드 <strong>3장</strong>"), html)
         assertFalse(html.contains("레전드 자칭왕"), html)
+    }
+
+    @Test
+    fun `옛 2판 덱의 컷 표 카드는 새 덱에서 빠졌어도 그대로 그린다`() {
+        val cutline = "{\"index\":1,\"kind\":\"CUTLINE\",\"scoreText\":\"73.73\",\"rank\":3,\"topPercent\":50,\"grade\":\"굴뚝에 걸쳐서 통과\"," +
+            "\"bandDetail\":\"바지 걸렸는데 통과\",\"bands\":[{\"label\":\"굴뚝 프리패스\",\"range\":\"90+\",\"current\":false},{\"label\":\"굴뚝에 걸쳐서 통과\",\"range\":\"65~74\",\"current\":true}]},"
+        val html = render(read(V2_JSON.replaceFirst("{\"index\":1,", "$cutline{\"index\":1,")))
+
+        assertTrue(html.contains("공유 당시 리캡 카드 <strong>4장</strong>"), html)
+        listOf("산타컷 표", "바지 걸렸는데 통과", "굴뚝에 걸쳐서 통과 ◀ 여기", "선물 받는 이유 1", "협력 +")
+            .forEach { fragment -> assertTrue(html.contains(fragment), fragment) }
+    }
+
+    @Test
+    fun `리캡 2판 모양 덱은 상 부문 키커, 캐릭터 카드, 판정의 미니 컷 표와 배송 한 줄, 결론 요약 칸을 그린다`() {
+        val html = render(read(V2_SHAPE_JSON))
+
+        assertTrue(html.contains("공유 당시 리캡 카드 <strong>4장</strong>"), html)
+        listOf(
+            "산타 픽 · 뻔뻔 부문", "올해의 단톡 캐릭터", "<h3>레전드 자칭왕</h3>", "새벽 두 시에 혼자 레전드를 수여하는 사람.", "새벽 2시 출몰", "최장 23일 연속",
+            "선물은 내년 12월 25일로 예약됨", "내년 맨 앞줄 대기 ◀ 여기", "출몰", "새벽 2시", "말풍선", "3,412개",
+        ).forEach { fragment -> assertTrue(html.contains(fragment), fragment) }
+        assertFalse(html.contains("점수 깎인 말 1"), html)
     }
 
     @Test
@@ -121,6 +144,16 @@ class ShareDeckReaderTest {
             {"index":3,"kind":"STORY","scoreText":"73.73","acts":[{"act":1,"months":"1~4월","line":"봄의 시작"}]},
             {"index":4,"kind":"ARCHETYPE","scoreText":"73.73","archetypeCode":"WORKSHOP_ELF","archetypeName":"약속 요정"},
             {"index":5,"kind":"DIMENSIONS","scoreText":"73.73","bars":[{"label":"공감","score":71.67}]}
+            ]}
+        """.trimIndent()
+
+        /** 리캡 2판 모양으로 저장한 2판 JSON(합성 예시). 컷 아래 덱이다. */
+        private val V2_SHAPE_JSON = """
+            {"version":2,"skin":"COAL","cards":[
+            {"index":0,"kind":"CUT","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","ordinal":1,"quote":"빨리 와","chipText":"'빨리' 41번","label":"재촉왕상","line":"재촉은 늘 이 사람 몫이었다.","kicker":"산타 픽 · 뻔뻔 부문"},
+            {"index":1,"kind":"PERSONA","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","kicker":"올해의 단톡 캐릭터","title":"레전드 자칭왕","archetypeName":"벽난로 지킴이","personaLine":"새벽 두 시에 혼자 레전드를 수여하는 사람.","traits":["새벽 2시 출몰","최장 23일 연속"]},
+            {"index":2,"kind":"VERDICT","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","verdict":"내년 유망주","passed":false,"grade":"내년 맨 앞줄 대기","cutDistance":"-6.90","verdictLine":"판정 한 줄.","teaser":"그래서 산타의 올해 판정은…","deliveryNote":"선물은 내년 12월 25일로 예약됨","bandPosition":3,"bands":[{"label":"굴뚝에 걸쳐서 통과","range":"65~74","current":false},{"label":"내년 맨 앞줄 대기","range":"55~64","current":true}]},
+            {"index":3,"kind":"CONCLUSION","scoreText":"58.10","rank":7,"rankLabel":"참가자 9명 중 7등","verdict":"내년 유망주","passed":false,"grade":"내년 맨 앞줄 대기","title":"레전드 자칭왕","bandTag":"내년맨앞줄","finalLine":"마지막 한 줄.","friendCall":"너는 뭐라고 적혔는지 까 봐","highlights":[{"label":"말풍선","value":"3,412개"},{"label":"출몰","value":"새벽 2시"}]}
             ]}
         """.trimIndent()
 

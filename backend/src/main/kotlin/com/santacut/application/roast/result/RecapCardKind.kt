@@ -4,10 +4,10 @@ package com.santacut.application.roast.result
 enum class RecapCardKind {
     NUMBERS,
     STAT,
-    VERDICT,
-    CUTLINE,
     REASON,
     CUT,
     KEEP,
+    PERSONA,
+    VERDICT,
     CONCLUSION,
 }

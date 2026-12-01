@@ -10,10 +10,13 @@ enum class RecapDeckKind(val label: String) {
     NUMBERS("올해의 숫자"),
     STAT("올해의 기록"),
     VERDICT("판정"),
+
+    /** 옛 공유 덱에만 있다. 새 덱은 컷 표를 판정 카드에 싣는다. */
     CUTLINE("산타컷 표"),
     REASON("선물 받는 이유"),
     CUT("점수 깎인 말"),
     KEEP("살아남은 말"),
+    PERSONA("올해의 캐릭터"),
     CONCLUSION("올해의 결론"),
     ;
 
