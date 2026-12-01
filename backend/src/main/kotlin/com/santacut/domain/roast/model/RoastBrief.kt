@@ -36,6 +36,8 @@ import kotlin.math.ceil
  * @property contexts 보낸 본인 줄마다의 앞뒤 메시지(본인·상대, 가린 뒤). 작가 입력에 일부를 싣고, 숫자·지어낸 낱말·다른 말풍선 엮기 검사의 근거로 쓴다.
  * @property frames 이 덱에 시드로 돌려 둔 지금 도는 밈 틀 후보([RoastRules.currentFramesFor]). 앞 세 개를 필드 자리마다 하나씩 정해 준다([angles]).
  * @property hidesVerdictTemplate 정해 준 판정 틀이 닳은 밈(티~원, 딸깍 등)을 써 작가에게 판정 틀을 보내지 않는지. 대체 판정 한 줄은 그대로 그 틀로 만든다.
+ * @property hooks 본인 줄마다의 훅 표시([LineHooks], 13차). 칩마다 표시 붙은 줄을 앞세우고 작가·편집 입력에 표시를 싣는다.
+ * @property finalShapes 이 덱에 정해 준 마지막 한 줄 꼴부터 돌린 꼴 전부([RoastRules.finalShapesFor], 13차). 작가 첫 후보는 첫 꼴을 쓰고, 서버 대체 마지막 한 줄은 첫 꼴부터 차례로 채워 본다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -66,6 +68,8 @@ class RoastBrief(
     private val contexts: LineContexts = LineContexts.EMPTY,
     private val frames: List<FrameHint> = emptyList(),
     private val hidesVerdictTemplate: Boolean = false,
+    private val hooks: LineHooks = LineHooks.EMPTY,
+    private val finalShapes: List<FinalShape> = emptyList(),
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
@@ -74,18 +78,56 @@ class RoastBrief(
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null },
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
-            contexts.toInput(contextLineIds()), verdictWords(), angles(),
+            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
+            quietFlag(),
         )
+
+    /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
+    private fun finalShapeTemplate(): String? = finalShapes.firstOrNull()?.templateFor((heroKey() ?: signatureKey())?.let(::phraseOf) != null)
+
+    /**
+     * 대표 칩 [key](없으면 [heroKey], 대표 사실 칩)로 꼴을 채운 대체 마지막 한 줄(13차). 입버릇 칩이면 입버릇과 칩 값, 아니면 칩 이름과 칩 값으로 채운다.
+     * 정해 준 꼴부터 차례로 채워, 가장 긴 순위 말로 채워도 [ConclusionDraft]의 상한 안이고 떨어뜨리는 검증 사유가 없는 첫 문장을 쓴다. 대체 마지막 한 줄도 순위를 품게 한다. 없으면 null이다.
+     */
+    fun shapedFinal(key: String?, rules: RoastRules): String? {
+        val chipKey = key?.takeIf(::hasFact) ?: heroKey() ?: signatureKey() ?: return null
+        val chip = chipOf(chipKey) ?: return null
+        val phrase = phraseOf(chipKey)
+        return finalShapes.asSequence()
+            .map { shape -> shape.filledWith(phrase ?: chip.label, chip.value, phrase != null) }
+            .firstOrNull { line -> ConclusionDraft.isShapedFinalSafe(line, this, rules) }
+    }
 
     /** 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles]). 근거 카드 수는 지금 슬롯 수를 따른다. 편집 호출([RoastEditRequest])도 같은 각도를 본다. */
     fun angles(): RoastAngles = RoastAngles.of(frames, slots.total())
 
+    /** 작가 입력 칩 후보에 실린 줄 번호(칩마다 앞 [RoastChipHints.MAX_LINES]줄). 훅 표시를 이 줄에만 싣는다. */
+    private fun hintedLineIds(): List<Int> = facts.keys().flatMap { key -> quoteLinesOf(key).take(RoastChipHints.MAX_LINES) }.distinct()
+
+    /** 훅 표시에 칩 숫자 표시를 더한 것. 횟수가 [STRONG_CHIP_COUNT]번 이상인 입버릇 칩에 맞는 줄은 칩 숫자를 펀치로 쓸 수 있다([HookFlag.CHIP_NUMBER]). */
+    private fun hookLines(): LineHooks = hookCache ?: hooks.withChipNumbers(strongChipLines()).also { built -> hookCache = built }
+
+    @Volatile
+    private var hookCache: LineHooks? = null
+
+    private fun strongChipLines(): Set<Int> = facts.toList()
+        .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT }
+        .flatMap { fact -> fittingLines(fact.key) }.toSet()
+
+    /** [lineId]번 줄의 훅 표시(무게 큰 것부터, 칩 숫자 표시 포함). 편집 입력에 싣는다. 없으면 빈 목록이다. */
+    fun hooksOf(lineId: Int?): List<HookFlag> = hookLines().flagsOf(lineId)
+
     /** 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말). */
     fun verdictWords(): VerdictWords = VerdictWords.of(verdict)
 
-    /** 작가 입력에 앞뒤 창을 싣는 줄. 칩마다 붙일 수 있는 줄 가운데 앞 [CONTEXT_LINES_PER_CHIP]줄씩, 모두 [MAX_CONTEXT_LINES]줄까지다(입력 토큰 상한). */
-    private fun contextLineIds(): List<Int> =
-        facts.keys().flatMap { key -> quoteLinesOf(key).take(CONTEXT_LINES_PER_CHIP) }.distinct().take(MAX_CONTEXT_LINES)
+    /**
+     * 작가 입력에 앞뒤 창을 싣는 줄. 칩마다 붙일 수 있는 줄 가운데 앞 [CONTEXT_LINES_PER_CHIP]줄씩, 모두 [MAX_CONTEXT_LINES]줄까지다(입력 토큰 상한).
+     * 말수 적은 사람([quiet])은 본인 말이 적어 다른 사람 답이 재료라 칩마다 [QUIET_CONTEXT_LINES_PER_CHIP]줄, 모두 [QUIET_MAX_CONTEXT_LINES]줄까지 싣는다(13차).
+     */
+    private fun contextLineIds(): List<Int> {
+        val perChip = if (quiet) QUIET_CONTEXT_LINES_PER_CHIP else CONTEXT_LINES_PER_CHIP
+        return facts.keys().flatMap { key -> quoteLinesOf(key).take(perChip) }.distinct().take(if (quiet) QUIET_MAX_CONTEXT_LINES else MAX_CONTEXT_LINES)
+    }
 
     /** [lineId]번 줄 앞뒤 [LineContexts.RADIUS]개 메시지 본문(가린 뒤, [selfOnly]면 본인 메시지만). 다른 말풍선 엮기는 창 전체, 숫자 근거는 본인 메시지만 본다. */
     fun contextTextsOf(lineId: Int?, selfOnly: Boolean = false): List<String> = contexts.textsOf(lineId, selfOnly)
@@ -113,8 +155,26 @@ class RoastBrief(
         if (stem.length < STEM || !LABEL_STEM.matches(stem)) return null
         val grounds = groundsFor(rules) + LINE_BREAK + contexts.partnerTextsOf(lineId).joinToString(LINE_BREAK)
         val heads = listOf(stem.take(STEM + 1), stem.take(STEM)).filter { head -> head.length >= STEM }
-        return stem.takeIf { heads.none { head -> isGrounded(head, grounds, rules) } }
+        return stem.takeIf { heads.none { head -> isGrounded(head, grounds, rules) } && !opensWithSceneWord(stem, lineId) }
     }
+
+    /**
+     * 라벨 줄기 [stem]이 고른 말풍선 [lineId]나 그 앞뒤 창에 낱말째로 나온 한 글자 말('헐', '또', '편')로 시작하는지(13차). '헐홍삼상', '또잠판정상'처럼
+     * 한 글자 입버릇이나 말풍선 낱말로 여는 라벨은 첫 두 글자가 대화에 없어도 지어낸 것이 아니다.
+     */
+    private fun opensWithSceneWord(stem: String, lineId: Int?): Boolean {
+        val whole = Regex("(?<![가-힣])" + Regex.escape(stem.take(1)) + "(?![가-힣])")
+        return (listOfNotNull(lineId?.let(::quoteOf)) + contexts.textsOf(lineId)).any(whole::containsMatchIn)
+    }
+
+    /** 서버 칩 값 전부('41번', '51%'). 칩 값에 든 수는 어느 문장에 써도 지어낸 수가 아니다(13차, [TextProblems.of]). */
+    fun chipValues(): List<String> = facts.toList().map { fact -> fact.chip.value }
+
+    /**
+     * [quote]가 본인 말풍선에서 따온 짧은 조각인지(13차). 베낌 길이([COPIED_LENGTH])보다 짧고 보낸 본인 줄 어딘가에 글자 그대로 있으면 작은따옴표로 들어도 된다
+     * ('폰 꺼', 'ㅇㅋ'). 본인이 실제로 친 말이라 사실과 맞고, 길게 옮기면 베낌 검사가 따로 떨어뜨린다.
+     */
+    fun isOwnFragment(quote: String): Boolean = quote.isNotBlank() && quote.length < COPIED_LENGTH && lines.containsText(quote)
 
     /**
      * [text]에 든, 상대 메시지에서만 나온 이름 꼴 낱말(성으로 시작하는 세 글자, [RoastRules.bareFullNamesIn]. 창에서 이미 가린 것 포함, [LineContexts.hidesName]). 본인 말·칩·덱 공용 낱말에 없는 이런 낱말은 상대 이름일 수 있어
@@ -133,7 +193,7 @@ class RoastBrief(
      */
     private fun isGrounded(noun: String, grounds: String, rules: RoastRules): Boolean {
         if (noun in grounds || (noun.length > STEM && noun.dropLast(1) in grounds) || noun in rules.timeWords || rules.frequencyWordIn(noun) != null) return true
-        if (rules.deckWords.any { word -> if (word.length >= STEM) noun.startsWith(word) else noun == word }) return true
+        if (rules.deckWords.any { word -> if (word.length >= STEM) noun.startsWith(word) || word.removePrefix(noun) in NOUN_PARTICLES else noun == word }) return true
         val rest = PERSON_SUFFIXES.firstOrNull { suffix -> noun.endsWith(suffix) && noun.length - suffix.length >= STEM }?.let { suffix -> noun.dropLast(suffix.length) }
         return rest != null && isGrounded(rest, grounds, rules)
     }
@@ -232,6 +292,20 @@ class RoastBrief(
 
     /** [lineId]번 본인 줄을 보낸 시(0~23, 한국 시각). 보낸 시각을 모르면 null이다. 근거 한 줄의 시각 말을 받쳐 줄 때 쓴다([ClockPhrase]). */
     fun hourOfLine(lineId: Int?): Int? = lineId?.let(lineQuotes::lineOf)?.localTime?.hour
+
+    /**
+     * 떨어진 근거 카드 [draft]를 지우지 않고 바꿔 끼울 칩 key(13차). 그 카드 종류에 쓸 수 있고, 같은 말풍선(없으면 말풍선 없이 쓰는 칩)에 맞고,
+     * 덱이 이미 쓴 칩 [used]가 아니며, 고마워 칩·횟수 적은 칩이 아닌 칩이다. 입버릇 칩을 먼저 본다.
+     * 12차 실측에서 '깎인 말과 이유가 같은 버릇' 한 사유로 카드가 통째로 대체 문장이 됐다.
+     */
+    fun reassignableChips(draft: EvidenceDraft, used: Set<String>): List<String> {
+        val kind = draft.kind() ?: return emptyList()
+        return facts.toList()
+            .filter { fact -> fact.key != draft.chipKey && fact.key !in used && fact.key != ThanksFactSpec.KEY && fact.direction.allows(kind) && !fact.chip.isFewTimes() }
+            .filter { fact -> draft.lineId?.let { id -> quoteRuleOf(fact.key) != QuoteRule.NONE && quoteFits(fact.key, id) } ?: (quoteRuleOf(fact.key) == QuoteRule.NONE) }
+            .sortedBy { fact -> !fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) }
+            .map(RoastFact::key)
+    }
 
     /** 근거 카드가 쓴 줄 [taken] 밖에서 [key] 칩의 말풍선 조건에 맞는 본인 줄. 대표 말이 근거 카드 말풍선을 되풀이하지 않게 할 때 쓴다. 없으면 null이다. */
     fun freshHeroLine(key: String?, taken: Set<Int>, rules: RoastRules? = null): Int? =
@@ -435,7 +509,7 @@ class RoastBrief(
      */
     fun quoteRuleOf(key: String): QuoteRule {
         val rule = facts.find(key)?.quoteRule ?: return QuoteRule.NONE
-        val unfit = rule in OPTIONAL_QUOTE_RULES && lineQuotes.usableIds().none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> rule.accepts(line, peakHour, kinds) } == true }
+        val unfit = rule in OPTIONAL_QUOTE_RULES && candidateIdsFor(rule).none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> rule.accepts(line, peakHour, kinds) } == true }
         return if ((rule == QuoteRule.PEAK_HOUR && peakHour == null) || unfit) QuoteRule.NONE else rule
     }
 
@@ -450,7 +524,17 @@ class RoastBrief(
     }
 
     /** [key] 칩의 말풍선 조건에 맞는 근거로 쓸 만한 본인 줄 번호(보낸 순서). 대표 말을 맞는 줄로 바꿔 끼울 때 쓴다. */
-    fun fittingLines(key: String): List<Int> = lineQuotes.usableIds().filter { lineId -> quoteFits(key, lineId) }
+    fun fittingLines(key: String): List<Int> = candidateIdsFor(quoteRuleOf(key)).filter { lineId -> quoteFits(key, lineId) }
+
+    /**
+     * 말풍선 조건 [rule]의 칩에 붙일 수 있는 줄 후보. 짧은 말풍선 칩([QuoteRule.SHORT])은 짧게 끊은 답 자체가 버릇이라 한글 네 음절보다 짧은 줄([LineQuotes.shortIds])도 본다(13차).
+     * 그 밖의 칩은 근거로 쓸 만한 줄([LineQuotes.usableIds])이다.
+     */
+    private fun candidateIdsFor(rule: QuoteRule): List<Int> =
+        if (rule == QuoteRule.SHORT) (lineQuotes.usableIds() + lineQuotes.shortIds()).sorted() else lineQuotes.usableIds()
+
+    /** 말수 적은 사람인지(본인 글 메시지가 적다). 작가 입력에 싣는다(13차). */
+    private fun quietFlag(): Boolean? = true.takeIf { quiet }
 
     /**
      * 첫 응답의 필드별 후보 [candidates]로 만든 편집 요청([RoastEditRequest], 17판). 필드마다 편집에 넘길 만한 후보([FieldCandidates.editable])만 싣고, 그런 후보가 없는 필드는 뺀다.
@@ -466,7 +550,7 @@ class RoastBrief(
             options.takeIf(List<EditOption>::isNotEmpty)?.let {
                 EditField(
                     field.field, field.chipKey?.let(::chipOf)?.label, field.lineId?.let(::quoteOf),
-                    field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options,
+                    field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options, hooksOf(field.lineId),
                 )
             }
         }
@@ -474,6 +558,7 @@ class RoastBrief(
         val heroChip = conclusion.heroChipKey?.takeIf(::hasFact)?.let(::chipOf)?.label
         return RoastEditRequest(
             RoastEditRequest.TASK, verdict.key(), verdictWords(), chatType(), heroChip, conclusion.heroLineId?.let(::quoteOf), ConclusionDraft.RANK_SLOT, fields,
+            finalShapeTemplate(),
         )
     }
 
@@ -507,8 +592,12 @@ class RoastBrief(
         return (keptLines + heroLines).distinct().take(MAX_SCENES).mapNotNull(::quoteOf)
     }
 
-    /** [key] 칩 카드에 붙여도 되는 본인 줄 번호. 말풍선 없이 쓰는 칩이면 빈 목록이다. 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]). */
-    fun quoteLinesOf(key: String): List<Int> = if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key)
+    /**
+     * [key] 칩 카드에 붙여도 되는 본인 줄 번호. 훅 표시 무게가 큰 줄을 앞세우고(13차), 같으면 보낸 순서다. 말풍선 없이 쓰는 칩이면 빈 목록이다.
+     * 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]).
+     */
+    fun quoteLinesOf(key: String): List<Int> =
+        if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key).sortedByDescending { id -> hookLines().weightOf(id) }
 
     /** 근거로 고를 수 있는(말풍선이 넉넉한) 본인 줄 수. */
     fun usableLineCount(): Int = lineQuotes.usableCount()
@@ -588,8 +677,24 @@ class RoastBrief(
      */
     fun finishedDeck(cards: RoastEvidences, fallback: RoastFallback, heroLine: Int? = null, heroChip: String? = null): RoastEvidences {
         val reserved = setOfNotNull(heroLine)
-        return withQuotes(withSignature(withoutBareDimensionCut(withPhraseCut(cards, fallback, reserved), fallback, reserved), fallback, reserved, heroChip), reserved)
+        val deck = withQuotes(withSignature(withoutBareDimensionCut(withPhraseCut(cards, fallback, reserved), fallback, reserved), fallback, reserved, heroChip), reserved)
+        return withNitpickCut(deck, fallback, reserved)
     }
+
+    /**
+     * 깎인 말이 한 장도 없는 선물 덱에 '굳이 깎자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
+     * 붙일 칩·줄이 없으면 그대로다. 12차 실측 선물 덱 둘이 이유 카드 두 장으로만 나가 놀림이 하나도 없었다.
+     */
+    private fun withNitpickCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
+        if (!verdict.passed || cards.countOf(EvidenceKind.CUT) > 0 || placeableTopicCount() < MIN_WRITTEN_CARDS) return cards
+        val nitpick = nitpickCard(cards, null, fallback, reserved) ?: return cards
+        return RoastEvidences(cards.toList() + nitpick).inDeckOrder()
+    }
+
+    /** 근거 카드로 놓을 수 있는 버릇 묶음 수: 고마워 칩·횟수 적은 칩을 빼고, 말풍선 없이 쓰거나 맞는 본인 줄이 있는 칩의 버릇([RoastFact.topic]) 수다. */
+    private fun placeableTopicCount(): Int = facts.toList()
+        .filter { fact -> fact.key != ThanksFactSpec.KEY && !fact.chip.isFewTimes() && (quoteRuleOf(fact.key) == QuoteRule.NONE || fittingLines(fact.key).isNotEmpty()) }
+        .map(RoastFact::topic).distinct().size
 
     /**
      * 선물 덱의 깎인 말이 말풍선 없는 항목 점수 카드뿐이면 깎인 말에 쓸 수 있는 다른 버릇 칩(입버릇·지표, 고마워 칩과 횟수 적은 칩 제외)에 말풍선을 붙인 카드로 바꾸고,
@@ -611,17 +716,29 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외)에 맞는 본인 말풍선을 붙이고,
+     * 깎인 말에 쓸 나쁜 버릇 칩이 없는 선물 덱의 '굳이 깎자면' 깎인 말(작가 프롬프트 17판). 덱에 아직 안 쓴 버릇 칩(고마워 칩·횟수 적은 칩 제외, 버릇 칩이 없으면 13차부터 중립 칩도)에 맞는 본인 말풍선을 붙이고,
      * 한 줄과 라벨은 트집 문구([RoastFallback.nitpick])로 쓴다. 11차 실측 sweet 덱은 깎인 말이 빠져 놀림이 하나도 없었다. 붙일 칩·줄이 없으면 null이다.
      */
-    private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
+    private fun nitpickCard(cards: RoastEvidences, bare: RoastEvidence?, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
         val copy = fallback.nitpick ?: return null
-        val base = facts.toList().asSequence()
-            .filter { fact -> fact.key != ThanksFactSpec.KEY && fact.direction.isEvidence() && !fact.chip.isFewTimes() && fact.key !in cards.chipKeys() }
-            .firstNotNullOfOrNull { fact -> phraseCard(EvidenceKind.CUT, fact.key, cards, bare, fallback, reserved) } ?: return null
+        val base = facts.toList().sortedBy { fact -> !fact.direction.isEvidence() }.asSequence()
+            .filter { fact -> fact.key != ThanksFactSpec.KEY && !fact.chip.isFewTimes() && fact.key !in cards.chipKeys() }
+            .firstNotNullOfOrNull { fact -> phraseCard(EvidenceKind.CUT, fact.key, cards, bare, fallback, reserved) ?: quotelessCut(fact, cards, bare, fallback) }
+            ?: return null
         val phrase = base.chip?.quotedPhrase()
         val deckLines = cards.toList().filter { card -> card != bare }.map(RoastEvidence::line)
         return base.copy(label = RoastEvidence.labelOf(copy.labelAt(seed, phrase)), line = copy.lineAt(seed, phrase, seed, deckLines))
+    }
+
+    /**
+     * 덱에 더할 '굳이 깎자면' 카드([replacing]이 null일 때)를 말풍선 없이 쓰는 칩([QuoteRule.NONE]) [fact]로 만든 것(13차). 붙일 말풍선이 있는 칩이 모두 반대편 카드와 버릇이 겹쳐도
+     * 깎인 말 한 장은 남기게 한다. 말풍선 없는 항목 점수 카드를 바꾸는 자리([replacing]이 있을 때)나 말풍선이 필요한 칩이면 null이다.
+     */
+    private fun quotelessCut(fact: RoastFact, cards: RoastEvidences, replacing: RoastEvidence?, fallback: RoastFallback): RoastEvidence? {
+        if (replacing != null || quoteRuleOf(fact.key) != QuoteRule.NONE) return null
+        val chipFact = facts.chipFacts().find(fact.key) ?: return null
+        val others = cards.toList()
+        return fallback.evidenceOf(EvidenceKind.CUT, others.count { card -> card.kind == EvidenceKind.CUT }, chipFact, seed = seed, deckLines = others.map(RoastEvidence::line), avoidRoom = avoidsRoom())
     }
 
     /** 선물 덱의 깎인 말이 항목 점수 카드뿐일 때 그 카드를 깎인 말에 쓸 수 있는 입버릇 칩 카드로 바꾼 덱. 바꿀 칩이 없으면 그대로다. */
@@ -658,10 +775,10 @@ class RoastBrief(
         cards.toList().filter { card -> card != replacing }.any { card -> sharesHabit(key, null, card.chipKey, card.quote) }
 
     /**
-     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드. 아직 쓰지 않은 그 칩 조건의 본인 줄(대표 말 줄 [reserved] 밖)을 붙인다.
+     * [replacing] 자리에 넣을 [key] 칩의 [kind] 대체 카드([replacing]이 null이면 덱에 더할 카드). 아직 쓰지 않은 그 칩 조건의 본인 줄(대표 말 줄 [reserved] 밖)을 붙인다.
      * 붙일 줄이 없으면 말풍선 없는 입버릇 카드가 근거로 얇으니 null이다(바꾸지 않는다).
      */
-    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
+    private fun phraseCard(kind: EvidenceKind, key: String, cards: RoastEvidences, replacing: RoastEvidence?, fallback: RoastFallback, reserved: Set<Int>): RoastEvidence? {
         val fact = facts.chipFacts().find(key) ?: return null
         val others = cards.toList().filter { card -> card != replacing }
         val lineId = freeLineFor(key, others, kind, reserved) ?: return null
@@ -734,14 +851,23 @@ class RoastBrief(
      * [text]가 본인 말풍선(가린 뒤)에서 [COPIED_LENGTH]자 이상 그대로 베낀 첫 구간. 따옴표 없이 옮겨 쓴 인용을 막는다. 없으면 null이다.
      * 따옴표 안의 [SHORT_QUOTE]자 이하 조각(입버릇 인용, '○○' ← 이 부분 진짜 감동)은 베낀 글자로 세지 않는다(12차: 밈 틀이 말풍선 베낌으로 떨어졌다).
      * 따옴표 밖에서 입버릇을 품은 채 말풍선을 이어 옮긴 구간은 그대로 베낌이다. 앞뒤 창의 메시지(상대 말 포함)를 옮긴 구간도 베낌이다(상대 말이 저장되는 카드에 실리지 않게 한다).
+     * 앞뒤 창은 따옴표 글자만 지운 문장을 띄어쓰기 그대로 한 번([LineContexts.sharedRun]), 띄어쓰기·문장 부호 없이 한 번([LineContexts.sharedBareRun]) 견준다(13차).
+     * 따옴표로 쪼개거나 띄어쓰기를 바꿔 상대 말을 8자 넘게 옮기는 길을 막는다.
      */
     fun copiedIn(text: String): String? {
         val bare = TextProblems.QUOTE.replace(text) { match ->
             val inner = match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty()
             if (inner.length <= SHORT_QUOTE) COPY_FILL.repeat(match.value.length) else match.value
         }
-        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedRun(bare, COPIED_LENGTH)
+        val stripped = QUOTE_MARKS.replace(text, "")
+        return lines.sharedRun(bare, COPIED_LENGTH) ?: contexts.sharedRun(stripped, COPIED_LENGTH) ?: contexts.sharedBareRun(stripped, COPIED_LENGTH)
     }
+
+    /** [lineId]번 줄 앞뒤 창의 본인 메시지. 작은따옴표로 짧게 들 수 있는 본인 장면이다(13차). */
+    fun ownSceneOf(lineId: Int?): List<String> = listOfNotNull(lineId?.let(::quoteOf)) + contexts.textsOf(lineId, selfOnly = true)
+
+    /** [lineId]번 줄 앞뒤 창의 다른 사람 메시지. 이 말은 한 어절 [PARTNER_QUOTE_MAX]자까지만 작은따옴표로 들 수 있다(13차). */
+    fun partnerSceneOf(lineId: Int?): List<String> = contexts.partnerTextsOf(lineId)
 
     /**
      * 칭호 [title]에 든 횟수 적은 칩([RoastChip.isFewTimes])의 낱말(칩 이름·입버릇의 앞 두 글자). 10차 실측 quietish 칭호 '축하 릴레이 왕'이 네 번뿐인 '축하' 칩으로 지어졌다. 없으면 null이다.
@@ -755,6 +881,41 @@ class RoastBrief(
      */
     fun echoesChat(text: String): Boolean = lines.containsBare(text) || lineQuotes.containsText(text) || contexts.containsBare(text) || blocked.foundIn(text) != null ||
         blocked.foundIn(text.replace(WHITESPACE, "")) != null
+
+    /**
+     * [text]가 아무도 답하지 않았다고 말하는데(조용, 아무도 답, 읽씹 등) 대화가 그렇지 않을 때 그 말(13차). 말풍선 [lineId]가 있으면 그 줄 뒤 창에 다른 사람 답이 있을 때,
+     * 없으면(판정 한 줄·결론) 뒤 창이 있는 줄의 절반 넘게 다른 사람이 답했을 때다. 12차 실측 '구장비 재촉에 단톡 조용함'은 11분 안에 세 명이 답한 장면이었다. 없으면 null이다.
+     */
+    fun silenceClaimIn(text: String, rules: RoastRules, lineId: Int? = null): String? {
+        val word = rules.silenceWordIn(text) ?: return null
+        val answered = if (lineId != null) contexts.repliedAfter(lineId) else contexts.replyShare() > HALF
+        return word.takeIf { answered }
+    }
+
+    /**
+     * [text]가 서로 다른 날 보낸 본인 말풍선의 구체 낱말을 한 장면으로 엮었을 때 그 낱말 짝(13차, 산타의 한마디). 구체 낱말([concreteWordsIn])이 둘 넘는데
+     * 모두 나오는 날이 없으면 그 짝이다. 없으면 null이다.
+     */
+    fun crossDayFactsIn(text: String, rules: RoastRules): String? {
+        val words = concreteWordsIn(text, rules)
+        if (words.size < 2 || lines.sameDayHas(words, NOUN_PARTICLES)) return null
+        return words.take(2).joinToString(JOINED_SEPARATOR)
+    }
+
+    /**
+     * 결론 칭호 [title]이 대표 칩 [heroChip](없으면 [heroKey], 대표 사실 칩)의 버릇 낱말이나 대표 말풍선 [heroQuote]와 낱말을 하나도 나누지 않는지(13차).
+     * 12차 실측 칭호 '정산왕'은 대표 칩('빨리')과 상관없었다. 대표 칩을 모르면 보지 않는다.
+     */
+    fun titleMissesHero(title: String, heroChip: String?, heroQuote: String?): Boolean {
+        val key = heroChip?.takeIf(::hasFact) ?: heroKey() ?: signatureKey() ?: return false
+        val phrase = phraseOf(key)
+        if (phrase != null && phrase.replace(SPACE, "") in title.replace(SPACE, "")) return false
+        val texts = chipTextsOf(key) + listOfNotNull(phrase, heroQuote)
+        return TextProblems.grounding(title, null, texts).toList().isNotEmpty() && !TextProblems.sharesStem(title, texts)
+    }
+
+    /** 한글만 남긴 구간 [run]이 본인 줄이나 앞뒤 창 메시지에 그대로 있는지. 예시 문장과 겹친 구간이 이 사람 대화의 말이면 베낀 것이 아니다(13차). */
+    fun sharesChatRun(run: String): Boolean = lines.containsBare(run) || contexts.containsBare(run)
 
     /** [word]를 본인이 말풍선에서 실제로 쓴 적이 있는지. 외모 단정어처럼 본인 말에 있을 때만 쓰는 낱말을 볼 때 쓴다. */
     fun saidInChat(word: String): Boolean = lines.containsText(word)
@@ -779,7 +940,8 @@ class RoastBrief(
     /** 앞뒤 창 [windows]를 단 입력. 창에서 가린 낱말 [masked]는 출력 차단 목록에 더한다. */
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
-        verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate,
+        verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
+        finalShapes,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -789,7 +951,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate,
+            hidesVerdictTemplate, hooks, finalShapes,
         )
     }
 
@@ -835,6 +997,14 @@ class RoastBrief(
 
         /** 작가 입력에 앞뒤 창을 싣는 줄 수: 칩마다 앞 몇 줄, 모두 몇 줄까지(입력 토큰 상한). */
         private const val CONTEXT_LINES_PER_CHIP = 3
+
+        /** 말수 적은 사람의 칩마다 앞뒤 창을 싣는 줄 수와 전체 상한(13차). */
+        private const val QUIET_CONTEXT_LINES_PER_CHIP = 6
+        private const val QUIET_MAX_CONTEXT_LINES = 24
+        private const val HALF = 0.5
+
+        /** 칩 숫자 표시([HookFlag.CHIP_NUMBER])를 붙이는 입버릇 칩 횟수 하한. 이만큼 친 말은 칩 숫자 자체가 펀치가 된다('그 한마디를 올해 18번 함'). */
+        private const val STRONG_CHIP_COUNT = 10
         private const val MAX_CONTEXT_LINES = 15
 
         /**
@@ -926,8 +1096,8 @@ class RoastBrief(
         /** 칭호처럼 사람을 부르는 꼬리. 떼고 남은 낱말이 대화에 있으면 지어낸 낱말로 치지 않는다('재촉왕'의 재촉). */
         private val PERSON_SUFFIXES = listOf("요정", "장인", "담당", "대장", "반장", "요원", "머신", "전문", "왕", "사", "러", "꾼", "봇", "님", "러버")
 
-        /** 조사처럼 보이는 글자 앞이 이 음절이면 서술어 연결꼴로 본다(짧아도, 해서도의 짧아·해). */
-        private val CONNECTIVE_ENDINGS = setOf('아', '어', '해', '워', '러', '져', '쳐', '게', '고', '지', '서', '면', '니', '려')
+        /** 조사처럼 보이는 글자 앞이 이 음절이면 서술어 연결꼴로 본다(짧아도, 해서도의 짧아·해, 차렸다가의 차렸다). */
+        private val CONNECTIVE_ENDINGS = setOf('아', '어', '해', '워', '러', '져', '쳐', '게', '고', '지', '서', '면', '니', '려', '다')
 
         /** 관형형 어미와 글자가 같아 떼지 않는 조사. 이 조사로 끝나는 낱말은 명사로 치지 않는다. */
         private val ADNOMINAL_PARTICLES = setOf("은", "는")
@@ -952,6 +1122,12 @@ class RoastBrief(
         /** 베낌을 셀 때 빼는 따옴표 안 조각의 글자 수 상한과 그 자리를 채우는 글자(말풍선에 없는 글자). */
         private const val SHORT_QUOTE = 6
         private const val COPY_FILL = "□"
+
+        /** 베낌을 견줄 때 지우는 따옴표 글자. */
+        private val QUOTE_MARKS = Regex("['\"‘’“”「」『』]")
+
+        /** 다른 사람 말에서 작은따옴표로 들 수 있는 조각의 최대 글자 수(한 어절, 13차). */
+        const val PARTNER_QUOTE_MAX = 4
 
         /** 컷과 이만큼(100분의 1점) 안으로 붙어야 칭호에 턱걸이 같은 아슬아슬하다는 말을 쓸 수 있다. 작가에게 near_miss를 주는 거리와 같다. 컷 +8점에 턱걸이를 붙이지 않게 한다. */
         const val CLOSE_HUNDREDTHS = 100
@@ -986,7 +1162,7 @@ class RoastBrief(
         ): RoastBrief = composeWith(messages, stats, verdict, dimensions, catalog, dossier, participants, seed, speakerCount, pass = 1)
 
         /**
-         * [compose]의 몸통. 앞뒤 창은 작가에게 보낼 줄([contextLineIds])만 가린다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
+         * [compose]의 몸통. 앞뒤 창은 근거로 쓸 만한 본인 줄 전부에 만들어 가린다(13차: 검증이 작가가 고른 어느 줄의 장면이든 보게 한다). 작가 입력에는 [contextLineIds]만 싣는다. 창에서 새 이름 줄기(호칭으로 부른 '승우형'의 승우, 호칭 없는 '박승우')를 배우면
          * 그 이름을 참여자 이름에 더해 다시 조립한다(새 이름이 없을 때까지, 많아야 [MAX_NAME_PASSES]번, [pass]는 몇 번째 조립인지). 본인 줄·말풍선 표시·다른 창에 같은 이름이 호칭 없이 나와도 가리게 하려는 것이다(RoastLines.of의 두 번 가리기와 같은 뜻).
          */
         private fun composeWith(
@@ -1002,7 +1178,8 @@ class RoastBrief(
             pass: Int,
         ): RoastBrief {
             val all = RoastLines.of(messages, catalog.rules, participants)
-            val sent = all.trimmed(CHARS_PER_ACT)
+            val hooks = LineContexts.hooksOf(messages, catalog.rules.hookMarks)
+            val sent = all.trimmed(CHARS_PER_ACT, hooks.flagged())
             val lineQuotes = sent.quotes(catalog.rules.quotePattern(all.quoteWords() + participants.toList()))
             val verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules)
             val refreshed = stats?.refreshedBy(dossier.phrases)
@@ -1043,11 +1220,14 @@ class RoastBrief(
                 dimensions,
                 frames = catalog.rules.currentFramesFor(seed),
                 hidesVerdictTemplate = verdictPunch?.let { punch -> punch.isWorn(catalog.rules) || catalog.rules.verdictBannedIn(punch.template) != null } == true,
+                hooks = hooks,
+                finalShapes = catalog.rules.finalShapesFor(seed),
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()
             val names = catalog.rules.namePattern(all.quoteWords() + participants.toList())
-            val contexts = LineContexts.of(messages, draft.contextLineIds().toSet(), catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
+            val windowed = lineQuotes.usableIds().toSet() + lineQuotes.shortIds() + draft.contextLineIds()
+            val contexts = LineContexts.of(messages, windowed, catalog.rules, names, all.texts().joinToString(LINE_BREAK), masked, learned)
             val fresh = learned.distinct().filterNot(participants.toList()::contains)
             if (fresh.isNotEmpty() && pass < MAX_NAME_PASSES) {
                 return composeWith(messages, stats, verdict, dimensions, catalog, dossier, ParticipantNames(participants.toList() + fresh), seed, speakerCount, pass + 1)

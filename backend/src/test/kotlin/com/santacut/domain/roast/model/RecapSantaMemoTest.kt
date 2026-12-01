@@ -44,7 +44,7 @@ class RecapSantaMemoTest {
         }
         listOf(
             "$word 보이면 산타가 웃는다 근데 조금 지친다." to "칭찬 뒤집기 말",
-            "눈사람이 녹기 전에 굴뚝 청소부터 끝내야 한다." to "일반론",
+            "산타는 굴뚝 앞에서 대기하는 중." to "일반론",
         ).forEach { (memo, reason) ->
             val check = review(brief, validJson(brief, santaMemo = memo)).checks.toList().first { found -> found.field == ConclusionDraft.MEMO_FIELD }
             assertTrue(check.passed && check.reasons.any { found -> found.contains(reason) }, check.toString())

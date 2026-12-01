@@ -70,16 +70,54 @@ object RoastCandidates {
         drafts.toList().forEachIndexed { index, draft ->
             val field = EvidenceDrafts.fieldOf(index)
             val cardOptions = options.cardAt(index)
-            val candidates = cardOptions.copy(lines = preferences.ordered(field, cardOptions.lines.ifEmpty { listOf(draft.line) })).draftsFor(draft)
-            val card = best(candidates, { candidate -> preferences.rankOf(field, candidate.line) }) { candidate ->
+            val problems = { candidate: EvidenceDraft ->
                 EvidenceDrafts(passing.toList()).problemsOf(candidate, brief, rules, frame.verdictLine, frame.heroLineId, frame.texts)
             }
-            fields += FieldCandidates.ofCards(field, draft.chipKey, draft.lineId, card.all.mapIndexed { position, scored -> CandidateText(position, scored.value.line, scored.reasons) })
-            chosen += card.chosen.value
-            if (card.chosen.passes) passing += card.chosen.value
+            val rank = { candidate: EvidenceDraft -> preferences.rankOf(field, candidate.line) }
+            val pick = { base: EvidenceDraft -> best(cardOptions.copy(lines = preferences.ordered(field, cardOptions.lines.ifEmpty { listOf(base.line) })).draftsFor(base), rank, problems) }
+            val first = pick(draft)
+            val later = drafts.toList().drop(index + 1).map(EvidenceDraft::chipKey).toSet()
+            val card = if (first.chosen.passes) first else rescued(first, draft, brief, passing, later, pick, problems)
+            val shown = card.chosen.value
+            fields += FieldCandidates.ofCards(field, shown.chipKey, shown.lineId, card.all.mapIndexed { position, scored -> CandidateText(position, scored.value.line, scored.reasons) })
+            chosen += shown
+            if (card.chosen.passes) passing += shown
         }
         return EvidenceDrafts(chosen)
     }
+
+    /**
+     * 모든 후보가 떨어진 근거 카드 [first]를 지우지 않고 살린 것(13차). 떨어뜨린 사유가 모두 칩 자리 사유([CHIP_REASONS]: 깎인 말과 이유가 같은 버릇, 앞 카드와 같은 칩,
+     * 칩과 맞지 않는 말풍선, 쓰지 못하는 칩)일 때만 같은 말풍선에 맞는 다른 칩으로 바꿔 끼운다([RoastBrief.reassignableChips]). 받아 둔 카드 [passing]의 칩과
+     * 그 카드와 버릇이 겹치는 칩, 이 응답의 뒤 카드가 쓸 칩 [later]는 쓰지 않는다. 그래도 떨어지면 대화에 없는 낱말 하나만 걸린 후보에서 그 낱말이 든 꾸밈 어절을 뺀 문장([EvidenceDraft.withoutWord])을 다시 잰다.
+     * 살릴 수 없으면 [first] 그대로다.
+     */
+    private fun rescued(
+        first: Ranked<EvidenceDraft>,
+        draft: EvidenceDraft,
+        brief: RoastBrief,
+        passing: List<EvidenceDraft>,
+        later: Set<String>,
+        pick: (EvidenceDraft) -> Ranked<EvidenceDraft>,
+        problems: (EvidenceDraft) -> List<String>,
+    ): Ranked<EvidenceDraft> {
+        val chipOnly = RoastSeverity.hardOf(first.chosen.reasons).all { reason -> CHIP_REASONS.any(reason::contains) }
+        val quote = draft.lineId?.let(brief::quoteOf)
+        val swapped = brief.reassignableChips(draft, passing.map(EvidenceDraft::chipKey).toSet() + later).asSequence()
+            .filter { chipOnly }
+            .filter { key -> passing.none { card -> brief.sharesHabit(key, quote, card.chipKey, card.lineId?.let(brief::quoteOf)) } }
+            .map { key -> pick(draft.copy(chipKey = key)) }
+            .firstOrNull { ranked -> ranked.chosen.passes }
+        return swapped ?: trimmed(first, problems) ?: first
+    }
+
+    /** [card] 후보 가운데 대화에 없는 낱말 하나만 걸린 것에서 그 낱말 어절을 뺀 문장이 통과하면 그 문장을 고른 결과. 없으면 null이다. */
+    private fun trimmed(card: Ranked<EvidenceDraft>, problems: (EvidenceDraft) -> List<String>): Ranked<EvidenceDraft>? =
+        card.all.asSequence()
+            .mapNotNull { scored -> CandidateText(0, scored.value.line, scored.reasons).fixWord()?.let(scored.value::withoutWord) }
+            .map { candidate -> Scored(candidate, problems(candidate)) }
+            .firstOrNull { scored -> scored.passes }
+            ?.let { scored -> Ranked(card.all + scored, scored) }
 
     /** 칭호, 마지막 한 줄(고른 칭호와 함께), 산타의 한마디(고른 칭호·마지막 한 줄과 함께) 순서로 고른다. */
     private fun pickConclusion(
@@ -124,6 +162,9 @@ object RoastCandidates {
             .value
         return Ranked(scored, chosen)
     }
+
+    /** 칩을 바꿔 끼우면 풀리는 사유의 표지(칩 자리 사유). 문장 사유가 섞이면 칩을 바꾸지 않는다. */
+    private val CHIP_REASONS = listOf("chip_key", "이 칩(", "칩 입버릇", "칩과 맞지 않는다", "같은 버릇", "같은 이야기")
 
     /** 다시 쓰기 때 앞 응답에서 받아 둔 근거 카드 [evidence], 결론 조각 [conclusion], 판정 한 줄 [verdict]. */
     data class Kept(

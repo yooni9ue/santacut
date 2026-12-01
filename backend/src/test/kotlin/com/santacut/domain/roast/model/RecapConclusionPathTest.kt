@@ -102,7 +102,7 @@ class RecapConclusionPathTest {
             ),
         )
 
-        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 석탄 특송 퇴사할게여.").check(short, rules, evidence = evidence)
+        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 {rank} 퇴사할게여.").check(short, rules, evidence = evidence)
 
         assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", short.quoteCutKey())
         assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", short.heroKey())
@@ -115,7 +115,7 @@ class RecapConclusionPathTest {
         val short = briefOf(COAL, listOf(phrase("ppalri", "빨리", "84번"), metric("active_days", 247.0, 80.0)), SHORT_COAL_LINES + "빨리빨리 좀 하자", RoastSlots(0, 1, 1))
         val evidence = EvidenceDrafts(listOf(EvidenceDraft("cut", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "재촉연사상", "빨리 소리로 방을 몬다. 루돌프가 놀랐다.")))
 
-        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 명단 퇴사할게여.").check(short, rules, evidence = evidence)
+        val check = ConclusionDraft("빨리 독촉꾼", 1, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 {rank} 퇴사할게여.").check(short, rules, evidence = evidence)
 
         assertTrue(short.hasFreeHeroLine(setOf(1)))
         assertTrue(check.reasons.any { reason -> reason.startsWith("다섯 장 덱이라") }, check.reasons.toString())
@@ -123,8 +123,8 @@ class RecapConclusionPathTest {
 
     @Test
     fun `회귀 - 본인 말풍선이 있는 덱은 통계 칩만 대표로 띄우지 못하고 가장 센 본인 말 입버릇을 대표로 받는다`() {
-        val statHero = ConclusionDraft("새벽 독촉꾼", null, "night_ratio", "새벽 출몰 때문에 명단 퇴사할게여.").check(pusher, rules)
-        val quoteHero = ConclusionDraft("빨리 독촉꾼", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 명단 퇴사할게여.").check(pusher, rules)
+        val statHero = ConclusionDraft("새벽 독촉꾼", null, "night_ratio", "새벽 출몰 때문에 {rank} 퇴사할게여.").check(pusher, rules)
+        val quoteHero = ConclusionDraft("빨리 독촉꾼", 2, PhraseFactSpec.KEY_PREFIX + "ppalri", "빨리 소리 때문에 {rank} 퇴사할게여.").check(pusher, rules)
 
         assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", pusher.heroKey())
         assertEquals(PhraseFactSpec.KEY_PREFIX + "ppalri", pusher.input().heroQuoteChipKey)
@@ -139,7 +139,7 @@ class RecapConclusionPathTest {
 
         assertEquals(PhraseFactSpec.KEY_PREFIX + "rejeondeu", nightowl.heroKey())
         assertNull(quoteless.heroKey())
-        val statHero = ConclusionDraft("새벽 출몰러", null, "night_ratio", "새벽 출몰 때문에 명단 퇴사할게여.").check(quoteless, rules)
+        val statHero = ConclusionDraft("새벽 출몰러", null, "night_ratio", "새벽 출몰 때문에 {rank} 퇴사할게여.").check(quoteless, rules)
         assertFalse(statHero.reasons.any { reason -> reason.contains(STAT_HERO) }, statHero.reasons.toString())
     }
 

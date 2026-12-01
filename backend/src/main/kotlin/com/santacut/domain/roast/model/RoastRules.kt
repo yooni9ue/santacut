@@ -65,8 +65,13 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property negativeJudgements 앞뒤 메시지에 근거가 있을 때만 쓰는 부정 판단 꼴 정규식('무시함', '말 안 들음', '모른 척'). 11차 실측 '상대 의견 무시함'처럼 근거 없이 단정했다.
  * 낱말 꼴까지 맞춰 '씹다'(먹는 말) 같은 흔한 말을 잘못 막지 않는다.
  * @property blandGreetings 대표 말로 띄우기엔 밋밋한 인사말(새해 복, 메리 크리스마스, 잘 자 등)
- * @property honorificTalkWords 짧은 답 칩 카드가 말하면 안 되는 말투 이야기(존댓말, 반말 등). 짧은 답 카드는 짧게 끊은 답 자체를 짚는다.
  * @property habitStopwords 버릇 칩으로 쓰지 않는 기능어 입버릇 표기(또, 그, 좀, 아). 이런 말은 버릇이 아니라 문장에 늘 붙는 말이다.
+ * @property hookMarks 훅 줄 표시([HookFlag])를 가르는 표지 낱말(13차). 다른 사람이 뒤집은 답, 본인 말 어긋남, 바로 실행한 말을 어림한다.
+ * @property finalShapes 마지막 한 줄 꼴([FinalShape], 13차). 덱마다 시드로 하나를 정해 순위 자리가 문장의 다른 곳에 오게 한다.
+ * @property finalBannedEndings 마지막 한 줄의 닳은 끝말(확정, 배송 도착, 접수 등, 13차). 12차 실측 마지막 한 줄이 모두 이 끝말이었다. 쓰면 벌점이 크다.
+ * @property pairRankPatterns 둘이 나눈 대화(1:1)에서 둘 사이 순위로 읽히는 말 정규식(둘 중, 누가 더 등, 13차). 순위는 산타컷 참가자 전체 사이 순위라 떨어진다.
+ * @property silenceWords 아무도 답하지 않았다는 말(조용, 아무도 답, 읽씹 등, 13차). 다른 사람이 실제로 답했으면 떨어진다([RoastBrief.silenceClaimIn]).
+ * @property currentExamples 지금 작가·편집 프롬프트(18판, 편집 2판)에 실린 예문(13차). 글자 그대로 옮기면 떨어지고, 여섯 자 이어서 옮겨도 떨어진다([exampleOverlapIn]).
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
  */
@@ -125,7 +130,12 @@ data class RoastRules(
     @JsonProperty("affect_marks") val affectMarks: List<String> = emptyList(),
     @JsonProperty("negative_judgements") val negativeJudgements: List<String> = emptyList(),
     @JsonProperty("bland_greetings") val blandGreetings: List<String> = emptyList(),
-    @JsonProperty("honorific_talk_words") val honorificTalkWords: List<String> = emptyList(),
+    @JsonProperty("hook_marks") val hookMarks: HookMarks = HookMarks.EMPTY,
+    @JsonProperty("final_shapes") val finalShapes: List<FinalShape> = emptyList(),
+    @JsonProperty("final_banned_endings") val finalBannedEndings: List<String> = emptyList(),
+    @JsonProperty("pair_rank_patterns") val pairRankPatterns: List<String> = emptyList(),
+    @JsonProperty("silence_words") val silenceWords: List<String> = emptyList(),
+    @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -226,11 +236,17 @@ data class RoastRules(
     /**
      * 상대 메시지 [text]에서 호칭 없이 쓴 성+이름 세 글자 낱말('박승우', 뒤에 조사만 붙은 꼴 포함). 첫 글자가 흔한 성([nameSurnames])이고 흔한 말([nameExceptions])이 아니며
      * 본인 말에 나온 적 없는 낱말([common]이 거짓)만 이름으로 본다. '이번주'처럼 성으로 시작하는 흔한 말은 본인도 쓰기 쉬워 거른다.
+     * 요일('금요일')과 용언 어미 '~해야'에서 '야'를 뗀 꼴('주문해야'의 주문해)은 이름이 아니다(13차: 앞뒤 창의 '오늘 주문해야 금요일 도착함'이 '(이름)야 (이름) 도착함'으로 가려졌다).
      */
     fun bareFullNamesIn(text: String, common: (String) -> Boolean): List<String> =
         HANGUL_TOKEN.findAll(text).map { match -> match.value }
             .filterNot(::isOwnedWordForm)
-            .map { token -> particles.sortedByDescending(String::length).firstOrNull { particle -> token.length > FULL_NAME && token.endsWith(particle) && token.length - particle.length == FULL_NAME }?.let { particle -> token.dropLast(particle.length) } ?: token }
+            .mapNotNull { token ->
+                val particle = particles.sortedByDescending(String::length).firstOrNull { particle -> token.length > FULL_NAME && token.endsWith(particle) && token.length - particle.length == FULL_NAME }
+                val stem = particle?.let { token.dropLast(particle.length) } ?: token
+                stem.takeUnless { particle in VOCATIVE_PARTICLES && stem.last() in VERB_BEFORE_VOCATIVE }
+            }
+            .filterNot { stem -> stem.endsWith(WEEKDAY_TAIL) || stem.last() in ORDINAL_ENDINGS }
             .filter { stem -> stem.length == FULL_NAME && stem.first() in nameSurnames && stem !in nameExceptions && !common(stem) && !isOwnedWordForm(stem) }
             .filterNot { stem -> stem.last() in NOT_NAME_ENDINGS }
             .distinct().toList()
@@ -245,7 +261,7 @@ data class RoastRules(
         return tokens.mapIndexedNotNull { index, match ->
             val edge = index == 0 || index == tokens.lastIndex
             (GIVEN_NAME_PARTICLES.matchEntire(match.value) ?: VOCATIVE.matchEntire(match.value)?.takeIf { edge })?.groupValues?.get(1)
-        }.filter { stem -> stem.length == GIVEN_NAME && stem !in nameExceptions && !isOwnedWordForm(stem) && !common(stem) }.distinct()
+        }.filter { stem -> stem.length == GIVEN_NAME && stem !in nameExceptions && !isOwnedWordForm(stem) && !common(stem) && stem.last() !in ORDINAL_ENDINGS }.distinct()
     }
 
     /**
@@ -326,8 +342,6 @@ data class RoastRules(
     /** [text]가 밋밋한 인사말([blandGreetings])을 품었는지. */
     fun isBlandGreeting(text: String): Boolean = blandGreetings.any(text::contains)
 
-    /** [text]에 처음 나온 말투 이야기 낱말([honorificTalkWords]). 없으면 null이다. */
-    fun honorificTalkIn(text: String): String? = honorificTalkWords.firstOrNull(text::contains)
 
     /** 입버릇 표기 [display]가 버릇 칩으로 쓰지 않는 기능어([habitStopwords])인지. */
     fun isHabitStopword(display: String): Boolean = display.trim().trimEnd('?', '~', '.') in habitStopwords
@@ -541,6 +555,59 @@ data class RoastRules(
         return found.filterNot { stem -> found.any { other -> other != stem && stem in other } }.toSet()
     }
 
+    /** 덱에 정해 줄 마지막 한 줄 꼴([finalShapes]). [finalShapesFor]의 첫 꼴이다. 꼴이 없으면 null이다. */
+    fun finalShapeFor(seed: Int): FinalShape? = finalShapesFor(seed).firstOrNull()
+
+    /**
+     * 시드 [seed]로 정한 꼴부터 돌린 마지막 한 줄 꼴 전부. 시드를 곱셈으로 섞어(밈 틀 순서 [currentFramesFor]와 따로 돌게) 시작 꼴을 고르고,
+     * 서버 대체 마지막 한 줄은 정해 준 꼴을 채울 수 없으면 다음 꼴을 차례로 써 본다.
+     */
+    fun finalShapesFor(seed: Int): List<FinalShape> {
+        if (finalShapes.isEmpty()) return finalShapes
+        val mixed = (seed * SHAPE_MULTIPLIER) xor (seed ushr SHAPE_SHIFT)
+        val start = Math.floorMod(mixed, finalShapes.size)
+        return finalShapes.drop(start) + finalShapes.take(start)
+    }
+
+    /** [text]가 끝에 쓴 닳은 결론 끝말([finalBannedEndings]). 끝 문장 부호와 띄어쓰기는 떼고 본다. 없으면 null이다. */
+    fun bannedFinalEndingIn(text: String): String? {
+        val bare = TRAILING_MARKS.replace(text.trim(), "")
+        return finalBannedEndings.firstOrNull(bare::endsWith)
+    }
+
+    /** [text]에 쓴 침묵 말([silenceWords]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
+    fun silenceWordIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> silenceWords.firstOrNull(bare::contains) }
+
+    /** [text]에 쓴 둘 사이 순위 말([pairRankPatterns]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
+    fun pairRankIn(text: String): String? = pairRanks.find(TextProblems.QUOTE.replace(text, ""))?.value
+
+    private val pairRanks: Regex by lazy { Regex(alternationOfPatterns(pairRankPatterns.ifEmpty { listOf(NEVER) })) }
+
+    /** [stem]이 덱마다 정해 주는 밈 틀([frameHints])의 줄기인지. 밈 틀은 덱에 한 번만 쓴다(13차부터 두 번째는 떨어진다). */
+    fun isFrameStem(stem: String): Boolean = slang.allowed.toList().any { word -> word.stem == stem && frameHints.any { hint -> hint.frame == word.word } }
+
+    /**
+     * [text]가 지금 프롬프트 예문([currentExamples])·밈 틀 예문(유행어 예문)과 [EXAMPLE_OVERLAP]자 이어서 같은 첫 구간(13차). 12차 실측이 라우럴 예문을 거의 그대로 옮겼다.
+     * 옛 판 예시([promptExamples])는 글자 그대로 옮길 때만 막는다.
+     * 견주기 전에 양쪽에서 따옴표 인용과 밈 틀 표기 조각을 빼고 한글만 남긴다(틀 자체는 써도 된다). 그 구간이 이 사람 대화에 있으면([exempt]) 베낀 것이 아니다. 없으면 null이다.
+     */
+    fun exampleOverlapIn(text: String, exempt: (String) -> Boolean): String? {
+        val bare = exampleBare(text)
+        if (bare.length < EXAMPLE_OVERLAP) return null
+        return bare.windowed(EXAMPLE_OVERLAP).firstOrNull { run -> exampleBares.any { example -> run in example } && !exempt(run) }
+    }
+
+    /** 예시 문장을 [exampleBare]로 만든 것. */
+    private val exampleBares: List<String> by lazy { (currentExamples + slang.allowed.examples()).map(::exampleBare).filter { bare -> bare.length >= EXAMPLE_OVERLAP } }
+
+    /** 밈 틀 표기 조각('여기서 난?', '해 버려'의 버려 등 물결표로 나눈 두 글자 이상 조각). */
+    private val framePieces: List<String> by lazy {
+        slang.allowed.toList().flatMap { word -> word.word.split(TILDE) }.map(String::trim).filter { piece -> piece.length >= MIN_FRAME_PIECE }.sortedByDescending(String::length)
+    }
+
+    private fun exampleBare(text: String): String =
+        NOT_HANGUL_SYLLABLE.replace(framePieces.fold(TextProblems.QUOTE.replace(text, SPACE)) { rest, piece -> rest.replace(piece, SPACE) }, "")
+
     /** [first]와 [second]가 함께 쓴 펀치 표지(같은 유행어나 같은 펀치 틀). 없으면 null이다. */
     fun punchClashIn(first: String, second: String): String? = punchFramesIn(first).intersect(punchFramesIn(second)).firstOrNull()
 
@@ -600,6 +667,16 @@ data class RoastRules(
         /** 부인 꼬리표가 이 사람 마음이 아니라 보는 사람의 태도를 부인할 때 쓰는 주어. */
         private val OBSERVERS = listOf("산타", "남들", "보는 사람", "구경꾼")
         private const val SYNONYM_PAIR = 2
+
+        /** 마지막 한 줄 꼴을 고를 때 시드를 섞는 곱수(황금비 상수)와 자리 이동. 밈 틀([currentFramesFor])과 다른 순서로 돌게 한다. */
+        private const val SHAPE_MULTIPLIER = -0x61c88647
+        private const val SHAPE_SHIFT = 16
+        private const val NEVER = "(?!)"
+
+        /** 예시 문장과 이어서 같으면 베낀 것으로 보는 글자 수(한글만 센다, 13차). */
+        const val EXAMPLE_OVERLAP = 6
+        private const val MIN_FRAME_PIECE = 2
+        private val NOT_HANGUL_SYLLABLE = Regex("[^가-힣]")
         private const val MIDDLE_DOT = "·"
 
         /** 상 이름 라벨의 최소 글자 수. */
@@ -648,6 +725,15 @@ data class RoastRules(
 
         /** 이 음절로 끝나는 세 글자 낱말은 이름이 거의 받지 않는 서술어·부사 끝이라 이름으로 치지 않는다(고마워, 조용히). 아·라·니·해로 끝나는 이름(김윤아, 박보라)은 가린다. */
         private val NOT_NAME_ENDINGS = setOf('워', '요', '다', '게', '네', '까', '함', '임', '음', '히', '어')
+
+        /** 이 음절 뒤 '야'·'아'는 부르는 말이 아니라 용언 어미('해야', '봐야', '줘야')다. 세 글자 이름 꼴로 떼지 않는다. */
+        private val VERB_BEFORE_VOCATIVE = setOf('해', '봐', '줘', '워', '어', '와', '돼', '써', '쳐')
+
+        /** 요일 낱말 끝('금요일'). 성으로 시작해도 이름이 아니다. */
+        private const val WEEKDAY_TAIL = "요일"
+
+        /** 차례 말 끝 글자('두 번째야'의 번째). 이 글자로 끝나는 두 글자 낱말은 이름이 아니다(13차, [NameStems]와 같은 기준). */
+        private val ORDINAL_ENDINGS = setOf('째')
 
         /** 두 글자 이름 바로 뒤에 붙는 조사('승우가', '승우는', '승우한테'). 부르는 말(야·아)은 메시지 맨 앞이나 맨 끝에서만 본다. */
         private val GIVEN_NAME_PARTICLES = Regex("^([가-힣]{2})(가|는|이|도|랑|한테)$")

@@ -25,7 +25,7 @@ class RoastCatalog(
     /** 작가가 그대로 베끼면 안 되는 예시 문장: 프롬프트 예시, 유행어 예문, 대체 문장, 펀치 틀 대체 문장. */
     val examples: ExampleLines by lazy {
         ExampleLines(
-            rules.promptExamples + rules.slang.allowed.examples() + fallback.allTexts() +
+            rules.promptExamples + rules.currentExamples + rules.slang.allowed.examples() + fallback.allTexts() +
                 punch.bands.fallbacks() + punch.skins.fallbacks() + punch.verdicts.fallbacks(),
         )
     }

@@ -25,6 +25,11 @@ object QuoteText {
     /** 말풍선 표시 [text]가 근거로 쓸 만한지. 가린 이름(○○)과 자모·기호를 빼고 한글 음절이 [MIN_SYLLABLES]개 이상이어야 한다. */
     fun isSubstantial(text: String): Boolean = NON_SYLLABLE.replace(text, "").length >= MIN_SYLLABLES
 
+    /** 짧은 말풍선 칩 카드에 띄울 수 있는 짧은 줄인지(13차). 한글 음절이 하나 이상이고 띄어쓰기를 뺀 글자가 [MIN_SHORT_LENGTH]자 이상이다('3번', '가지마'). */
+    fun isShowable(text: String): Boolean = NON_SYLLABLE.replace(text, "").isNotEmpty() && SPACES.replace(text, "").length >= MIN_SHORT_LENGTH
+
+    private const val MIN_SHORT_LENGTH = 2
+
     /** 원문 [original]을 말풍선 표시로 바꾼다. [names]는 ○○로 가릴 이름 패턴이고 없으면 null이다. 지우고 나서 비면 빈 문자열이다. */
     fun render(original: String, names: MaskPattern?): String {
         val stripped = PHONE.replace(ACCOUNT.replace(LINK.replace(original, ""), ""), "")

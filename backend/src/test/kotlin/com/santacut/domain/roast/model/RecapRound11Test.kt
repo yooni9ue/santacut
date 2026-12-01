@@ -33,7 +33,8 @@ class RecapRound11Test {
     fun `대화에 없는 명사는 관찰 문장이면 떨어지고 펀치면 무거운 벌점이며 말풍선과 칩과 덱 공용 낱말은 받는다`() {
         val invented = EvidenceDraft(CUT, 1, MICHYEOTDA, "새벽감탄상", "불닭 리조또 짜다면서 크래미엔 미쳤다 붙임. 새벽 자취 요리에 과한 평가 남발함.").problems(nightowl, rules)
 
-        assertTrue(invented.any { reason -> "지어낸 장면 낱말(자취" in reason && !RoastSeverity.isHard(reason) }, invented.toString())
+        assertTrue(invented.any { reason -> "지어낸 장면 낱말(요리" in reason && !RoastSeverity.isHard(reason) }, invented.toString())
+        assertTrue(invented.none { reason -> "(자취" in reason }, "13차: 관찰이 깨끗하면 펀치의 비유 낱말 하나는 받는다")
         val observed = EvidenceDraft(REASON, 2, REJEONDEU, "프레임자랑상", "고생했다고 자물쇠 멘트 날리고 레전드 붙임. 감격한 건 아님.").problems(nightowl, rules)
         assertTrue(observed.any { reason -> "대화에 없는 낱말(자물쇠" in reason && RoastSeverity.isHard(reason) }, observed.toString())
         assertEquals("장부", nightowl.inventedNounIn("크래미 장부째로 선물 자루행.", rules))
@@ -148,11 +149,13 @@ class RecapRound11Test {
     }
 
     @Test
-    fun `마지막 한 줄은 순위·도착 말이 없거나 자루행으로 끝나면 벌점이고 밈 펀치가 아니라는 벌점은 없다`() {
-        val worn = finalReasons("크래미 사진 들고 선물 자루행.")
-        val anchored = finalReasons("크래미 사진 들고 선물 배송 출발.")
+    fun `마지막 한 줄은 순위 자리가 없으면 떨어지고 자루행으로 끝나면 무거운 벌점이며 밈 펀치가 아니라는 벌점은 없다`() {
+        val worn = finalReasons("크래미 사진 들고 {rank} 자루행.")
+        val anchored = finalReasons("크래미 사진 들고 {rank} 찍음.")
+        val unranked = finalReasons("크래미 사진 들고 선물 배송 출발.")
 
-        assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason } && worn.any { reason -> "순위 자리나 도착 말이 빠졌다" in reason }, worn.toString())
+        assertTrue(worn.any { reason -> "닳은 판결 끝말" in reason }, worn.toString())
+        assertTrue(unranked.any { reason -> "순위 자리가 빠졌다" in reason && RoastSeverity.isHard(reason) }, "18판: 순위 자리는 꼭 쓴다 $unranked")
         assertTrue(RoastSeverity.penaltyOf(worn) > RoastSeverity.penaltyOf(anchored) + 3, "$worn / $anchored")
         assertTrue((worn + anchored).none { reason -> "밈 펀치가 아니다" in reason || "판정과 묶지 않은" in reason })
     }

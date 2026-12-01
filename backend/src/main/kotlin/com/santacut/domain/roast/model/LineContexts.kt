@@ -19,6 +19,16 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
     /** [lineId]번 줄 창의 상대 메시지 본문. 고른 말풍선 카드는 상대 반응의 낱말을 근거로 써도 된다(이름 꼴은 창에서 이미 가렸다). */
     fun partnerTextsOf(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filterNot(ContextLine::self).map(ContextLine::text)
 
+    /** [lineId]번 줄 뒤 창에 다른 사람 메시지가 있는지(그 말에 누가 답했는지, 13차). 창이 없으면 거짓이다. */
+    fun repliedAfter(lineId: Int?): Boolean = lineId?.let(values::get).orEmpty().any { line -> !line.self && line.offset > 0 }
+
+    /** 뒤 창이 있는 줄 가운데 다른 사람이 답한 줄의 비율(13차). 뒤 창이 하나도 없으면 0이다. 덱 전체 문장의 '조용함' 같은 말을 잰다. */
+    fun replyShare(): Double {
+        val answered = values.values.filter { lines -> lines.any { line -> line.offset > 0 } }
+        if (answered.isEmpty()) return 0.0
+        return answered.count { lines -> lines.any { line -> !line.self && line.offset > 0 } }.toDouble() / answered.size
+    }
+
     /** 모든 창의 상대 메시지 본문. 상대에게서만 나온 이름 꼴 낱말을 찾을 때 쓴다. */
     fun partnerTexts(): List<String> = values.values.flatten().filterNot(ContextLine::self).map(ContextLine::text).distinct()
 
@@ -43,8 +53,20 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
         return text.windowed(length).firstOrNull { window -> window.isNotBlank() && window in joined }
     }
 
+    /**
+     * [text]에서 띄어쓰기·문장 부호를 뺀 [length]자 이상 구간이 어느 창 메시지(같은 방식으로 뺀 것)에 그대로 있는 첫 구간(13차).
+     * 띄어쓰기를 바꾸거나 따옴표로 쪼개 상대 말을 옮기는 길을 막는다. 없으면 null이다.
+     */
+    fun sharedBareRun(text: String, length: Int): String? {
+        val bare = NOT_WORD.replace(text, "")
+        if (bare.length < length) return null
+        val joined = values.values.flatten().joinToString(LINE_BREAK) { line -> NOT_WORD.replace(line.text, "") }
+        return bare.windowed(length).firstOrNull { window -> window in joined }
+    }
+
     companion object {
         val EMPTY = LineContexts(emptyMap())
+        private val NOT_WORD = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]")
 
         /** 작가 입력과 검증이 보는 앞뒤 메시지 수. */
         const val RADIUS = 2
@@ -84,6 +106,32 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
                 number to lines.sortedBy(ContextLine::offset)
             }.toMap()
             return LineContexts(values, hidden)
+        }
+
+        /**
+         * 메시지 [messages](시각순)의 본인 줄마다 훅 표시([HookFlag], 13차). 줄 번호는 [of]와 같다. 앞뒤 창과 같은 장면 끊기로 본 바로 다음·바로 앞 메시지가
+         * 다른 사람의 뒤집는 답이면 [HookFlag.REPLY_FLIP], 본인의 어긋나는 말이면 [HookFlag.SELF_FLIP], 본인의 실행 말이면 [HookFlag.FOLLOW_THROUGH]이다.
+         * 표시만 남기고 본문은 남기지 않는다(가리기 전 원문을 보지만 표지 낱말만 찾는다).
+         */
+        fun hooksOf(messages: List<ScoringMessage>, marks: HookMarks): LineHooks {
+            val selfIndices = messages.indices.filter { index -> messages[index].isSelf() && !messages[index].isPlaceholder() }
+            val values = selfIndices.mapIndexedNotNull { order, center ->
+                val flags = flagsAt(messages, neighbors(messages, center, BACKWARD).firstOrNull(), neighbors(messages, center, FORWARD), marks)
+                (order + 1 to flags).takeIf { flags.isNotEmpty() }
+            }.toMap()
+            return LineHooks(values)
+        }
+
+        /** 앞 메시지 [previous]와 뒤 메시지들 [after](가까운 것부터)로 본 표시. 뒤집는 답은 뒤 창의 첫 다른 사람 메시지에서 본다. */
+        private fun flagsAt(messages: List<ScoringMessage>, previous: Int?, after: List<Int>, marks: HookMarks): Set<HookFlag> {
+            val next = after.firstOrNull()?.let(messages::get)
+            val reply = after.map(messages::get).firstOrNull { message -> !message.isSelf() }
+            val ownNeighbors = listOfNotNull(previous?.let(messages::get), next).filter(ScoringMessage::isSelf)
+            return setOfNotNull(
+                HookFlag.REPLY_FLIP.takeIf { reply != null && marks.flipsReply(reply.normalizedText()) },
+                HookFlag.SELF_FLIP.takeIf { ownNeighbors.any { message -> marks.flipsSelf(message.normalizedText()) } },
+                HookFlag.FOLLOW_THROUGH.takeIf { next != null && next.isSelf() && marks.followsThrough(next.normalizedText()) },
+            )
         }
 
         /** 창을 만들며 모으는 것: 차단 목록에 넣을 가린 낱말 [masked], 다시 가릴 이름 줄기 [learned], 창 안에서만 가린 어림 성명 [hidden]. */

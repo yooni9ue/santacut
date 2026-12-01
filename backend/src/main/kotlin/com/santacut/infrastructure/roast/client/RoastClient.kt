@@ -37,31 +37,31 @@ class RoastClient(
     )
 
     /** [systemPrompt]를 시스템 메시지로, [userText]를 사용자 메시지로 보낸다. 실패하면 본문 없는 실패 답이다(사용량 0). */
-    fun request(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastResponseSchema.JSON)
+    fun request(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastResponseSchema.JSON, properties.thinkingLevel)
 
     /**
      * 편집 호출(작가 프롬프트 17판). 편집 프롬프트 [systemPrompt]와 편집 요청 [userText]를 편집 응답 스키마([RoastEditSchema])로 보낸다.
-     * 실패하면 본문 없는 실패 답이고, 서버는 첫 응답을 편집 없이 쓴다.
+     * 실패하면 본문 없는 실패 답이고, 서버는 첫 응답을 편집 없이 쓴다. 생각 수준은 편집 전용 값([RoastModelProperties.editThinkingLevel], 13차)이다.
      */
-    fun edit(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastEditSchema.JSON)
+    fun edit(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastEditSchema.JSON, properties.editThinkingLevel())
 
-    private fun call(systemPrompt: String, userText: String, schema: String): RoastAnswer =
+    private fun call(systemPrompt: String, userText: String, schema: String, thinkingLevel: String): RoastAnswer =
         try {
-            answerOf(chatClient.prompt().options(options(schema)).system(systemPrompt).user(userText).call().chatResponse())
+            answerOf(chatClient.prompt().options(options(schema, thinkingLevel)).system(systemPrompt).user(userText).call().chatResponse())
         } catch (exception: RuntimeException) {
             val causes = ExceptionCauses.of(exception)
             logger.warn("팩폭 작가 호출 실패(제공자 문제 {}): {}", causes.isProviderUnavailable(), exception.javaClass.simpleName)
             RoastAnswer(null, ModelUsage(0, 0, FAILED_FINISH_REASON), failed = true)
         }
 
-    private fun options(schema: String): GoogleGenAiChatOptions.Builder {
+    private fun options(schema: String, thinkingLevel: String): GoogleGenAiChatOptions.Builder {
         val builder = GoogleGenAiChatOptions.builder()
             .model(properties.model)
             .temperature(properties.temperature)
             .maxOutputTokens(properties.maxOutputTokens)
             .responseMimeType(JSON_MIME_TYPE)
             .responseSchema(schema)
-        if (properties.thinkingLevel.isNotBlank()) builder.thinkingLevel(GoogleGenAiThinkingLevel.valueOf(properties.thinkingLevel))
+        if (thinkingLevel.isNotBlank()) builder.thinkingLevel(GoogleGenAiThinkingLevel.valueOf(thinkingLevel))
         return builder
     }
 

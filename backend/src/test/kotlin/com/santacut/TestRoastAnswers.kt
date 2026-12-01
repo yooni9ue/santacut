@@ -123,14 +123,14 @@ object TestRoastAnswers {
     fun memoFor(brief: RoastBrief, heroChipKey: String): String = "내년에도 ${chipWordOf(brief, heroChipKey)} 보이면 산타가 먼저 알아본다."
 
     /**
-     * 추천 펀치 틀 가운데 판정 한 줄 [verdictLine]과 겹치지 않는 첫 틀로 쓴 마지막 한 줄. 대표 칩 [heroChipKey] 낱말과 도착 말(배송)을 받아 쓴다(작가 프롬프트 17판).
+     * 추천 펀치 틀 가운데 판정 한 줄 [verdictLine]과 겹치지 않는 첫 틀로 쓴 마지막 한 줄. 대표 칩 [heroChipKey] 낱말과 순위 자리를 받아 쓴다(작가 프롬프트 18판).
      * 추천이 없으면 유행어 하나로 맺는다.
      */
     fun finalLineFor(brief: RoastBrief, heroChipKey: String, verdictLine: String): String {
         val word = chipWordOf(brief, heroChipKey)
         val marker = brief.suggestedPunches.markers().firstOrNull { mark -> TestRoasts.catalog.rules.punchClashIn(verdictLine, mark) == null }
-            ?: return "$word 덕에 배송 확정, 요이~"
-        return if (marker == "야~") "$word 덕에 배송 확정이야~" else "$word 덕에 배송 확정. ${PUNCH_WORDS[marker] ?: marker}"
+            ?: return "$word 덕에 {rank}, 요이~"
+        return if (marker == "야~") "$word 덕에 {rank}, 그게 너야~" else "$word 덕에 {rank}. ${PUNCH_WORDS[marker] ?: marker}"
     }
 
     /** 규칙을 지킨 응답 JSON. 필드마다 바꿔 넣을 수 있다. */

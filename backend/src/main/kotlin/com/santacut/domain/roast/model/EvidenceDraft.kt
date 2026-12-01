@@ -45,30 +45,34 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             inventedProblem(brief, rules),
             deniedFeelingProblem(brief, rules, quote),
             negativeJudgementProblem(brief, rules, quote),
-            honorificTalkProblem(brief, rules),
+            brief.silenceClaimIn(line, rules, lineId)?.let { word -> "$LINE: $SILENCE($word)" },
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
+            TextProblems.copiedExampleRun(line, brief, rules).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
-            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote)).labeled(LINE) +
+            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), brief.ownSceneOf(lineId), brief.partnerSceneOf(lineId))
+                .labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +
             TextProblems.restated(line, brief.chipOf(chipKey)?.label?.takeIf { brief.isRestatable(chipKey) }).labeled(LINE) +
-            TextProblems.timeClaims(line, rules, timeSourcesOf(brief), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
+            TextProblems.timeClaims(line, rules, timeSourcesOf(brief) + brief.contextTextsOf(lineId), quote, brief.timeWordsOfLine(lineId)).labeled(LINE) +
             TextProblems.frequencyClaims(line, rules, brief.chipOf(chipKey), habitsOf(brief), brief.chipTimeTextsOf(chipKey)).labeled(LINE) +
             TextProblems.lazyBeat(line, rules, habitsOf(brief)).labeled(LINE)
     }
 
     /**
-     * 대화에 없는 낱말([RoastBrief.inventedNounIn]) 사유. 첫 문장(관찰)은 이 사람에 대한 사실이라 떨어지고(10차 '자물쇠 멘트'), 둘째 문장(펀치)의 낱말은 비유일 수 있어
-     * 무거운 벌점이다('통장 털릴 지경'). 펀치의 지어낸 장면('새벽 자취 요리')은 대화에 있는 낱말로 쓴 후보에 밀린다.
+     * 대화에 없는 낱말([RoastBrief.inventedNounIn]) 사유. 첫 문장(관찰)은 이 사람에 대한 사실이라 떨어진다(10차 '자물쇠 멘트').
+     * 관찰이 깨끗하면 둘째 문장(펀치)의 비유 낱말 하나는 받는다(13차: '감사 인사인 줄 알았는데 고지서였음'). 펀치에 지어낸 낱말이 둘이면 무거운 벌점이다('새벽 자취 요리').
      */
     private fun inventedProblem(brief: RoastBrief, rules: RoastRules): String? {
         val beats = TextProblems.beatsOf(line, rules)
         val observation = beats.firstOrNull() ?: line
         brief.inventedNounIn(observation, rules, lineId)?.let { noun -> return "$LINE: $INVENTED($noun, $INVENTED_HINT)" }
         val punch = beats.drop(1).joinToString(SPACE)
-        return brief.inventedNounIn(punch, rules, lineId)?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 대화에 나온 물건·일로 찌른다)" }
+        val metaphor = brief.inventedNounIn(punch, rules, lineId) ?: return null
+        return brief.inventedNounIn(punch.replace(metaphor, SPACE), rules, lineId)
+            ?.let { noun -> "$LINE: $INVENTED_SCENE($noun, 비유 낱말은 펀치에 하나까지, 대화에 나온 물건·일로 찌른다)" }
     }
 
     /**
@@ -92,16 +96,10 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         return "$LINE: 근거 없는 부정 판단($judgement, 앞뒤 메시지에 그런 일이 있을 때만 쓴다)".takeIf { scene.none(rules::hasNegativeJudgement) }
     }
 
-    /** 짧은 답 칩([QuoteRule.SHORT]) 카드가 짧은 답 대신 말투(존댓말·반말)를 말한 사유(떨어진다, 작가 프롬프트 17판, 11차 실측 '갑자기존댓말상'). */
-    private fun honorificTalkProblem(brief: RoastBrief, rules: RoastRules): String? {
-        if (brief.quoteRuleOf(chipKey) != QuoteRule.SHORT) return null
-        val word = rules.honorificTalkIn(line) ?: rules.honorificTalkIn(label) ?: return null
-        return "$LINE: 짧은 답 칩 카드가 말투 이야기를 한다($word, 짧게 끊은 답 자체를 짚는다)"
-    }
-
-    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 본인 메시지(상대 말은 근거로 치지 않는다). */
+    /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 메시지(13차부터 다른 사람이 받아친 말의 수도 장면의 사실로 친다). */
     private fun numberSources(brief: RoastBrief, quote: String?): List<String> =
-        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId, selfOnly = true)
+        listOfNotNull(brief.chipOf(chipKey)?.value, quote) + brief.contextTextsOf(lineId)
+
 
     /**
      * 시간대 낱말의 칩 근거. 말풍선을 붙인 카드는 칩이 아니라 그 말풍선을 실제로 보낸 시간대([RoastBrief.timeWordsOfLine])와 말풍선 글로만 잰다(12차).
@@ -177,6 +175,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
     /**
      * 고른 말풍선 검사. ㅇㅇ·ㅋㅋ 같은 반응이나 한글이 세 음절 이하인 단답([QuoteText.isSubstantial])은 버릇을 보여 주지 못해 떨어진다.
+     * 짧은 말풍선 칩([QuoteRule.SHORT]) 카드는 짧게 끊은 답 자체가 버릇이라 한 음절 이상 보이는 짧은 줄([QuoteText.isShowable])도 받는다(13차).
      * 말풍선은 칩의 말풍선 조건([RoastBrief.quoteFits])에 맞아야 한다. 입버릇 칩이면 그 입버릇이 있어야 하고(칩 횟수와 같은 표면형),
      * 물음표 칩이면 물음표가, 따뜻한 말 칩이면 따뜻한 말이 든 줄이어야 한다. 칩과 말풍선이 다른 이야기를 하지 않게 한다('언제 가능?'에 피크타임 칩).
      * 선물 받는 이유·살아남은 말에는 칭찬을 뒤집는 말('수고했다 근데 별로임'의 근데)이 든 말풍선을 쓰지 않는다.
@@ -188,7 +187,7 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val phrase = brief.phraseOf(chipKey)
         val mismatched = brief.hasFact(chipKey) && rule != QuoteRule.NONE && !brief.quoteFits(chipKey, lineId)
         return listOfNotNull(
-            "말풍선이 너무 짧다(한글 ${QuoteText.MIN_SYLLABLES}음절 이상인 줄만 고른다)".takeUnless { QuoteText.isSubstantial(quote) },
+            "말풍선이 너무 짧다(한글 ${QuoteText.MIN_SYLLABLES}음절 이상인 줄만 고른다)".takeUnless { QuoteText.isSubstantial(quote) || (rule == QuoteRule.SHORT && QuoteText.isShowable(quote)) },
             "말풍선에 칩 입버릇('$phrase')이 없다".takeIf { phrase != null && mismatched },
             "말풍선이 칩과 맞지 않는다(${rule.hint})".takeIf { phrase == null && mismatched },
             rules.flipIn(quote)?.takeIf { praising }?.let { flip -> "칭찬을 뒤집는 말풍선($flip)은 reason·keep 근거로 쓰지 않는다" },
@@ -197,6 +196,17 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
     /** 다시 쓰기 입력에 싣는 받아 둔 카드. */
     fun toKept(): KeptCard = KeptCard(kindKey, lineId, chipKey, label, line)
+
+    /**
+     * 한 줄에서 대화에 없는 낱말 [word]가 든 꾸밈 어절('요트처럼', '요트급', '요트 같은'의 요트 같은 꼴, [MODIFIER_TAILS])을 뺀 카드(13차, 서버가 카드를 지우지 않고 고쳐 살릴 때).
+     * 주어·목적어 어절은 빼면 문장이 깨지므로 빼지 않는다. 뺀 뒤 한 줄이 [MIN_WRITTEN_LINE]자보다 짧거나 꾸밈 어절을 찾지 못하면 null이다. 뺀 문장도 모든 검증을 다시 거친다([RoastCandidates]).
+     */
+    fun withoutWord(word: String): EvidenceDraft? {
+        val tokens = line.split(SPACE)
+        val index = tokens.indexOfFirst { token -> token.startsWith(word) && token.removePrefix(word) in MODIFIER_TAILS }.takeIf { found -> found >= 0 } ?: return null
+        val trimmed = (tokens.take(index) + tokens.drop(index + 1)).joinToString(SPACE)
+        return copy(line = trimmed).takeIf { trimmed.codePointCount(0, trimmed.length) >= MIN_WRITTEN_LINE }
+    }
 
     /** 검증을 통과한 이 카드를 저장할 근거로 바꾼다. 말풍선과 칩은 [brief]에서 서버가 채운다. */
     fun toEvidence(brief: RoastBrief): RoastEvidence? {
@@ -218,6 +228,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         /** 서로 다른 말풍선의 구체 낱말을 한 장면으로 엮은 사유(벌점, [RoastBrief.joinedFactsIn]). */
         const val JOINED = "다른 말풍선의 일을 한 장면에 엮었다"
 
+        /** 다른 사람이 답했는데 아무도 답하지 않았다고 쓴 사유(떨어진다, 13차, [RoastBrief.silenceClaimIn]). */
+        const val SILENCE = "다른 사람이 답한 장면을 조용하다고 했다"
+
         /** 대화·앞뒤 창·칩 어디에도 없는 낱말을 쓴 사유(떨어진다, [RoastBrief.inventedNounIn]). */
         const val INVENTED = "대화에 없는 낱말"
 
@@ -231,6 +244,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         private const val MIN_RESTATED_WORDS = 2
         private const val STEM = 2
         private const val SPACE = " "
+
+        /** 꾸밈 어절로 보고 뺄 수 있는 낱말 뒤 꼬리('처럼', '같은', '급', '의'). */
+        private val MODIFIER_TAILS = setOf("처럼", "같은", "같이", "급", "풍", "의")
         private val HANGUL_RUN = Regex("[가-힣]{2,}")
         private val TRAILING = Regex("[\\s.,~…?!'\"‘’“”]+$")
     }

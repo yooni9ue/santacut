@@ -102,6 +102,8 @@ santacut:
     max-rewrites: 2
     # 첫 호출 뒤 편집 호출(17판: 필드마다 각도가 다른 후보 셋 가운데 가장 웃긴 것을 고르고 한 번 다듬는다)을 부를지. max-rewrites 몫을 하나 쓴다(첫 호출 + 편집 + 고쳐 쓰기 한 번).
     editor-enabled: ${ROAST_EDITOR_ENABLED:true}
+    # 편집 호출에만 쓰는 생각 수준(13차). 점검표를 따라 둘째 문장을 다시 쓰게 작가 호출(LOW)보다 한 단계 높다. 비우면 thinking-level을 쓴다.
+    editor-thinking-level: ${ROAST_EDITOR_THINKING_LEVEL:MEDIUM}
     # 호출 전 비용 예약에 쓰는 호출 한 번의 어림 출력 토큰 수(15판은 필드마다 후보 두세 개라 14판 실측 약 400토큰의 세 배 + 여유). 실제 사용량은 응답 메타데이터로 기록한다.
     estimated-output-tokens: 2500
     # 작가 호출 비용은 채점 단가(santacut.ai.budget.*)가 아니라 이 단가로 센다. Gemini 3.5 Flash 표준 등급 정가(2026-11-20 확인)다.

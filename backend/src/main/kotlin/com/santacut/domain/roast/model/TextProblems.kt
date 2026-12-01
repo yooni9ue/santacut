@@ -267,6 +267,17 @@ class TextProblems(private val values: List<String>) {
         fun copiedExample(text: String, brief: RoastBrief): TextProblems = TextProblems(listOfNotNull(COPIED_EXAMPLE.takeIf { brief.isExample(text) }))
 
         /**
+         * 작가 문장 [text]가 지금 프롬프트 예문·밈 틀 예문과 [RoastRules.EXAMPLE_OVERLAP]자 이어서 같은 사유(떨어진다, 13차, [RoastRules.exampleOverlapIn]).
+         * 이 사람 대화에 있는 구간은 베낀 것이 아니다. 서버 대체 문장에는 쓰지 않는다(작가 문장만 본다).
+         */
+        fun copiedExampleRun(text: String, brief: RoastBrief, rules: RoastRules): TextProblems = TextProblems(
+            listOfNotNull(rules.exampleOverlapIn(text, brief::sharesChatRun)?.let { found -> "$COPIED_RUN($found, 예시는 말투만 보고 이 사람 장면으로 새로 쓴다)" }),
+        )
+
+        /** 예문을 이어서 옮긴 사유 머리. */
+        const val COPIED_RUN = "예시 문장을 이어서 옮겼다"
+
+        /**
          * 작가가 쓴 판정 한 줄·마지막 한 줄 [text]가 틀 끝말([RoastRules.templateTails]: 겨우 통과야~, 티~원, 딸깍, 아뇨아뇨아뇨)로 맺으면서 이 사람 대화의 구체 낱말
          * ([RoastBrief.concreteWordIn])이 없는지. 'X 들고 겨우 통과야~'처럼 덱마다 같은 농담이 찍히지 않게 한다. 서버 대체 문장은 사람마다 다른 대화를 모르므로 보지 않고 작가 응답 필드에만 쓴다.
          */
@@ -545,10 +556,19 @@ class TextProblems(private val values: List<String>) {
          * 지어낸 수가 아니라 숫자로 보지 않는다. 화살표는 따옴표 인용 바로 뒤에만 쓴다. 12차부터 마지막 한 줄이 밈 펀치가 아니라는 벌점은 없다(판정 말 벌점으로 바꿨다, [ConclusionDraft]).
          * 판정 한 줄은 정해 준 판정 틀, 빈 판정 자리, 고마워 칩 말도 본다([verdictProblems]).
          */
-        fun of(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int? = null, numberSources: List<String> = emptyList()): TextProblems =
+        fun of(
+            text: String,
+            kind: RoastTextKind,
+            brief: RoastBrief,
+            rules: RoastRules,
+            sentHour: Int? = null,
+            numberSources: List<String> = emptyList(),
+            scene: List<String> = emptyList(),
+            partnerScene: List<String> = emptyList(),
+        ): TextProblems =
             TextProblems(
-                wordingProblems(text, kind, brief, rules, sentHour, numberSources) + safetyProblems(text, brief, rules) + quoteProblems(text, brief) +
-                    particles(text, brief.phraseTokens()).toList(),
+                wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) + safetyProblems(text, brief, rules) +
+                    quoteProblems(text, brief, scene, partnerScene) + particles(text, brief.phraseTokens()).toList(),
             )
 
         private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?, numberSources: List<String>): List<String> = listOfNotNull(
@@ -560,6 +580,7 @@ class TextProblems(private val values: List<String>) {
             rules.wrongDirectionIn(text, brief.verdict.passed)?.let { found -> "판정과 어긋남($found)" },
             rules.flipIn(QUOTE.replace(text, ""))?.let { found -> "칭찬 뒤집기 말($found)" },
             GROUP_WORD.takeIf { brief.isOneOnOne() && rules.groupWordIn(text) != null },
+            rules.pairRankIn(text)?.takeIf { brief.isOneOnOne() }?.let { found -> "둘 사이 순위로 읽힌다($found, 순위는 참가자 전체 사이 순위다)" },
             rules.badCollocationIn(text)?.let { pair -> "어색한 말 짝($pair)" },
             FLAT_ENDING.takeIf { kind == RoastTextKind.EVIDENCE_LINE && isFlatEnding(text, rules, meme = beatsOf(text, rules).size >= MIN_BEATS) },
             DESCRIPTIVE_TITLE.takeIf { kind == RoastTextKind.TITLE && isDescriptiveTitle(text) },
@@ -645,6 +666,13 @@ class TextProblems(private val values: List<String>) {
             }
         }
 
+        /** [quote]가 장면 [scene]에 글자 그대로 있는 베낌 길이([RoastBrief.COPIED_LENGTH])보다 짧은 조각인지. */
+        private fun isSceneFragment(quote: String, scene: List<String>): Boolean = quote.length < RoastBrief.COPIED_LENGTH && scene.any { line -> quote in line }
+
+        /** [quote]가 다른 사람 말 [partnerScene]에 그대로 있는 한 어절 [RoastBrief.PARTNER_QUOTE_MAX]자 이하 조각인지('아마'). 상대 말은 이보다 길게 들지 않는다(13차). */
+        private fun isPartnerFragment(quote: String, partnerScene: List<String>): Boolean =
+            quote.length <= RoastBrief.PARTNER_QUOTE_MAX && quote.none(Char::isWhitespace) && partnerScene.any { line -> quote in line }
+
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules): List<String> = listOfNotNull(
             rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
@@ -657,8 +685,12 @@ class TextProblems(private val values: List<String>) {
             brief.partnerNameIn(text, rules)?.let { found -> "이름 의심($found)" },
         )
 
-        private fun quoteProblems(text: String, brief: RoastBrief): List<String> = quotedIn(text)
-            .filterNot { quote -> brief.isQuotable(quote) }
+        /**
+         * 작은따옴표 인용 검사. 인용 후보([RoastBrief.isQuotable])나 본인 말풍선의 짧은 조각([RoastBrief.isOwnFragment]), 고른 말풍선과 그 앞뒤 본인 메시지 [scene]에
+         * 글자 그대로 있는 베낌 길이보다 짧은 조각('1분 준다'), 다른 사람 말 [partnerScene]의 한 어절 네 자 이하 조각('아마')만 든다(13차). 그 밖의 인용은 지어낸 말이라 떨어진다.
+         */
+        private fun quoteProblems(text: String, brief: RoastBrief, scene: List<String>, partnerScene: List<String>): List<String> = quotedIn(text)
+            .filterNot { quote -> brief.isQuotable(quote) || brief.isOwnFragment(quote) || isSceneFragment(quote, scene) || isPartnerFragment(quote, partnerScene) }
             .map { quote -> "목록 밖 인용($quote)" }
             .toList() + listOfNotNull(brief.copiedIn(text)?.let { copied -> "말풍선 베낌($copied)" })
     }

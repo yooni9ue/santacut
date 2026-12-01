@@ -65,16 +65,16 @@ class RoastReviewTest {
     }
 
     @Test
-    fun `후보에 없는 chip_key와 앞 카드와 겹친 line_id·chip_key는 그 카드만 떨어진다`() {
+    fun `후보에 없는 chip_key는 맞는 칩으로 바꿔 살리고 앞 카드와 겹친 line_id·chip_key는 그 카드만 떨어진다`() {
         val cards = evidenceOf(gift)
         val unknownChip = cards.mapIndexed { index, card -> if (index == 0) card + ("chip_key" to "made_up") else card }
         val reused = cards.mapIndexed { index, card -> if (index == 1) card + ("line_id" to cards[0]["line_id"]) + ("chip_key" to cards[0]["chip_key"]) else card }
 
-        val unknown = review(gift, validJson(gift, evidence = unknownChip)).checks
+        val unknown = review(gift, validJson(gift, evidence = unknownChip))
         val duplicated = review(gift, validJson(gift, evidence = reused)).checks
 
-        assertEquals(listOf("evidence[0]"), unknown.failedFields())
-        assertTrue(unknown.reasonsFor(listOf("evidence")).any { reason -> reason.contains("없는 chip_key(made_up)") })
+        assertFalse("evidence[0]" in unknown.checks.failedFields(), unknown.checks.failedFields().toString())
+        assertTrue(checkNotNull(unknown.output).evidence.toList()[0].chipKey != "made_up", "13차: 같은 말풍선에 맞는 칩으로 바꿔 끼운다")
         assertEquals(listOf("evidence[1]"), duplicated.failedFields())
         val reasons = duplicated.reasonsFor(listOf("evidence"))
         assertTrue(reasons.any { reason -> reason.contains("앞 근거와 같은 line_id") })
@@ -90,12 +90,13 @@ class RoastReviewTest {
         val thanksCut = thanklessCard("cut", null, ThanksFactSpec.KEY, 1)
 
         val reason = review(thankless, validJson(thankless, evidence = listOf(thanklessCard("reason", null, ThanksFactSpec.KEY, 0), thanksCut))).checks
-        assertTrue("evidence[0]" in reason.failedFields(), reason.failedFields().toString())
+        assertTrue("evidence[0]" in reason.failedFields(), "말풍선 없이 쓸 다른 칩이 없으면 바꿔 끼우지 못하고 떨어진다: ${reason.failedFields()}")
         assertTrue(reason.reasonsFor(listOf("evidence")).any { text -> text.contains("이 칩(${ThanksFactSpec.KEY})은 reason에 쓰지 않는다") })
         val asCut = review(thankless, validJson(thankless, evidence = listOf(reasonCard, thanksCut), heroLineId = lineId, heroChipKey = phrase)).checks
         assertEquals(emptyList(), asCut.failedFields(), asCut.reasonsFor(listOf("evidence", ConclusionDraft.FIELD)).toString())
         val keep = evidenceOf(coal).map { card -> if (card["kind"] == "keep") card + ("chip_key" to ThanksFactSpec.KEY) else card }
-        assertTrue(review(coal, validJson(coal, evidence = keep)).checks.failedFields().any { field -> field.startsWith("evidence[") })
+        val keptReview = review(coal, validJson(coal, evidence = keep))
+        assertTrue(checkNotNull(keptReview.output).evidence.toList().none { card -> card.kind() == EvidenceKind.KEEP && card.chipKey == ThanksFactSpec.KEY })
         val hero = review(thankless, validJson(thankless, evidence = listOf(reasonCard, thanksCut), heroChipKey = ThanksFactSpec.KEY)).checks
         assertEquals(listOf(ConclusionDraft.HERO_FIELD), hero.failedFields())
     }
@@ -185,7 +186,7 @@ class RoastReviewTest {
     @Test
     fun `근거 한 줄과 마지막 한 줄이 말풍선·칩과 낱말을 나누지 않으면 일반론 벌점을 받고 짧은 근거 한 줄은 떨어진다`() {
         val cards = evidenceOf(gift).mapIndexed { index, card -> if (index == 0) card + ("line" to "이건 산타도 인정한다. 썰매 종이 울린다.") else card }
-        val json = validJson(gift, evidence = cards, finalLine = "이건 산타도 인정한다.")
+        val json = validJson(gift, evidence = cards, finalLine = "이건 산타도 {rank} 인정한다.")
 
         val checks = review(gift, json).checks
 

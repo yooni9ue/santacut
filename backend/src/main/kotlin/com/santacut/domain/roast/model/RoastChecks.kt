@@ -62,7 +62,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
         private val EMBEDDED = Regex("\\(((?:[^()]|\\([^()]*\\))*)\\)|'([^']*)'|\"([^\"]*)\"|‘([^’]*)’|“([^”]*)”")
 
         /** 값이 늘 대화 원문이나 사람 이름에서 온 사유(다른 말풍선 엮기는 대화 속 구체 낱말 짝이다). 이 사유의 조각은 본인 말과 견주지 않고 늘 가린다. */
-        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE, ConclusionDraft.SHARED_WITH_VERDICT)
+        private val ALWAYS_MASKED = listOf("이름 의심", "가린 낱말", "말풍선 베낌", "목록 밖 인용", "라벨이 말풍선을 그대로 옮겼다", "거의 그대로", EvidenceDraft.JOINED, EvidenceDraft.INVENTED, EvidenceDraft.INVENTED_SCENE, ConclusionDraft.SHARED_WITH_VERDICT, ConclusionDraft.CROSS_DAY)
 
         /** 괄호 안에서 값 뒤에 붙는 고침 힌트와 가르는 자리('(값, 산타 말로 새로 쓴다)'). 값만 견주고 가린다. */
         private const val HINT_SEPARATOR = ", "
@@ -152,10 +152,13 @@ class RoastChecks(private val values: List<RoastCheck>) {
         /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨와 구간 문구 되읽기는 떨어진다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
         fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
             TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
-                TextProblems.copiedExample(text, brief).toList() + TextProblems.templateTail(text, brief, rules).toList() +
+                TextProblems.copiedExample(text, brief).toList() + TextProblems.copiedExampleRun(text, brief, rules).toList() +
+                TextProblems.templateTail(text, brief, rules).toList() +
                 listOfNotNull(
                     rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" },
                     bandLabelProblem(text, brief),
+                    brief.inventedNounIn(text, rules)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 판정 한 줄도 이 사람 말풍선·칩에 나온 일로 찌른다)" },
+                    brief.silenceClaimIn(text, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
                 )
 
         /**

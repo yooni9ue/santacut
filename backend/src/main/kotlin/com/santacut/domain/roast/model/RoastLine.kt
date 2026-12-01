@@ -2,6 +2,7 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.analysis.model.ScoringMessage
 import com.santacut.domain.dossier.model.DossierAct
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -25,6 +26,9 @@ class RoastLine(
     private val burst: Boolean = false,
 ) {
     fun act(): DossierAct = DossierAct.of(localTime.monthValue)
+
+    /** 보낸 날(한국 시각). 산타의 한마디가 다른 날 장면을 엮는지 볼 때 쓴다(13차). */
+    fun sentDate(): LocalDate = localTime.toLocalDate()
 
     /**
      * `줄번호|월-일 요일 시|본문`. 연달아 보낸 묶음 안의 줄이면 시 뒤에 [BURST_MARK]를 붙인다. 예: `12|01-16 금 21시|내일 ㄱ?`, `13|01-16 금 21시 연달아|빨리`.
