@@ -107,6 +107,25 @@ function Highlights({ items }: { items: RecapHighlight[] }) {
   return <dl className={`flow-recap-highlights ${items.length > 4 ? "is-dense" : ""}`} aria-label="올해 요약">{items.map((item, index) => <div key={`${item.label}-${index}`}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>;
 }
 
+/** Supporting facts under the big value: a dense dot list that fills the lower half of the card. */
+function Details({ items, step }: { items?: string[]; step: number }) {
+  const facts = (items ?? []).filter(Boolean);
+  if (facts.length === 0) return null;
+  return <ul className="flow-recap-details flow-beat" style={after(step)} aria-label="보조 기록">{facts.map((fact, index) => <li key={`${fact}-${index}`}>{fact}</li>)}</ul>;
+}
+
+/** Catchphrase TOP 5 in the style of a music recap chart. The count (last word) sits on the right. */
+function Ranking({ items, step }: { items?: string[]; step: number }) {
+  const rows = (items ?? []).filter(Boolean).slice(0, 5);
+  if (rows.length === 0) return null;
+  return <ol className="flow-recap-ranking flow-beat" style={after(step)} aria-label="입버릇 TOP 5">{rows.map((row, index) => {
+    const split = /^(.*\S)\s+(\S*\d\S*)$/.exec(row);
+    return <li key={`${row}-${index}`} className={index === 0 ? "is-top" : undefined}>
+      <b aria-hidden="true">{index + 1}</b>{split ? <><span>{split[1]}</span><em>{split[2]}</em></> : <span>{row}</span>}
+    </li>;
+  })}</ol>;
+}
+
 function RecapQuote({ quote, chip }: { quote: string | null; chip: string | null }) {
   if (!quote) return chip ? <p className="flow-recap-chip is-giant">{chip}</p> : null;
   return <><p className="flow-recap-bubble">{quote}</p>{chip && <p className="flow-recap-chip">{chip}</p>}</>;
@@ -120,7 +139,8 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
       <div className="flow-recap-burst flow-beat is-pop" style={beat(VALUE_AT)}><strong className={`flow-recap-big ${bigSize(card.big_value)}`}><CountUp text={card.big_value} animate={live} /></strong></div>
       {card.comparison && <p className="flow-recap-boxcap is-accent flow-beat" style={after(0)}>{card.comparison}</p>}
       {card.streak_line && <p className="flow-recap-streak flow-beat" style={after(1)}>{card.streak_line}</p>}
-      <p className="flow-recap-aside flow-beat" style={after(2)}>{card.santa_aside}</p>
+      <Details items={card.details} step={2} />
+      <p className="flow-recap-aside flow-beat" style={after(3)}>{card.santa_aside}</p>
     </>;
     case "STAT": {
       const reveal = card.reveal === "COUNT_UP" ? "count-up" : card.reveal === "SLOT" ? "slot" : card.reveal === "FLIP" ? "flip" : "plain";
@@ -128,10 +148,12 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
         <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
         <strong className={`flow-recap-big flow-beat is-${reveal} ${bigSize(card.big_value)}`} style={beat(VALUE_AT)}><CountUp text={card.big_value} animate={live && reveal === "count-up"} /></strong>
         {card.chart && <div className="flow-beat" style={after(0)}><BarChart chart={card.chart} /></div>}
+        <Ranking items={card.ranking} step={0} />
         <p className="flow-recap-caption flow-beat" style={after(1)}>{card.caption}</p>
         {card.comparison && <p className="flow-recap-boxcap is-accent flow-beat" style={after(2)}>{card.comparison}</p>}
         {card.secondary_line && <p className="flow-recap-secondary flow-beat" style={after(3)}>{card.secondary_line}</p>}
-        <p className="flow-recap-aside flow-beat" style={after(4)}>{card.santa_aside}</p>
+        <Details items={card.details} step={4} />
+        <p className="flow-recap-aside flow-beat" style={after(5)}>{card.santa_aside}</p>
       </>;
     }
     case "VERDICT": {
@@ -219,5 +241,6 @@ export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "VERDICT"]);
 /** Article classes shared by the live card and the export copy so both paint the same skin. */
 export function recapCardClass(card: RecapCard, skin: string) {
   const stat = card.kind === "STAT" ? ` is-stat-${String(card.stat ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
-  return `flow-recap-card is-${card.kind.toLowerCase()}${stat} ${skin === "COAL" ? "is-coal" : ""}`;
+  const dense = (card.kind === "STAT" && ((card.ranking?.length ?? 0) > 0 || (card.details?.length ?? 0) > 1)) || (card.kind === "NUMBERS" && (card.details?.length ?? 0) > 1) ? " is-dense" : "";
+  return `flow-recap-card is-${card.kind.toLowerCase()}${stat}${dense} ${skin === "COAL" ? "is-coal" : ""}`;
 }

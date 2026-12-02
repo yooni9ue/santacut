@@ -62,6 +62,23 @@ test("the v2 deck draws every kind in server order with the rank bar and every s
   expect(screen.getByText("서버 공유 문구")).toBeInTheDocument();
 });
 
+test("supporting facts draw as a dot list and the catchphrase TOP 5 as a numbered chart", async () => {
+  const numbers = { ...cards[0], details: ["이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"] } as RecapCard;
+  const habit = { ...cards[2], ranking: ["'ㄱ?' 19번", "'진짜' 12번", "'ㅇㅋ' 9번", "'헐' 7번", "'빨리' 5번"], details: ["ㅋㅎ 4,210개", "최고 17연타"] } as RecapCard;
+  renderDeck({ ...recap, cards: [numbers, { ...habit, index: 1 } as RecapCard, { ...cards[1], index: 2 } as RecapCard] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(within(screen.getByRole("list", { name: "보조 기록" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"]);
+  expect(card()).toHaveClass("is-dense");
+  goTo("다음 →");
+  const rows = within(screen.getByRole("list", { name: "입버릇 TOP 5" })).getAllByRole("listitem");
+  expect(rows.map(row => row.textContent)).toEqual(["1'ㄱ?'19번", "2'진짜'12번", "3'ㅇㅋ'9번", "4'헐'7번", "5'빨리'5번"]);
+  expect(rows[0]).toHaveClass("is-top");
+  expect(within(screen.getByRole("list", { name: "보조 기록" })).getAllByRole("listitem")).toHaveLength(2);
+  goTo("다음 →");
+  expect(screen.queryByRole("list", { name: "입버릇 TOP 5" })).toBeNull();
+  expect(screen.queryByRole("list", { name: "보조 기록" })).toBeNull();
+});
+
 test("null lines leave no empty slots and a missing chart pulls the lines up", async () => {
   const lean = { ...recap, cards: [
     { ...cards[0], comparison: null, streak_line: null, longest_streak_days: null },
