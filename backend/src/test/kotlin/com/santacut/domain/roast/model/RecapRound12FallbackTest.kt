@@ -39,7 +39,8 @@ class RecapRound12FallbackTest {
     fun `모든 대체 틀은 입버릇을 넣으면 빈칸이 남지 않고 조사나 조각으로 시작하지 않는다`() {
         val chipTemplates = fallback.chips.toList().flatMap { copy ->
             listOfNotNull(copy.reason, copy.cut, copy.keep, copy.mildCut, copy.lowReason, copy.lowCut)
-                .flatMap { evidence -> evidence.labels.toList() + evidence.lines.toList() + evidence.punches.toList() } + copy.titles.toList() + copy.habits.toList()
+                .flatMap { evidence -> evidence.labels.toList() + evidence.lines.toList() + evidence.punches.toList() } + copy.titles.toList() + copy.habits.toList() +
+                copy.lowTitles.toList() + copy.lowHabits.toList()
         }
         val evidenceTemplates = fallback.evidence.values.flatMap { evidence -> evidence.labels.toList() + evidence.lines.toList() + evidence.punches.toList() }
         val nitpick = fallback.nitpick?.let { copy -> copy.labels.toList() + copy.lines.toList() }.orEmpty()

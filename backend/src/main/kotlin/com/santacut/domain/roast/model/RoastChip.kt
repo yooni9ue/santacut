@@ -15,6 +15,9 @@ data class RoastChip(
     /** 카드에 찍는 칩 글자. 이름과 값을 한 칸 띄워 잇는다(예: `'고마워' 0번`). */
     fun text(): String = "$label $value"
 
+    /** 칩 값이 보통보다 적은 쪽인지(비교 문구가 하위·N분의 1·드문 정도, [ChipNote.isLowSide]). 대체 칭호·버릇 이름을 적은 쪽 문구로 고를 때 쓴다. */
+    fun isLowSide(): Boolean = ChipNote.isLowSide(note)
+
     /** 칩 이름에 작은따옴표로 든 말(입버릇 칩 `'수고'`의 수고). 없으면 null이다. */
     fun quotedPhrase(): String? = QUOTED.find(label)?.groupValues?.get(PHRASE_GROUP)
 

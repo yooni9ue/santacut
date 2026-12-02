@@ -98,18 +98,19 @@ data class RoastFallback(
     }
 
     /**
-     * 칩 [chipKey]([chip])의 버릇으로 만든 대체 칭호(사람을 부르는 말, 8자 이하). 칩별 칭호 후보([ChipCopy.titles])에서 시드 [seed] 자리를 고르고,
+     * 칩 [chipKey]([chip])의 버릇으로 만든 대체 칭호(사람을 부르는 말, 8자 이하). 칩 값 쪽에 맞는 칩별 칭호 후보([ChipCopy.titlesFor])에서 시드 [seed] 자리를 고르고,
      * 입버릇 칩이면 그 입버릇 표기를 넣는다. 문구가 없는 칩이면 null이다(이때는 구간 고정 칭호를 쓴다).
      */
     fun titleOf(chipKey: String, chip: RoastChip, seed: Int): String? =
-        chips.find(chipKey)?.titles?.takeUnless(CopyTemplates::isEmpty)?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), RoastTextKind.TITLE.maxLength)
+        chips.find(chipKey)?.titlesFor(chip.isLowSide())?.takeUnless(CopyTemplates::isEmpty)
+            ?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), RoastTextKind.TITLE.maxLength)
 
     /**
      * 칩 [chipKey]([chip])의 버릇 이름(펀치 틀 빈칸에 넣는 명사구: '새벽 출몰', ''노답' 소리'). 대체 마지막 한 줄을 이 사람 버릇으로 채울 때 쓴다.
-     * 문구가 없는 칩이면 null이다.
+     * 칩 값이 적은 쪽이면 적은 쪽 버릇 이름([ChipCopy.habitsFor])이다. 문구가 없는 칩이면 null이다.
      */
     fun habitOf(chipKey: String, chip: RoastChip, seed: Int): String? =
-        chips.find(chipKey)?.habits?.takeUnless(CopyTemplates::isEmpty)?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), HABIT_MAX_LENGTH)
+        chips.find(chipKey)?.habitsFor(chip.isLowSide())?.takeUnless(CopyTemplates::isEmpty)?.pick(seed.mod(SEED_SPREAD), chip.quotedPhrase(), HABIT_MAX_LENGTH)
 
     /**
      * 대표 칩 [chipKey]([chip])의 버릇으로 만든 대체 산타의 한마디(40자 이하). 그 칩의 버릇 이름 후보([ChipCopy.habits])를 틀에 넣어
@@ -117,7 +118,7 @@ data class RoastFallback(
      * 버릇 이름이 없는 칩은 칩 이름을 넣고, 대표 칩이 없으면 고정 문장이다. 칩 이름은 숫자를 품을 수 있어('ㅋ 한 번에 최대') 버릇 이름이 있으면 쓰지 않는다.
      */
     fun memoOf(chipKey: String?, chip: RoastChip?, seed: Int, chipTexts: List<String>): String {
-        val habits = chipKey?.let(chips::find)?.habits?.allFilled(chip?.quotedPhrase()).orEmpty().ifEmpty { listOfNotNull(chip?.label) }
+        val habits = chipKey?.let(chips::find)?.habitsFor(chip?.isLowSide() == true)?.allFilled(chip?.quotedPhrase()).orEmpty().ifEmpty { listOfNotNull(chip?.label) }
         return memos.pickGrounded(seed.mod(SEED_SPREAD), habits, RoastTextKind.SANTA_MEMO.maxLength) { text ->
             TextProblems.grounding(text, null, chipTexts).toList().isEmpty()
         }
