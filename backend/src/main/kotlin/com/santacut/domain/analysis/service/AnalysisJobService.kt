@@ -7,11 +7,13 @@ import com.santacut.domain.analysis.model.AnalysisJobChanges
 import com.santacut.domain.analysis.model.AnalysisJobStatus
 import com.santacut.domain.analysis.model.AnalysisJobs
 import com.santacut.domain.analysis.model.AnalysisPayload
+import com.santacut.domain.analysis.model.AnalysisPacing
 import com.santacut.domain.analysis.model.AnalysisStreamLimit
 import com.santacut.domain.analysis.model.AnalysisSubmission
 import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.IdempotencyKey
 import com.santacut.domain.analysis.model.ScoringFailure
+import com.santacut.domain.global.config.AnalysisPacingProperties
 import com.santacut.domain.global.config.AnalysisStreamProperties
 import com.santacut.domain.global.config.AppProperties
 import com.santacut.domain.global.config.ClientRateLimitProperties
@@ -25,6 +27,7 @@ import com.santacut.infrastructure.global.config.ScoreModelProperties
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -38,6 +41,7 @@ class AnalysisJobService(
     private val appProperties: AppProperties,
     private val eventPublisher: ApplicationEventPublisher,
     analysisStreamProperties: AnalysisStreamProperties,
+    analysisPacingProperties: AnalysisPacingProperties,
     scoreModelProperties: ScoreModelProperties,
     roastModelProperties: RoastModelProperties,
     clientRateLimitProperties: ClientRateLimitProperties,
@@ -47,12 +51,16 @@ class AnalysisJobService(
         enabled = clientRateLimitProperties.enabled,
     )
     private val streamLimit = AnalysisStreamLimit(analysisStreamProperties.maxOpenStreams, analysisStreamProperties.retryAfter)
+    private val pacing = AnalysisPacing(Duration.ofSeconds(analysisPacingProperties.minVisibleSeconds))
     /** 작가 호출의 실제 HTTP 상한은 채점과 같은 클라이언트 설정이라, 작가 설정과 채점 설정 중 긴 값으로 리스를 잡는다. */
     private val leaseDuration = AnalysisJob.leaseDurationFor(
         scoreModelProperties.callTimeout,
         maxOf(roastModelProperties.callTimeout, scoreModelProperties.callTimeout),
         roastModelProperties.maxCalls(),
     )
+
+    /** 공개 진행 단계에 적용할 최소 노출 시간(santacut.analysis.min-visible-seconds). */
+    fun pacing(): AnalysisPacing = pacing
 
     fun toPayload(submission: AnalysisSubmission): AnalysisPayload =
         AnalysisPayload(objectMapper.writeValueAsString(submission))

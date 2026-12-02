@@ -384,6 +384,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 리캡 시작 표시는 진행 단계 안내일 뿐이다. 표시를 저장하다 실패해도 작업 ID와 예외 종류만 로그에 남기고 리캡 쓰기를 이어 간다.
 - 배포 순서: `RECAP`을 모르는 옛 프론트 번들은 이 값을 받으면 SSE를 끊는다. 그래서 이 단계를 내는 백엔드보다 프론트를 먼저 배포한다. 새 번들은 모르는 단계를 "아직 작업 중"으로 다룬다.
 - 평가·조서·리캡(`roasts`) 저장, 대화 내용 삭제, 작업 성공 표시는 한 트랜잭션이다. 그래서 작업이 `RANKING_PENDING`이 된 순간 `GET /v1/me/recap`은 완성된 덱을 돌려준다. 리캡 시작 시각은 대기열로 되돌리거나 리스가 끝나 다시 잡을 때 지운다. 순위는 계산 요청만 표시해 두고, 커밋되면 1초(`santacut.ranking.rebuild-debounce`) 기다려 그 사이 들어온 요청을 모아 한 번 계산한다. 지난 계산이 끝난 지 5초(`santacut.ranking.rebuild-min-interval`)가 안 됐으면 남은 시간만큼 더 기다린다. 그동안 상태는 `RANKING_PENDING`이고, 계산이 끝나면 SSE로 `SUCCEEDED`가 간다. 보통 1~2초, 작업이 몰리면 최대 약 6초다.
+- 진행 화면 최소 노출 시간(`santacut.analysis.min-visible-seconds`, 기본 12, 환경 변수 `ANALYSIS_MIN_VISIBLE_SECONDS`, 0이면 끔): 같은 대화를 다시 올리면 다이제스트 재사용으로 1~2초 만에 끝나는데, 그래도 산타 춤이 보이게 한다. 실제 작업은 그대로 돌고, 공개 상태(`GET /v1/analyses/{id}`, `GET /v1/me/analysis`, SSE)만 바꾼다. 작업 생성 뒤 이 시간 동안은 `RANKING_PENDING`·`SUCCEEDED` 대신 `VALIDATING`(0~2초) → `ANALYZING`(60%까지) → `RECAP`을 보낸다(`AnalysisPacing`). 그동안 `assessment_id`·`finished_at`은 `null`이다. `FAILED`와 실제 진행 중 단계는 늦추지 않고, `GET /v1/me/result`·`/v1/me/recap`도 늦추지 않는다. SSE는 늦춘 단계가 바뀌는 시각에 controller 전용 스레드 하나가 상태를 다시 읽어 보낸다. 작업자 폴링이 쓰는 기본 스케줄러 스레드와 따로 돌아서 긴 원본 검증 뒤로 밀리지 않는다. 테스트 설정은 0이다.
 - 24시간 넘게 기다린 작업은 만료된다. AI가 꺼져 있어도 마찬가지다.
 - Gemini가 호출을 막으면(선불 크레딧 소진 `429` 포함) 작업은 실패하지 않는다. `QUEUED`로 돌아가고 작업자가 15분 쉰 뒤 다시 잡는다. API 키 오류(401·403·404, 키 오류가 담긴 400)도 설정 오류로 보고 똑같이 쉰다.
 - 앞 구간이 과금된 뒤 막힌 시도는 시도 횟수로 센다. 작업 하나의 최악 과금은 3번분이고, 다 쓰면 `RETRY_EXHAUSTED`다.
