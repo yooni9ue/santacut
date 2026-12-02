@@ -10,7 +10,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  *
  * @property kicker 키커(서버 상수, 둘이 나눈 대화면 갠톡)
  * @property title 밈형 칭호(작가 문장)
- * @property personaLine 캐릭터 한 줄(작가 문장). 작가 문장이 비었으면 특징을 엮은 서버 한 줄([fallbackLineOf], 16차)이라 늘 있다.
+ * @property personaLine 캐릭터 한 줄(작가 문장). 작가 문장이 비었으면 입버릇과 특징을 엮은 서버 한 줄([fallbackLineOf])이고, 엮을 값이 없으면 null이다(18차).
  * @property traits 특징(서버 값, 많아야 세 줄, 한 줄 12자 이하). 덱의 기록 카드가 이미 보여 준 사실은 되도록 되풀이하지 않는다.
  * @property archetypeSharePercent 같은 유형 비율(%). 참가자가 모자라거나 유형을 바꿨으면 null이다.
  * @property heroQuote 대표 본인 말풍선. 없으면 null이다.
@@ -44,16 +44,15 @@ data class RecapPersonaCard(
         /**
          * 작가 캐릭터 한 줄이 비었을 때(또는 덱 되풀이 상한이 뺐을 때) 쓰는 서버 한 줄(16차). 17차 심사에서 특징 둘을 늘어놓은 줄('최고 8연타 찍고 평균 20.2자까지 채운 사람.')이
          * 스탯 나열로 읽혀, 입버릇 [phrases]의 첫 말 하나와 특징 [traits]의 첫 사실 하나만 엮은 캐릭터 문장으로 쓴다('ㄱ?'부터 꺼내는 사람, 올해 기록은 최고 8연타.).
-         * 틀은 특징·입버릇 글로 정한 자리부터 돌려 덱마다 다른 문장이 나오게 한다. 입버릇이 없으면 사실 하나로, 그것도 없거나 모두 [MAX_LINE_LENGTH]자를 넘으면
-         * 산타 유형 [archetypeName]으로 쓰고, 그것도 넘으면 고정 문장이다. 결과는 늘 [MAX_LINE_LENGTH]자 이하다.
+         * 틀은 특징·입버릇 글로 정한 자리부터 돌려 덱마다 다른 문장이 나오게 한다. 결과는 늘 [MAX_LINE_LENGTH]자 이하다.
+         * 18차: 사실 하나만 든 틀('최고 3연타, 이게 이 사람 한 줄 요약.', 'ㅋㅎ 2개로 통함.')과 유형·고정 문장이 여러 덱에 똑같이 찍혀,
+         * 덱 값 두 개(입버릇과 특징 사실)를 엮을 수 있을 때만 쓰고 아니면 null이라 한 줄을 싣지 않는다.
          */
-        fun fallbackLineOf(traits: List<String>, archetypeName: String, phrases: List<String> = emptyList()): String {
+        fun fallbackLineOf(traits: List<String>, phrases: List<String> = emptyList()): String? {
             val start = (traits + phrases).joinToString().hashCode()
-            val fact = traits.firstOrNull()
-            val withPhrase = phrases.flatMap { phrase -> rotated(PHRASE_TEMPLATES, start).mapNotNull { template -> Slots.of(PHRASE to phrase, FACT to fact).fillOrNull(template) } }
-            val single = fact?.let { found -> rotated(SINGLE_TEMPLATES, start).mapNotNull { template -> Slots.of(FACT to found).fillOrNull(template) } }.orEmpty()
-            val candidates = withPhrase + single + "올해 '$archetypeName' 쪽으로 산타 장부에 적힘."
-            return candidates.firstOrNull { line -> line.codePointCount(0, line.length) <= MAX_LINE_LENGTH } ?: PLAIN_LINE
+            val fact = traits.firstOrNull { trait -> phrases.none { phrase -> phrase in trait } } ?: return null
+            return phrases.flatMap { phrase -> rotated(PHRASE_TEMPLATES, start).mapNotNull { template -> Slots.of(PHRASE to phrase, FACT to fact).fillOrNull(template) } }
+                .firstOrNull { line -> line.codePointCount(0, line.length) <= MAX_LINE_LENGTH }
         }
 
         private fun rotated(lines: List<String>, start: Int): List<String> {
@@ -65,11 +64,8 @@ data class RecapPersonaCard(
         private const val PHRASE = "phrase"
         private const val FACT = "fact"
         private val PHRASE_TEMPLATES = listOf(
-            "'{phrase}'부터 꺼내는 사람, 올해 기록은 {fact}.", "결국 '{phrase}'로 돌아오는 사람, {fact}.", "'{phrase}' 입에 달고 {fact}까지 간 사람.",
-            "'{phrase}'부터 꺼내고 보는 사람.", "결국 '{phrase}'로 돌아오는 사람.",
+            "'{phrase}'부터 꺼내는 사람, 올해 기록은 {fact}.", "결국 '{phrase}'{phrase:으로} 돌아오는 사람, {fact}.", "'{phrase}' 입에 달고 {fact}까지 간 사람.",
         )
-        private val SINGLE_TEMPLATES = listOf("{fact}{fact:으로} 기억될 사람.", "{fact}, 이게 이 사람 한 줄 요약.", "올해 이 사람은 {fact}{fact:으로} 통함.")
-        private const val PLAIN_LINE = "올해 산타 장부에 이름 올린 사람."
 
         private const val GROUP_KICKER = "올해의 단톡 캐릭터"
         private const val PAIR_KICKER = "올해의 갠톡 캐릭터"
@@ -89,7 +85,7 @@ data class RecapPersonaCard(
             phrases: List<String> = emptyList(),
         ): RecapPersonaCard? {
             if (traits.isEmpty() && personaLine == null) return null
-            val line = personaLine?.takeIf(String::isNotBlank) ?: fallbackLineOf(traits, conclusion.archetypeName, phrases)
+            val line = personaLine?.takeIf(String::isNotBlank) ?: fallbackLineOf(traits, phrases)
             return RecapPersonaCard(
                 0, if (groupChat == false) PAIR_KICKER else GROUP_KICKER, conclusion.title, line, traits, conclusion.archetypeCode,
                 conclusion.archetypeName, conclusion.archetypeSharePercent, conclusion.heroQuote, heroChipText,

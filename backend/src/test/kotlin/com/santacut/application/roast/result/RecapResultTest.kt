@@ -84,7 +84,7 @@ class RecapResultTest {
         )
         assertEquals(RecapCards.MAX_QUIET_DECK_CARDS, result.cards.values.size)
         assertEquals(listOf("TIME", "HABIT"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat).take(2), "15차: 말풍선 124개도 시간대 카드를 받는다")
-        assertEquals(3, result.cards.values.filterIsInstance<RecapPersonaCard>().single().traits.size)
+        assertTrue(result.cards.values.filterIsInstance<RecapPersonaCard>().single().traits.size in 2..3, "18차: 사실 문장과 겹친 특징은 사실 되풀이 상한이 덜어 낸다")
     }
 
     @Test
@@ -102,10 +102,12 @@ class RecapResultTest {
         val result = resultOf(GIFT, "[90,80,70,50]", emptyList(), numbers = NUMBERS, stats = HEAVY, base = legacy)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
-        assertNotNull(result.cards.values.filterIsInstance<RecapPersonaCard>().single().personaLine, "16차: 작가 한 줄이 없으면 특징으로 엮은 서버 한 줄이다")
+        result.cards.values.filterIsInstance<RecapPersonaCard>().single().personaLine?.let { line ->
+            assertTrue(FACT.containsMatchIn(line), "18차: 작가 한 줄이 없으면 덱 값을 엮은 서버 한 줄이거나 null이다: $line")
+        }
         assertTrue(result.cards.values.filterIsInstance<RecapConclusionCard>().single().title.isNotBlank())
     }
 
@@ -121,7 +123,7 @@ class RecapResultTest {
             val kinds = result.cards.values.map { card -> card.kind }
             assertTrue(kinds.size in MIN_DECK..MAX_DECK, kinds.toString())
             assertEquals(listOf(RecapCardKind.VERDICT, RecapCardKind.CONCLUSION), kinds.takeLast(2))
-            assertEquals(2, result.cards.values.count { card -> card is RecapEvidenceCard }, kinds.toString())
+            assertTrue(result.cards.values.count { card -> card is RecapEvidenceCard } <= 2, kinds.toString())
             assertTrue(kinds.count { kind -> kind == RecapCardKind.CUT } <= 1, kinds.toString())
             val quiet = (result.cards.values.first() as? RecapNumbersCard)?.let { card -> card.messageCount < RecapNumbers.QUIET_MESSAGES } == true
             assertTrue(!quiet || kinds.size <= RecapCards.MAX_QUIET_DECK_CARDS, kinds.toString())
@@ -135,7 +137,7 @@ class RecapResultTest {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), numbers = numbers)
 
         val card = result.cards.values.first() as RecapNumbersCard
-        assertEquals(listOf("NUMBERS", "REASON", "CUT"), result.cards.values.take(3).map { found -> found.kind.name })
+        assertEquals(listOf("NUMBERS", "REASON", "PERSONA"), result.cards.values.take(3).map { found -> found.kind.name }, "18차: 깎인 말 항목 점수 카드는 싣지 않는다")
         assertEquals((0 until result.cards.values.size).toList(), result.cards.values.map(RecapCard::index))
         assertEquals("3,412개", card.bigValue)
         assertEquals("최장 23일 연속 단톡 출근", card.streakLine)
@@ -146,11 +148,13 @@ class RecapResultTest {
     }
 
     @Test
-    fun `기록 카드 재료가 없으면 기록 카드가 없고 캐릭터 특징은 최장 연속만 남는다`() {
+    fun `기록 카드 재료가 없으면 기록 카드가 없고 고정 마지막 한 줄은 말풍선 수와 최장 연속 사실 문장이 된다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), numbers = NUMBERS)
 
         assertTrue(result.cards.values.none { card -> card is RecapStatCard })
-        assertEquals(listOf("최장 23일 연속"), result.cards.values.filterIsInstance<RecapPersonaCard>().single().traits)
+        assertTrue(result.cards.values.filterIsInstance<RecapPersonaCard>().single().traits.all { trait -> trait == "최장 23일 연속" })
+        val finalLine = result.cards.values.filterIsInstance<RecapConclusionCard>().single().finalLine
+        assertTrue("3,412개" in finalLine && "23일" in finalLine, finalLine)
     }
 
     @Test
@@ -263,12 +267,12 @@ class RecapResultTest {
     }
 
     @Test
-    fun `근거가 없는 저활동 사용자도 항목 점수 통계 카드로 근거 두 장을 채운다`() {
+    fun `근거가 없는 저활동 사용자는 이유 항목 점수 카드만 싣고 깎인 말·살아남은 말 항목 점수 카드는 싣지 않는다`() {
         val gift = resultOf(GIFT, "[90,80,70,50]", emptyList())
         val coal = resultOf(COAL, "[40,40,40,70]", emptyList())
 
-        assertEquals(listOf("REASON", "CUT", "VERDICT", "CONCLUSION"), gift.cards.values.map { card -> card.kind.name })
-        assertEquals(listOf("CUT", "KEEP", "VERDICT", "CONCLUSION"), coal.cards.values.map { card -> card.kind.name })
+        assertEquals(listOf("REASON", "VERDICT", "CONCLUSION"), gift.cards.values.map { card -> card.kind.name })
+        assertEquals(listOf("VERDICT", "CONCLUSION"), coal.cards.values.map { card -> card.kind.name }, "18차: 못 한 것을 짚는 카드는 싣지 않는다")
         val statCard = gift.cards.values.filterIsInstance<RecapEvidenceCard>().first()
         assertNull(statCard.quote)
         assertEquals("공감 점수 90점", statCard.chipText)
@@ -301,10 +305,10 @@ class RecapResultTest {
         val gift = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1)).cards.values.filterIsInstance<RecapEvidenceCard>()
         val shared = resultOf(COAL, "[40,50,60,70]", listOf(thanks)).toDeck().cards.convertEach { card -> card }.filter { card -> card.kind == RecapDeckKind.CUT }
 
-        assertEquals(listOf("산타 픽 · 명장면 부문", "산타 픽 · 의외 부문"), coal.map(RecapEvidenceCard::kicker))
+        assertEquals(listOf("산타 픽 · 의외 부문"), coal.map(RecapEvidenceCard::kicker), "18차: '고마워' 0번 카드는 싣지 않는다")
         assertEquals("산타 픽 · 인정 부문", gift.first().kicker)
         assertTrue((coal + gift).all { card -> card.dimTag == null })
-        assertEquals(listOf("산타 픽 · 명장면 부문"), shared.map { card -> card.kicker })
+        assertEquals(emptyList(), shared.map { card -> card.kicker })
         assertTrue(shared.all { card -> card.dimTag == null })
     }
 
@@ -390,7 +394,7 @@ class RecapResultTest {
         assertNull(evidence[1].chipNote)
         assertEquals(listOf("상위 8%급"), result.toDeck().cards.convertEach { card -> card.chipNote }.filterNotNull())
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
-        assertTrue(conclusion.santaMemo.isNotBlank())
+        assertTrue(conclusion.santaMemo?.isNotBlank() != false, "18차: 서버 대체 한마디는 빼고(null) 빈 글로 두지 않는다")
     }
 
     @Test
@@ -456,7 +460,8 @@ class RecapResultTest {
         private const val COAL = 4200
         private const val RANK = 3
         private const val PARTICIPANTS = 10L
-        private const val MIN_DECK = 4
+        private const val MIN_DECK = 2
+        private val FACT = Regex("[0-9]|'[^']+'")
         private const val MAX_DECK = 11
         private const val HEAVY_DECK = 9
         private const val RICH_AVG = 40.0

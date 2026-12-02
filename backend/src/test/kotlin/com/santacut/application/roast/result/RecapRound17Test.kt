@@ -22,40 +22,42 @@ class RecapRound17Test {
     )
 
     @Test
-    fun `덱 값 없는 고정 판정·마지막 한 줄·한마디·칭호는 이 덱의 입버릇이나 피크 시각을 품은 문장으로 바꾼다`() {
+    fun `덱 값 없는 고정 판정·마지막 한 줄·칭호는 이 덱의 사실 문장으로 바꾸고 고정 한마디는 뺀다`() {
         val deck = RecapPlainLines(replacements, SEED).applyTo(genericDeck())
 
         val verdict = deck.filterIsInstance<RecapVerdictCard>().single().verdictLine
         val conclusion = deck.filterIsInstance<RecapConclusionCard>().single()
         val persona = deck.filterIsInstance<RecapPersonaCard>().single()
-        listOf(verdict, conclusion.finalLine, conclusion.santaMemo, conclusion.title).forEach { text ->
+        listOf(verdict, conclusion.finalLine, conclusion.title).forEach { text ->
             assertFalse(replacements.isGeneric(text), text)
-            assertTrue(listOf("'ㄱㄱ'", "'뭐임'", "밤").any(text::contains), "덱 값을 품는다: $text")
+            assertTrue(listOf("'ㄱㄱ'", "'뭐임'", "'노답'", "밤").any(text::contains), "덱 값을 품는다: $text")
         }
+        assertNotEquals(verdict, conclusion.finalLine, "18차: 두 자리를 같은 문장으로 바꾸지 않는다")
         assertEquals(conclusion.title, persona.title, "칭호는 캐릭터·결론 카드에서 함께 바뀐다")
         assertTrue(conclusion.title.length <= MAX_TITLE, conclusion.title)
-        assertFalse(DIGIT.containsMatchIn(conclusion.santaMemo), "한마디는 숫자를 쓰지 않는다: ${conclusion.santaMemo}")
-        assertFalse(DIGIT.containsMatchIn(verdict), verdict)
+        assertNull(conclusion.santaMemo, "18차: 고정 한마디는 덱 값 문장으로 바꾸지 않고 뺀다")
+        assertTrue(DIGIT.containsMatchIn(verdict), "18차: 판정 한 줄은 덱 값 두 개를 엮은 사실 문장이다: $verdict")
         val phrases = listOf("'ㄱㄱ'", "'뭐임'")
-        phrases.forEach { phrase -> assertTrue(deck.count { card -> RecapCardTexts.of(card).any { text -> phrase in text } } <= RecapFactBudget.MAX_CARDS, phrase) }
+        val shown = deck.filterNot { card -> card is RecapPersonaCard }
+        phrases.forEach { phrase -> assertTrue(shown.count { card -> RecapCardTexts.of(card).any { text -> phrase in text } } <= RecapFactBudget.MAX_CARDS, "칭호는 캐릭터·결론 두 장을 한 자리로 센다: $phrase") }
     }
 
     @Test
     fun `덱 시드가 다르면 다른 대체 문장을 고르고 작가 문장은 건드리지 않는다`() {
         val finals = (0 until SEEDS).map { seed -> RecapPlainLines(replacements, seed).applyTo(genericDeck()).filterIsInstance<RecapConclusionCard>().single().finalLine }
-        assertTrue(finals.distinct().size > 1, finals.toString())
+        assertTrue(finals.none(replacements::isGeneric), "18차: 시드와 상관없이 덱 값 사실 문장이다: $finals")
 
         val written = genericDeck().map { card -> if (card is RecapVerdictCard) card.copy(verdictLine = "곱창 예약하고 본인이 늦음.") else card }
         assertEquals("곱창 예약하고 본인이 늦음.", RecapPlainLines(replacements, SEED).applyTo(written).filterIsInstance<RecapVerdictCard>().single().verdictLine)
     }
 
     @Test
-    fun `입버릇 자리만 채운 고정 근거 한 줄은 그 카드 칩의 입버릇을 품은 한 줄로 바꾼다`() {
+    fun `입버릇 자리만 채운 고정 근거 한 줄은 다른 틀로 바꾸지 않고 뺀다`() {
         val cut = evidence("새해 말풍선으로 산타 서류가 완성됨. 변명 칸은 비어 있음.", "'뭐임' 38번", RecapCardKind.CUT)
 
         val line = (RecapPlainLines(replacements, SEED).applyTo(listOf(cut)).single() as RecapEvidenceCard).line
 
-        assertTrue("'뭐임'" in line && "변명 칸" !in line, line)
+        assertNull(line, "18차: \"'뭐임' 나올 때마다 밑줄\" 같은 서버 틀이 여러 덱에 찍혔다")
     }
 
     @Test
@@ -80,7 +82,7 @@ class RecapRound17Test {
     @Test
     fun `깎인 말 칩과 1대1 덱의 근거 칩은 보통보다 적다는 비교 문구를 싣지 않는다`() {
         val budget = RecapRepeatBudget(emptyList(), replacements)
-        val cut = evidence("ㅋ 없이 넘김. 산타도 정색함.", "ㅋ 밀도 3개에 1번", RecapCardKind.CUT).copy(chipNote = "보통 사람의 2분의 1")
+        val cut = evidence("ㅋ 없이 넘김. 산타도 정색함.", "ㅋ 밀도 3개에 1번", RecapCardKind.CUT).copy(quote = "새해 첫 출근이다ㅋ", chipNote = "보통 사람의 2분의 1")
         assertNull((budget.applyTo(listOf(cut)).single() as RecapEvidenceCard).chipNote)
 
         val reason = cut.copy(kind = RecapCardKind.REASON)

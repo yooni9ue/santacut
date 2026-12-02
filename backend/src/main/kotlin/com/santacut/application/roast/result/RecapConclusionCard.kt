@@ -24,7 +24,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property heroQuote 대표 본인 말풍선. 없으면 null이다.
  * @property heroChipText 대표 칩 글자. 없으면 null이다.
  * @property finalLine 마지막 한 줄
- * @property santaMemo 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 맺음말이다. 옛 결과도 대체 문장으로 채워 늘 있다.
+ * @property santaMemo 산타의 한마디(40자 이하, 숫자 없음). 대표 버릇을 받아 한 해를 묶는 맺음말이다. 서버 대체 문장이었거나 덱 되풀이 상한이 뺐으면 null이다(18차).
  * @property cutDistance 컷 거리 표시
  * @property highlights 요약 칸(많아야 여섯 칸, 말풍선 수·최장 연속과 기록 카드에 없는 사실). 조서 집계가 없으면 비어 있다.
  * @property friendCall 친구 소환 문구(서버 문구, 판정·대화 종류마다 시드로 고른다, [GiftVerdict.friendCall])
@@ -44,7 +44,7 @@ data class RecapConclusionCard(
     val heroQuote: String?,
     val heroChipText: String?,
     val finalLine: String,
-    val santaMemo: String,
+    val santaMemo: String?,
     val cutDistance: String,
     val friendCall: String,
     val highlights: RecapHighlightResults,
@@ -86,7 +86,7 @@ data class RecapConclusionCard(
             return RecapConclusionCard(
                 0, gift.childLabel(), gift.passed, grade.label, grade.name, grade.tag, grade.ordinal, conclusion.title.text,
                 archetype.name, archetype.koreanName, sharePercent, conclusion.heroQuote,
-                heroChipText, ConclusionDraft.withRank(conclusion.finalLine.text, rank), conclusion.santaMemo?.text.orEmpty(), gift.cutDistanceText(), gift.friendCall(groupChat, seed),
+                heroChipText, ConclusionDraft.withRank(conclusion.finalLine.text, rank), conclusion.santaMemo?.text, gift.cutDistanceText(), gift.friendCall(groupChat, seed),
                 highlights,
             )
         }
