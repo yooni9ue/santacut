@@ -4,9 +4,9 @@ import com.santacut.domain.analysis.model.ScoringMessage
 import java.time.Duration
 
 /**
- * 작가에게 앞뒤 창을 보내는 본인 줄마다 그 줄 앞뒤 [RADIUS]개 메시지(본인·상대, 가린 뒤). 리캡 12차(작가 프롬프트 16판)에서 더했다.
+ * 작가에게 앞뒤 창을 보내는 본인 줄마다 그 줄 앞 [RADIUS]개, 뒤 [FORWARD_RADIUS]개 메시지(본인·상대, 가린 뒤). 리캡 12차(작가 프롬프트 16판)에서 더했다.
  * 10차 실측에서 작가가 말풍선 하나만 보고 장면('장부', '자취')을 지어내거나, 상대가 받아친 말('안 잠 화장실')을 모른 채 '칼같은 포착'이라 썼다.
- * 작가 입력([toInput])과 검증([textsOf])이 같은 앞뒤 [RADIUS]개를 본다. 상대 말은 이 창과 검증에만 쓰고 저장하지 않으며, 로그 사유에서도 가린다([containsBare]).
+ * 작가 입력([toInput])과 검증([textsOf])이 같은 창을 본다. 상대 말은 이 창과 검증에만 쓰고 저장하지 않으며, 로그 사유에서도 가린다([containsBare]).
  */
 class LineContexts(private val values: Map<Int, List<ContextLine>>, private val hiddenNames: Set<String> = emptySet()) {
     /** [word]가 창 안에서 어림으로 가린 상대 쪽 성명('김윤아')인지. 차단 목록에는 넣지 않지만 작가 문장에 나오면 이름 의심으로 떨어뜨린다. */
@@ -15,6 +15,12 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
     /** [lineId]번 줄 앞뒤 메시지 본문. [selfOnly]면 본인 메시지만이다. 창이 없으면 빈 목록이다. */
     fun textsOf(lineId: Int?, selfOnly: Boolean = false): List<String> =
         lineId?.let(values::get).orEmpty().filter { line -> !selfOnly || line.self }.map(ContextLine::text)
+
+    /** [lineId]번 줄 창에서 자리 [offset](앞은 음수, 뒤는 양수)의 메시지를 작가 입력 꼴(`[다른 사람] +1분|본문`)로. 없으면 null이다(20판 훅 반전 글). */
+    fun lineAt(lineId: Int?, offset: Int): String? = lineId?.let(values::get).orEmpty().firstOrNull { line -> line.offset == offset }?.toInputLine()
+
+    /** [lineId]번 줄 뒤 창(다음 답, 본인 다음 말)의 메시지 본문(20판). 창이 없으면 빈 목록이다. */
+    fun textsAfter(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filter { line -> line.offset > 0 }.map(ContextLine::text)
 
     /** [lineId]번 줄 창의 상대 메시지 본문. 고른 말풍선 카드는 상대 반응의 낱말을 근거로 써도 된다(이름 꼴은 창에서 이미 가렸다). */
     fun partnerTextsOf(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filterNot(ContextLine::self).map(ContextLine::text)
@@ -68,8 +74,14 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
         val EMPTY = LineContexts(emptyMap())
         private val NOT_WORD = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]")
 
-        /** 작가 입력과 검증이 보는 앞뒤 메시지 수. */
+        /** 작가 입력과 검증이 보는 앞 메시지 수. */
         const val RADIUS = 2
+
+        /**
+         * 작가 입력과 검증이 보는 뒤 메시지 수(작가 프롬프트 20판에서 2에서 늘렸다). 14차 심사에서 반전이 다른 사람 되물음 다음 본인 실토('서폿도 …이었음')에 있었는데
+         * 창이 되물음에서 끊겨 작가가 그 반전을 쓰면 대화에 없는 낱말로 떨어졌다.
+         */
+        const val FORWARD_RADIUS = 4
 
         /** 앞뒤 창을 같은 장면으로 보는 이웃 메시지 사이 최대 간격. 이보다 벌어지면 창을 끊는다. */
         val MAX_GAP: Duration = Duration.ofMinutes(30)
@@ -115,11 +127,13 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
          */
         fun hooksOf(messages: List<ScoringMessage>, marks: HookMarks): LineHooks {
             val selfIndices = messages.indices.filter { index -> messages[index].isSelf() && !messages[index].isPlaceholder() }
-            val values = selfIndices.mapIndexedNotNull { order, center ->
-                val flags = flagsAt(messages, neighbors(messages, center, BACKWARD).firstOrNull(), neighbors(messages, center, FORWARD), marks)
-                (order + 1 to flags).takeIf { flags.isNotEmpty() }
-            }.toMap()
-            return LineHooks(values)
+            val flagged = selfIndices.mapIndexedNotNull { order, center ->
+                val previous = neighbors(messages, center, BACKWARD).firstOrNull()
+                val after = neighbors(messages, center, FORWARD)
+                val flags = flagsAt(messages, previous, after, marks)
+                flags.takeIf { found -> found.isNotEmpty() }?.let { found -> HookedLine(order + 1, found, triggerOffsetOf(found, messages, after)) }
+            }
+            return LineHooks(flagged.associate { line -> line.number to line.flags }, flagged.mapNotNull { line -> line.trigger?.let { offset -> line.number to offset } }.toMap())
         }
 
         /** 앞 메시지 [previous]와 뒤 메시지들 [after](가까운 것부터)로 본 표시. 뒤집는 답은 뒤 창의 첫 다른 사람 메시지에서 본다. */
@@ -134,6 +148,23 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
             )
         }
 
+        /**
+         * 표시 [flags] 가운데 뒤 창에서 반전을 낸 메시지의 창 자리(20판). 다른 사람이 뒤집었으면 그 답, 아니면 본인 다음 말([after]의 첫 메시지)이다.
+         * 본인 앞 말만 어긋난 표시처럼 뒤 창에 반전 글이 없으면 null이다. 작가 입력에 반전 글을 싣는 데 쓴다([LineHooks.triggerOf]).
+         */
+        private fun triggerOffsetOf(flags: Set<HookFlag>, messages: List<ScoringMessage>, after: List<Int>): Int? {
+            val replyAt = after.indexOfFirst { index -> !messages[index].isSelf() }.takeIf { at -> at >= 0 }
+            val nextIsSelf = after.firstOrNull()?.let(messages::get)?.isSelf() == true
+            return when {
+                HookFlag.REPLY_FLIP in flags && replyAt != null -> replyAt + 1
+                nextIsSelf && (HookFlag.SELF_FLIP in flags || HookFlag.FOLLOW_THROUGH in flags) -> 1
+                else -> null
+            }
+        }
+
+        /** 훅 표시가 붙은 본인 줄 [number]의 표시 [flags]와 반전 글의 창 자리 [trigger](없으면 null). */
+        private class HookedLine(val number: Int, val flags: Set<HookFlag>, val trigger: Int?)
+
         /** 창을 만들며 모으는 것: 차단 목록에 넣을 가린 낱말 [masked], 다시 가릴 이름 줄기 [learned], 창 안에서만 가린 어림 성명 [hidden]. */
         private class Collected(val masked: MutableList<String>, val learned: MutableList<String>, val hidden: MutableSet<String>)
 
@@ -141,14 +172,15 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
         private const val FORWARD = 1
 
         /**
-         * [center] 앞([step] -1)이나 뒤([step] 1)로 자리표시·빈 메시지를 건너뛴 [RADIUS]개 메시지 순번(가까운 것부터).
+         * [center] 앞([step] -1, [RADIUS]개)이나 뒤([step] 1, [FORWARD_RADIUS]개)로 자리표시·빈 메시지를 건너뛴 메시지 순번(가까운 것부터).
          * 날짜가 바뀌거나 이웃한 메시지 사이가 [MAX_GAP]보다 벌어지면 거기서 끊는다(작가 프롬프트 17판: 다음 날 다른 이야기를 같은 장면으로 엮었다).
          */
         private fun neighbors(messages: List<ScoringMessage>, center: Int, step: Int): List<Int> {
             val picked = mutableListOf<Int>()
+            val radius = if (step == FORWARD) FORWARD_RADIUS else RADIUS
             var previous = messages[center]
             var index = center + step
-            while (index in messages.indices && picked.size < RADIUS) {
+            while (index in messages.indices && picked.size < radius) {
                 val message = messages[index]
                 if (breaksScene(previous, message)) break
                 if (!message.isPlaceholder() && message.normalizedText().isNotBlank()) picked += index

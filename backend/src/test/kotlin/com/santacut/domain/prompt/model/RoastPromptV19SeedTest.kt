@@ -26,14 +26,15 @@ class RoastPromptV19SeedTest {
 
     @Test
     fun `19판은 기록 카드와 캐릭터 한 줄과 새 금지 규칙을 알리고 글자 수 범위가 서버 검증과 같다`() {
-        listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE, RoastTextKind.PERSONA_LINE)
+        listOf(RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE, RoastTextKind.PERSONA_LINE)
             .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
             .forEach { range -> assertTrue(nineteenth.contains(range), range) }
+        assertTrue(nineteenth.contains(NINETEENTH_VERDICT_RANGE), "19판 판정 한 줄 범위는 그때 상한(24자) 그대로다")
         listOf(
             "stat_cards", "on_stat_card", "min_quoted_cards", "persona_line_options", "올해 한 줄 평", "hooks", "reply_flip", "frame_menu", "final_shape",
             "{rank}를 꼭 한 번", "\"repair\"", "30자에서 50자", "6자 넘게", "[다른 사람]", "둘 중 누가 더", "내년 유망주",
         ).forEach { rule -> assertTrue(nineteenth.contains(rule), rule) }
-        (TestRoasts.catalog.rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + TestRoasts.catalog.rules.retiredFrames)
+        (TestRoasts.catalog.rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + TestRoasts.catalog.rules.retiredFrames - RETIRED_IN_TWENTIETH)
             .forEach { word -> assertTrue(nineteenth.contains(word), "금지 목록을 알린다: $word") }
         assertFalse(nineteenth.contains("놀림 카드다"), "19판은 놀림 카드가 아니라 연말 리캡 틀이다")
         assertTrue(sql.indexOf(NINETEENTH_HEAD) > sql.indexOf(EIGHTEENTH_HEAD))
@@ -84,6 +85,12 @@ class RoastPromptV19SeedTest {
 
     companion object {
         private const val MIN_EXAMPLES = 14
+
+        /** 19판을 쓸 때의 판정 한 줄 범위. 20판에서 상한을 28자로 늘렸다([RoastTextKind.VERDICT_LINE]). */
+        private const val NINETEENTH_VERDICT_RANGE = "6자 이상 24자 이하"
+
+        /** 20판에서 더한 은퇴 틀. 19판은 이 목록이 생기기 전이라 알리지 않는다(19판 본문은 고치지 않는다). */
+        private val RETIRED_IN_TWENTIETH = setOf("너무 내향적인 나", "와졌어 모드")
         private const val GRAM = 5
         private val NOT_HANGUL = Regex("[^가-힣]")
         private val HANGUL = Regex("[가-힣]")

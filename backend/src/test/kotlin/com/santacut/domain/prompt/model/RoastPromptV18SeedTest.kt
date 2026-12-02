@@ -28,7 +28,7 @@ class RoastPromptV18SeedTest {
     @Test
     fun `18판은 훅 줄과 밈 틀 메뉴와 마지막 한 줄 꼴을 알리고 글자 수 범위가 서버 검증과 같다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::legacyRangeOf)
             .forEach { range -> assertTrue(eighteenth.contains(range), range) }
         listOf(
             "hooks", "reply_flip", "self_flip", "follow_through", "chip_number", "frame_menu", "final_shape", "{rank}를 꼭 한 번", "quiet",
@@ -83,6 +83,11 @@ class RoastPromptV18SeedTest {
     }
 
     companion object {
+        /** 20판 전 프롬프트가 준 글자 수 범위. 판정 한 줄만 그때 상한(24자)이고 나머지는 지금과 같다. 20판에서 판정 한 줄이 28자까지 길어졌다. */
+        private fun legacyRangeOf(kind: RoastTextKind): String =
+            "${kind.minLength}자 이상 ${if (kind == RoastTextKind.VERDICT_LINE) LEGACY_VERDICT_MAX else kind.maxLength}자 이하"
+        private const val LEGACY_VERDICT_MAX = 24
+
         private const val MIN_MEME_EXAMPLES = 8
         private const val MIN_HOOK_EXAMPLES = 4
         private val EDITOR_EXAMPLES = listOf("주말엔 꼭 자전거 갖다준다고 못 박음. 답장은 같은 약속을 또 들었다는 말.", "{rank} 비결 물으면 '넵넵'.")

@@ -39,7 +39,7 @@ object RoastCandidates {
         val fields = mutableListOf<FieldCandidates>()
         val verdictField = RoastChecks.VERDICT_LINE_FIELD
         val verdict = best(preferences.ordered(verdictField, options.verdictLines.ifEmpty { listOf(output.verdictLine) }), { text -> preferences.rankOf(verdictField, text) }) { text ->
-            RoastChecks.verdictProblemsOf(text, brief, rules)
+            RoastChecks.verdictProblemsOf(text, brief, rules, RoastChecks.sceneLinesOf(output, kept.evidence, kept.conclusion))
         }
         fields += FieldCandidates.of(verdictField, textsOf(verdict))
         val shippedVerdict = kept.verdict ?: verdict.chosen.value.takeIf { verdict.chosen.passes }

@@ -46,6 +46,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             deniedFeelingProblem(brief, rules, quote),
             negativeJudgementProblem(brief, rules, quote),
             brief.silenceClaimIn(line, rules, lineId)?.let { word -> "$LINE: $SILENCE($word)" },
+            orderClaimProblem(brief, rules, quote),
+            rules.fillerPunchIn(line)?.let { filler -> "$LINE: $FILLER($filler, $FILLER_HINT)" },
+            missedFlipProblem(brief, rules),
             brief.restatedStatNumberIn(line, lineId, chipKey)?.let { number -> "$LINE: $RESTATED_STAT($number, 기록 카드에 없는 다른 사실로 쓴다)" },
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
         ) + TextProblems.of(label, RoastTextKind.LABEL, brief, rules).labeled(LABEL) +
@@ -95,6 +98,30 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val judgement = rules.negativeJudgementIn(line) ?: return null
         val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId)
         return "$LINE: 근거 없는 부정 판단($judgement, 앞뒤 메시지에 그런 일이 있을 때만 쓴다)".takeIf { scene.none(rules::hasNegativeJudgement) }
+    }
+
+    /**
+     * 순서 단정([RoastRules.orderClaimIn]: 오기도 전에, 보다 먼저)을 고른 말풍선 [quote]와 앞뒤 창이 받쳐 주지 않는 사유(떨어진다, 20판).
+     * 14차 심사에서 '답장 오기도 전에 주소부터'가 창의 순서(다른 사람이 먼저 메뉴를 답했다)와 거꾸로였다. 장면이 순서를 말했으면([RoastRules.saysOrder]) 받는다.
+     */
+    private fun orderClaimProblem(brief: RoastBrief, rules: RoastRules, quote: String?): String? {
+        val claim = rules.orderClaimIn(line) ?: return null
+        val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId)
+        return "$LINE: 창에 없는 순서 단정($claim, 앞뒤 메시지에 나온 순서로만 쓴다)".takeUnless { rules.saysOrder(scene) }
+    }
+
+    /**
+     * 고른 말풍선에 반전 글([RoastBrief.flipOf])이 있는데 펀치 박자가 그 뒤 창(다음 답, 본인 다음 말)의 낱말도 제 칩 값도 쓰지 않은 사유(벌점, 20판).
+     * 14차 심사의 높은 점수 카드는 둘째 문장이 바로 다음 답을 뒤집었다('아직'을 놓치지 않음). 반전을 쓴 후보를 앞세운다.
+     */
+    private fun missedFlipProblem(brief: RoastBrief, rules: RoastRules): String? {
+        brief.flipOf(lineId) ?: return null
+        val punch = TextProblems.beatsOf(line, rules).drop(1).joinToString(SPACE).ifBlank { return null }
+        val chipValue = brief.chipOf(chipKey)?.value
+        if (chipValue != null && chipValue in punch) return null
+        val stems = brief.contextTextsAfter(lineId).flatMap { text -> HANGUL_RUN.findAll(text).map { match -> match.value.take(STEM) }.toList() }.toSet()
+        val used = HANGUL_RUN.findAll(punch).any { match -> match.value.take(STEM) in stems }
+        return "$LINE: $MISSED_FLIP(다음 답이나 본인 다음 말을 둘째 문장에 네 말로 푼다)".takeUnless { used }
     }
 
     /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 메시지(13차부터 다른 사람이 받아친 말의 수도 장면의 사실로 친다). */
@@ -246,6 +273,13 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
          * 고른 말풍선과 앞뒤 창에 그대로 있는 수는 장면의 사실이라 걸리지 않는다([RoastBrief.restatedStatNumberIn]).
          */
         const val RESTATED_STAT = "기록 카드에 찍힌 숫자를 되읽었다"
+
+        /** 누구에게나 붙는 채움말 펀치를 쓴 사유(떨어진다, 20판, [RoastRules.fillerPunchIn]). */
+        const val FILLER = "채움말 펀치"
+        private const val FILLER_HINT = "다음 답이나 본인 다음 말, 칩 숫자로 뒤집는다"
+
+        /** 반전 글이 있는 말풍선인데 펀치가 그 반전을 쓰지 않은 사유(벌점, 20판). */
+        const val MISSED_FLIP = "반전을 놓쳤다"
         private const val LAZY_PUNCH = "line: 둘째 박자가 버릇 묘사로 끝난다(연발함·외침 대신 반전, '~한 건 아님' 꼬리표, 과장된 결과로 맺는다)"
         private const val RESTATED_QUOTE = "line: 첫 문장이 말풍선을 다시 말한다(카드에 말풍선이 이미 뜬다. 그 말이 나온 장면·대상·결과를 짚는다)"
         private const val MIN_RESTATED_WORDS = 2

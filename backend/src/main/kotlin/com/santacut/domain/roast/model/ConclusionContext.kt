@@ -22,6 +22,13 @@ data class ConclusionContext(
     /** 실릴 판정 한 줄. 받아 둔 것이 있으면 그것, 없으면 이 응답의 판정 한 줄이다. */
     fun shippedVerdict(): String = keptVerdict ?: verdictLine
 
+    /**
+     * 덱이 고른 장면의 줄 번호(20판): 이 응답과 받아 둔 근거 카드의 말풍선, 대표 말풍선 [heroLineId]와 받아 둔 대표 말풍선.
+     * 결론 조각이 이 장면 창의 다른 사람 반응 낱말을 써도 지어낸 낱말로 치지 않는다([RoastBrief.inventedNounIn]).
+     */
+    fun sceneLines(heroLineId: Int?): List<Int> =
+        (evidence.lineIds() + kept.lineIds() + listOfNotNull(heroLineId, keptConclusion.hero?.heroLineId)).distinct()
+
     /** 결론 조각이 그대로 옮기면 안 되는 판정 한 줄들(이 응답의 것과 받아 둔 것). */
     fun verdicts(): List<String> = listOfNotNull(verdictLine.takeIf(String::isNotBlank), keptVerdict).distinct()
 }

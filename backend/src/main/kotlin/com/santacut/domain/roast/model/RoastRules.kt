@@ -73,6 +73,10 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property silenceWords 아무도 답하지 않았다는 말(조용, 아무도 답, 읽씹 등, 13차). 다른 사람이 실제로 답했으면 떨어진다([RoastBrief.silenceClaimIn]).
  * @property punitiveWords 벌주는 말(석탄, 반품, 나쁜 아이, 깎, 탈락, 블랙리스트, 감점, 19판). 리캡 2판은 컷 아래를 내년 유망주로 부르고 놀려도 벌주지 않는다. 작가 문장에 쓰면 떨어진다([punitiveIn]).
  * @property retiredFrames 은퇴한 밈 틀 표지(여기서 난, 이 부분 진짜 감동, 54000, 거북아, 시상대, 19판). 13차 심사에서 장면과 어긋나 웃음이 꺾이고 문장이 깨졌다. 작가 문장에 쓰면 떨어진다([retiredFrameIn]).
+ * @property orderClaims 장면의 순서를 단정하는 표지(기도 전에, 보다 먼저 등, 20판). 14차 심사에서 '답장 오기도 전에 주소부터'가 창의 순서와 거꾸로였다.
+ * 고른 말풍선과 앞뒤 창에 순서를 말한 표지([ORDER_SUPPORTS])가 없으면 근거 한 줄이 떨어진다([orderClaimIn]).
+ * @property fillerPunches 누구에게나 붙는 채움말 펀치(하루가 됨, 정이 넘쳐 등, 20판). 14차 심사 '온종일 다정한 인사가 이어지는 하루가 됨'. 근거 한 줄·산타의 한마디에 쓰면 떨어진다.
+ * @property narratorPatterns 작가 문장이 이 사람 시점 1인칭으로 흐른 꼴 정규식(문장 끝 '나', 20판). 14차 심사 '곱창 먹자 하기엔 너무 내향적인 나'. 어느 필드든 떨어진다([narratorIn]).
  * @property currentExamples 지금 작가·편집 프롬프트(18판, 편집 2판)에 실린 예문(13차). 글자 그대로 옮기면 떨어지고, 여섯 자 이어서 옮겨도 떨어진다([exampleOverlapIn]).
  * @property slang 유행어 목록(roast/slang.json). 금지 목록은 [bannedWords]와 함께 막고, 허용 목록은 필드마다 [RoastSlang.maxPerField]개까지만 쓰게 한다.
  * 허용 유행어 안의 알파벳('L을 가져가')은 알파벳 검사에서 뺀다. 느낌표는 허용 목록에 필요한 말이 없어 그대로 막는다.
@@ -140,6 +144,9 @@ data class RoastRules(
     @JsonProperty("punitive_words") val punitiveWords: List<String> = emptyList(),
     @JsonProperty("retired_frames") val retiredFrames: List<String> = emptyList(),
     @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
+    @JsonProperty("order_claims") val orderClaims: List<String> = emptyList(),
+    @JsonProperty("filler_punches") val fillerPunches: List<String> = emptyList(),
+    @JsonProperty("narrator_patterns") val narratorPatterns: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
 ) {
     private val particleGroup = alternation(particles)
@@ -162,7 +169,7 @@ data class RoastRules(
     private val tone = Regex(alternationOfPatterns(tonePatterns))
     private val titleBanned = Regex(alternation(titleBannedWords))
     private val flips = Regex(alternation(flipWords))
-    private val times = Regex(alternation(timeWords))
+    private val times = Regex(timeWords.joinToString(ALTERNATION) { word -> Regex.escape(word) + (ADJECTIVE_HOMONYM_TAILS[word]?.let { tails -> "(?![$tails])" } ?: "") }.ifEmpty { NOTHING })
     private val nearMisses = Regex(alternation(nearMissWords))
     private val personalities = Regex(alternation(personalityWords))
     private val stocks = Regex(alternation(stockPhrases))
@@ -172,6 +179,7 @@ data class RoastRules(
     private val invented = Regex(alternationOfPatterns(listOf(alternation(slang.invented)) + slang.inventedPatterns))
     private val praises = Regex(alternation(praiseWords))
     private val firstPersons = Regex(alternationOfPatterns(firstPersonPatterns))
+    private val narrators = Regex(alternationOfPatterns(narratorPatterns))
     private val rankClaims = Regex(alternation(rankClaimWords))
     private val appearances = Regex(alternation(appearanceWords))
     private val compounds = Regex(alternation(inventedCompounds))
@@ -298,6 +306,7 @@ data class RoastRules(
         slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + slang.punchMarkers + slang.banned + verdictBannedMarks + verdictTails +
             templateTails + wornTails + timeWords + evaluativeClosers + praiseWords + lazyBeatEndings + titleBannedEndings + titleBannedWords + repeatStems +
             personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + punitiveWords + retiredFrames + titlePlaceEndings + inventedCompounds +
+            orderClaims + fillerPunches +
             frequencyWords.filter { word -> word.all { character -> character in '가'..'힣' } } + listOf(labelSuffix)
         ).toSet()
 
@@ -582,6 +591,18 @@ data class RoastRules(
     /** [text]에 쓴 침묵 말([silenceWords]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
     fun silenceWordIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> silenceWords.firstOrNull(bare::contains) }
 
+    /** [text]에 쓴 순서 단정 표지([orderClaims], 20판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun orderClaimIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> orderClaims.firstOrNull(bare::contains) }
+
+    /** 장면 글 [scene](고른 말풍선과 앞뒤 창)이 순서를 말했는지([ORDER_SUPPORTS]: 전에, 먼저, 자마자). 말했으면 순서 단정을 받는다. */
+    fun saysOrder(scene: List<String>): Boolean = scene.any { line -> ORDER_SUPPORTS.any(line::contains) }
+
+    /** [text]에 쓴 채움말 펀치([fillerPunches], 20판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun fillerPunchIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> fillerPunches.firstOrNull(bare::contains) }
+
+    /** 따옴표 인용 밖에 처음 나온 1인칭 시점 꼴([narratorPatterns], 20판). 없으면 null이다. */
+    fun narratorIn(text: String): String? = narrators.find(TextProblems.QUOTE.replace(text, ""))?.value?.trim()
+
     /** [text]에 쓴 벌주는 말([punitiveWords], 19판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
     fun punitiveIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> punitiveWords.firstOrNull(bare::contains) }
 
@@ -671,6 +692,15 @@ data class RoastRules(
         Regex("(($stem)(?:${alternation(suffixes)}))((?:$particleGroup)?)")
 
     companion object {
+        /**
+         * 시간대 낱말과 글자가 같은 형용사 줄기 뒤에 오는 어미 글자(20판). '낮다', '낮아', '낮게'의 낮은 시간대가 아니다.
+         * 14차 실측 '등급이 생각보다 낮다는 소식'이 칩이 말하지 않는 시간대로 떨어졌다.
+         */
+        private val ADJECTIVE_HOMONYM_TAILS = mapOf("낮" to "다아았게춰추")
+
+        /** 장면이 순서를 말했다고 보는 표지(20판). 이 표지가 고른 말풍선이나 앞뒤 창에 있으면 근거 한 줄의 순서 단정([orderClaims])을 받는다. */
+        private val ORDER_SUPPORTS = listOf("전에", "먼저", "자마자")
+
         /** 부인 꼬리표 꼴: '건 아님', '게 아님', '것은 아님', '건 아니었음'. */
         private val DENIAL = Regex("(?:건|게|것은|거는)\\s*아니(?:었|었음|었다|다|야|에요)?|(?:건|게|것은|거는)\\s*아님")
 

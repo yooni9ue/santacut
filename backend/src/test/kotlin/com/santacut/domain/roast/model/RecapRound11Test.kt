@@ -46,7 +46,7 @@ class RecapRound11Test {
     }
 
     @Test
-    fun `앞뒤 창은 본인과 상대 메시지를 가려 싣고 작가 입력과 검증이 같은 앞뒤 두 개를 본다`() {
+    fun `앞뒤 창은 본인과 상대 메시지를 가려 싣고 작가 입력과 검증이 같은 앞 두 개와 뒤 네 개를 본다`() {
         val messages = listOf(
             message(0, "토요일 다들 참가함?", PARTNER), message(1, "저도요", PARTNER), message(2, "2분 만에 답 안하는거 보니 또 잠"),
             message(28, "안 잠 화장실", PARTNER), message(29, "빨리 와 몸풀어야 됨"), message(30, "사진"), message(31, "ㅇㅋ 간다", PARTNER),
@@ -57,7 +57,10 @@ class RecapRound11Test {
 
         assertTrue("안 잠 화장실" in window, window.toString())
         assertTrue(window.none { text -> "사진" == text })
-        assertEquals(listOf("[다른 사람] -2분|토요일 다들 참가함?", "[다른 사람] -1분|저도요", "[다른 사람] +26분|안 잠 화장실", "[본인] +27분|빨리 와 몸풀어야 됨"), contexts.toInput(listOf(1)).getValue("1"))
+        assertEquals(
+            listOf("[다른 사람] -2분|토요일 다들 참가함?", "[다른 사람] -1분|저도요", "[다른 사람] +26분|안 잠 화장실", "[본인] +27분|빨리 와 몸풀어야 됨", "[다른 사람] +29분|ㅇㅋ 간다"),
+            contexts.toInput(listOf(1)).getValue("1"),
+        )
         assertEquals(listOf("빨리 와 몸풀어야 됨"), contexts.textsOf(1, selfOnly = true))
         assertTrue(learned.isEmpty())
     }

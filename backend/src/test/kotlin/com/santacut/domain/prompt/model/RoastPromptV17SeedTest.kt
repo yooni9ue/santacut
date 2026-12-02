@@ -25,7 +25,7 @@ class RoastPromptV17SeedTest {
     @Test
     fun `17판은 각도와 순위 자리와 새 규칙을 알리고 글자 수 범위가 서버 검증과 같다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::legacyRangeOf)
             .forEach { range -> assertTrue(seventeenth.contains(range), range) }
         listOf(
             "angles", "{rank}", "[다른 사람]", "~라는 말에", "상대", "갑자기 분위기", "썰매 탑승 완료", "산타가 감동한 건 아님", "무시함", "존댓말",
@@ -64,6 +64,11 @@ class RoastPromptV17SeedTest {
     }
 
     companion object {
+        /** 20판 전 프롬프트가 준 글자 수 범위. 판정 한 줄만 그때 상한(24자)이고 나머지는 지금과 같다. 20판에서 판정 한 줄이 28자까지 길어졌다. */
+        private fun legacyRangeOf(kind: RoastTextKind): String =
+            "${kind.minLength}자 이상 ${if (kind == RoastTextKind.VERDICT_LINE) LEGACY_VERDICT_MAX else kind.maxLength}자 이하"
+        private const val LEGACY_VERDICT_MAX = 24
+
         private const val MIN_MEME_EXAMPLES = 8
         private val FINAL_EXAMPLES = listOf(
             "'ㄱㄱ' 소집하다 {rank} 확정.", "고기국수 공지 값으로 선물 배송 출발.", "'빨리' 독촉 끝에 {rank} 찍음.", "피시방 소집 공지로 석탄 특송 접수.",
