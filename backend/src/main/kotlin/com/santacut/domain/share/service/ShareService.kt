@@ -61,6 +61,25 @@ class ShareService(
         return shareRepository.save(share)
     }
 
+    /**
+     * [share]에 실린 카드 덱이 옛 카드 내용 판([RecapDeck.isStale])으로 만든 것인지. 덱이 없거나 1판 형식이거나 읽을 수 없으면 거짓이다
+     * (없는 덱은 [attachRecap]이 채우고, 읽을 수 없는 덱은 건드리지 않는다).
+     */
+    fun isRecapStale(share: Share): Boolean {
+        val json = share.recapJson ?: return false
+        return try {
+            RecapDeck.isStale(objectMapper.readTree(json))
+        } catch (exception: JacksonException) {
+            false
+        }
+    }
+
+    /** 옛 판 카드 덱을 지금 규칙으로 만든 [deck]으로 바꿔 싣는다. 링크(토큰)는 그대로다. */
+    fun replaceRecap(share: Share, deck: RecapDeck): Share {
+        share.replaceRecap(objectMapper.writeValueAsString(deck))
+        return shareRepository.save(share)
+    }
+
     /** 이미 만든 공유 링크에 본인 한마디를 싣거나 뺀다. 링크(토큰)는 그대로다. */
     fun chooseQuote(share: Share, assessment: Assessment, includeQuote: Boolean): Share {
         share.chooseQuote(assessment.quote, includeQuote)

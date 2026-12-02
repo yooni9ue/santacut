@@ -23,7 +23,7 @@ class RecapRound10Test {
 
     private val sweet = briefOf(
         GIFT, listOf(metric(KIND, 33.0, 99.0), phrase("hwaiting", "화이팅", "18번"), phrase("gomawo", "고마워", "53번")),
-        listOf("고마워 자기 진짜 최고야", "자기도 오늘 하루 화이팅이야", "포폴부터 모의면접까지 다 고마워 진심으로", "새벽에 약봉투 챙겨 줘서 고마워"),
+        listOf("고마워 자기 진짜 최고야", "자기도 오늘 하루 화이팅이야", "포폴부터 모의면접까지 다 고마워 진심으로", "새벽에 도시락 챙겨 줘서 고마워"),
         RoastSlots(2, 0, 0), quotes = listOf("화이팅", "고마워"), kinds = TestRoasts.dossier.kinds, transcript = true, partners = 1,
         times = listOf(NOON, NOON, NOON, LocalDateTime.of(2026, 5, 2, 2, 10)),
     )
@@ -45,12 +45,12 @@ class RecapRound10Test {
 
     @Test
     fun `후보 가운데 떨어지지 않는 것, 그다음 벌점이 적은 것, 그다음 앞 후보를 고른다`() {
-        val review = RoastReview.of(responseOf(verdicts = listOf("화이팅 세 번에 선물 확정.", "올해 선물 확정.", "약봉투 챙긴 화이팅, 선물 확정.")), sweet, rules, mapper)
+        val review = RoastReview.of(responseOf(verdicts = listOf("화이팅 세 번에 선물 확정.", "올해 선물 확정.", "도시락 챙긴 화이팅, 선물 확정.")), sweet, rules, mapper)
 
-        assertEquals("약봉투 챙긴 화이팅, 선물 확정.", checkNotNull(review.output).verdictLine)
+        assertEquals("도시락 챙긴 화이팅, 선물 확정.", checkNotNull(review.output).verdictLine)
         assertTrue(review.checks.passed(RoastChecks.VERDICT_LINE_FIELD))
-        val tied = RoastReview.of(responseOf(verdicts = listOf("약봉투 챙긴 화이팅, 선물 확정.", "모의면접 챙긴 화이팅, 선물 확정.")), sweet, rules, mapper)
-        assertEquals("약봉투 챙긴 화이팅, 선물 확정.", checkNotNull(tied.output).verdictLine)
+        val tied = RoastReview.of(responseOf(verdicts = listOf("도시락 챙긴 화이팅, 선물 확정.", "모의면접 챙긴 화이팅, 선물 확정.")), sweet, rules, mapper)
+        assertEquals("도시락 챙긴 화이팅, 선물 확정.", checkNotNull(tied.output).verdictLine)
     }
 
     @Test
@@ -66,13 +66,13 @@ class RecapRound10Test {
 
     @Test
     fun `14판처럼 문장 필드를 한 문자열로 낸 응답도 그대로 읽고 검증한다`() {
-        val legacy = """{"verdict_line":"약봉투 챙긴 화이팅, 선물 확정.","evidence":[{"kind":"reason","line_id":2,"chip_key":"phrase_hwaiting","label":"응원배송상",""" +
+        val legacy = """{"verdict_line":"도시락 챙긴 화이팅, 선물 확정.","evidence":[{"kind":"reason","line_id":2,"chip_key":"phrase_hwaiting","label":"응원배송상",""" +
             """"line":"첫마디부터 화이팅 보내고 시작했음. 받는 쪽 할 일이 응원 답장 쓰느라 밀림."}],""" +
-            """"conclusion":{"title":"응원 배송러","hero_line_id":3,"hero_chip_key":"phrase_gomawo","final_line":"약봉투까지 챙긴 응원단, 선물 확정.","santa_memo":"화이팅 배달은 산타가 수첩에 따로 적어 둠."}}"""
+            """"conclusion":{"title":"응원 배송러","hero_line_id":3,"hero_chip_key":"phrase_gomawo","final_line":"도시락까지 챙긴 응원단, 선물 확정.","santa_memo":"화이팅 배달은 산타가 수첩에 따로 적어 둠."}}"""
         val review = RoastReview.of(legacy, sweet, rules, mapper)
         val output = checkNotNull(review.output)
 
-        assertEquals("약봉투 챙긴 화이팅, 선물 확정.", output.verdictLine)
+        assertEquals("도시락 챙긴 화이팅, 선물 확정.", output.verdictLine)
         assertEquals("응원배송상", output.evidence.toList().single().label)
         assertEquals("응원 배송러", output.conclusion.title)
         assertTrue(review.checks.passed(RoastChecks.VERDICT_LINE_FIELD))
@@ -81,7 +81,7 @@ class RecapRound10Test {
 
     @Test
     fun `판정 한 줄은 버릇 낱말 대신 대화 속 구체 낱말만 넣어도 구간만 되읽은 것이 아니다`() {
-        val concrete = TextProblems.of("약봉투 들고 선물 확정.", RoastTextKind.VERDICT_LINE, sweet, rules).toList()
+        val concrete = TextProblems.of("도시락 들고 선물 확정.", RoastTextKind.VERDICT_LINE, sweet, rules).toList()
         val bare = TextProblems.of("올해 선물 확정.", RoastTextKind.VERDICT_LINE, sweet, rules).toList()
 
         assertFalse(concrete.any { reason -> "구간·판정만" in reason }, concrete.toString())
@@ -97,7 +97,7 @@ class RecapRound10Test {
 
     @Test
     fun `새벽에 보낸 말풍선을 짚은 새벽 시각 말은 숫자로 떨어지지 않고 받쳐 주지 않는 시각은 떨어진다`() {
-        val night = EvidenceDraft(REASON, 4, KIND, "약봉투배달상", "새벽 두 시에 약봉투 챙겨 준 고마움 전함. 잠은 산타가 대신 자는 중.").problems(sweet, rules)
+        val night = EvidenceDraft(REASON, 4, KIND, "도시락배달상", "새벽 두 시에 도시락 챙겨 준 고마움 전함. 잠은 산타가 대신 자는 중.").problems(sweet, rules)
         val noon = EvidenceDraft(REASON, 1, KIND, "칭찬배송상", "새벽 두 시에 자기 최고야 보냄. 잠은 산타가 대신 자는 중.").problems(sweet, rules)
 
         assertFalse(night.any { reason -> "숫자 표현" in reason }, night.toString())
@@ -113,7 +113,7 @@ class RecapRound10Test {
 
     @Test
     fun `다른 말풍선의 구체 낱말을 한 장면으로 엮으면 벌점이다`() {
-        val joined = EvidenceDraft(REASON, 3, "phrase_gomawo", "감사정산상", "모의면접 끝나자 약봉투까지 챙겨 줌. 감사 정산하다 통장 털릴 지경임.").problems(sweet, rules)
+        val joined = EvidenceDraft(REASON, 3, "phrase_gomawo", "감사정산상", "모의면접 끝나자 도시락까지 챙겨 줌. 감사 정산하다 통장 털릴 지경임.").problems(sweet, rules)
 
         assertTrue(joined.any { reason -> EvidenceDraft.JOINED in reason }, joined.toString())
         assertTrue(joined.filter { reason -> EvidenceDraft.JOINED in reason }.none(RoastSeverity::isHard))
@@ -161,7 +161,7 @@ class RecapRound10Test {
     }
 
     private fun responseOf(
-        verdicts: List<String> = listOf("약봉투 챙긴 화이팅, 선물 확정."),
+        verdicts: List<String> = listOf("도시락 챙긴 화이팅, 선물 확정."),
         lines: List<String> = listOf("첫마디부터 화이팅 보내고 시작했음. 받는 쪽 할 일이 응원 답장 쓰느라 밀림."),
     ): String = mapper.writeValueAsString(
         mapOf(
@@ -171,7 +171,7 @@ class RecapRound10Test {
             ),
             "conclusion" to mapOf(
                 "title_options" to listOf("응원 배송러"), "hero_line_id" to 3, "hero_chip_key" to "phrase_gomawo",
-                "final_line_options" to listOf("약봉투까지 챙긴 응원단, 선물 확정."), "santa_memo_options" to listOf("화이팅 배달은 산타가 수첩에 따로 적어 둠."),
+                "final_line_options" to listOf("도시락까지 챙긴 응원단, 선물 확정."), "santa_memo_options" to listOf("화이팅 배달은 산타가 수첩에 따로 적어 둠."),
             ),
         ),
     )

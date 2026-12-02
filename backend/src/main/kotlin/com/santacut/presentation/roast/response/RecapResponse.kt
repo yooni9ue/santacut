@@ -33,9 +33,9 @@ data class RecapResponse(
     val rankingPending: Boolean,
     @field:ArraySchema(
         arraySchema = Schema(
-            description = "카드 목록(순서 고정, 4~9장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 3)이 붙습니다. " +
+            description = "카드 목록(순서 고정, 4~11장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 5)이 붙습니다. " +
                 "선물 덱: (NUMBERS), (STAT…), REASON(1), CUT(1), (PERSONA), VERDICT, CONCLUSION. 컷 아래 덱: (NUMBERS), (STAT…), CUT(1), KEEP(1), (PERSONA), VERDICT, CONCLUSION. " +
-                "근거 카드는 늘 두 장입니다. STAT은 덱이 9장(말풍선 300개 아래면 8장)을 넘지 않는 만큼만 붙습니다(입버릇, 시간대, 날짜, 스타일 순으로 남김). CUTLINE은 더 보내지 않고 표는 VERDICT의 bands로 옮겼습니다.",
+                "근거 카드는 늘 두 장입니다. STAT은 덱이 11장(말풍선 300개 아래면 9장)을 넘지 않는 만큼만 붙습니다(입버릇, 시간대, 날짜, 스타일 순으로 남김). CUTLINE은 더 보내지 않고 표는 VERDICT의 bands로 옮겼습니다.",
         ),
         schema = Schema(
             oneOf = [

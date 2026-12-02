@@ -172,6 +172,11 @@ class Share(
         if (recapJson == null) recapJson = json
     }
 
+    /** 옛 카드 내용 판으로 만든 덱을 지금 규칙으로 다시 만든 [json]으로 바꿔 싣는다(16차 리뷰 M1). 링크(토큰)는 그대로다. */
+    fun replaceRecap(json: String) {
+        recapJson = json
+    }
+
     /** 산타 유형 이름. 예전 링크면 빈 문자열이다. */
     fun displayArchetype(): String = archetype?.koreanName.orEmpty()
 

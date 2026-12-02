@@ -106,21 +106,22 @@ class RecapNumbersTest {
     }
 
     @Test
-    fun `혼잣말 후보는 모두 22자 이하이고 숫자가 없으며 같은 시드면 같은 문구다`() {
+    fun `혼잣말은 덱 값을 채워 22자 이하이고 틀에는 숫자를 직접 쓰지 않으며 같은 시드면 같은 문구다`() {
         val asides = VolumeBucket.entries.flatMap(VolumeBucket::asides)
 
-        assertTrue(asides.all { aside -> aside.length <= VolumeBucket.MAX_ASIDE_LENGTH && aside.none(Char::isDigit) }, asides.toString())
+        assertTrue(asides.none { aside -> aside.any(Char::isDigit) }, asides.toString())
         assertEquals(numbersOf(3_412, 1).santaAside(SEED), numbersOf(3_412, 1).santaAside(SEED))
-        assertTrue(numbersOf(3_412, 1).santaAside(-SEED) in VolumeBucket.HIGH.asides)
+        val picked = (0 until SEED).map { seed -> numbersOf(3_412, 1).santaAside(seed) }
+        assertTrue(picked.all { aside -> aside.length <= VolumeBucket.MAX_ASIDE_LENGTH && '{' !in aside && aside.any(Char::isDigit) }, picked.toString())
     }
 
     @Test
     fun `13차 - 방 집계가 있으면 단톡은 방 평균 배수와 위쪽 순위, 1대1은 내 말 지분으로 견준다`() {
-        assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).comparison(), "방 평균은 본인을 뺀 남들 한 사람 평균이다")
-        assertEquals("방 평균의 2배 · 4명 중 2위", roomNumbers(300, members = 4, total = 750, rank = 2).comparison())
-        assertEquals("방 평균의 2.6배 · 10명 중 3위", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
-        assertEquals("단톡 지분 30% · 4명 중 1위", roomNumbers(300, members = 4, total = 1_000, rank = 1).comparison())
-        assertEquals("4명 중 4위 · 말은 아껴 씀", roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison(), "방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인다")
+        assertEquals("방 평균의 4.4배 · 이 방 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).comparison(), "방 평균은 본인을 뺀 남들 한 사람 평균이다")
+        assertEquals("방 평균의 2배 · 이 방 4명 중 2위", roomNumbers(300, members = 4, total = 750, rank = 2).comparison())
+        assertEquals("방 평균의 2.6배 · 이 방 10명 중 3위", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
+        assertEquals("단톡 지분 30% · 이 방 4명 중 1위", roomNumbers(300, members = 4, total = 1_000, rank = 1).comparison())
+        assertEquals("이 방 4명 중 4위 · 말은 아껴 씀", roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison(), "방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인다")
         assertEquals("대화의 58%가 내 말", roomNumbers(580, members = 2, total = 1_000, rank = 1).comparison())
         assertEquals("대화의 99%가 내 말", roomNumbers(999, members = 2, total = 1_000, rank = 1).comparison(), "남이 있는 방은 100%로 쓰지 않는다")
         assertEquals("대화의 1%가 내 말", roomNumbers(2, members = 2, total = 1_000, rank = 2).comparison())
@@ -137,9 +138,9 @@ class RecapNumbersTest {
 
     @Test
     fun `15차 - 방 순위는 몇 위든 늘 붙인다`() {
-        assertEquals("단톡 지분 18% · 6명 중 2위", roomNumbers(113, members = 6, total = 630, rank = 2).comparison(), "6명 방 2위(quietish)")
-        assertEquals("단톡 지분 18% · 6명 중 3위", roomNumbers(113, members = 6, total = 630, rank = 3).comparison())
-        assertEquals("6명 중 5위 · 말은 아껴 씀", roomNumbers(40, members = 6, total = 630, rank = 5).comparison())
+        assertEquals("단톡 지분 18% · 이 방 6명 중 2위", roomNumbers(113, members = 6, total = 630, rank = 2).comparison(), "6명 방 2위(quietish)")
+        assertEquals("단톡 지분 18% · 이 방 6명 중 3위", roomNumbers(113, members = 6, total = 630, rank = 3).comparison())
+        assertEquals("이 방 6명 중 5위 · 말은 아껴 씀", roomNumbers(40, members = 6, total = 630, rank = 5).comparison())
     }
 
     @Test
@@ -150,7 +151,7 @@ class RecapNumbersTest {
         assertEquals(VolumeBucket.MIDDLE, roomNumbers(240, members = 4, total = 1_000, rank = 2).bucket())
         assertEquals(VolumeBucket.HIGH, roomNumbers(650, members = 2, total = 1_000, rank = 1).bucket())
         assertEquals(VolumeBucket.LOW, roomNumbers(300, members = 2, total = 1_000, rank = 2).bucket())
-        assertTrue(roomNumbers(525, members = 5, total = 1_000, rank = 1).santaAside(SEED) !in VolumeBucket.LOW.asides)
+        assertEquals(VolumeBucket.TOP, roomNumbers(525, members = 5, total = 1_000, rank = 1).bucket(), "방 1위의 혼잣말은 많은 쪽 후보에서 고른다")
     }
 
     @Test
@@ -184,7 +185,7 @@ class RecapNumbersTest {
     fun `13차 - 공유 링크 비교는 1대1이면 상대 말에서 나온 지분 대신 보통 사람과 견주고 단톡은 그대로다`() {
         assertEquals("보통 사람의 2.3배", roomNumbers(3_412, members = 2, total = 6_000, rank = 1).publicComparison())
         assertNull(roomNumbers(580, members = 2, total = 1_000, rank = 1).publicComparison())
-        assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).publicComparison())
+        assertEquals("방 평균의 4.4배 · 이 방 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).publicComparison())
     }
 
     private fun roomNumbers(messageCount: Int, members: Int, total: Int, rank: Int): RecapNumbers =

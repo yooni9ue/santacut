@@ -1470,8 +1470,8 @@
  "final_shapes": [
   {
    "key": "one_word",
-   "phrase": "'{habit}' 하나로 버틴 {rank}.",
-   "label": "{habit} 하나로 버틴 {rank}."
+   "phrase": "'{habit}' 하나로 따낸 {rank}.",
+   "label": "{habit} 하나로 따낸 {rank}."
   },
   {
    "key": "secret",
@@ -1485,8 +1485,8 @@
   },
   {
    "key": "reply",
-   "phrase": "{rank}, 산타 답장은 '{habit}'.",
-   "label": "{rank}, 산타 메모엔 {habit}."
+   "phrase": "{rank} 트로피에 '{habit}' 새김.",
+   "label": "{rank} 트로피에 {habit} 새김."
   }
  ],
  "final_banned_endings": [

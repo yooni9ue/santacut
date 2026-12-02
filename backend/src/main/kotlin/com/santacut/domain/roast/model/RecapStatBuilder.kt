@@ -1,6 +1,7 @@
 package com.santacut.domain.roast.model
 
 import com.santacut.domain.dossier.model.DossierCatalog
+import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReadings
 import com.santacut.domain.dossier.model.PhraseEntries
@@ -21,20 +22,57 @@ class RecapStatBuilder(
     fun cards(groupChat: Boolean?, seed: Int, limit: Int): RecapStats =
         build(RecapStatContext(stats, readings, phrases, copy.habitUnheadlined.toSet(), groupChat), TemplateSeed(seed.toString())).limitedTo(limit)
 
+    /**
+     * 시간대·입버릇·날짜·스타일 카드에, 데이터가 받쳐 주면 다른 지표의 스타일 카드 한 장을 더 만든다(16차: 덱을 꽉 채운다). 한 줄·혼잣말은 덱 숫자와 거꾸로인 방향 말
+     * ([DirectionWord])을 고르지 않는다.
+     */
     private fun build(context: RecapStatContext, root: TemplateSeed): RecapStats {
         val templates = copy.templates
-        val time = RecapTimeRule.draftsOf(context, copy.timeRatios).firstRendered(templates, root)
-        val habit = RecapHabitRule.draftsOf(context).firstRendered(templates, root)
-        val days = RecapDaysRule.draftsOf(context).firstRendered(templates, root)
+        val accepts = DirectionWord.acceptor(DeckFacts.of(stats, readings))
+        val time = RecapTimeRule.draftsOf(context, copy.timeRatios).firstRendered(templates, root, accepts)
+        val habit = RecapHabitRule.draftsOf(context).firstRendered(templates, root, accepts)?.let(::withRanking)
+        val days = RecapDaysRule.draftsOf(context).firstRendered(templates, root, accepts)
         val used = RecapStats(listOfNotNull(time, habit, days)).metricKeys().toSet()
-        val style = RecapStyleRule.draftsOf(context, templates, used).firstRendered(templates, root)
-        return RecapStats(listOfNotNull(time, habit, days, style))
+        val style = RecapStyleRule.draftsOf(context, templates, used).firstRendered(templates, root, accepts)
+        val spare = style?.let { first -> RecapStyleRule.draftsOf(context, templates, used + first.coveredKeys()).firstRendered(templates, root, accepts) }
+        return RecapStats(listOfNotNull(time, habit, days, style, spare))
     }
+
+    /**
+     * 입버릇 카드에 TOP 5 순위 줄을 붙인 카드(16차, 오너 요구 'TOP 5 입버릇'). 많이 친 입버릇([MIN_RANKING_COUNT]번 이상, 내세우지 않는 말 제외)이
+     * [MIN_RANKING]개 이상이고 카드가 입버릇 순위 변형(지표 key가 입버릇)일 때만 붙인다. 웃음·이모지 카드는 그대로다.
+     */
+    private fun withRanking(stat: RecapStat): RecapStat {
+        if (!stat.metricKey.startsWith(PhraseFactSpec.KEY_PREFIX)) return stat
+        val unheadlined = copy.habitUnheadlined.toSet()
+        val top = stats.words.phrasesFrequent.byShownCount().toList()
+            .filter { tally -> tally.key !in unheadlined && tally.shownCount() >= MIN_RANKING_COUNT }
+            .take(MAX_RANKING)
+        if (top.size < MIN_RANKING) return stat
+        return stat.copy(
+            ranking = top.map { tally -> QUOTE + tally.shownPhrase() + QUOTE + SPACE + DossierFormat.times(tally.shownCount()) },
+            rankingKeys = top.map { tally -> PhraseFactSpec.KEY_PREFIX + tally.key }.toSet(),
+        )
+    }
+
+    /** 숫자·기록 카드의 보조 사실 후보([RecapDetailFacts]). */
+    fun detailFacts(): List<RecapDetail> = RecapDetailFacts.of(stats, copy.habitUnheadlined.toSet())
 
     /** 기록 카드에 싣지 않은 덧붙는 사실([RecapExtraFacts]). */
     fun extraFacts(): List<RecapFact> = RecapExtraFacts.of(stats, copy.habitUnheadlined.toSet())
 
     companion object {
+        /** 입버릇 순위 줄을 붙이는 데 필요한 입버릇 수. */
+        const val MIN_RANKING = 3
+
+        /** 입버릇 순위 줄에 싣는 최소 횟수. 몇 번 안 친 말은 입버릇이 아니다. */
+        const val MIN_RANKING_COUNT = 3
+
+        /** 입버릇 순위 줄 상한(TOP 5). */
+        const val MAX_RANKING = 5
+        private const val QUOTE = "'"
+        private const val SPACE = " "
+
         /**
          * 조서 집계 [stats]를 지금 입버릇 사전으로 다시 읽고 기준 분포로 지표를 읽어 만든다. 리캡 조회([com.santacut.domain.roast.service.RecapStatService])와
          * 작가 입력(기록 카드 사실, [StatCardHints])이 같은 규칙으로 만들게 한 곳에 둔다.

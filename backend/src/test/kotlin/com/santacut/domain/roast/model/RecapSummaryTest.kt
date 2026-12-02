@@ -16,8 +16,9 @@ class RecapSummaryTest {
 
         assertEquals(listOf("평균 11자", "밤 11시 출몰", "'ㄱㄱ' 141번"), summary.traits(), "숫자 카드의 최장 연속은 요약 칸에만 한 번 더 싣는다")
         assertEquals(
-            listOf("말풍선" to "3,412개", "최장 연속" to "23일", "올해 ㅋㅎ" to "4,210개", "최고 연타" to "17연타"),
+            listOf("말풍선" to "3,412개", "최장 연속" to "23일", "올해 ㅋㅎ" to "4,210개", "최고 연타" to "17연타", "불탄 날" to "하루 214개"),
             summary.highlights().map { fact -> fact.label to fact.value },
+            "16차: 다섯째 칸부터는 특징에도 없는 사실(남으면 기록 카드 큰 값)로 채운다",
         )
     }
 
@@ -28,7 +29,7 @@ class RecapSummaryTest {
         val summary = summaryOf(TestRecapStats.heavy, RecapNumbers(3_412, null, 23), shownLimit = 3)
         val covered = shown.coveredKeys()
 
-        assertTrue(summary.highlights().none { fact -> fact.metricKey in covered })
+        assertTrue(summary.highlights().take(BASE_HIGHLIGHTS).none { fact -> fact.metricKey in covered }, "15차 앞 네 칸은 기록 카드 사실을 되풀이하지 않는다")
         assertTrue(summary.traits().none { trait -> trait in summary.highlights().map(RecapFact::trait) }, "한 사실은 두 장까지만 나온다")
         assertTrue("active_days" in covered && RecapExtraFacts.TOP_WEEKDAY_KEY in covered)
     }
@@ -37,7 +38,8 @@ class RecapSummaryTest {
     fun `자리가 모자라 싣지 못한 기록 카드를 요약 칸에 먼저 쓰고 특징은 그다음 사실이다`() {
         val summary = summaryOf(TestRecapStats.heavy, RecapNumbers(3_412, null, 23), shownLimit = 1)
 
-        assertEquals(listOf("3,412개", "23일", "밤 11시", "하루 214개"), summary.highlights().map(RecapFact::value))
+        assertEquals(listOf("3,412개", "23일", "밤 11시", "하루 214개"), summary.highlights().take(BASE_HIGHLIGHTS).map(RecapFact::value))
+        assertEquals(RecapSummary.MAX_HIGHLIGHTS, summary.highlights().size, "16차: 요약 칸은 여섯 칸까지 채운다")
         assertEquals(listOf("ㅋㅎ 4,210개", "출석 187일", "주로 금요일 출몰"), summary.traits(), "입버릇 카드 순위 줄의 '진짜'는 이미 보여 준 사실이다")
     }
 
@@ -137,6 +139,7 @@ class RecapSummaryTest {
     }
 
     companion object {
+        private const val BASE_HIGHLIGHTS = 4
         private const val SEED = 7
         private val LUNCH_HOURLY = List(24) { hour -> if (hour == 12) 46 else if (hour in 18..20) 26 else 0 }
         private val FLAT_HOURLY = List(24) { 5 }

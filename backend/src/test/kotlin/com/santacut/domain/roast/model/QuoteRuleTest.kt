@@ -125,7 +125,7 @@ class QuoteRuleTest {
     }
 
     @Test
-    fun `낮음 수준 지표 칩은 버릇이 드물다는 칩이라 말풍선 없이 쓴다`() {
+    fun `낮음 수준 지표 칩은 말풍선 없이 쓰되 표시 글자 칩은 그 글자 없는 말풍선 조건을 남긴다`() {
         val spec = assertNotNull(TestRoasts.catalog.facts.find("question_ratio"))
         val metric = TestRoasts.dossier.metrics.toList().first { candidate -> candidate.key == "question_ratio" }
 
@@ -133,9 +133,10 @@ class QuoteRuleTest {
         val low = spec.factOf(MetricReading(DossierMetric.QUESTION_RATIO, metric, RARE_VALUE, LOW_PERCENTILE))
         val frequent = spec.factOf(MetricReading(DossierMetric.QUESTION_RATIO, metric, FREQUENT_VALUE, HIGH_PERCENTILE))
 
-        assertEquals(QuoteRule.NONE, rare?.quoteRule)
-        assertEquals(QuoteRule.NONE, low?.quoteRule)
+        assertEquals(QuoteRule.QUESTION, rare?.quoteRule, "16차: 물음표가 드문 사람은 물음표 없는 말풍선이 장면이다(acceptsLow)")
+        assertEquals(QuoteRule.QUESTION, low?.quoteRule)
         assertEquals(QuoteRule.QUESTION, frequent?.quoteRule)
+        assertFalse(QuoteRule.NIGHT.showsAbsence(), "새벽 출몰이 드문 칩에는 새벽 말풍선을 붙이라 하지 않는다")
     }
 
     @Test

@@ -6,8 +6,8 @@ import com.santacut.application.roast.result.RecapTopResult
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
-    description = "기록 카드(STAT). NUMBERS 뒤, 근거 카드 앞에 최대 3장 옵니다(덱이 9장, 말풍선 300개 아래면 8장을 넘지 않는 만큼만). stat마다 올해의 기록 하나를 같은 모양으로 담습니다. " +
-        "첫 박자 teaser 다음에 big_value를 reveal 연출로 터뜨리고 caption, comparison, secondary_line, santa_aside를 차례로 보입니다. " +
+    description = "기록 카드(STAT). NUMBERS 뒤, 근거 카드 앞에 최대 5장 옵니다(덱이 11장, 말풍선 300개 아래면 9장을 넘지 않는 만큼만, STYLE은 지표가 다르면 두 장일 수 있음). stat마다 올해의 기록 하나를 같은 모양으로 담습니다. " +
+        "첫 박자 teaser 다음에 big_value를 reveal 연출로 터뜨리고 caption, comparison, secondary_line, ranking(HABIT), details, santa_aside를 차례로 보입니다. " +
         "값은 모두 서버가 조서 집계로 만든 것이고 AI 문장이 아닙니다. 모르는 stat 값이 와도 같은 모양으로 그립니다.",
 )
 data class StatCardResponse(
@@ -46,7 +46,7 @@ data class StatCardResponse(
     @field:JsonProperty("big_value")
     @field:Schema(description = "큰 값(10자 이하, 단위까지 서버가 붙임)", example = "밤 11시")
     val bigValue: String,
-    @field:Schema(description = "큰 값 아래 한 줄(22자 이하)", example = "씻고 누운 뒤가 본게임")
+    @field:Schema(description = "큰 값 아래 한 줄(22자 이하)", example = "밤 11시부터 엄지가 출근함")
     val caption: String,
     @field:Schema(
         description = "비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산합니다(방 평균의 N배, 이 방에선 나만 씀, 상대의 N배, 상대는 0번, 보통 사람의 N배, 상위 N%급, 내 평소의 N배, 100명 중 N명꼴, 말풍선 N개 중 1개꼴). " +
@@ -59,7 +59,10 @@ data class StatCardResponse(
     @field:Schema(description = "숫자가 든 사실 한 줄(24자 이하). 없으면 null입니다.", nullable = true, example = "새벽 비율 31% · 상위 4%급")
     val secondaryLine: String?,
     @field:JsonProperty("santa_aside")
-    @field:Schema(description = "산타 혼잣말(22자 이하, 숫자 없음). 서버 후보 가운데 참가자마다 하나를 고르고, 한 덱 안에서 겹치지 않습니다.", example = "자기 전 마지막 알림 담당")
+    @field:Schema(
+        description = "산타 혼잣말(22자 이하). 서버 후보 가운데 참가자마다 하나를 고르고, 한 덱 안에서 겹치지 않습니다. 2026-12-02(16차)부터 늘 이 덱의 값(시각, 입버릇, 횟수, 달 등)을 하나 이상 짚어 숫자가 들 수 있습니다.",
+        example = "하루 정산은 늘 밤 11시에 함",
+    )
     val santaAside: String,
     @field:Schema(description = "막대 그래프. TIME은 bar24, DAYS는 bar12이고 다른 종류나 옛 집계면 null입니다.", nullable = true)
     val chart: StatChartResponse?,
@@ -68,6 +71,16 @@ data class StatCardResponse(
     @field:JsonProperty("secondary_metric_key")
     @field:Schema(description = "secondary_line이 말하는 다른 지표 key(분석·중복 확인용, 화면에 찍지 않음). TIME의 새벽·주말 비율 등이고 없으면 null입니다.", nullable = true, example = "night_ratio")
     val secondaryMetricKey: String?,
+    @field:Schema(
+        description = "(2026-12-02 16차 추가) 보조 사실 줄. 0~3줄이고 줄마다 18자 이하이며 '이름 값' 꼴입니다(예: 제일 바쁜 달 8월 · 40개). 한 사실은 덱에서 두 장을 넘지 않습니다. 비었으면 빈 배열입니다.",
+        example = "[\"제일 바쁜 달 8월 · 40개\", \"주말 비율 41%\"]",
+    )
+    val details: List<String>,
+    @field:Schema(
+        description = "(2026-12-02 16차 추가) HABIT 입버릇 카드의 TOP 5 순위 줄. 많이 친 순서이고 첫 줄이 big_value의 입버릇입니다. 입버릇이 세 개 미만이거나 HABIT이 아니면 빈 배열입니다.",
+        example = "[\"'빨리' 41번\", \"'ㄱㄱ' 23번\", \"'뭐임' 12번\"]",
+    )
+    val ranking: List<String>,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "STAT"
@@ -75,7 +88,7 @@ data class StatCardResponse(
         fun from(card: RecapStatCard, top: RecapTopResult, scoreText: String): StatCardResponse = StatCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total, top.cardLabel(),
             card.stat, card.metricKey, card.teaser, card.bigValue, card.caption, card.comparison, card.secondaryLine, card.santaAside,
-            card.chart?.let(StatChartResponse::from), card.reveal, card.secondaryMetricKey,
+            card.chart?.let(StatChartResponse::from), card.reveal, card.secondaryMetricKey, card.details, card.ranking,
         )
     }
 }

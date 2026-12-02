@@ -37,7 +37,7 @@ class RoastFacts(private val values: List<RoastFact>) {
     fun chipHints(peakHour: Int? = null): RoastChipHints = RoastChipHints(
         values.map { fact ->
             RoastChipHint(
-                fact.key, fact.chip.label, fact.chip.value, fact.quoteRule.hintWith(peakHour), fact.direction.kindKeys(),
+                fact.key, fact.chip.label, fact.chip.value, fact.quoteRule.hintFor(peakHour, fact.low), fact.direction.kindKeys(),
                 lowCount = true.takeIf { fact.chip.isLowCount() },
             )
         },

@@ -39,6 +39,7 @@ import kotlin.math.ceil
  * @property hooks 본인 줄마다의 훅 표시([LineHooks], 13차). 칩마다 표시 붙은 줄을 앞세우고 작가·편집 입력에 표시를 싣는다.
  * @property finalShapes 이 덱에 정해 준 마지막 한 줄 꼴부터 돌린 꼴 전부([RoastRules.finalShapesFor], 13차). 작가 첫 후보는 첫 꼴을 쓰고, 서버 대체 마지막 한 줄은 첫 꼴부터 차례로 채워 본다.
  * @property statCards 숫자·기록 카드에 이미 찍힐 사실([StatCardHints], 19판). 작가 입력에 싣고, 근거 카드·결론이 그 숫자를 되풀이하는지 본다. 조서 집계가 없으면 비었다.
+ * @property deckFacts 방향 말 검사([DirectionWord])가 기대는 덱 숫자(16차). 조서 집계가 없으면 비었고, 그때는 방향 말을 막지 않는다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -72,6 +73,7 @@ class RoastBrief(
     private val hooks: LineHooks = LineHooks.EMPTY,
     private val finalShapes: List<FinalShape> = emptyList(),
     private val statCards: StatCardHints = StatCardHints.EMPTY,
+    val deckFacts: DeckFacts = DeckFacts.EMPTY,
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
@@ -557,7 +559,7 @@ class RoastBrief(
      */
     fun quoteRuleOf(key: String): QuoteRule {
         val rule = facts.find(key)?.quoteRule ?: return QuoteRule.NONE
-        val unfit = rule in OPTIONAL_QUOTE_RULES && candidateIdsFor(rule).none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> rule.accepts(line, peakHour, kinds) } == true }
+        val unfit = rule in OPTIONAL_QUOTE_RULES && candidateIdsFor(rule).none { lineId -> lineQuotes.lineOf(lineId)?.let { line -> fitsRule(key, rule, line) } == true }
         return if ((rule == QuoteRule.PEAK_HOUR && peakHour == null) || unfit) QuoteRule.NONE else rule
     }
 
@@ -568,8 +570,12 @@ class RoastBrief(
     fun quoteFits(key: String, lineId: Int): Boolean {
         val quote = lineQuotes.lineOf(lineId) ?: return false
         val rule = quoteRuleOf(key)
-        return if (rule == QuoteRule.PHRASE) quoteHasPhrase(key, quote.text) else rule.accepts(quote, peakHour, kinds)
+        return if (rule == QuoteRule.PHRASE) quoteHasPhrase(key, quote.text) else fitsRule(key, rule, quote)
     }
+
+    /** [key] 칩이 적은 쪽이면 적은 쪽 조건([QuoteRule.acceptsLow], 16차), 아니면 [QuoteRule.accepts]로 [quote]를 본다. */
+    private fun fitsRule(key: String, rule: QuoteRule, quote: LineQuote): Boolean =
+        if (facts.find(key)?.low == true) rule.acceptsLow(quote, peakHour, kinds) else rule.accepts(quote, peakHour, kinds)
 
     /** [key] 칩의 말풍선 조건에 맞는 근거로 쓸 만한 본인 줄 번호(보낸 순서). 대표 말을 맞는 줄로 바꿔 끼울 때 쓴다. */
     fun fittingLines(key: String): List<Int> = candidateIdsFor(quoteRuleOf(key)).filter { lineId -> quoteFits(key, lineId) }
@@ -1016,7 +1022,7 @@ class RoastBrief(
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
         verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
-        finalShapes, statCards,
+        finalShapes, statCards, deckFacts,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -1026,7 +1032,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate, hooks, finalShapes, statCards,
+            hidesVerdictTemplate, hooks, finalShapes, statCards, deckFacts,
         )
     }
 
@@ -1315,6 +1321,7 @@ class RoastBrief(
                 hooks = hooks,
                 finalShapes = catalog.rules.finalShapesFor(seed),
                 statCards = statCards,
+                deckFacts = refreshed?.let { counted -> DeckFacts.of(counted, dossier.metrics.readings(counted), isShortReplier(counted, dossier)) } ?: DeckFacts.EMPTY,
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()

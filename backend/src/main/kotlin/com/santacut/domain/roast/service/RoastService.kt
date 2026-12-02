@@ -28,6 +28,7 @@ import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.model.RoastEdit
 import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
+import com.santacut.domain.roast.model.RoastFallback
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.domain.roast.model.StatCardHints
@@ -178,6 +179,9 @@ class RoastService(
             recordedAt,
         )
     }
+
+    /** 서버 대체 문장(roast/fallback.json). 리캡 덱의 되풀이 상한이 작가 문장을 구간 고정 문장으로 바꿀 때 쓴다(16차). */
+    fun fallback(): RoastFallback = catalog.fallback
 
     /** [assessmentId] 평가에 팩폭 결과(리캡 카드 문장)가 있는지. */
     fun exists(assessmentId: String): Boolean = roastRepository.existsByAssessmentId(assessmentId)
