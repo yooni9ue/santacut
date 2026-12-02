@@ -37,7 +37,8 @@ data class RecapNumbers(
     /**
      * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선). 방 평균은 본인을 뺀 사람들의 한 사람 평균이다([RoomStats.averageMultipleOf]).
      * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다), 여럿이면 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위"(순위는 [SHOWN_RANKS]위까지만 붙인다),
-     * 배수가 안 되어도 방 평균 이상이면 "단톡 지분 41%"(1위면 순위를 붙인다)다. 방 평균보다 적게 보냈으면 깎아내리지 않게 null이다.
+     * 배수가 안 되어도 방 평균 이상이면 "단톡 지분 41% · 6명 중 2위"([SHOWN_RANKS]위까지 순위를 붙인다, 15차: 6명 방 2위가 '단톡 지분 18%'만 찍혀 비교가 약했다)다.
+     * 방 평균보다 적게 보냈으면 깎아내리지 않게 null이다.
      * 방 집계가 없으면 보통 사람과 견준다([globalComparison]).
      */
     fun comparison(): String? {
@@ -47,7 +48,7 @@ data class RecapNumbers(
         val multiple = found.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE } ?: return null
         val rank = RANK_JOIN + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
         ChipNote.ofRoom(multiple, false)?.let { note -> return note + (if (found.selfRank <= SHOWN_RANKS) rank else NO_RANK) }
-        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + (if (found.leadsRoom()) rank else NO_RANK)
+        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + (if (found.selfRank <= SHOWN_RANKS) rank else NO_RANK)
     }
 
     /**

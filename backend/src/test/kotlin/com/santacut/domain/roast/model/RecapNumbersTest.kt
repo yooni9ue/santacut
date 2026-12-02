@@ -127,6 +127,12 @@ class RecapNumbersTest {
     }
 
     @Test
+    fun `15차 - 배수가 모자라도 방 2위까지는 지분 뒤에 순위를 붙이고 3위부터는 지분만 적는다`() {
+        assertEquals("단톡 지분 18% · 6명 중 2위", roomNumbers(113, members = 6, total = 630, rank = 2).comparison(), "6명 방 2위(quietish)")
+        assertEquals("단톡 지분 18%", roomNumbers(113, members = 6, total = 630, rank = 3).comparison())
+    }
+
+    @Test
     fun `13차 - 방 1위에게는 과묵 혼잣말을 붙이지 않고 방에서 적게 보낸 사람만 적은 구간이다`() {
         assertEquals(VolumeBucket.TOP, roomNumbers(525, members = 5, total = 1_000, rank = 1).bucket(), "nightowl: 백분위로는 적은 쪽이어도 방 1위다")
         assertEquals(VolumeBucket.HIGH, roomNumbers(300, members = 4, total = 1_000, rank = 1).bucket())

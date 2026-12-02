@@ -9,12 +9,12 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 이름·화자 표시·남의 원문·시간대 분포 전체는 담지 않는다. 본인 말풍선 수는 [VolumeStats.messageCount]에 있다.
  * 새 필드라 이 값을 세기 전에 저장한 집계와 표본으로 다시 센 집계는 null이고, 기존 값의 규칙은 그대로라 집계 판([DossierStats.VERSION])은 올리지 않는다.
  *
- * "방 평균"은 늘 본인을 뺀 사람들의 평균이다. 말풍선 수는 남들 한 사람 평균, 입버릇·시간대는 남들 말풍선을 합친 비율과 견준다.
+ * "방 평균"은 늘 본인을 뺀 사람들의 평균이다. 말풍선 수와 입버릇 횟수는 남들 한 사람 평균과, 시간대는 남들 말풍선을 합친 비율과 견준다.
  *
  * @property messageCount 방 전체 말풍선 수(본인 포함, 사진·이모티콘 자리표시 포함)
  * @property memberCount 분석 기간에 한 번이라도 말한 사람 수(본인 포함). 2면 둘이 나눈 대화다.
  * @property selfRank 말풍선 수로 본 본인 순위(1부터). 본인보다 많이 보낸 사람 수 + 1이라 같으면 같은 순위다.
- * @property othersTextCount 본인을 뺀 사람들의 글 메시지 수(자리표시·빈 메시지 제외). 입버릇 빈도의 분모다.
+ * @property othersTextCount 본인을 뺀 사람들의 글 메시지 수(자리표시·빈 메시지 제외). 입버릇을 견줄 만큼 표본이 있는지([comparesPhrases]) 가린다.
  * @property othersBuckets 본인을 뺀 사람들의 시간대 칸 수. 분모([RoomBuckets.total])는 그 사람들 말풍선 수다.
  * @property othersPhrases 본인 입버릇 목록(많이 쓴 말·특이도 상위)에 든 key마다 본인을 뺀 사람들이 쓴 횟수(같은 사전 표면형 합)
  */

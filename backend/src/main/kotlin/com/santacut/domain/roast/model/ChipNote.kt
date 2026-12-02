@@ -109,8 +109,10 @@ object ChipNote {
     /**
      * 입버릇 [key]를 [count]번 친 사람의 비교 문구. 기록 카드·근거 칩·결론이 한 입버릇에 늘 같은 값을 찍게 이 하나로 낸다.
      * 방 집계 [room]에 그 입버릇의 남들 횟수가 있고 남들 글 메시지가 넉넉하면([RoomStats.comparesPhrases]) 방과 견준다:
-     * 남들이 한 번도 안 썼으면(개수 0) "이 방에선 나만 씀"(둘이면 "상대는 0번"), 아니면 본인 100개당 빈도가 남들 글 메시지를 합친 100개당 빈도(방 평균)의
+     * 남들이 한 번도 안 썼으면(개수 0) "이 방에선 나만 씀"(둘이면 "상대는 0번"), 아니면 본인 횟수가 남들 한 사람 평균 횟수(방 평균, 남들 횟수 ÷ 남들 사람 수)의
      * 몇 배인지다(둘이면 "상대의 N배", [MAX_PHRASE_MULTIPLE]배 이상은 "방 평균의 10배 이상"으로 묶는다). [MULTIPLE_MIN]배에 못 미치면 본인 값만 쓰는 "말풍선 N개 중 1개꼴"이다.
+     * 숫자 카드의 "방 평균의 N배"(말풍선 수, 한 사람 평균)와 같은 정의다. 14차 판정 세 명 모두 "방 평균"을 한 사람 평균으로 읽었는데 메시지당 빈도로 견줘
+     * '고마워' 55번이 2.2배로 찍혔다(한 사람 평균 기준 6.7배).
      * 방 집계가 없으면(옛 집계, 목록 밖 입버릇, 남들 표본이 적음) 보통 사람과 견준다([ofPhrase]). [count]는 카드에 찍는 횟수, [messageCount]는 본인 글 메시지 수다.
      */
     fun ofPhraseIn(room: RoomStats?, key: String, count: Int, messageCount: Int, baselinePer100: Double): String? {
@@ -118,7 +120,7 @@ object ChipNote {
         if (room == null || others == null) return ofPhrase(false, count, messageCount, baselinePer100)
         if (count <= 0 || messageCount <= 0) return null
         if (others == 0) return if (room.isPair()) PARTNER_NONE else ROOM_ONLY_PHRASE
-        val multiple = count.toDouble() * room.othersTextCount / (messageCount.toDouble() * others)
+        val multiple = count.toDouble() * room.otherMembers() / others
         return ofRoomCapped(multiple, room.isPair()) ?: everyOf(count, messageCount)
     }
 
@@ -158,6 +160,12 @@ object ChipNote {
         val every = (messageCount.toDouble() / count).roundToInt()
         return (EVERY_PREFIX + every + EVERY_SUFFIX).takeIf { every in MIN_EVERY..MAX_EVERY }
     }
+
+    /**
+     * 비교 문구 [note]가 보통보다 적은 쪽을 말하는지("하위 5%급", "보통 사람의 3분의 1", "100명 중 5명꼴"). 대체 칭호·버릇 이름을 칩 방향에 맞출 때 쓴다
+     * (15차: ㅋ 밀도 하위 5%급 칩에 '웃음폭발상', 'ㅋ 밀도 담당'처럼 많은 쪽 문구가 붙었다). 문구가 없으면 거짓이다.
+     */
+    fun isLowSide(note: String?): Boolean = note != null && (note.startsWith(BOTTOM) || note.endsWith(FRACTION) || note.startsWith(RARITY_PREFIX))
 
     /** [text]가 둘이 나눈 대화의 상대 말에서 나온 비교("상대의 N배", "상대는 0번")를 품는지. 공유 링크에서 뺄 때 쓴다. */
     fun isPartnerNote(text: String): Boolean = PARTNER in text || PARTNER_NONE in text
