@@ -20,6 +20,7 @@ UX·비주얼·타이포그래피·공유 이미지·모바일 접근성을 맡�
 - **키커**: `NUMBERS`는 「올해의 숫자」, `STAT`은 종류와 상관없이 「올해의 기록」, 근거 카드와 `PERSONA`는 서버 `kicker`(「산타 픽 · 인정 부문」, 「올해의 단톡 캐릭터」 등, 없으면 「산타 픽」·「올해의 캐릭터」), 판정은 「최종 판정」, 결론은 「결론」이다. 진행 표시와 목차에서는 기록 카드끼리 구분되게 `올해의 기록 · {teaser}`로 쓴다.
 - `NUMBERS`: 빨간 카드. `teaser`를 흰 상자 캡션으로 먼저 띄우고 약 1.2초 뒤 별 터짐 안에서 `big_value`를 키우며 숫자를 올린다. 이어서 `comparison`(먹색 상자), `streak_line`, `santa_aside`(손글씨)를 차례로 보인다.
 - `STAT`: 먹색 카드(`TIME`은 남색, `DAYS`는 밤색, 모르는 `stat`은 먹색). `teaser` 다음에 `reveal`대로 `big_value`를 드러낸다. `SLOT`은 위에서 굴러 내려오고, `FLIP`은 뒤집히고, `COUNT_UP`은 숫자를 올리며, 모르는 값은 그냥 나타난다. `chart`가 있으면 작은 막대(`bar24`, `bar12`)를 그리고 `highlight` 칸만 노란색으로 칠한다. 그다음 `caption`, `comparison`(노란 상자), `secondary_line`, `santa_aside` 순이다.
+- **보조 사실·TOP 5**(16차): `NUMBERS`·`STAT`의 `details`는 혼잣말 위에 노란 점 목록으로 촘촘히 둔다. `HABIT`의 `ranking`은 큰 번호 1~5와 입버릇, 오른쪽 횟수로 된 세로 TOP 5이고 1위 줄만 노란 띠로 칠한다. TOP 5나 사실이 두 줄 이상이면 카드에 `is-dense`를 붙여 간격과 큰 값 글자를 줄인다.
 - `REASON`·`CUT`·`KEEP`: 본인 말풍선과 칩을 크게 두고 `chip_note`, 상 이름(`label`), 한 줄을 둔다. `quote`가 `null`이면 칩을 크게 찍는다. `dim_tag`는 서버가 늘 `null`로 보내 그리지 않는다.
 - `PERSONA`: 크림색 카드. 칭호(`title`)를 빨간 손글씨로 가장 크게 쓰고 `persona_line`, 특징(`traits`)을 한 줄씩 알약 칩으로, 대표 칩(`hero_chip_text`)이 있으면 검은 칩으로 덧붙인다. 그 아래 산타 유형과 `이 유형 N%`, 대표 말풍선을 둔다. 칩을 말풍선의 근거처럼 붙이지 않는다.
 - `VERDICT`: `teaser` 다음에 판정 큰 글자와 `stamp` 도장을 드러낸다(덱 첫 장이던 때보다 작다). 구간 이름, 크게 찍은 `rank_label`, `verdict_line`(28자, 말줄임 없음), 점수·컷 칩, 도착 줄(`{delivery_label} 굴뚝 도착` 또는 서버 `delivery_note` 그대로), 여섯 칸 미니 표(`current` 칸만 빨갛게, 「선물 컷 {cut}」 점선)를 둔다. GIFT/COAL 스킨 코드는 글자로 찍지 않는다.
