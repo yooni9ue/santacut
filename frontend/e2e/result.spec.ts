@@ -214,6 +214,30 @@ test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 리캡이 
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
 });
 
+test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/v1/me/result", route => {
+    attempts++;
+    return attempts === 1 ? route.fulfill({ status: 503, json: { code: "SERVICE_UNAVAILABLE" } }) : route.fulfill({ json: {
+      score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
+      eta: null, ranking_pending: false, recap_available: true, dossier_available: false,
+    } });
+  });
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("retry") }));
+  await page.goto("/result");
+  await page.getByRole("button", { name: "결과 다시 불러오기" }).click();
+  await expect(page).toHaveURL(/\/result$/);
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+test("낸 심사가 없으면 심사 화면이 업로드로 안내한다", async ({ page }) => {
+  await page.route("**/v1/me/analysis", route => route.fulfill({ status: 404, json: { code: "NOT_FOUND" } }));
+  await page.goto("/analysis");
+  await expect(page.getByRole("heading", { name: /아직 낸 심사가/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /파일 올리러 가기/ })).toHaveAttribute("href", "/upload");
+});
+
 test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이동한다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "판정", comment: "평", rank: 1, tied: false,

@@ -8,9 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlowFrame, InfoNote, NextLink } from "./frame";
 import { sourceName, usePreview, type Source } from "./preview-context";
-import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isDone, isRecapReady, pollAnalysis, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
+import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant } from "@/lib/participants";
-import { formatKoreanDate, formatScore, getMyResult, resultError } from "@/lib/results";
+import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError } from "@/lib/results";
+import { useQuery } from "@tanstack/react-query";
 import { ResultShare } from "./result-share";
 import { ResultExtras } from "./result-extras";
 import { getRankings, rankingError, type RankingRow } from "@/lib/rankings";
@@ -168,26 +169,53 @@ function LiveAnalysisScreen() {
   const router = useRouter();
   const [status, setStatus] = useState<AnalysisStatus | null>(null);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
   const [polling, setPolling] = useState(false);
   const [unstable, setUnstable] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [jobId, setJobId] = useState(data.analysisId);
-  useEffect(() => { let active = true; (async () => { try { const latest = jobId ? await getAnalysis(jobId) : await getLatestAnalysis(); if (active) { setStatus(latest); if (latest) setJobId(latest.id); } } catch (failure) { if (active) setError(analysisError(failure)); } })(); return () => { active = false; }; }, [jobId]);
+  // Fatal errors stop the dance; a missing job sends the visitor to upload; anything retryable keeps waiting.
+  function fail(failure: unknown) { if (isAnalysisNotFound(failure)) setMissing(true); else setError(analysisError(failure)); }
+  useEffect(() => {
+    let active = true; let retry: ReturnType<typeof setTimeout> | undefined;
+    (async () => {
+      try {
+        const latest = jobId ? await getAnalysis(jobId) : await getLatestAnalysis();
+        if (!active) return;
+        setUnstable(false);
+        if (!latest) { setMissing(true); return; }
+        setStatus(latest); setJobId(latest.id);
+      } catch (failure) {
+        if (!active) return;
+        if (!isRetryableAnalysisError(failure)) { fail(failure); return; }
+        setUnstable(true);
+        // With a known job the polling path retries with backoff; without one, look up the latest job again.
+        if (jobId) setPolling(true); else retry = setTimeout(() => setLoadAttempt(value => value + 1), pollBackoffMs(loadAttempt + 1));
+      }
+    })();
+    return () => { active = false; clearTimeout(retry); };
+  }, [jobId, loadAttempt]);
   const done = isDone(status?.status);
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
+  const stopped = Boolean(error) || missing;
   // Stay on the dancing screen until the recap deck is saved, then hand over to the result page.
   useEffect(() => { if (recapReady) router.replace("/result"); }, [recapReady, router]);
   // SSE first; if it drops (network, stream cap, 5-minute server close) keep waiting by polling instead of stopping.
-  useEffect(() => { if (!jobId || !hasStatus || done || polling) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling]);
-  useEffect(() => { if (!jobId || !hasStatus || done || !polling) return; return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, () => setUnstable(true)); }, [jobId, hasStatus, done, polling]);
+  useEffect(() => { if (!jobId || !hasStatus || done || polling || stopped) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling, stopped]);
+  useEffect(() => {
+    if (!jobId || done || !polling || stopped) return;
+    return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, (failure, fatal) => { if (fatal) fail(failure); else setUnstable(true); });
+  }, [jobId, done, polling, stopped]);
+  if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
   const title = !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
   return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
-      <SantaDance active={hasStatus && !failed && !error} />
+      <SantaDance active={!failed && !error} />
       <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
     </div>
-    {unstable && !done && <p role="status">연결이 잠깐 불안정해요. 심사는 서버에서 계속되고 있고, 자동으로 다시 확인할게요.</p>}{error && <p className="flow-error" role="alert">{error}</p>}{failed && <Link href="/upload" className="flow-text-link">다른 파일 준비하기 ↗</Link>}
+    {unstable && !done && !error && <p role="status">연결이 잠깐 불안정해요. 심사는 서버에서 계속되고 있고, 자동으로 다시 확인할게요.</p>}{error && <p className="flow-error" role="alert">{error}</p>}{failed && <Link href="/upload" className="flow-text-link">다른 파일 준비하기 ↗</Link>}
   </FlowFrame>;
 }
 
@@ -215,12 +243,22 @@ function LiveResultScreen() {
   const [result, setResult] = useState<Awaited<ReturnType<typeof getMyResult>>>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { const controller = new AbortController(); getMyResult(controller.signal).then(setResult).catch(failure => { if (!controller.signal.aborted) setError(resultError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoaded(true); }); return () => controller.abort(); }, []);
-  if (error) return <FlowFrame back="/analysis" step={2} title={<>결과를<br />불러오지 못했어요.</>} description={error} action={<Link className="flow-primary" href="/analysis">심사 상태 다시 보기 ↗</Link>}><span /></FlowFrame>;
-  if (!loaded) return <FlowFrame back="/analysis" step={2} title={<>결과를<br />확인하는 중.</>} description="점수와 순위를 안전하게 불러오고 있어요."><span /></FlowFrame>;
-  if (!result) return <FlowFrame back="/analysis" step={2} title={<>아직 결과가<br />없어요.</>} description="분석이 끝나면 점수와 판정을 확인할 수 있어요." action={<Link className="flow-primary" href="/analysis">심사 상태 확인하기 ↗</Link>}><InfoNote>결과가 준비되기 전에는 새로운 파일을 자동으로 제출하지 않아요.</InfoNote></FlowFrame>;
+  const [reload, setReload] = useState(0);
+  useEffect(() => { const controller = new AbortController(); getMyResult(controller.signal).then(next => { setResult(next); setError(""); }).catch(failure => { if (!controller.signal.aborted) setError(resultError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoaded(true); }); return () => controller.abort(); }, [reload]);
+  // Read the deck ResultExtras keeps polling (same query key, no fetch here); once its rank lands, refresh the result's rank too.
+  const recap = useQuery({ queryKey: ["me", "recap", ""], queryFn: ({ signal }) => getMyRecap(signal), enabled: false });
+  const rankLanded = result?.ranking_pending === true && recap.data?.ranking_pending === false;
+  useEffect(() => {
+    if (!rankLanded) return;
+    const controller = new AbortController();
+    getMyResult(controller.signal).then(next => { if (next) setResult(next); }).catch(() => {});
+    return () => controller.abort();
+  }, [rankLanded]);
+  if (error) return <FlowFrame back="/" step={2} title={<>결과를<br />불러오지 못했어요.</>} description={error} action={<button className="flow-primary" onClick={() => { setLoaded(false); setReload(value => value + 1); }}>결과 다시 불러오기 <span aria-hidden="true">↻</span></button>}><span /></FlowFrame>;
+  if (!loaded) return <FlowFrame back="/" step={2} title={<>결과를<br />확인하는 중.</>} description="점수와 순위를 안전하게 불러오고 있어요."><span /></FlowFrame>;
+  if (!result) return <FlowFrame back="/" step={2} title={<>아직 결과가<br />없어요.</>} description="분석이 끝나면 점수와 판정을 확인할 수 있어요." action={<Link className="flow-primary" href="/analysis">심사 상태 확인하기 ↗</Link>}><InfoNote>결과가 준비되기 전에는 새로운 파일을 자동으로 제출하지 않아요.</InfoNote></FlowFrame>;
   const rank = result.rank == null ? "계산 중" : `${result.tied ? "공동 " : ""}${result.rank}위`;
-  return <FlowFrame back="/analysis" live holiday={result.recap_available} title={result.recap_available ? "산타가 읽었어." : <>산타의 판정이<br />도착했습니다.</>} description={result.recap_available ? undefined : `${data.nickname || "참가자"} 님, 마음의 준비 됐죠?`} action={result.recap_available ? undefined : <NextLink href="/ranking">전체 랭킹 보기</NextLink>}>
+  return <FlowFrame back="/" live holiday={result.recap_available} title={result.recap_available ? "산타가 읽었어." : <>산타의 판정이<br />도착했습니다.</>} description={result.recap_available ? undefined : `${data.nickname || "참가자"} 님, 마음의 준비 됐죠?`} action={result.recap_available ? undefined : <NextLink href="/ranking">전체 랭킹 보기</NextLink>}>
     <ResultExtras recapAvailable={result.recap_available} dossierAvailable={result.dossier_available} ranked={result.rank != null} />
     {result.recap_available === false && result.stage !== "FINAL" && <InfoNote>대화를 다시 올리면 팩폭 산타 카드를 받을 수 있어요. 다시 올리는 것도 하루 제출 횟수에 포함됩니다.</InfoNote>}
     <details className="flow-legacy-result" open={!result.recap_available}><summary>점수·유형 자세히 보기 <span>↗</span></summary><div className="flow-result-card"><span className="flow-status-pill">{result.stage === "FINAL" ? "시즌 확정" : "실제 결과"}</span><span className="flow-result-face" aria-hidden="true">◉‿◉</span><h2>{result.archetype?.name || "산타의 판정"}</h2><p className="flow-score">{formatScore(result.score_hundredths)}<span>점</span></p><p className="flow-verdict">“{result.comment || result.verdict}”</p><div className="flow-result-stats"><div><small>{result.ranking_pending ? "순위 반영" : "통합 순위"}</small><b>{rank}</b></div><div><small>선물 도착 예정</small><b className="flow-eta">{formatKoreanDate(result.eta)}</b></div></div>{result.ranking_pending && <p className="flow-fine-print">새 심사의 점수는 확정됐고 순위는 반영 중이에요.</p>}</div></details>

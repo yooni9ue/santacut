@@ -54,7 +54,8 @@ export function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => 
     if (closed) return;
     try {
       const status: AnalysisStatus = JSON.parse((event as MessageEvent).data);
-      if (status.id !== id || !analysisStates.includes(status.status)) { disconnect(); return; }
+      // Unknown but well-formed stages (added by a newer server) mean "still working"; only a wrong job or a broken body drops the stream.
+      if (status.id !== id || typeof status.status !== "string" || !status.status) { disconnect(); return; }
       onStatus(status);
       if (isFinished(status.status)) stop();
     } catch { disconnect(); }
@@ -63,28 +64,46 @@ export function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => 
   return stop;
 }
 
+/** The job (or the participant's latest job) does not exist. */
+export const isAnalysisNotFound = (error: unknown) => isAxiosError(error) && error.response?.status === 404;
+/** Errors worth retrying: no response (network, timeout), 408, 429 and 5xx. Other 4xx (401/403/404…) end the wait. */
+export function isRetryableAnalysisError(error: unknown) {
+  if (!isAxiosError(error)) return true;
+  const status = error.response?.status;
+  return status == null || status === 408 || status === 429 || status >= 500;
+}
+/** Delay before the next poll after [failures] consecutive retryable errors: 3s, 6s, 12s, then 30s. */
+export const pollBackoffMs = (failures: number) => [3_000, 6_000, 12_000, 30_000][Math.min(Math.max(failures, 1), 4) - 1];
+
 /**
  * Polling fallback for when SSE is unavailable or closes (the server closes streams after 5 minutes).
- * Keeps asking every [intervalMs] until the deck is ready or the job failed, and never gives up on its own:
- * a failed request is reported through onError and retried on the next tick.
+ * Asks every [intervalMs] until the deck is ready or the job failed. Retryable errors back off (3s → 6s → 12s → 30s, reset on success)
+ * and are reported with fatal=false; any other error (401/403/404…) is reported with fatal=true and stops polling.
+ * Ticks are skipped while the tab is hidden.
  */
-export function pollAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, onError: (error: unknown) => void, intervalMs = ANALYSIS_POLL_INTERVAL_MS) {
+export function pollAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, onError: (error: unknown, fatal: boolean) => void, intervalMs = ANALYSIS_POLL_INTERVAL_MS) {
   let stopped = false;
+  let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const controller = new AbortController();
+  const schedule = (delay: number) => { if (!stopped) timer = setTimeout(tick, delay); };
   async function tick() {
+    if (typeof document !== "undefined" && document.hidden) { schedule(intervalMs); return; }
     try {
       const status = await getAnalysis(id, controller.signal);
       if (stopped) return;
+      failures = 0;
       onStatus(status);
-      if (isDone(status.status)) return;
+      if (!isDone(status.status)) schedule(intervalMs);
     } catch (error) {
       if (stopped) return;
-      onError(error);
+      if (!isRetryableAnalysisError(error)) { stopped = true; onError(error, true); return; }
+      failures++;
+      onError(error, false);
+      schedule(pollBackoffMs(failures));
     }
-    timer = setTimeout(tick, intervalMs);
   }
-  timer = setTimeout(tick, 0);
+  schedule(0);
   return () => { stopped = true; clearTimeout(timer); controller.abort(); };
 }
 

@@ -205,11 +205,13 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 ### 6.0 진행 상황 스트림 `GET /v1/analyses/{id}/events`
 
-현재 프론트 정책은 SSE 우선, 끊기면 폴링이다(2026-12-02 바뀜). 구현 기준은 `frontend/src/lib/analyses.ts`의 `watchAnalysis`·`pollAnalysis`(3초 간격, `ANALYSIS_POLL_INTERVAL_MS`)와 `screens.tsx`의 `LiveAnalysisScreen`이다. 새로고침하면 `GET /v1/me/analysis`로 가장 최근 작업을 찾아 이어서 기다린다.
+현재 프론트 정책은 SSE 우선, 끊기면 폴링이다(2026-12-02 바뀜). 결과 화면(`/result`)의 뒤로 가기와 오류 동작은 `/analysis`로 보내지 않는다(심사 화면은 덱이 준비된 작업이면 다시 `/result`로 보내기 때문이다). 결과를 못 불러오면 그 자리에서 다시 부른다. 구현 기준은 `frontend/src/lib/analyses.ts`의 `watchAnalysis`·`pollAnalysis`(3초 간격, `ANALYSIS_POLL_INTERVAL_MS`)와 `screens.tsx`의 `LiveAnalysisScreen`이다. 새로고침하면 `GET /v1/me/analysis`로 가장 최근 작업을 찾아 이어서 기다린다.
 
 - 진행 상황은 SSE로 받기를 권한다. 상태가 바뀌는 순간 서버가 보내므로, 순위 반영(`RANKING_PENDING` → `SUCCEEDED`)처럼 1~2초 만에 끝나는 단계도 놓치지 않는다.
 - 연결하자마자 현재 단계를 한 번 받고, 단계가 바뀔 때마다 하나씩 받는다.
 - 이벤트 이름은 `status`, `data`는 `GET /v1/analyses/{id}`와 같은 JSON이다.
+- 모르는 `status` 값(서버가 앞으로 더할 단계)은 "아직 작업 중"으로 다룬다. 스트림을 끊지 말고 기다린다. `RECAP`을 모르는 옛 번들은 이 값을 받으면 스트림을 끊으므로, `RECAP`을 내는 백엔드는 프론트를 먼저 배포한 뒤에 배포한다.
+- 폴링(`pollAnalysis`)은 네트워크 오류·시간 초과·`408`·`429`·`5xx`만 다시 묻는다. 간격은 3초 → 6초 → 12초 → 30초로 늘리고, 성공하면 3초로 돌아간다. 탭이 가려져 있으면 그 차례는 건너뛴다. `401`·`403`은 폴링을 멈추고 오류 안내를 띄운다(춤도 멈춘다). `404`면 업로드 안내로 바꾼다. 처음 상태 조회가 다시 물을 만한 오류로 실패해도 같은 폴링으로 넘어간다.
 - `id`는 진행 단계 순번이다(`VALIDATING` 0, `QUEUED` 1, `ANALYZING` 2, `RANKING_PENDING` 3, `SUCCEEDED` 4, `FAILED` 5, `RECAP` 6). `RECAP`은 화면 순서로는 `ANALYZING` 다음이지만 기존 번호를 바꾸지 않으려고 맨 뒤 번호를 받았다. 순서 비교에 `id`를 쓰지 말고 `status` 값으로 판단한다. AI 제공자가 잠시 막아 대기열로 돌아가면 작아질 수 있다.
 - `SUCCEEDED`나 `FAILED`를 보낸 뒤 서버가 닫는다. 이미 끝난 작업에 연결하면 끝난 단계를 받고 바로 닫힌다.
 - 15초마다 주석 줄(`: heartbeat`)이 온다. `EventSource`는 이 줄을 이벤트로 넘기지 않는다.
