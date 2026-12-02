@@ -24,7 +24,7 @@ data class ConclusionContext(
 
     /**
      * 덱이 고른 장면의 줄 번호(20판): 이 응답과 받아 둔 근거 카드의 말풍선, 대표 말풍선 [heroLineId]와 받아 둔 대표 말풍선.
-     * 결론 조각이 이 장면 창의 다른 사람 반응 낱말을 써도 지어낸 낱말로 치지 않는다([RoastBrief.inventedNounIn]).
+     * 단체방이면 산타의 한마디가 이 장면 창의 다른 사람 반응 낱말을 써도 지어낸 낱말로 치지 않는다([RoastBrief.inventedSceneNounIn]).
      */
     fun sceneLines(heroLineId: Int?): List<Int> =
         (evidence.lineIds() + kept.lineIds() + listOfNotNull(heroLineId, keptConclusion.hero?.heroLineId)).distinct()

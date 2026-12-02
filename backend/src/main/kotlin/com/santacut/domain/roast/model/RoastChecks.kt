@@ -166,7 +166,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
                 listOfNotNull(
                     rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" },
                     bandLabelProblem(text, brief),
-                    brief.inventedNounIn(text, rules, sceneLines)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 판정 한 줄도 이 사람 말풍선·칩에 나온 일로 찌른다)" },
+                    brief.inventedSceneNounIn(text, rules, sceneLines)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 판정 한 줄도 이 사람 말풍선·칩에 나온 일로 찌른다)" },
                     brief.silenceClaimIn(text, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
                     brief.restatedStatNumberIn(text)?.let { number -> "판정 한 줄: ${ConclusionDraft.RESTATED_STAT}($number, 올해 한 줄 평은 숫자 없이 쓴다)" },
                 )

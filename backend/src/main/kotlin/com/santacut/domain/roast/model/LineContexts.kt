@@ -131,7 +131,7 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
                 val previous = neighbors(messages, center, BACKWARD).firstOrNull()
                 val after = neighbors(messages, center, FORWARD)
                 val flags = flagsAt(messages, previous, after, marks)
-                flags.takeIf { found -> found.isNotEmpty() }?.let { found -> HookedLine(order + 1, found, triggerOffsetOf(found, messages, after)) }
+                flags.takeIf { found -> found.isNotEmpty() }?.let { found -> HookedLine(order + 1, found, triggerOffsetOf(found, messages, after, marks)) }
             }
             return LineHooks(flagged.associate { line -> line.number to line.flags }, flagged.mapNotNull { line -> line.trigger?.let { offset -> line.number to offset } }.toMap())
         }
@@ -149,15 +149,16 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
         }
 
         /**
-         * 표시 [flags] 가운데 뒤 창에서 반전을 낸 메시지의 창 자리(20판). 다른 사람이 뒤집었으면 그 답, 아니면 본인 다음 말([after]의 첫 메시지)이다.
-         * 본인 앞 말만 어긋난 표시처럼 뒤 창에 반전 글이 없으면 null이다. 작가 입력에 반전 글을 싣는 데 쓴다([LineHooks.triggerOf]).
+         * 표시 [flags] 가운데 뒤 창에서 반전을 낸 메시지의 창 자리(20판). 다른 사람이 뒤집었으면 그 답, 아니면 실제로 어긋나거나([HookMarks.flipsSelf]) 바로 실행한([HookMarks.followsThrough])
+         * 본인 다음 말([after]의 첫 메시지)이다. 본인 앞 말만 어긋난 표시처럼 뒤 창에 반전 글이 없으면 null이다. 작가 입력에 반전 글을 싣는 데 쓴다([LineHooks.triggerOf]).
          */
-        private fun triggerOffsetOf(flags: Set<HookFlag>, messages: List<ScoringMessage>, after: List<Int>): Int? {
+        private fun triggerOffsetOf(flags: Set<HookFlag>, messages: List<ScoringMessage>, after: List<Int>, marks: HookMarks): Int? {
             val replyAt = after.indexOfFirst { index -> !messages[index].isSelf() }.takeIf { at -> at >= 0 }
-            val nextIsSelf = after.firstOrNull()?.let(messages::get)?.isSelf() == true
+            val next = after.firstOrNull()?.let(messages::get)?.takeIf(ScoringMessage::isSelf)?.normalizedText()
+            val nextFlips = next != null && (marks.flipsSelf(next) || marks.followsThrough(next))
             return when {
                 HookFlag.REPLY_FLIP in flags && replyAt != null -> replyAt + 1
-                nextIsSelf && (HookFlag.SELF_FLIP in flags || HookFlag.FOLLOW_THROUGH in flags) -> 1
+                nextFlips && (HookFlag.SELF_FLIP in flags || HookFlag.FOLLOW_THROUGH in flags) -> 1
                 else -> null
             }
         }

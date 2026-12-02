@@ -36,6 +36,9 @@ class RecapRound15Test {
         message(3, "그래도 오늘이 진짜임"), message(4, "스쿼트 몇 개 할 건데", PARTNER),
     ) + (1..LEG_LINES).map { day -> message(day * MINUTES_PER_DAY, "빨리 와 빨리 진짜 오늘도 늦음 $day") }
 
+    /** 같은 대화에 다른 사람 한 명이 더 있는 단체방. 본인 줄 번호는 [legDay]와 같다. */
+    private val legDayGroup = legDay + message((LEG_LINES + 1) * MINUTES_PER_DAY, "다들 내일 봐", OTHER)
+
     @Test
     fun `판정 한 줄은 28자까지 받는다`() {
         assertNull(RoastTextKind.VERDICT_LINE.lengthProblemOf("가".repeat(VERDICT_MAX)))
@@ -78,13 +81,41 @@ class RecapRound15Test {
     }
 
     @Test
-    fun `판정 한 줄은 덱이 고른 장면 창의 다른 사람 반응 낱말을 지어낸 낱말로 치지 않는다`() {
-        val brief = TestRoasts.brief(legDay)
+    fun `단체방의 판정 한 줄과 산타의 한마디는 덱이 고른 장면 창의 다른 사람 반응 낱말을 지어낸 낱말로 치지 않는다`() {
+        val brief = TestRoasts.brief(legDayGroup)
         val text = "스쿼트 질문에도 '빨리' 소집으로 맞선 한 해."
         val alone = RoastChecks.verdictProblemsOf(text, brief, rules)
         assertTrue(alone.any { reason -> EvidenceDraft.INVENTED in reason }, "장면 없이는 다른 사람 말 낱말이 근거가 아니다 $alone")
         val scene = RoastChecks.verdictProblemsOf(text, brief, rules, listOf(1))
         assertTrue(scene.none { reason -> EvidenceDraft.INVENTED in reason }, scene.toString())
+        val memo = ConclusionDraft("빨리왕", 1, null, "{rank}도 결국 '빨리'.", "스쿼트 질문 앞에서도 '빨리' 소집함.")
+            .memoCheck(brief, rules, ConclusionContext(evidence = EvidenceDrafts(listOf(EvidenceDraft(REASON, 1, "x", "", "")))))
+        assertTrue(memo.reasons.none { reason -> EvidenceDraft.INVENTED in reason }, memo.toString())
+    }
+
+    @Test
+    fun `둘이 나눈 대화는 장면을 넓히지 않고 칭호와 마지막 한 줄은 단체방에서도 다른 사람만 쓴 명사로 떨어진다`() {
+        val pair = TestRoasts.brief(legDay)
+        assertTrue(pair.isOneOnOne())
+        val verdict = RoastChecks.verdictProblemsOf("스쿼트 질문에도 '빨리' 소집으로 맞선 한 해.", pair, rules, listOf(1))
+        assertTrue(verdict.any { reason -> EvidenceDraft.INVENTED in reason }, "1:1은 상대 한 사람 말이 공유 문장에 옮겨지지 않게 한다 $verdict")
+        listOf(pair, TestRoasts.brief(legDayGroup)).forEach { brief ->
+            val context = ConclusionContext(evidence = EvidenceDrafts(listOf(EvidenceDraft(REASON, 1, "x", "", ""))))
+            val checks = ConclusionDraft("스쿼트왕", 1, null, "스쿼트 앞에서 {rank}.").checks(brief, rules, context)
+            val title = checks.first { check -> check.field == ConclusionDraft.TITLE_FIELD }.reasons
+            val final = checks.first { check -> check.field == ConclusionDraft.FINAL_LINE_FIELD }.reasons
+            assertTrue(title.any { reason -> "스쿼트" in reason }, title.toString())
+            assertTrue(final.any { reason -> EvidenceDraft.INVENTED in reason && "스쿼트" in reason && RoastSeverity.isHard(reason) }, final.toString())
+        }
+    }
+
+    @Test
+    fun `털어놓음 낱말은 고른 장면에 반전 훅이 있을 때만 지어낸 낱말이 아니다`() {
+        val brief = TestRoasts.brief(legDayGroup)
+        val text = "어제 하체 실토까지 한 '빨리'의 한 해."
+        assertNull(brief.inventedSceneNounIn(text, rules, listOf(1)), "되물음 훅이 붙은 장면이다")
+        assertEquals("실토", brief.inventedSceneNounIn(text, rules, emptyList()))
+        assertEquals("실토", brief.inventedNounIn("어제 하체 실토까지 함.", rules, QUIET_LINE), "훅 없는 줄의 창이면 지어낸 장면이다")
     }
 
     @Test
@@ -109,11 +140,40 @@ class RecapRound15Test {
     }
 
     @Test
+    fun `지난 관형형과 하기엔은 명사로 세지 않고 치킨·알람·모기 같은 명사는 여전히 잡는다`() {
+        listOf("수영 일정이 안 나온 날도 가자 함.", "수영복 놓고 온 게 들킨 날임.", "수영 가자 하기엔 날이 추움.").forEach { text ->
+            assertNull(swim.inventedNounIn(text, rules), text)
+        }
+        assertEquals("치킨", swim.inventedNounIn("치킨 시킴.", rules))
+        assertEquals("알람", swim.inventedNounIn("알람 끔.", rules))
+        assertEquals("모기", swim.inventedNounIn("모기를 잡음.", rules), "하기·보기·되기가 아닌 -기 명사는 그대로 잡는다")
+        assertEquals(listOf("낮"), rules.timeWordsIn("낮에 수영 가자 함."))
+        listOf("등급이 생각보다 낮은 편임.", "점수가 낮음.", "기대가 낮고 결과는 좋음.").forEach { text -> assertTrue(rules.timeWordsIn(text).isEmpty(), text) }
+    }
+
+    @Test
+    fun `반전 글은 다음 메시지가 실제로 어긋나거나 바로 실행할 때만 고르고 앞 말만 어긋나면 싣지 않는다`() {
+        val hooks = LineContexts.hooksOf(
+            listOf(message(0, "오늘 저녁은 샐러드만 먹음"), message(1, "아 근데 치킨 남은 거 있음"), message(2, "그래서 치킨도 먹음")),
+            rules.hookMarks,
+        )
+        assertEquals(1, hooks.triggerOf(1), hooks.flagsOf(1).toString())
+        val previousOnly = LineContexts.hooksOf(listOf(message(0, "아 근데 치킨 남은 거 있음"), message(1, "샐러드는 내일 먹음")), rules.hookMarks)
+        assertTrue(HookFlag.SELF_FLIP in previousOnly.flagsOf(2), previousOnly.flagsOf(2).toString())
+        assertNull(previousOnly.triggerOf(2))
+    }
+
+    @Test
     fun `창이 받쳐 주지 않는 순서 단정은 근거 한 줄에서 떨어지고 말풍선이 순서를 말했으면 받는다`() {
         val claimed = EvidenceDraft(REASON, 1, GAJA, "수영소집상", "아침 수영 공지를 올림. 답이 오기도 전에 수영복부터 챙김.").problems(swim, rules)
         assertTrue(claimed.any { reason -> "창에 없는 순서 단정" in reason && RoastSeverity.isHard(reason) }, claimed.toString())
-        val said = EvidenceDraft(REASON, 3, GAJA, "수영먼저상", "밥 약속 앞에 수영을 끼워 넣음. 밥 먹기 전에 수영부터 하자고 못 박음.").problems(swim, rules)
+        val said = EvidenceDraft(REASON, 3, GAJA, "수영먼저상", "밥 약속 앞에 수영을 끼워 넣음. 밥 먹기도 전에 수영부터 하자고 못 박음.").problems(swim, rules)
         assertTrue(said.none { reason -> "순서 단정" in reason }, said.toString())
+        val morning = briefOf(GIFT, listOf(phrase("gaja", "가자", "27번")), listOf("오전에 수영 가자 다들"), RoastSlots(1, 0, 0), quotes = listOf("가자"), transcript = true)
+        val forenoon = EvidenceDraft(REASON, 1, GAJA, "오전수영상", "오전 수영을 소집함. 답이 오기도 전에 수영복부터 챙김.").problems(morning, rules)
+        assertTrue(forenoon.any { reason -> "창에 없는 순서 단정" in reason }, "오전에는 순서 말이 아니다 $forenoon")
+        assertFalse(rules.saysOrder(listOf("오전에 가자", "예전에 갔음", "이전에 봄")))
+        assertTrue(rules.saysOrder(listOf("밥 전에 가자")))
     }
 
     @Test
@@ -152,6 +212,10 @@ class RecapRound15Test {
 
     companion object {
         private const val PARTNER = "다른사람"
+        private const val OTHER = "또다른사람"
+
+        /** 훅 표시가 없는 하루치 말풍선 줄 번호. */
+        private const val QUIET_LINE = 10
         private const val GIFT = 8120
         private const val REASON = "reason"
         private const val GAJA = "phrase_gaja"

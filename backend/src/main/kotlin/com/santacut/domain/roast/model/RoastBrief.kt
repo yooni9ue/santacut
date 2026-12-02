@@ -165,16 +165,28 @@ class RoastBrief(
      * 인용 후보, 허용 유행어, 판정 말, 숫자·기록 카드 글(20판), 덱 공용 낱말([RoastRules.deckWords])
      * 어디에도 없으면 그 낱말이다. 세 음절 이상이면 끝 한 음절을 뗀 꼴('풋살장'의 풋살)이 있어도 받는다. 대화가 없는 입력(대체 문장만 쓰는 덱)은 보지 않는다. 없으면 null이다.
      */
-    fun inventedNounIn(text: String, rules: RoastRules, lineId: Int? = null): String? = inventedNounIn(text, rules, listOfNotNull(lineId))
+    fun inventedNounIn(text: String, rules: RoastRules, lineId: Int? = null): String? =
+        inventedNounWith(text, rules, listOfNotNull(lineId), contexts.partnerTextsOf(lineId))
 
     /**
-     * [inventedNounIn]과 같되 상대 메시지는 덱이 고른 장면 [sceneLines](근거 카드 말풍선과 대표 말풍선의 줄 번호)의 창에서 받는다(20판).
-     * 판정 한 줄·칭호·마지막 한 줄·산타의 한마디·캐릭터 한 줄은 줄 번호가 없어 다른 사람 반응의 낱말('공범')을 쓰면 떨어졌다(14차 사유 1위).
+     * [inventedNounIn]과 같되 상대 메시지는 덱이 고른 장면 [sceneLines](근거 카드 말풍선과 대표 말풍선의 줄 번호)의 창에서 받는다(20판, 판정 한 줄과 산타의 한마디만).
+     * 줄 번호가 없는 필드가 다른 사람 반응의 낱말('공범')을 쓰면 떨어졌다(14차 사유 1위). 둘이 나눈 대화(1:1)에서는 장면을 넓히지 않는다.
+     * 상대 한 사람의 말이 공유되는 문장에 옮겨질 수 있어서다. 칭호·마지막 한 줄·캐릭터 한 줄은 공유 카드 맨 앞에 크게 찍혀 넓히지 않는다([inventedNounIn]).
      */
-    fun inventedNounIn(text: String, rules: RoastRules, sceneLines: Collection<Int>): String? {
+    fun inventedSceneNounIn(text: String, rules: RoastRules, sceneLines: Collection<Int>): String? {
+        val scenes = if (isOneOnOne()) emptyList() else sceneLines.distinct()
+        return inventedNounWith(text, rules, scenes, scenes.flatMap(contexts::partnerTextsOf))
+    }
+
+    /**
+     * 근거 글에 장면 창의 상대 메시지 [partnerTexts]를 더해 [text]의 지어낸 명사를 찾는다. 털어놓음 낱말([RoastRules.revealNouns]: 실토, 폭로, 자백, 선언)은
+     * 장면 [scenes] 가운데 반전 훅(되물음, 본인 말 어긋남, 바로 실행)이 붙은 줄이 있을 때만 받는다(20판 리뷰: 그런 반전이 없는 장면에 '실토'를 붙이면 지어낸 장면이다).
+     */
+    private fun inventedNounWith(text: String, rules: RoastRules, scenes: List<Int>, partnerTexts: List<String>): String? {
         if (lines.size() == 0) return null
-        val grounds = groundsFor(rules) + LINE_BREAK + sceneLines.distinct().flatMap(contexts::partnerTextsOf).joinToString(LINE_BREAK)
-        return nounsIn(text).firstOrNull { noun -> !isGrounded(noun, grounds, rules) }
+        val grounds = groundsFor(rules) + LINE_BREAK + partnerTexts.joinToString(LINE_BREAK)
+        val flipped = scenes.any { lineId -> hooksOf(lineId).any { flag -> flag != HookFlag.CHIP_NUMBER } }
+        return nounsIn(text).firstOrNull { noun -> !isGrounded(noun, grounds, rules) && !(flipped && rules.isRevealNoun(noun)) }
     }
 
     /**
@@ -233,7 +245,9 @@ class RoastBrief(
 
     /**
      * 지어낸 낱말을 볼 근거 글: 보낸 본인 줄, 말풍선 표시, 앞뒤 창의 본인 메시지, 칩 글(이름, 값, 뜻 풀이, 버릇 낱말), 화제 후보, 인용 후보, 허용 유행어 표기, 펀치 표지,
-     * 정해 준 판정·펀치 틀, 판정 말, 숫자·기록 카드 글(큰 값·비교·덧붙는 사실, 20판)을 줄바꿈으로 이은 것. 상대 메시지는 근거로 치지 않는다(상대 말의 낱말·이름이 카드에 실리지 않게 한다). 입력 하나에 한 번만 만든다(규칙은 앱에 하나다).
+     * 정해 준 판정·펀치 틀, 판정 말, 숫자·기록 카드 글(큰 값·비교·덧붙는 사실, 20판)을 줄바꿈으로 이은 것. 상대 메시지는 이 글에 넣지 않는다(상대 말의 낱말·이름이 카드에 실리지 않게 한다).
+     * 상대 메시지는 부르는 쪽이 장면을 정해 따로 더한다: 근거 카드는 고른 말풍선의 창([inventedNounIn]), 단체방의 판정 한 줄·산타의 한마디는 덱이 고른 장면의 창([inventedSceneNounIn])이다.
+     * 입력 하나에 한 번만 만든다(규칙은 앱에 하나다).
      */
     private fun groundsFor(rules: RoastRules): String = groundsCache ?: buildGrounds(rules).also { built -> groundsCache = built }
 
@@ -1088,14 +1102,21 @@ class RoastBrief(
         /** 조사를 뗀 뒤 이 음절로 끝나면 서술어 줄기로 본다(남발하는의 남발하). */
         private val VERB_STEM_ENDINGS = setOf('하', '되', '시', '었', '았', '겠', '같', '지', '없', '있')
 
-        /** 조사 없이 이 음절로 끝나는 낱말은 서술어·부사꼴로 보고 명사로 치지 않는다(남발함, 붙임, 과한, 신나서, 했다, 20판부터 안 나온·들킨·맞선 같은 지난 관형형. 받침 ㄴ 끝을 모두 빼면 정산·사진 같은 명사도 빠져 음절을 골라 둔다). */
+        /** 조사 없이 이 음절로 끝나는 낱말은 서술어·부사꼴로 보고 명사로 치지 않는다(남발함, 붙임, 과한, 신나서, 했다). */
         private val PREDICATE_ENDINGS = setOf(
             '다', '함', '임', '음', '됨', '짐', '김', '림', '침', '냄', '줌', '봄', '씀', '둠', '옴', '춤', '켬', '앎', '듦', '한', '할', '했', '해', '고', '게', '서', '며',
             '면', '지', '니', '요', '냐', '던', '는', '은', '운', '인', '린', '진', '된', '낸', '친', '긴', '난', '간', '겠', '네', '죠', '까', '라', '러', '려', '도', '나',
             '듯', '셈', '데', '중', '각', '걸', '건', '갈', '줘', '져', '쳐', '워', '와', '봐', '야', '어', '아', '여', '써', '내', '래', '대', '든', '랑', '께', '히', '이',
             '리', '르', '로', '만', '럼', '자', '저', '번', '등', '쯤', '뿐', '급', '격', '감', '준', '갔', '왔', '봤', '났', '줬', '렸', '켰', '쳤', '졌', '웠', '혔',
             '꿈', '름', '잼', '않', '없', '있', '같', '싶', '좋', '많', '쁨', '움', '기', '남', '듦', '꾸',
-            '온', '본', '쓴', '탄', '찬', '뺀', '둔', '넨', '켠', '킨', '선',
+        )
+
+        /**
+         * 받침 ㄴ으로 끝나 명사처럼 보이는 지난 관형형(20판: 안 나온, 들킨, 맞선). 14차 리플레이에서 대화에 없는 낱말로 떨어졌다.
+         * 끝 음절만 보면 치킨·정산 같은 명사도 빠지므로 낱말째로 둔다.
+         */
+        private val ADNOMINAL_WORDS = setOf(
+            "나온", "들어온", "돌아온", "따라온", "넘어온", "몰려온", "나선", "맞선", "들어선", "들킨", "건넨", "꺼낸", "쳐다본", "알아본", "해본", "써본",
         )
         private const val SATURDAY = 6
         private const val WEEKEND_WORD = "주말"
@@ -1152,15 +1173,15 @@ class RoastBrief(
 
         private fun nounCandidateOf(token: String): String? {
             val particle = NOUN_PARTICLES.firstOrNull(token::endsWith)
-            if (particle == null) return token.takeUnless { token.last() in PREDICATE_ENDINGS || token.last() in VERB_STEM_ENDINGS || TextProblems.isNominalizedPredicate(token) }
+            if (particle == null) return token.takeUnless { token.last() in PREDICATE_ENDINGS || token.last() in VERB_STEM_ENDINGS || token in ADNOMINAL_WORDS || TextProblems.isNominalizedPredicate(token) }
             val stripped = token.dropLast(particle.length)
             if (stripped.length < STEM || particle in ADNOMINAL_PARTICLES || stripped.last() in CONNECTIVE_ENDINGS) return null
             val noun = NOUN_TAILS.firstOrNull { tail -> stripped.endsWith(tail) && stripped.length - tail.length >= STEM }?.let { tail -> stripped.dropLast(tail.length) } ?: stripped
-            return noun.takeUnless { noun.last() in VERB_STEM_ENDINGS || noun.last() == NOMINAL_KI }
+            return noun.takeUnless { noun.last() in VERB_STEM_ENDINGS || noun in NOMINAL_KI_WORDS }
         }
 
-        /** 동사를 명사꼴로 만든 끝 음절(하기엔·보기엔의 기, 20판). 조사를 뗀 낱말이 이 음절로 끝나면 명사로 치지 않는다. */
-        private const val NOMINAL_KI = '기'
+        /** 동사를 명사꼴로 만든 낱말(하기엔·보기엔·되기엔의 줄기, 20판). 조사를 뗀 낱말이 이 꼴이면 명사로 치지 않는다. 고기·얘기 같은 명사는 그대로 본다. */
+        private val NOMINAL_KI_WORDS = setOf("하기", "보기", "되기")
 
         /** 칭호처럼 사람을 부르는 꼬리. 떼고 남은 낱말이 대화에 있으면 지어낸 낱말로 치지 않는다('재촉왕'의 재촉). */
         private val PERSON_SUFFIXES = listOf("요정", "장인", "담당", "대장", "반장", "요원", "머신", "전문", "왕", "사", "러", "꾼", "봇", "님", "러버")

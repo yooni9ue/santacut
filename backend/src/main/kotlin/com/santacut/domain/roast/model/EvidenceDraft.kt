@@ -101,12 +101,12 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     /**
-     * 순서 단정([RoastRules.orderClaimIn]: 오기도 전에, 보다 먼저)을 고른 말풍선 [quote]와 앞뒤 창이 받쳐 주지 않는 사유(떨어진다, 20판).
+     * 순서 단정([RoastRules.orderClaimIn]: 오기도 전에)을 고른 말풍선 [quote]와 앞뒤 본인 메시지가 받쳐 주지 않는 사유(떨어진다, 20판).
      * 14차 심사에서 '답장 오기도 전에 주소부터'가 창의 순서(다른 사람이 먼저 메뉴를 답했다)와 거꾸로였다. 장면이 순서를 말했으면([RoastRules.saysOrder]) 받는다.
      */
     private fun orderClaimProblem(brief: RoastBrief, rules: RoastRules, quote: String?): String? {
         val claim = rules.orderClaimIn(line) ?: return null
-        val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId)
+        val scene = listOfNotNull(quote) + brief.contextTextsOf(lineId, selfOnly = true)
         return "$LINE: 창에 없는 순서 단정($claim, 앞뒤 메시지에 나온 순서로만 쓴다)".takeUnless { rules.saysOrder(scene) }
     }
 
@@ -119,8 +119,8 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val punch = TextProblems.beatsOf(line, rules).drop(1).joinToString(SPACE).ifBlank { return null }
         val chipValue = brief.chipOf(chipKey)?.value
         if (chipValue != null && chipValue in punch) return null
-        val stems = brief.contextTextsAfter(lineId).flatMap { text -> HANGUL_RUN.findAll(text).map { match -> match.value.take(STEM) }.toList() }.toSet()
-        val used = HANGUL_RUN.findAll(punch).any { match -> match.value.take(STEM) in stems }
+        val stems = brief.contextTextsAfter(lineId).flatMap(TextProblems::contentStemsOf).toSet()
+        val used = TextProblems.contentStemsOf(punch).any(stems::contains)
         return "$LINE: $MISSED_FLIP(다음 답이나 본인 다음 말을 둘째 문장에 네 말로 푼다)".takeUnless { used }
     }
 
