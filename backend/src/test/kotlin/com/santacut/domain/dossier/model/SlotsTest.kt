@@ -17,6 +17,24 @@ class SlotsTest {
     }
 
     @Test
+    fun `값 슬롯 바로 뒤에 적은 조사는 단위까지 붙은 값의 끝소리에 맞춰 고친다`() {
+        assertEquals("'ㅇㅋ' 4번으로 왕관 나눠 씀", Slots.of("top" to "'ㅇㅋ' 4번").fill("{top}로 왕관 나눠 씀"))
+        assertEquals("37자면 충분하다는 주의", Slots.of("longest" to "37자").fill("{longest}이면 충분하다는 주의"))
+        assertEquals("40개면 충분", Slots.of("longest" to "40개").fill("{longest}면 충분"))
+        assertEquals("170번으로 방 데움", Slots.of("kind" to "170번").fill("{kind}로 방 데움"))
+        assertEquals("11월로 넘어감", Slots.of("month" to "11월").fill("{month}으로 넘어감"))
+        assertEquals("'진짜'가 1위", Slots.of("phrase" to "진짜").fill("'{phrase}'이 1위"))
+        assertEquals("3번이랑 2번", Slots.of("a" to "3번", "b" to "2번").fill("{a}랑 {b}"))
+    }
+
+    @Test
+    fun `조사가 아니라 낱말이 이어지거나 끝소리를 모르는 값이면 적힌 글을 그대로 둔다`() {
+        assertEquals("170번가득", Slots.of("kind" to "170번").fill("{kind}가득"))
+        assertEquals("'ㅇㅋ'로 끝", Slots.of("phrase" to "ㅇㅋ").fill("'{phrase}'로 끝"))
+        assertEquals("{rank} 확정", Slots.of("habit" to "빨리").fillKnown("{rank} 확정"))
+    }
+
+    @Test
     fun `자모로 끝나는 값에는 조사를 고를 수 없어 조사 슬롯을 쓴 템플릿은 채우지 않는다`() {
         val slots = Slots.of("phrase" to "ㄹㅇ")
 

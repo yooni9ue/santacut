@@ -2,6 +2,7 @@ package com.santacut.domain.roast.model
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
+import com.santacut.domain.dossier.model.Slots
 
 /**
  * 대체 라벨이나 대체 한 줄 후보 목록(roast/fallback.json). [PHRASE]가 든 후보는 칩의 입버릇 표기를 넣어 쓰는 틀이고, 없는 후보는 그대로 쓰는 고정 문장이다.
@@ -36,7 +37,7 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
     /** [pick]이 고르는 후보: 입버릇 [phrase]로 채운 틀 가운데 [maxLength]자 안인 것, 없으면 고정 문장 전부. */
     fun candidates(phrase: String?, maxLength: Int): List<String> {
         val filled = phrase?.let { value ->
-            values.filter { template -> PHRASE in template }.map { template -> template.replace(PHRASE, value) }
+            values.filter { template -> PHRASE in template }.map { template -> filled(template, value) }
                 .filter { text -> text.codePointCount(0, text.length) <= maxLength }
         }.orEmpty()
         return filled.ifEmpty { values.filterNot { template -> PHRASE in template } }
@@ -44,7 +45,7 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
 
     /** 입버릇 [phrase]로 채운 틀 전부(입버릇이 없으면 틀은 빼고)와 고정 문장 전부. 버릇 이름 후보를 모두 펼칠 때 쓴다. */
     fun allFilled(phrase: String?): List<String> =
-        values.mapNotNull { template -> if (PHRASE in template) phrase?.let { value -> template.replace(PHRASE, value) } else template }
+        values.mapNotNull { template -> if (PHRASE in template) phrase?.let { value -> filled(template, value) } else template }
 
     /**
      * 틀의 [PHRASE] 자리를 채움말 [fillers]로 채워 [maxLength]자 안이고 [grounded]를 통과하는 첫 문장. 채움말은 앞에서부터, 틀은 [index] 자리부터 돌려 본다.
@@ -53,7 +54,7 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
      */
     fun pickGrounded(index: Int, fillers: List<String>, maxLength: Int, grounded: (String) -> Boolean): String {
         val templates = rotated(values.filter { template -> PHRASE in template }, index)
-        val filled = fillers.flatMap { filler -> templates.map { template -> template.replace(PHRASE, filler) } }
+        val filled = fillers.flatMap { filler -> templates.map { template -> filled(template, filler) } }
             .filter { text -> text.codePointCount(0, text.length) <= maxLength }
         val plain = plainTexts()
         return filled.firstOrNull(grounded) ?: filled.firstOrNull() ?: plain[index.mod(plain.size)]
@@ -70,5 +71,10 @@ class CopyTemplates @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
 
         /** 입버릇 표기를 넣을 자리. */
         const val PHRASE = "{phrase}"
+
+        /** 틀 [template]의 입버릇 자리를 [value]로 채운다. 자리 바로 뒤에 적은 조사는 값의 끝소리에 맞춰 고친다([Slots.fill], 17차 '4번로'). */
+        private fun filled(template: String, value: String): String = Slots.of(PHRASE_SLOT to value).fill(template)
+
+        private const val PHRASE_SLOT = "phrase"
     }
 }
