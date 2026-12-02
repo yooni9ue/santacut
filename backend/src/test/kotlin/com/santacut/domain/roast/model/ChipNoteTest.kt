@@ -142,6 +142,14 @@ class ChipNoteTest {
     }
 
     @Test
+    fun `15차 리뷰 - 반올림하면 10이 되는 9점95배부터 10배 이상으로 묶어 10점0배를 찍지 않는다`() {
+        val room = room(members = 2, othersText = 1_000, phrases = mapOf("gogo" to 20))
+        assertEquals("상대의 10배 이상", ChipNote.ofPhraseIn(room, "gogo", 199, 500, 1.0), "199 ÷ 20 = 9.95배")
+        assertEquals("상대의 9.9배", ChipNote.ofPhraseIn(room, "gogo", 198, 500, 1.0), "198 ÷ 20 = 9.9배")
+        assertEquals("보통 사람의 10배 이상", ChipNote.ofPhrase(false, 199, 1_000, 2.0), "19.9 ÷ 2 = 9.95배")
+    }
+
+    @Test
     fun `15차 - 판정관이 다시 센 방 평균 배수와 같다`() {
         assertEquals("방 평균의 6.7배", ChipNote.ofPhraseIn(room(members = 5, othersText = 400, phrases = mapOf("gomawo" to 33)), "gomawo", 55, 487, 1.5), "organizer: 남들 4명 33번")
         assertEquals("방 평균의 7.4배", ChipNote.ofPhraseIn(room(members = 5, othersText = 300, phrases = mapOf("wae" to 7)), "wae", 13, 303, 1.0), "coalish: 남들 4명 7번")

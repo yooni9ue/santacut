@@ -36,19 +36,20 @@ data class RecapNumbers(
 
     /**
      * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선). 방 평균은 본인을 뺀 사람들의 한 사람 평균이다([RoomStats.averageMultipleOf]).
-     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다), 여럿이면 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위"(순위는 [SHOWN_RANKS]위까지만 붙인다),
-     * 배수가 안 되어도 방 평균 이상이면 "단톡 지분 41% · 6명 중 2위"([SHOWN_RANKS]위까지 순위를 붙인다, 15차: 6명 방 2위가 '단톡 지분 18%'만 찍혀 비교가 약했다)다.
-     * 방 평균보다 적게 보냈으면 깎아내리지 않게 null이다.
+     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다)이다. 여럿이면 방 순위("6명 중 2위")를 늘 붙인다(오너 규칙: 순위는 늘 보인다, 15차 리뷰).
+     * 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위", 방 평균 이상이면 "단톡 지분 41% · 6명 중 2위",
+     * 방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인 "6명 중 5위 · 말은 아껴 씀"이다.
      * 방 집계가 없으면 보통 사람과 견준다([globalComparison]).
      */
     fun comparison(): String? {
         val found = room ?: return globalComparison()
         val share = sharePercent() ?: return null
         if (found.isPair()) return PAIR_SHARE_PREFIX + share + PERCENT_UNIT + PAIR_SHARE_SUFFIX
-        val multiple = found.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE } ?: return null
-        val rank = RANK_JOIN + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
-        ChipNote.ofRoom(multiple, false)?.let { note -> return note + (if (found.selfRank <= SHOWN_RANKS) rank else NO_RANK) }
-        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + (if (found.selfRank <= SHOWN_RANKS) rank else NO_RANK)
+        val rank = found.memberCount.toString() + RANK_INFIX + found.selfRank + RANK_SUFFIX
+        val multiple = found.averageMultipleOf(messageCount) ?: return rank
+        if (multiple < AT_AVERAGE) return rank + RANK_JOIN + QUIET_RANK_NOTE
+        ChipNote.ofRoom(multiple, false)?.let { note -> return note + RANK_JOIN + rank }
+        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + RANK_JOIN + rank
     }
 
     /**
@@ -136,11 +137,8 @@ data class RecapNumbers(
         /** 이 백분위 아래(보통보다 적게 보냄)는 비교 문구를 싣지 않는다. */
         private const val MIDDLE_PERCENTILE = 50.0
 
-        /** 방 순위는 이 순위까지만 적는다. 그 아래는 지분만 적어 깎아내리지 않는다. */
-        private const val SHOWN_RANKS = 2
-
-        /** 순위를 붙이지 않을 때 비교 뒤에 붙는 빈 꼬리. */
-        private const val NO_RANK = ""
+        /** 방 평균보다 적게 보낸 사람의 순위 뒤에 붙는 짝 문구. 순위를 깎아내리는 말로 읽히지 않게 한다. */
+        private const val QUIET_RANK_NOTE = "말은 아껴 씀"
         private const val MIN_SHARE_PERCENT = 1
 
         /** 방 평균과 같은 배수. 이보다 적게 보냈으면 단톡 지분을 싣지 않는다. */

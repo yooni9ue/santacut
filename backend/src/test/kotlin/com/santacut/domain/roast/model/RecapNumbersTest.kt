@@ -118,18 +118,28 @@ class RecapNumbersTest {
     fun `13차 - 방 집계가 있으면 단톡은 방 평균 배수와 위쪽 순위, 1대1은 내 말 지분으로 견준다`() {
         assertEquals("방 평균의 4.4배 · 5명 중 1위", roomNumbers(525, members = 5, total = 1_000, rank = 1).comparison(), "방 평균은 본인을 뺀 남들 한 사람 평균이다")
         assertEquals("방 평균의 2배 · 4명 중 2위", roomNumbers(300, members = 4, total = 750, rank = 2).comparison())
-        assertEquals("방 평균의 2.6배", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
+        assertEquals("방 평균의 2.6배 · 10명 중 3위", roomNumbers(120, members = 10, total = 540, rank = 3).comparison())
         assertEquals("단톡 지분 30% · 4명 중 1위", roomNumbers(300, members = 4, total = 1_000, rank = 1).comparison())
-        assertNull(roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison(), "방 평균보다 적게 보냈으면 지분을 싣지 않는다")
+        assertEquals("4명 중 4위 · 말은 아껴 씀", roomNumbers(124, members = 4, total = 1_000, rank = 4).comparison(), "방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인다")
         assertEquals("대화의 58%가 내 말", roomNumbers(580, members = 2, total = 1_000, rank = 1).comparison())
         assertEquals("대화의 99%가 내 말", roomNumbers(999, members = 2, total = 1_000, rank = 1).comparison(), "남이 있는 방은 100%로 쓰지 않는다")
         assertEquals("대화의 1%가 내 말", roomNumbers(2, members = 2, total = 1_000, rank = 2).comparison())
     }
 
     @Test
-    fun `15차 - 배수가 모자라도 방 2위까지는 지분 뒤에 순위를 붙이고 3위부터는 지분만 적는다`() {
+    fun `15차 리뷰 - 방 평균의 사람 수는 말풍선 10개 이상 보낸 남들만 센다`() {
+        val quietCrowd = RoomStats(800, 6, 1, 400, RoomBuckets(400, 0, 0, 0, 0), activeOthers = 1)
+
+        assertEquals(1.0, quietCrowd.averageMultipleOf(400), "활발한 한 명이 400개 가까이 보냈으면 그 한 명과 견준다(5명으로 나누면 5배)")
+        assertEquals(5, RoomStats(800, 6, 1, 400, RoomBuckets(400, 0, 0, 0, 0)).averageDivisor(), "세기 전 집계는 남들 사람 수다")
+        assertEquals("방 평균의 3배", ChipNote.ofPhraseIn(RoomStats(800, 6, 1, 400, RoomBuckets(400, 0, 0, 0, 0), mapOf("gogo" to 10), activeOthers = 1), "gogo", 30, 400, 1.0))
+    }
+
+    @Test
+    fun `15차 - 방 순위는 몇 위든 늘 붙인다`() {
         assertEquals("단톡 지분 18% · 6명 중 2위", roomNumbers(113, members = 6, total = 630, rank = 2).comparison(), "6명 방 2위(quietish)")
-        assertEquals("단톡 지분 18%", roomNumbers(113, members = 6, total = 630, rank = 3).comparison())
+        assertEquals("단톡 지분 18% · 6명 중 3위", roomNumbers(113, members = 6, total = 630, rank = 3).comparison())
+        assertEquals("6명 중 5위 · 말은 아껴 씀", roomNumbers(40, members = 6, total = 630, rank = 5).comparison())
     }
 
     @Test
