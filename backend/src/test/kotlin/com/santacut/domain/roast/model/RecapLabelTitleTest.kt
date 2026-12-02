@@ -46,7 +46,7 @@ class RecapLabelTitleTest {
 
     @Test
     fun `서버 대체 칭호는 모든 칩에서 칭호 검사를 통과한다`() {
-        val titles = catalog.fallback.chips.toList().flatMap { copy -> copy.titles.toList() }
+        val titles = catalog.fallback.chips.toList().flatMap { copy -> copy.titles.toList() + copy.lowTitles.toList() }
             .flatMap { title -> SAMPLE_PHRASES.map { phrase -> title.replace(CopyTemplates.PHRASE, phrase) } }.distinct()
 
         assertTrue(titles.size > MIN_TITLES, titles.size.toString())

@@ -130,15 +130,30 @@ class ChipNoteTest {
     }
 
     @Test
-    fun `13차 - 입버릇 비교는 100개당 빈도를 남들 빈도와 견주고 남들이 0번일 때만 나만 쓴 말이라 한다`() {
+    fun `15차 - 입버릇 비교는 본인 횟수를 남들 한 사람 평균 횟수와 견주고 남들이 0번일 때만 나만 쓴 말이라 한다`() {
         val group = room(members = 5, othersText = 1_000, phrases = mapOf("ppalri" to 3, "gaeut" to 0, "jinjja" to 400, "geunde" to 60))
-        assertEquals("방 평균의 10배 이상", ChipNote.ofPhraseIn(group, "ppalri", 41, 592, 1.0), "41/592와 3/1000을 견주면 23배라 묶는다")
-        assertEquals("방 평균의 2.8배", ChipNote.ofPhraseIn(group, "geunde", 100, 592, 4.5))
+        assertEquals("방 평균의 10배 이상", ChipNote.ofPhraseIn(group, "ppalri", 41, 592, 1.0), "남들 넷이 3번이면 한 사람 평균 0.75번, 41번은 55배라 묶는다")
+        assertEquals("방 평균의 6.7배", ChipNote.ofPhraseIn(group, "geunde", 100, 592, 4.5), "남들 넷이 60번이면 한 사람 평균 15번")
         assertEquals("이 방에선 나만 씀", ChipNote.ofPhraseIn(group, "gaeut", 9, 592, 0.2))
         assertEquals("말풍선 6개 중 1개꼴", ChipNote.ofPhraseIn(group, "jinjja", 100, 592, 5.0), "방 평균의 1.5배에 못 미치면 본인 값만 쓴다")
         val pair = room(members = 2, othersText = 1_000, phrases = mapOf("bogosip" to 0, "gomawo" to 10))
         assertEquals("상대는 0번", ChipNote.ofPhraseIn(pair, "bogosip", 23, 569, 0.3))
-        assertEquals("상대의 7.7배", ChipNote.ofPhraseIn(pair, "gomawo", 44, 569, 1.5))
+        assertEquals("상대의 4.4배", ChipNote.ofPhraseIn(pair, "gomawo", 44, 569, 1.5), "상대 한 사람의 10번과 견준다")
+    }
+
+    @Test
+    fun `15차 리뷰 - 반올림하면 10이 되는 9점95배부터 10배 이상으로 묶어 10점0배를 찍지 않는다`() {
+        val room = room(members = 2, othersText = 1_000, phrases = mapOf("gogo" to 20))
+        assertEquals("상대의 10배 이상", ChipNote.ofPhraseIn(room, "gogo", 199, 500, 1.0), "199 ÷ 20 = 9.95배")
+        assertEquals("상대의 9.9배", ChipNote.ofPhraseIn(room, "gogo", 198, 500, 1.0), "198 ÷ 20 = 9.9배")
+        assertEquals("보통 사람의 10배 이상", ChipNote.ofPhrase(false, 199, 1_000, 2.0), "19.9 ÷ 2 = 9.95배")
+    }
+
+    @Test
+    fun `15차 - 판정관이 다시 센 방 평균 배수와 같다`() {
+        assertEquals("방 평균의 6.7배", ChipNote.ofPhraseIn(room(members = 5, othersText = 400, phrases = mapOf("gomawo" to 33)), "gomawo", 55, 487, 1.5), "organizer: 남들 4명 33번")
+        assertEquals("방 평균의 7.4배", ChipNote.ofPhraseIn(room(members = 5, othersText = 300, phrases = mapOf("wae" to 7)), "wae", 13, 303, 1.0), "coalish: 남들 4명 7번")
+        assertEquals("방 평균의 8.6배", ChipNote.ofPhraseIn(room(members = 4, othersText = 600, phrases = mapOf("gogo" to 8)), "gogo", 23, 592, 1.0), "pusher: 남들 3명 8번")
     }
 
     @Test

@@ -117,13 +117,16 @@ class RoastLines(private val values: List<RoastLine>) {
         private const val PRIORITY_SHARE = 0.5
 
         /**
-         * 메시지 [messages] 가운데 본인 글 메시지만 순번을 매겨 가린다. 빈 본문은 순번만 쓰고 넣지 않는다.
+         * 메시지 [messages] 가운데 본인 글 메시지만 순번을 매겨 가린다. 빈 본문과 건강·약·돈 사정이 드러나는 본문([SensitiveText])은 순번만 쓰고 넣지 않는다
+         * (공유 덱 말풍선으로 고를 수 없게 한다, 15차).
          * 앞이나 뒤 메시지가 [BURST_GAP] 안에 보낸 본인 메시지면(조서의 연달아 보내기와 같은 기준) 그 줄은 연달아 보낸 묶음 안이다.
          * 두 번 가린다. 처음에 호칭·부르는 말에서 이름 줄기를 모으고, 그 줄기와 참여자 이름 [participants]가 어느 줄에 나와도 가린다.
          */
         fun of(messages: List<ScoringMessage>, rules: RoastRules, participants: ParticipantNames = ParticipantNames.EMPTY): RoastLines {
             val first = messages.indices.filter { index -> messages[index].isSelf() && !messages[index].isPlaceholder() }
-                .mapIndexedNotNull { number, index -> RoastLine.of(number + 1, messages[index], rules, inBurst(messages, index)) }
+                .mapIndexedNotNull { number, index ->
+                    RoastLine.of(number + 1, messages[index], rules, inBurst(messages, index)).takeUnless { SensitiveText.reveals(messages[index].normalizedText()) }
+                }
             val pattern = rules.namePattern(first.flatMap(RoastLine::names) + participants.toList()) ?: return RoastLines(first)
             return RoastLines(first.map { line -> line.remaskedBy(pattern) })
         }

@@ -43,12 +43,19 @@ data class RecapPersonaCard(
         /**
          * 결론 카드 [conclusion]의 칭호·유형·대표 말과 작가의 캐릭터 한 줄 [personaLine], 특징 [traits]([com.santacut.domain.roast.model.RecapSummary.traits])로 만든다.
          * 특징도 한 줄도 없으면(조서 집계 없는 옛 결과) 칭호만 남는 카드라 싣지 않고 null이다. 대화 종류 [groupChat]이 둘이면 갠톡이라 쓴다.
+         * 대표 칩 글자는 [heroChipText]이고, 주지 않으면 결론 카드와 같다(덱의 다른 카드가 이미 그 숫자를 보여 줬으면 null을 준다, [RecapCards]).
          */
-        fun of(conclusion: RecapConclusionCard, personaLine: String?, traits: List<String>, groupChat: Boolean?): RecapPersonaCard? {
+        fun of(
+            conclusion: RecapConclusionCard,
+            personaLine: String?,
+            traits: List<String>,
+            groupChat: Boolean?,
+            heroChipText: String? = conclusion.heroChipText,
+        ): RecapPersonaCard? {
             if (traits.isEmpty() && personaLine == null) return null
             return RecapPersonaCard(
                 0, if (groupChat == false) PAIR_KICKER else GROUP_KICKER, conclusion.title, personaLine, traits, conclusion.archetypeCode,
-                conclusion.archetypeName, conclusion.archetypeSharePercent, conclusion.heroQuote, conclusion.heroChipText,
+                conclusion.archetypeName, conclusion.archetypeSharePercent, conclusion.heroQuote, heroChipText,
             )
         }
     }

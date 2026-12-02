@@ -64,11 +64,12 @@ enum class Archetype(val koreanName: String) {
      * 짧은 답·ㅇㅇ 근거 [shortReplier]로 거른 화면 유형. 'ㅇㅇ만 치는 애'는 근거가 있을 때만 그대로 두고, 근거가 없으면 항목 점수 [dimensions]에서
      * 가장 높은 항목의 차분한(장난기 낮은) 유형으로 바꾼다. ㅇㅇ을 친 적 없는 사람에게 'ㅇㅇ만 치는 애'가 붙지 않게 한다.
      * '총대 메는 애'는 방을 이끈 흔적 [organizer](단톡이고 말풍선 수가 방 위쪽, [com.santacut.domain.roast.model.RecapNumbers.organizerLike])가 있을 때만 그대로 두고,
-     * 없으면 판 깔기를 뺀 가장 높은 항목의 차분한 유형으로 바꾼다(13차: 1:1·말수 적은 사람에게 붙었다). 그 밖의 유형은 그대로다.
+     * 없으면 판 깔기를 뺀 가장 높은 항목의 차분한 유형으로 바꾼다(13차: 1:1·말수 적은 사람에게 붙었다). 판 깔기 점수가 [MIN_ORGANIZER_COOPERATION]점에 못 미쳐도
+     * 같은 식으로 바꾼다(15차: 숙소 고르기를 미리 거절한 석탄 덱 사람이 말풍선만 방 1위라 '총대 메는 애'가 붙었다). 그 밖의 유형은 그대로다.
      */
     fun gatedBy(shortReplier: Boolean, dimensions: ScoreComponents, organizer: Boolean = true): Archetype = when {
         this == GRINCH_APPRENTICE && !shortReplier -> byDimension(dimensions.rankedDimensions().first(), playful = false)
-        this == WORKSHOP_ELF && !organizer ->
+        this == WORKSHOP_ELF && (!organizer || dimensions.scoreOf(ScoreDimension.COOPERATION_SHARING) < MIN_ORGANIZER_COOPERATION) ->
             byDimension(dimensions.rankedDimensions().firstOrNull { dimension -> dimension != ScoreDimension.COOPERATION_SHARING } ?: ScoreDimension.CARE_EMPATHY, playful = false)
         else -> this
     }
@@ -79,6 +80,9 @@ enum class Archetype(val koreanName: String) {
 
         /** 위 두 항목 점수 차이가 이 이상이면 수축 노이즈와 상관없이 가장 높은 항목의 유형이다. */
         val CLEAR_LEAD_GAP = BigDecimal(7)
+
+        /** '총대 메는 애'로 부르는 판 깔기(협력) 점수의 하한. 이보다 낮으면 말풍선이 방 위쪽이어도 판을 깔았다고 보지 않는다. */
+        val MIN_ORGANIZER_COOPERATION = BigDecimal(60)
 
         /** 균형형에서 항목 평균이 이 이상이면 육각형 인간, 아래면 ㅇㅇ만 치는 애다. */
         val BALANCED_HIGH_AVERAGE = BigDecimal(60)

@@ -32,7 +32,7 @@ class RecapStatBuilder(
     }
 
     /** 기록 카드에 싣지 않은 덧붙는 사실([RecapExtraFacts]). */
-    fun extraFacts(): List<RecapFact> = RecapExtraFacts.of(stats)
+    fun extraFacts(): List<RecapFact> = RecapExtraFacts.of(stats, copy.habitUnheadlined.toSet())
 
     companion object {
         /**

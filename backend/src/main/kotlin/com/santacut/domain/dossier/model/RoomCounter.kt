@@ -34,6 +34,7 @@ class RoomCounter(private val catalog: DossierCatalog) {
         return RoomStats(
             self + buckets.total, counts.size, counts.values.count { count -> count > self } + 1, othersTextCount, buckets,
             catalog.phrases.countsOf(othersPhrases).filterKeys(keys::contains),
+            counts.filterKeys { speaker -> speaker != ScoringMessage.SELF }.values.count { count -> count >= RoomStats.ACTIVE_MIN_MESSAGES },
         )
     }
 

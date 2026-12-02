@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import kotlin.test.assertEquals
 
-/** 최장 연속 일수. 날짜는 조서 하루 경계로 이미 센 값이다. */
+/** 최장 연속 일수와 가장 많이 보낸 날. 날짜는 조서 하루 경계로 이미 센 값이다. */
 class DayCountsTest {
     @Test
     fun `메시지가 없으면 최장 연속 일수는 0이다`() {
@@ -46,6 +46,22 @@ class DayCountsTest {
 
         assertEquals(3, counts.longestStreak())
     }
+
+    @Test
+    fun `15차 - 가장 많이 보낸 날이 여럿이면 그 달 메시지가 더 많은 날을 고른다`() {
+        val counts = countsOf(*repeated(day(3, 2), 3), *repeated(day(8, 8), 3), day(8, 9))
+
+        assertEquals(BusiestDay(3, 8), counts.busiest())
+    }
+
+    @Test
+    fun `15차 - 개수도 그 달 메시지도 같으면 늦은 날을 고른다`() {
+        val counts = countsOf(*repeated(day(3, 2), 2), *repeated(day(8, 8), 2))
+
+        assertEquals(BusiestDay(2, 8), counts.busiest())
+    }
+
+    private fun repeated(day: LocalDate, times: Int): Array<LocalDate> = Array(times) { day }
 
     private fun countsOf(vararg days: LocalDate): DayCounts = DayCounts().also { counts -> days.forEach(counts::add) }
 

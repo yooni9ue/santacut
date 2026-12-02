@@ -180,9 +180,9 @@
   ],
   "GIFT_DEPARTED": [
    {
-    "template": "(버릇)으로 썰매 탑승, 딸깍 끝.",
+    "template": "딸깍, (버릇) 덕에 좌석 확정.",
     "marker": "딸깍",
-    "fallback": "썰매 좌석 확정, 딸깍 끝."
+    "fallback": "딸깍, 썰매 좌석 확정."
    },
    {
     "template": "티~원, (버릇) 싣고 출발함.",

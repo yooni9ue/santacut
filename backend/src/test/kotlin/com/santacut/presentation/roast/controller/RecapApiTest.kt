@@ -96,7 +96,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[-2].delivery_note").value(nullValue()))
             .andExpect(jsonPath("$.cards[0].chip_text").isString)
             .andExpect(jsonPath("$.cards[0].label").value(endsWith("상")))
-            .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 훈훈 부문"))
+            .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 인정 부문"))
             .andExpect(jsonPath("$.cards[0].dim_tag").value(nullValue()))
             .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(true, null)))))
             .andExpect(jsonPath("$.cards[-1:].band_tag", contains("굴뚝프리패스")))

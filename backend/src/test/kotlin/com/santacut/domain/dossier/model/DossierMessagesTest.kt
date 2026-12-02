@@ -211,6 +211,7 @@ class DossierMessagesTest {
         assertEquals(4, room.othersTextCount)
         assertEquals(2.0 / 6, room.shareOf(2))
         assertEquals(1.0, room.averageMultipleOf(2), "방 평균은 남들 한 사람 평균(4÷2)이다")
+        assertEquals(0, room.activeOthers, "말풍선 10개 이상 보낸 남들이 없으면 0명이고 평균은 남들 사람 수로 낸다")
     }
 
     @Test

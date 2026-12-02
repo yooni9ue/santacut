@@ -14,6 +14,7 @@ package com.santacut.domain.roast.model
  * @property trait 캐릭터 카드 특징 한 줄(12자 이하, 예: 밤 11시 출몰, '빨리' 141번)
  * @property value 요약 칸 값(10자 이하, 숫자가 든 값). 보통 [bigValue]와 같다.
  * @property secondaryMetricKey 덧붙는 사실이 말하는 다른 지표 key(시간대 카드의 새벽 비율 등). 없으면 null이다. 분석과 중복 막기에 쓴다.
+ * @property alsoShows 덧붙는 사실 줄에 함께 적힐 수 있는 다른 사실 key([RecapStatDraft.alsoShows]).
  */
 data class RecapStat(
     val kind: RecapStatKind,
@@ -29,6 +30,7 @@ data class RecapStat(
     val trait: String,
     val value: String,
     val secondaryMetricKey: String? = null,
+    val alsoShows: Set<String> = emptySet(),
 ) {
     /** 큰 값을 드러내는 연출 힌트. 종류마다 정해져 있다. */
     fun reveal(): RecapReveal = kind.reveal
@@ -37,7 +39,7 @@ data class RecapStat(
     fun fact(): RecapFact = RecapFact(metricKey, label, value, trait)
 
     /** 이 카드가 큰 값이나 덧붙는 사실로 이미 보여 주는 지표 key([secondaryMetricKey] 포함). 날짜 카드는 출석 일수와 단골 요일도 덧붙는 사실로 말한다. */
-    fun coveredKeys(): Set<String> = setOfNotNull(metricKey, secondaryMetricKey) + kind.alsoCovers
+    fun coveredKeys(): Set<String> = setOfNotNull(metricKey, secondaryMetricKey) + kind.alsoCovers + alsoShows
 
     companion object {
         const val MAX_TEASER_LENGTH = 20

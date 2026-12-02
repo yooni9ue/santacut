@@ -39,6 +39,7 @@ data class RecapStatTemplate(
         val value = highlights.firstFilled(slots, RecapStat.MAX_BIG_VALUE_LENGTH) ?: bigValue
         return RecapStat(
             draft.kind, draft.metricKey, teaserText, bigValue, caption, comparison, secondary, aside, draft.chart, label, trait, value, draft.secondaryMetricKey,
+            draft.alsoShows,
         )
     }
 

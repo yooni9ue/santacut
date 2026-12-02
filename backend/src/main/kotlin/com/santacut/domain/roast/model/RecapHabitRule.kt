@@ -58,8 +58,12 @@ object RecapHabitRule {
         val top = actualTop?.takeIf(context::canHeadline)
         val signature = context.stats.words.phrasesDistinct.firstMatching { tally -> isSignature(context, tally, actualTop) }
             ?: frequent.firstMatching { tally -> tally.key != actualTop?.key && context.canHeadline(tally) }.takeIf { top == null }
-        val topDraft = top?.let { found -> phraseDraftOf(context, found, topVariant(found, frequent.at(SECOND)), rankSlots(context, frequent)) }
-        val signatureDraft = signature?.let { found -> phraseDraftOf(context, found, RecapStatKeys.HABIT_SIGNATURE, topSlots(top)) }
+        val ranked = rankedOf(context, frequent)
+        val topDraft = top?.let { found -> phraseDraftOf(context, found, topVariant(found, frequent.at(SECOND)), rankSlots(ranked), ranked) }
+        val signatureDraft = signature?.let { found ->
+            val alt = altOf(context, frequent, found)
+            phraseDraftOf(context, found, RecapStatKeys.HABIT_SIGNATURE, topSlots(top) + altSlots(alt), listOfNotNull(top, alt))
+        }
         val topStrong = (top?.let(context::phraseMultiple) ?: 0.0) >= SIGNATURE_MULTIPLE
         return if (topStrong) RecapStatDrafts.of(topDraft, signatureDraft) else RecapStatDrafts.of(signatureDraft, topDraft)
     }
@@ -67,14 +71,16 @@ object RecapHabitRule {
     private fun isSignature(context: RecapStatContext, tally: PhraseTally, actualTop: PhraseTally?): Boolean =
         tally.key != actualTop?.key && context.canHeadline(tally) && (context.phraseMultiple(tally) ?: 0.0) >= SIGNATURE_MULTIPLE
 
-    private fun phraseDraftOf(context: RecapStatContext, tally: PhraseTally, templateKey: String, extra: Slots): RecapStatDraft = RecapStatDraft(
-        RecapStatKind.HABIT, templateKey, PhraseFactSpec.KEY_PREFIX + tally.key,
-        Slots.of(
-            RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.PHRASE to tally.shownPhrase(),
-            RecapSlot.COUNT to DossierFormat.times(tally.shownCount()),
-        ) + extra,
-        context.phraseComparisonOf(tally), null,
-    )
+    /** 입버릇 [tally] 카드. 덧붙는 사실 줄에 적을 수 있는 다른 입버릇 [alsoShown]도 이 카드가 보여 준 사실로 친다([RecapStatDraft.alsoShows], 15차 리뷰). */
+    private fun phraseDraftOf(context: RecapStatContext, tally: PhraseTally, templateKey: String, extra: Slots, alsoShown: List<PhraseTally>): RecapStatDraft =
+        RecapStatDraft(
+            RecapStatKind.HABIT, templateKey, PhraseFactSpec.KEY_PREFIX + tally.key,
+            Slots.of(
+                RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.PHRASE to tally.shownPhrase(),
+                RecapSlot.COUNT to DossierFormat.times(tally.shownCount()),
+            ) + extra,
+            context.phraseComparisonOf(tally), null, alsoShows = alsoShown.map { found -> PhraseFactSpec.KEY_PREFIX + found.key }.toSet(),
+        )
 
     private fun topVariant(top: PhraseTally, second: PhraseTally?): String = when {
         second == null -> RecapStatKeys.HABIT_TOP_SOLO
@@ -84,10 +90,16 @@ object RecapHabitRule {
         else -> RecapStatKeys.HABIT_TOP_GAP
     }
 
-    /** 2위·3위 슬롯. 내세우지 않는 말이면 그 자리부터 비워 순위 줄에도 적지 않는다(3위만 적으면 2위가 빈 줄이 되어서다). */
-    private fun rankSlots(context: RecapStatContext, phrases: PhraseTallies): Slots {
-        val second = phrases.at(SECOND)?.takeIf(context::canHeadline)
-        val third = phrases.at(THIRD)?.takeIf { found -> second != null && context.canHeadline(found) }
+    /** 순위 줄에 적을 2위·3위. 내세우지 않는 말이면 그 자리부터 비운다(3위만 적으면 2위가 빈 줄이 되어서다). */
+    private fun rankedOf(context: RecapStatContext, phrases: PhraseTallies): List<PhraseTally> {
+        val second = phrases.at(SECOND)?.takeIf(context::canHeadline) ?: return emptyList()
+        return listOfNotNull(second, phrases.at(THIRD)?.takeIf(context::canHeadline))
+    }
+
+    /** 2위·3위 슬롯([rankedOf]). */
+    private fun rankSlots(ranked: List<PhraseTally>): Slots {
+        val second = ranked.getOrNull(0)
+        val third = ranked.getOrNull(1)
         return Slots.of(
             RecapSlot.PHRASE2 to second?.shownPhrase(), RecapSlot.COUNT2 to second?.shownCount()?.let(DossierFormat::times),
             RecapSlot.PHRASE3 to third?.shownPhrase(), RecapSlot.COUNT3 to third?.shownCount()?.let(DossierFormat::times),
@@ -97,6 +109,16 @@ object RecapHabitRule {
     /** 시그니처 카드에 적을 실제 1위. 1위가 내세우지 않는 말이면 비워 덧붙는 사실에도 쓰지 않는다. */
     private fun topSlots(top: PhraseTally?): Slots =
         Slots.of(RecapSlot.TOP_PHRASE to top?.shownPhrase(), RecapSlot.TOP_COUNT to top?.shownCount()?.let(DossierFormat::times))
+
+    /**
+     * 시그니처 카드의 실제 1위가 내세우지 않는 말이라 비었을 때 덧붙는 사실에 쓸 다른 입버릇: 시그니처 [signature]가 아니고 내세울 수 있는 가장 많이 친 말.
+     * 15차: 1위가 '내일'이라 비운 시그니처 카드가 비교도 덧붙는 사실도 없이 나갔다('아니' 7번이 있었다).
+     */
+    private fun altOf(context: RecapStatContext, phrases: PhraseTallies, signature: PhraseTally): PhraseTally? =
+        phrases.firstMatching { tally -> tally.key != signature.key && context.canHeadline(tally) }
+
+    private fun altSlots(alt: PhraseTally?): Slots =
+        Slots.of(RecapSlot.ALT_PHRASE to alt?.shownPhrase(), RecapSlot.ALT_COUNT to alt?.shownCount()?.let(DossierFormat::times))
 
     private fun prefersLaugh(context: RecapStatContext): Boolean {
         val laughStrong = (context.reading(DossierMetric.LAUGH_DENSITY)?.percentileRank() ?: 0.0) >= LAUGH_FIRST_PERCENTILE

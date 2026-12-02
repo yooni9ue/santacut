@@ -14,6 +14,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property lowReason 칩 횟수가 적을 때([RoastChip.isLowCount]) 쓰는 이유 문구. ''헐' 한마디에 판이 열렸다'처럼 몇 번 안 친 입버릇에 방을 움직였다고 말하지 않고
  * '아껴 쳤는데 그게 최다임'처럼 적은 횟수를 그대로 놀린다. 없으면 [reason]을 쓴다.
  * @property lowCut 칩 횟수가 적을 때 쓰는 깎인 말 문구. '연발에 귀가 닳았다'처럼 잦다고 말하지 않는다. 없으면 [cut]을 쓴다.
+ * @property lowTitles 칩 값이 보통보다 적은 쪽일 때([RoastChip.isLowSide])의 칭호 후보('ㅋ 절약가'). 'ㅋ 밀도 담당'처럼 많은 쪽으로 읽히는 칭호를 적은 쪽 칩에 붙이지 않는다. 없으면 [titles]를 쓴다.
+ * @property lowHabits 칩 값이 보통보다 적은 쪽일 때의 버릇 이름 후보('ㅋ 아끼기'). 없으면 [habits]를 쓴다.
  */
 data class ChipCopy(
     val keys: List<String> = emptyList(),
@@ -26,7 +28,15 @@ data class ChipCopy(
     val habits: CopyTemplates = CopyTemplates.EMPTY,
     @JsonProperty("low_reason") val lowReason: EvidenceCopy? = null,
     @JsonProperty("low_cut") val lowCut: EvidenceCopy? = null,
+    @JsonProperty("low_titles") val lowTitles: CopyTemplates = CopyTemplates.EMPTY,
+    @JsonProperty("low_habits") val lowHabits: CopyTemplates = CopyTemplates.EMPTY,
 ) {
+    /** 칩 값 쪽([low]이면 보통보다 적은 쪽)에 맞는 칭호 후보. 적은 쪽 칭호가 없으면 [titles]다. */
+    fun titlesFor(low: Boolean): CopyTemplates = lowTitles.takeIf { low && !lowTitles.isEmpty() } ?: titles
+
+    /** 칩 값 쪽([low]이면 보통보다 적은 쪽)에 맞는 버릇 이름 후보. 적은 쪽 버릇 이름이 없으면 [habits]다. */
+    fun habitsFor(low: Boolean): CopyTemplates = lowHabits.takeIf { low && !lowHabits.isEmpty() } ?: habits
+
     /** [chipKey] 칩에 이 문구를 쓰는지. */
     fun covers(chipKey: String): Boolean = chipKey in keys || (prefix != null && chipKey.startsWith(prefix))
 
@@ -48,7 +58,7 @@ data class ChipCopy(
      */
     fun isMalformed(): Boolean =
         (keys.isEmpty() && prefix.isNullOrBlank()) || copies().any { copy -> copy.isMalformed() || copy.lineCount() < MIN_LINES } ||
-            titles.lacksPlain() || habits.lacksPlain()
+            titles.lacksPlain() || habits.lacksPlain() || (!lowTitles.isEmpty() && lowTitles.lacksPlain()) || (!lowHabits.isEmpty() && lowHabits.lacksPlain())
 
     companion object {
         /** 종류마다 둘 대체 한 줄 후보의 최소 수. */

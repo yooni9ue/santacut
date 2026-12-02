@@ -29,7 +29,7 @@ import java.time.format.DateTimeFormatter
  * @property label 근거 카드의 상 이름 라벨
  * @property line 근거 카드의 한 줄
  * @property dimTag 근거 카드의 영역 태그("협력 +"). 새 덱은 싣지 않는다.
- * @property kicker 근거 카드("산타 픽 · 훈훈 부문")·캐릭터 카드("올해의 단톡 캐릭터")의 키커. 이 필드 전에 공유했으면 null이다.
+ * @property kicker 근거 카드("산타 픽 · 인정 부문")·캐릭터 카드("올해의 단톡 캐릭터")의 키커. 이 필드 전에 공유했으면 null이다.
  * @property title 결론·캐릭터 카드의 칭호
  * @property archetypeName 결론·캐릭터 카드의 산타 유형 이름
  * @property personaLine 캐릭터 카드의 한 줄. 작가가 쓰기 전 결과면 null이다.

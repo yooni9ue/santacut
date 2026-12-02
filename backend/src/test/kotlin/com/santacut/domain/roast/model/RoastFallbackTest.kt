@@ -183,6 +183,56 @@ class RoastFallbackTest {
 
         /** 입버릇 틀은 그 칩의 입버릇만 따옴표로 든다. 서버가 센 표기라 작가 인용 후보 목록 검사는 보지 않는다. */
         private const val OWN_PHRASE_QUOTE = "목록 밖 인용"
+        private val SEEDS = listOf(0, 1, 2, 7, 1_000_002)
+
+        /** 백분위 수준 가운데 많은 쪽이 시작하는 자리(높음, 훨씬 높음). */
+        private const val HIGH_LEVEL = 2
+    }
+
+    @Test
+    fun `15차 - 모든 지표 칩은 적은 쪽 칭호와 버릇 이름을 따로 지니고 적은 쪽 칩이면 그 문구를 쓴다`() {
+        catalog.facts.toList().forEach { spec ->
+            val copy = assertNotNull(fallback.chips.find(spec.key), spec.key)
+            assertFalse(copy.lowTitles.isEmpty() || copy.lowHabits.isEmpty(), spec.key)
+            assertTrue(copy.lowTitles.toList().none { title -> title in copy.titles.toList() }, spec.key)
+            val low = RoastChip(spec.chipLabel, "1", "하위 5%급")
+            val high = RoastChip(spec.chipLabel, "1", "상위 5%급")
+            SEEDS.forEach { seed ->
+                assertTrue(fallback.titleOf(spec.key, low, seed) in copy.lowTitles.toList(), "${spec.key} 적은 쪽 칭호")
+                assertTrue(fallback.titleOf(spec.key, high, seed) in copy.titles.toList(), "${spec.key} 많은 쪽 칭호")
+                assertTrue(fallback.habitOf(spec.key, low, seed) in copy.lowHabits.toList(), "${spec.key} 적은 쪽 버릇")
+                assertTrue(fallback.habitOf(spec.key, high, seed) in copy.habits.toList(), "${spec.key} 많은 쪽 버릇")
+            }
+        }
+    }
+
+    @Test
+    fun `15차 - ㅋ 밀도 하위 5%급 칩의 대체 칭호와 산타의 한마디는 많이 웃는다고 말하지 않는다`() {
+        val low = RoastChip("ㅋ 밀도", "23번에 1번", "하위 5%급")
+        val title = assertNotNull(fallback.titleOf(DossierMetric.LAUGH_DENSITY.key, low, 0))
+        val memo = fallback.memoOf(DossierMetric.LAUGH_DENSITY.key, low, 0, listOf(low.label))
+
+        assertTrue(title != "ㅋ 밀도 담당" && "담당" !in title, title)
+        assertTrue(listOf("아끼", "절약").any { word -> word in memo }, memo)
+    }
+
+    @Test
+    fun `15차 - 지표 칩 대체 문구는 근거 종류마다 한쪽(적은 쪽이나 많은 쪽) 칩에만 쓰여 문구 방향이 하나로 정해진다`() {
+        catalog.facts.toList().forEach { spec ->
+            EvidenceKind.entries.forEach { kind ->
+                val sides = spec.directions.withIndex()
+                    .filter { (_, direction) -> RoastChipFact(spec.key, RoastChip(spec.chipLabel, "1"), direction).fallsBackAs(kind) }
+                    .map { (level, _) -> level >= HIGH_LEVEL }.toSet()
+                assertTrue(sides.size <= 1, "${spec.key} ${kind.key}: 적은 쪽과 많은 쪽 칩이 같은 문구를 쓴다")
+            }
+        }
+    }
+
+    @Test
+    fun `15차 - 말풍선 없는 굳이 하나 꼽자면 카드는 '이 말풍선'을 가리키지 않는다`() {
+        val nitpick = assertNotNull(fallback.nitpick)
+
+        assertTrue(nitpick.lines.toList().none { line -> "이 말풍선" in line }, nitpick.lines.toList().toString())
     }
 
     @Test
