@@ -64,13 +64,15 @@ const bands = [["PREMIUM", "굴뚝 프리패스", "90+"], ["GIFT_DEPARTED", "썰
 const base = (top: Top) => ({ width: 1080, height: 1920, score_text: "72.40", ...top });
 // Recap v2 shape with neutral example strings (no real chat text).
 const numbersCard = (top: Top) => ({ ...base(top), kind: "NUMBERS", total: 126000, teaser: "올해 단톡방에 보낸 말풍선은…", message_count: 3412, big_value: "3,412개",
-  comparison: "방 평균의 2.4배 · 5명 중 1위", longest_streak_days: 23, streak_line: "최장 23일 연속 단톡 출근", santa_aside: "조용할 틈을 안 주는 타입" });
+  comparison: "방 평균의 2.4배 · 이 방 5명 중 1위", longest_streak_days: 23, streak_line: "최장 23일 연속 단톡 출근", santa_aside: "조용할 틈을 안 주는 타입",
+  details: ["이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"] });
 const statCards = (top: Top) => [
   { ...base(top), kind: "STAT", stat: "TIME", metric_key: "peak_hour", teaser: "올해 가장 자주 출몰한 시간은…", big_value: "밤 11시", caption: "자기 전 수다가 하루 중 최고치",
     comparison: null, secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘김", reveal: "SLOT", secondary_metric_key: "night_ratio",
     chart: { type: "bar24", values: [3, 1, 0, 0, 0, 0, 0, 2, 5, 8, 9, 12, 14, 10, 9, 8, 9, 11, 15, 18, 22, 26, 31, 40], highlight: 23 } },
   { ...base(top), kind: "STAT", stat: "HABIT", metric_key: "phrase_q", teaser: "올해 제일 많이 친 입버릇은…", big_value: "'메리크리스마스'", caption: "2위랑 격차가 꽤 남",
-    comparison: "방 평균의 10배 이상", secondary_line: "올해 1,234번 침 · 2위 '진짜' 31번", santa_aside: "이 말 들리면 다들 나인 줄 앎", reveal: "FLIP", chart: null, secondary_metric_key: null },
+    comparison: "방 평균의 10배 이상", secondary_line: "올해 1,234번 침 · 2위 '진짜' 31번", santa_aside: "이 말 들리면 다들 나인 줄 앎", reveal: "FLIP", chart: null, secondary_metric_key: null,
+    ranking: ["'메리크리스마스' 1,234번", "'진짜' 31번", "'ㄱ?' 19번", "'ㅇㅋ' 12번", "'헐' 9번"], details: ["ㅋㅎ 4,210개", "최고 17연타"] },
   { ...base(top), kind: "STAT", stat: "DAYS", metric_key: "busiest_day_multiple", teaser: "가장 불탔던 하루엔…", big_value: "하루 214개", caption: "8월의 어느 날이었음",
     comparison: "내 평소의 12배", secondary_line: "올해 출석 187일", santa_aside: "그날 단톡은 사실상 개인 방송", reveal: "COUNT_UP", secondary_metric_key: null,
     chart: { type: "bar12", values: [250, 240, 260, 270, 280, 290, 300, 420, 280, 270, 260, 292], highlight: 7 } },
@@ -217,9 +219,11 @@ function worstDeck(skin: "GIFT" | "COAL") {
   const cards = recapDeck("worst", top).cards.map(card => {
     switch (card.kind) {
       case "NUMBERS": return { ...card, teaser: "올해 단톡방에 보낸 말풍선은 무려…", big_value: "18,240,000개",
-        comparison: "방 평균의 10배 이상 · 12명 중 1위", streak_line: "최장 120일 연속, 거의 단톡 상주", santa_aside: "이 정도면 키보드가 먼저 퇴사하겠음" };
+        comparison: "방 평균의 10배 이상 · 이 방 12명 중 1위", streak_line: "최장 120일 연속, 거의 단톡 상주", santa_aside: "이 정도면 키보드가 먼저 퇴사하겠음",
+        details: ["이 방 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
       case "STAT": return { ...card, teaser: "올해 가장 자주 출몰한 시간대는…", big_value: "'메리크리스마스'", caption: "자기 전 수다가 하루 중 최고치를 찍음",
-        comparison: "보통 사람의 10배 이상", secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘기는 중임" };
+        comparison: "보통 사람의 10배 이상", secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘기는 중임",
+        details: ["이 방 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
       case "REASON": case "CUT": return { ...card, kind: coal ? (card.kind === "REASON" ? "CUT" : "KEEP") : card.kind,
         kicker: coal ? (card.kind === "REASON" ? "산타 픽 · 뻔뻔 부문" : "산타 픽 · 의외 부문") : (card.kind === "REASON" ? "산타 픽 · 인정 부문" : "산타 픽 · 뻔뻔 부문"),
         quote, chip_text: "물음표 살포율 34% 기록함", chip_note: "말풍선 12개 중 1개꼴",
