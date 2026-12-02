@@ -613,7 +613,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
 | `verdict` | string | 큰 글자. `"착한 아이"` 또는 `"내년 유망주"`(2026-12-02 전에는 `"나쁜 아이"`). 화면의 60%쯤을 차지하게 가장 크게 찍는다 |
-| `passed` | boolean | 선물이면 `true`. GIFT/COAL 배지는 작게 단다 |
+| `passed` | boolean | 선물이면 `true`. 스킨 코드(GIFT/COAL)는 화면에 글자로 찍지 않는다. 판정은 `verdict`와 `stamp` 도장으로 보인다(2026-12-02 바뀜) |
 | `score`, `cut`, `cut_distance`, `cut_distance_value` | | 칩 `{score_text}점`, `컷 {cut_distance}`에 쓴다 |
 | `grade`, `grade_code` | string | 구간 이름과 코드 |
 | `verdict_line` | string | AI 한 줄. 작가 프롬프트 20판(2026-12-02)부터 28자 이하, 그 전에는 24자 이하다. 19판부터는 올해를 축하하는 한 줄 평이다(그 전에는 버릇을 찌르는 펀치). 옛 결과는 더 길 수 있다. 좁은 화면에서 두 줄로 줄바꿈될 수 있으니 말줄임으로 자르지 않는다 |
