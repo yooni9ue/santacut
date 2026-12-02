@@ -22,8 +22,7 @@ test("파일 동의 전에는 업로드하지 않고, 동의 후 한 번만 제�
   await page.getByRole("checkbox").nth(0).check();
   await page.getByRole("checkbox").nth(1).check();
   await page.getByRole("button", { name: "파일 전송하고 심사 시작" }).click();
-  await expect(page).toHaveURL(/\/analysis$/);
-  await page.getByRole("link", { name: "내 결과 보기" }).click();
+  // 리캡까지 끝난 작업(SUCCEEDED)이면 심사 화면이 결과 화면으로 바로 넘긴다.
   await expect(page).toHaveURL(/\/result$/);
   expect(uploads).toBe(1);
 });
