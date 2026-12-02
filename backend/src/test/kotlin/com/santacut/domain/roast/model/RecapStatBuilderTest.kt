@@ -184,7 +184,7 @@ class RecapStatBuilderTest {
         val stats = cardsOf(TestRecapStats.quiet)
 
         assertEquals(listOf(RecapStatKind.TIME, RecapStatKind.HABIT, RecapStatKind.DAYS, RecapStatKind.STYLE), stats.map(RecapStat::kind))
-        assertTrue(stats[0].secondaryLine.orEmpty().contains("전체의"), stats[0].secondaryLine)
+        assertEquals("이 시간에만 25개, 전체의 20%", stats[0].secondaryLine)
         val days = stats[2]
         assertEquals("41일", days.bigValue)
         assertEquals("active_days", days.metricKey)

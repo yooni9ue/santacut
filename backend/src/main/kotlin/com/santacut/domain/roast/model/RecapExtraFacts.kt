@@ -61,8 +61,12 @@ object RecapExtraFacts {
         .filter { fact -> fact.value.length <= RecapStat.MAX_BIG_VALUE_LENGTH }
         .take(MAX_PHRASES)
 
-    /** 가장 많이 보낸 시와 그 시에 몰린 몫(예: 낮 12시 37%). 몫이 [MIN_PEAK_SHARE]보다 작으면 뺀다. */
+    /**
+     * 가장 많이 보낸 시와 그 시에 몰린 몫(예: 낮 12시 37%). 몫이 [MIN_PEAK_SHARE]보다 작거나 말풍선이 시간대 카드 하한([RecapTimeRule.MIN_MESSAGES])보다 적으면 뺀다.
+     * 몇십 개뿐이면 한 시간에 몰린 몫이 우연에 기댄다(15차 리뷰).
+     */
     private fun peakShare(stats: DossierStats): RecapFact? {
+        if (stats.messageCount() < RecapTimeRule.MIN_MESSAGES) return null
         val hour = stats.clock.peakHour ?: return null
         val share = stats.clock.peakHourShare()?.takeIf { value -> value >= MIN_PEAK_SHARE } ?: return null
         val value = RecapTimeRule.hourLabel(hour) + SPACE + DossierFormat.percent(share * PERCENT)

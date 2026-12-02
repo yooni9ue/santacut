@@ -23,19 +23,21 @@ class RecapSummary(
     private val heroKey: String? = null,
 ) {
     /**
-     * 캐릭터 특징 많아야 [MAX_TRAITS]줄. 요약 칸에 없는 덧붙는 사실, 요약 칸에 없는 기록 카드 사실, 그다음 요약 칸에 있는 덧붙는 사실 순이다.
+     * 캐릭터 특징 많아야 [MAX_TRAITS]줄. 요약 칸에 없는 덧붙는 사실, 그다음 요약 칸에 없는 기록 카드 사실 순이다. 요약 칸에 이미 있는 사실은 다시 싣지 않는다.
      * 숫자 카드의 최장 연속은 싣지 않고, 쓸 사실이 하나도 없을 때(기록 카드 재료가 없는 결과)만 싣는다.
      */
     fun traits(): List<String> = traitFacts().map(RecapFact::trait)
 
     /**
      * 요약 칸 많아야 [MAX_HIGHLIGHTS]칸. 말풍선 수, 방 지분(방 집계가 있으면, 13차), 최장 연속(있으면), 그리고 기록 카드에 없는 사실로 채우고 모자라면 기록 카드 사실을 쓴다.
-     * 조서 숫자가 없으면 빈 목록이다.
+     * 덧붙는 입버릇 사실은 [MAX_HIGHLIGHT_PHRASES]칸까지만 쓴다(요약 칸이 입버릇으로 채워지지 않게, 15차 리뷰). 조서 숫자가 없으면 빈 목록이다.
      */
     fun highlights(): List<RecapFact> {
         val found = numbers ?: return emptyList()
         val head = listOfNotNull(found.messageFact(), found.roomFact(), found.streakFact())
-        return (head + fresh() + shown.facts()).distinctBy(RecapFact::metricKey).take(MAX_HIGHLIGHTS)
+        val phrases = fresh().filter(::isPhrase).take(MAX_HIGHLIGHT_PHRASES).toSet()
+        val spare = fresh().filter { fact -> !isPhrase(fact) || fact in phrases }
+        return (head + spare + shown.facts()).distinctBy(RecapFact::metricKey).take(MAX_HIGHLIGHTS)
     }
 
     /** 대표 칩([heroKey])이 덱의 기록 카드나 근거 카드가 이미 보여 준 사실인지. 그렇다면 캐릭터·결론 카드에 같은 숫자를 다시 찍지 않는다. */
@@ -43,19 +45,16 @@ class RecapSummary(
 
     /**
      * 결론 카드 대표 칩 자리에 대신 찍을 사실(특징 꼴, 예: ㅋㅎ 639개). 대표 칩이 이미 다른 카드에 나왔을 때 쓴다([repeatsHero]).
-     * 요약 칸에 없는 덧붙는 사실 가운데 특징에도 없는 것을 먼저, 없으면 특징에 있는 것을 쓴다. 쓸 사실이 없으면 null이다.
+     * 요약 칸에도 특징에도 없는 덧붙는 사실이다. 그런 사실이 없으면 이미 두 장에 나온 사실을 다시 쓰지 않게 null이다(15차 리뷰).
      */
     fun spareHeroFact(): String? {
-        val highlighted = highlights().map(RecapFact::metricKey).toSet()
-        val traited = traitFacts().map(RecapFact::metricKey).toSet()
-        val spare = fresh().filterNot { fact -> fact.metricKey in highlighted }
-        return (spare.filterNot { fact -> fact.metricKey in traited } + spare).firstOrNull()?.trait
+        val used = (highlights() + traitFacts()).map(RecapFact::metricKey).toSet()
+        return fresh().firstOrNull { fact -> fact.metricKey !in used }?.trait
     }
 
     private fun traitFacts(): List<RecapFact> {
         val highlighted = highlights().map(RecapFact::metricKey).toSet()
-        val spare = fresh()
-        return (spare.filterNot { fact -> fact.metricKey in highlighted } + shown.facts().filterNot { fact -> fact.metricKey in highlighted } + spare)
+        return (fresh() + shown.facts()).filterNot { fact -> fact.metricKey in highlighted }
             .distinctBy(RecapFact::metricKey).take(MAX_TRAITS).ifEmpty { listOfNotNull(numbers?.streakFact()) }
     }
 
@@ -65,11 +64,16 @@ class RecapSummary(
         return (unused.facts() + extras).filterNot { fact -> fact.metricKey in covered || isChipPhrase(fact) }.distinctBy(RecapFact::metricKey)
     }
 
+    private fun isPhrase(fact: RecapFact): Boolean = fact.metricKey.startsWith(PhraseFactSpec.KEY_PREFIX)
+
     private fun isChipPhrase(fact: RecapFact): Boolean =
         fact.metricKey.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.metricKey in chipKeys || fact.metricKey == heroKey)
 
     companion object {
         const val MAX_TRAITS = 3
         const val MAX_HIGHLIGHTS = 4
+
+        /** 요약 칸에 싣는 덧붙는 입버릇 사실의 상한. */
+        const val MAX_HIGHLIGHT_PHRASES = 1
     }
 }

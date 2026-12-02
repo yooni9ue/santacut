@@ -167,8 +167,7 @@ class RecapResultTest {
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
 
         assertNull(persona.heroChipText)
-        assertNotNull(conclusion.heroChipText)
-        assertTrue(conclusion.heroChipText != hero.text() && conclusion.heroChipText !in conclusion.highlights.values.map { item -> item.value }, conclusion.heroChipText)
+        assertNull(conclusion.heroChipText, "헤비 덱은 남은 사실이 모두 이미 두 장에 나와 대표 칩 자리를 비운다")
     }
 
     @Test
@@ -207,7 +206,7 @@ class RecapResultTest {
         assertEquals(
             listOf(
                 RecapHighlightResult("말풍선", "3,412개"), RecapHighlightResult("최장 연속", "23일"), RecapHighlightResult("올해 ㅋㅎ", "4,210개"),
-                RecapHighlightResult("입버릇", "'진짜' 31번"),
+                RecapHighlightResult("최고 연타", "17연타"),
             ),
             conclusion.highlights.values,
         )
@@ -447,7 +446,7 @@ class RecapResultTest {
         private const val MAX_DECK = 9
         private const val GIFT_GRADES = 6
         private val GRADE_SCORES = listOf(9500, 8000, 7000, 6000, 5200, 4000)
-        private val HEAVY_TRAITS = listOf("최고 17연타", "평균 11자", "밤 11시 출몰")
+        private val HEAVY_TRAITS = listOf("평균 11자", "밤 11시 출몰", "'ㄱㄱ' 141번")
         private const val PERSONA_LINE = "새벽 두 시에 혼자 '빨리'를 외치는 사람."
         private val NUMBERS = RecapNumbers(3_412, null, 23)
         private const val PAIR_OTHERS = 3_000
