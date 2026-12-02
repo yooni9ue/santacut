@@ -4,30 +4,37 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
 import type { RecapBand, RecapCard, RecapChart, RecapHighlight } from "@/lib/results";
 
-/** Card name for the kicker, the progress buttons and the contents list. Server kickers win. */
+/** Kicker printed on the card. Server kickers win; a missing one falls back to a generic name. */
 export function recapCardName(card: RecapCard) {
   switch (card.kind) {
     case "NUMBERS": return "올해의 숫자";
     case "STAT": return "올해의 기록";
     case "VERDICT": return "최종 판정";
     case "CUTLINE": return "산타컷 표";
-    case "REASON": return card.kicker ?? `선물 받는 이유 ${card.ordinal}`;
-    case "CUT": return card.kicker ?? `점수 깎인 말 ${card.ordinal}`;
-    case "KEEP": return card.kicker ?? "살아남은 말";
-    case "PERSONA": return card.kicker;
+    case "REASON":
+    case "CUT":
+    case "KEEP": return card.kicker || "산타 픽";
+    case "PERSONA": return card.kicker || "올해의 캐릭터";
     case "CONCLUSION": return "결론";
   }
 }
 
-/** Server rank text. Older decks without rank_label fall back to the field values; null means still pending. */
-function recapRankLabel(card: RecapCard): string | null {
-  if (card.rank_label) return card.rank_label;
-  if (card.rank == null) return null;
-  return card.top_percent == null ? `전국 ${card.rank}등` : `전국 ${card.rank}등 · 상위 ${card.top_percent}%`;
+/** Name for the progress buttons and the contents list; record cards add their teaser so they read apart. */
+export function recapListName(card: RecapCard) {
+  const name = recapCardName(card);
+  const teaser = card.kind === "STAT" ? card.teaser?.replace(/[….]+$/, "").trim() : "";
+  return teaser ? `${name} · ${teaser}` : name;
 }
 
-function RankText({ card, pending, className }: { card: RecapCard; pending: boolean; className?: string }) {
-  const label = recapRankLabel(card);
+/**
+ * Rank text is always the server's rank_label. A card without one borrows the deck's label;
+ * with none anywhere (an older deck still pending) a skeleton holds the slot. The screen never composes rank text.
+ */
+export function deckRankLabel(cards: RecapCard[]) {
+  return cards.find(card => card.rank_label)?.rank_label ?? null;
+}
+
+function RankText({ label, pending, className }: { label: string | null; pending: boolean; className?: string }) {
   if (!label) return <span className={`${className ?? ""} flow-recap-rank-skeleton`} role="img" aria-label="순위 계산 중" />;
   return <span className={`${className ?? ""} ${pending ? "is-pending" : ""}`}>{label}</span>;
 }
@@ -56,18 +63,20 @@ function prefersReducedMotion() {
 function CountUp({ text, animate }: { text: string; animate: boolean }) {
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
-    const match = /\d[\d,]*/.exec(text);
+    const match = /\d[\d,]*(?:\.(\d+))?/.exec(text);
     const target = match ? Number(match[0].replaceAll(",", "")) : NaN;
     if (!animate || !match || !Number.isFinite(target) || target < 10 || prefersReducedMotion()) return;
-    const grouped = match[0].includes(",");
-    const render = (value: number) => text.slice(0, match.index) + (grouped ? value.toLocaleString("en-US") : String(value)) + text.slice(match.index + match[0].length);
+    const decimals = match[1]?.length ?? 0;
+    const format = new Intl.NumberFormat("en-US", { useGrouping: match[0].includes(","), minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    const render = (value: number) => text.slice(0, match.index) + format.format(value) + text.slice(match.index + match[0].length);
     let frame = 0;
     const start = performance.now() + VALUE_AT * 1000;
     const duration = 900;
     const tick = (now: number) => {
       const progress = Math.min(1, Math.max(0, (now - start) / duration));
       if (progress >= 1) { setShown(null); return; }
-      setShown(render(Math.round(target * (1 - (1 - progress) ** 3))));
+      const eased = target * (1 - (1 - progress) ** 3);
+      setShown(render(decimals ? eased : Math.round(eased)));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -77,10 +86,11 @@ function CountUp({ text, animate }: { text: string; animate: boolean }) {
 }
 
 function BarChart({ chart }: { chart: RecapChart }) {
-  const max = Math.max(1, ...chart.values);
+  const values = chart.values ?? [];
+  const max = Math.max(1, ...values);
   const name = chart.type === "bar24" ? "시간대별 말풍선 막대 그래프" : chart.type === "bar12" ? "달별 말풍선 막대 그래프" : "막대 그래프";
-  return <div className={`flow-recap-bars is-${chart.type}`} role="img" aria-label={name}>
-    {chart.values.map((value, index) => <i key={index} className={index === chart.highlight ? "is-current" : undefined} style={{ height: `${Math.max(4, (value / max) * 100)}%` }} />)}
+  return <div className={`flow-recap-bars is-${String(chart.type).replace(/[^a-z0-9-]/gi, "")}`} role="img" aria-label={name}>
+    {values.map((value, index) => <i key={index} className={index === chart.highlight ? "is-current" : undefined} style={{ height: `${Math.max(4, (value / max) * 100)}%` }} />)}
   </div>;
 }
 
@@ -103,7 +113,7 @@ function RecapQuote({ quote, chip }: { quote: string | null; chip: string | null
 }
 
 /** Card body. `live` turns on the reveal timeline; exports and tests pass false and get the final state. */
-function RecapContent({ card, pending, live }: { card: RecapCard; pending: boolean; live: boolean }) {
+function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean }) {
   switch (card.kind) {
     case "NUMBERS": return <>
       <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
@@ -113,7 +123,7 @@ function RecapContent({ card, pending, live }: { card: RecapCard; pending: boole
       <p className="flow-recap-aside flow-beat" style={after(2)}>{card.santa_aside}</p>
     </>;
     case "STAT": {
-      const reveal = ["COUNT_UP", "SLOT", "FLIP"].includes(card.reveal) ? card.reveal.toLowerCase().replace("_", "-") : "plain";
+      const reveal = card.reveal === "COUNT_UP" ? "count-up" : card.reveal === "SLOT" ? "slot" : card.reveal === "FLIP" ? "flip" : "plain";
       return <>
         <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
         <strong className={`flow-recap-big flow-beat is-${reveal} ${bigSize(card.big_value)}`} style={beat(VALUE_AT)}><CountUp text={card.big_value} animate={live && reveal === "count-up"} /></strong>
@@ -134,7 +144,7 @@ function RecapContent({ card, pending, live }: { card: RecapCard; pending: boole
           {card.stamp && <span className="flow-recap-stamp">{card.stamp}</span>}
         </div>
         <p className="flow-recap-grade flow-beat" style={rest(0)}>{card.grade}</p>
-        <div className="flow-beat" style={rest(1)}><RankText card={card} pending={pending} className="flow-recap-rank-chip is-big" /></div>
+        <div className="flow-beat" style={rest(1)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip is-big" /></div>
         <p className="flow-recap-line flow-beat" style={rest(2)}>{card.verdict_line}</p>
         <div className="flow-recap-chips flow-beat" style={rest(3)}><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span></div>
         {card.delivery_label ? <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>{card.delivery_label} 굴뚝 도착</b><span>산타 썰매 배차 완료</span></p>
@@ -145,7 +155,6 @@ function RecapContent({ card, pending, live }: { card: RecapCard; pending: boole
     }
     case "CUTLINE": {
       const cutPosition = card.bands.findIndex(band => BELOW_CUT_CODES.has(band.code));
-      const rank = recapRankLabel(card);
       return <>
         <h3 className="flow-recap-cut-title">{card.grade}</h3>
         <ol className="flow-recap-bands" aria-label="산타컷 구간표">{card.bands.map((band, index) => <li key={band.code} className={`${band.current ? "is-current" : ""} ${index === cutPosition ? "is-below-cut" : ""}`} aria-current={band.current ? "true" : undefined}>
@@ -165,20 +174,23 @@ function RecapContent({ card, pending, live }: { card: RecapCard; pending: boole
       <h3 className="flow-recap-label">{card.label}</h3>
       <p className="flow-recap-line">{card.line}</p>
     </>;
-    case "PERSONA": return <>
+    case "PERSONA": {
+      const traits = card.traits ?? [];
+      return <>
       <h3 className="flow-recap-persona">{card.title}</h3>
       {card.persona_line && <p className="flow-recap-persona-line">{card.persona_line}</p>}
-      {(card.traits.length > 0 || card.hero_chip_text) && <ul className="flow-recap-traits" aria-label="특징">
-        {card.traits.map((trait, index) => <li key={`${trait}-${index}`}>{trait}</li>)}
+      {(traits.length > 0 || card.hero_chip_text) && <ul className="flow-recap-traits" aria-label="특징">
+        {traits.map((trait, index) => <li key={`${trait}-${index}`}>{trait}</li>)}
         {card.hero_chip_text && <li className="is-hero">{card.hero_chip_text}</li>}
       </ul>}
       <p className="flow-recap-archetype"><span>산타 유형</span><b>{card.archetype_name}</b>{card.type_percent != null && <em>이 유형 {card.type_percent}%</em>}</p>
       {card.hero_quote && <p className="flow-recap-bubble">{card.hero_quote}</p>}
     </>;
+    }
     case "CONCLUSION": return <>
       <h3 className="flow-recap-band">{card.grade}</h3>
       <p className="flow-recap-title">{card.title} · {card.archetype_name}</p>
-      <RankText card={card} pending={pending} className="flow-recap-rank-chip" />
+      <RankText label={rank} pending={pending} className="flow-recap-rank-chip" />
       {card.hero_quote && <p className="flow-recap-bubble">{card.hero_quote}</p>}
       <Highlights items={card.highlights ?? []} />
       <p className="flow-recap-line">{card.final_line}</p>
@@ -190,12 +202,12 @@ function RecapContent({ card, pending, live }: { card: RecapCard; pending: boole
   }
 }
 
-
-export function RecapFace({ card, skin, pending, live = false }: { card: RecapCard; skin: string; pending: boolean; live?: boolean }) {
+export function RecapFace({ card, deckRank, skin, pending, live = false }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; live?: boolean }) {
+  const rank = card.rank_label || deckRank;
   return <>
-    <div className="flow-recap-card-top"><span>산타컷</span><RankText card={card} pending={pending} /></div>
+    <div className="flow-recap-card-top"><span>산타컷</span><RankText label={rank} pending={pending} /></div>
     <p className="flow-recap-kicker">{recapCardName(card)}</p>
-    <div className="flow-recap-copy"><RecapContent card={card} pending={pending} live={live} /></div>
+    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} /></div>
     {card.kind !== "CUTLINE" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
     <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
   </>;
@@ -206,6 +218,6 @@ export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "VERDICT"]);
 
 /** Article classes shared by the live card and the export copy so both paint the same skin. */
 export function recapCardClass(card: RecapCard, skin: string) {
-  const stat = card.kind === "STAT" ? ` is-stat-${card.stat.toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
+  const stat = card.kind === "STAT" ? ` is-stat-${String(card.stat ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
   return `flow-recap-card is-${card.kind.toLowerCase()}${stat} ${skin === "COAL" ? "is-coal" : ""}`;
 }

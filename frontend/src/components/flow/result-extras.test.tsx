@@ -152,6 +152,32 @@ test("a tap on a staged card skips its reveal to the final state", async () => {
   expect(card()).not.toHaveClass("is-staged");
 });
 
+test("a revisited card does not replay, and Enter or Space skips a reveal", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card()).toHaveClass("is-staged");
+  goTo("다음 →");
+  fireEvent.keyDown(card(), { key: "Enter" });
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("다음 →");
+  fireEvent.keyDown(card(), { key: " " });
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("← 이전");
+  goTo("← 이전");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 숫자");
+  expect(card()).not.toHaveClass("is-staged");
+});
+
+test("record cards carry their teaser in the card list and evidence without a kicker falls back to 산타 픽", async () => {
+  const bare = { ...cards[4], kicker: undefined } as RecapCard;
+  renderDeck({ ...recap, cards: [cards[1], { ...bare, index: 1 } as RecapCard] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(screen.getByRole("button", { name: "1번째 카드 올해의 기록 · 올해 가장 자주 출몰한 시간은" })).toBeInTheDocument();
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent(/^올해의 기록$/);
+  goTo("2번째 카드 산타 픽");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent(/^산타 픽$/);
+});
+
 test("a small ranked population prints the server label on every card", async () => {
   const small = { ...recap, top_percent: null, cards: cards.map(item => ({ ...item, top_percent: null, rank_label: "참가자 4명 중 2등" })) } as RecapResponse;
   renderDeck(small);
@@ -171,11 +197,25 @@ test("a pending rank prints the server label in the pending style chosen by rank
   expect(screen.queryByText(/순위 집계 전/)).not.toBeInTheDocument();
 });
 
-test("an old deck without rank_label shows a skeleton instead of text while pending", async () => {
-  const pending = { ...recap, rank: null, top_percent: null, ranking_pending: true, cards: cards.map(item => ({ ...item, rank: null, rank_label: null, top_percent: null })) };
-  renderDeck(pending);
-  expect(await screen.findByRole("img", { name: "순위 계산 중" })).toHaveClass("flow-recap-rank-skeleton");
-  expect(screen.queryByText(/전국 .*등/)).not.toBeInTheDocument();
+test("a deck without any rank_label never composes rank text from rank fields", async () => {
+  const unlabeled = { ...recap, rank: 2, top_percent: 12, cards: cards.map(item => ({ ...item, rank: 2, top_percent: 12, rank_label: undefined })) } as RecapResponse;
+  renderDeck(unlabeled);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  for (const item of unlabeled.cards) {
+    expect(within(card()).getAllByRole("img", { name: "순위 계산 중" })[0]).toHaveClass("flow-recap-rank-skeleton");
+    expect(card()).not.toHaveTextContent(/전국|상위 12%/);
+    if (item.index < unlabeled.cards.length - 1) goTo("다음 →");
+  }
+});
+
+test("a card missing rank_label borrows the deck label instead of building one", async () => {
+  const mixed = { ...recap, cards: cards.map((item, index) => ({ ...item, rank: 2, top_percent: 12, rank_label: index === 3 ? "참가자 4명 중 2등" : null })) } as RecapResponse;
+  renderDeck(mixed);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card().querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 4명 중 2등");
+  goTo("7번째 카드 최종 판정");
+  expect(card().querySelector(".flow-recap-rank-chip.is-big")).toHaveTextContent("참가자 4명 중 2등");
+  expect(screen.queryByText(/전국 2등/)).not.toBeInTheDocument();
 });
 
 test("a failed rank refresh stops polling and shows the error next to the last deck", async () => {

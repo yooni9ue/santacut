@@ -7,7 +7,7 @@ import { toBlob } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
 import { getMyDossier, getMyRecap, recapRefetchInterval, resultError, type DossierResponse, type DossierScene, type RecapCard } from "@/lib/results";
 
-import { RecapFace, recapCardClass, recapCardName, STAGED_KINDS } from "./recap-cards";
+import { deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS } from "./recap-cards";
 import { ResultLinkShare } from "./result-link-share";
 
 export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ranked = false }: { recapAvailable?: boolean; dossierAvailable?: boolean; refreshKey?: string; ranked?: boolean }) {
@@ -27,11 +27,13 @@ export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ran
   const [busy, setBusy] = useState(false);
   const exportLock = useRef(false);
   const exportRef = useRef<HTMLElement | null>(null);
-  const [exportPreview, setExportPreview] = useState<{ card: RecapCard; skin: string; width: number }>();
+  const [exportPreview, setExportPreview] = useState<{ card: RecapCard; skin: string; width: number; deckRank: string | null }>();
   const [exportProgress, setExportProgress] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [showContents, setShowContents] = useState(false);
   const [assessmentId, setAssessmentId] = useState<string>();
+  // Cards already shown in this visit; coming back to one skips its reveal.
+  const [seenCards, setSeenCards] = useState<ReadonlySet<string>>(() => new Set());
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -90,7 +92,7 @@ export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ran
     const card = activeCard;
     const width = cardRefs.current.recap?.getBoundingClientRect().width || 340;
     void exportCard(() => {
-      flushSync(() => setExportPreview({ card, skin: recap.skin, width }));
+      flushSync(() => setExportPreview({ card, skin: recap.skin, width, deckRank: deckRankLabel(recap.cards) }));
       return exportRef.current;
     }, `santacut-recap-${String(activeIndex + 1).padStart(2, "0")}.png`, share ? recap.share_text : "", share);
   }
@@ -106,7 +108,7 @@ export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ran
       const images: Blob[] = [];
       for (const [index, card] of snapshot.cards.entries()) {
         flushSync(() => {
-          setExportPreview({ card, skin: snapshot.skin, width });
+          setExportPreview({ card, skin: snapshot.skin, width, deckRank: deckRankLabel(snapshot.cards) });
           setExportProgress(`전체 카드 저장 준비 중 · ${index + 1} / ${snapshot.cards.length}`);
         });
         if (!exportRef.current) throw new Error("카드를 준비하지 못했어요. 다시 시도해 주세요.");
@@ -141,15 +143,17 @@ export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ran
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
       <div className="flow-recap-top"><strong aria-live="polite">{activeIndex + 1} / {recap.cards.length}</strong><button type="button" disabled={busy} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 ⊞</button></div>
       <div className="flow-recap-progress" aria-label="카드 선택">{recap.cards.map((card, index) =>
-        <button key={card.index} type="button" disabled={busy} className={index === activeIndex ? "is-active" : ""} aria-label={`${index + 1}번째 카드 ${recapCardName(card)}`} aria-current={index === activeIndex ? "step" : undefined} onClick={() => setActiveIndex(index)} />
+        <button key={card.index} type="button" disabled={busy} className={index === activeIndex ? "is-active" : ""} aria-label={`${index + 1}번째 카드 ${recapListName(card)}`} aria-current={index === activeIndex ? "step" : undefined} onClick={() => setActiveIndex(index)} />
       )}</div>
-      {showContents && <div className="flow-recap-contents" aria-label="전체 카드 목록">{recap.cards.map((card, index) => <button key={card.index} type="button" disabled={busy} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { setActiveIndex(index); setShowContents(false); }}><span>{String(index + 1).padStart(2, "0")}</span>{recapCardName(card)}</button>)}</div>}
+      {showContents && <div className="flow-recap-contents" aria-label="전체 카드 목록">{recap.cards.map((card, index) => <button key={card.index} type="button" disabled={busy} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { setActiveIndex(index); setShowContents(false); }}><span>{String(index + 1).padStart(2, "0")}</span>{recapListName(card)}</button>)}</div>}
       {activeCard && <>
-        <LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending}
+        <LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
+          active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
+          onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
           nodeRef={node => { cardRefs.current.recap = node; }}
           onTouchStart={event => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
           onTouchEnd={finishSwipe} />
-        <div className="flow-recap-nav"><button type="button" disabled={busy || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapCardName(activeCard)}</span><button type="button" disabled={busy || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
+        <div className="flow-recap-nav"><button type="button" disabled={busy || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
         <div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유</button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장</button></div>
       </>}
@@ -167,7 +171,7 @@ export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ran
     </section></details>}
     {exportPreview && <div className="flow-recap-export" aria-hidden="true" style={{ width: exportPreview.width }}>
       <article ref={exportRef} className={recapCardClass(exportPreview.card, exportPreview.skin)}>
-        <RecapFace card={exportPreview.card} skin={exportPreview.skin} pending={recap?.ranking_pending ?? false} />
+        <RecapFace card={exportPreview.card} deckRank={exportPreview.deckRank} skin={exportPreview.skin} pending={false} />
       </article>
     </div>}
     {error && <p className="flow-error" role="alert">새 결과 카드를 불러오지 못했어요. {error}</p>}
@@ -180,16 +184,26 @@ function DossierContent({ scene }: { scene: DossierScene }) {
   return <>{scene.headline && <h3>{scene.headline}</h3>}{scene.big_value && <strong className="flow-extra-value">{scene.big_value}</strong>}{scene.lines.map(line => <p key={line.id} data-private={!line.shareable}>{line.text}</p>)}{scene.memo && <p>{scene.memo}</p>}{scene.chart && <div className="flow-extra-chart" aria-label={`${scene.chart.type} 그래프`}>{scene.chart.values.map((value, index) => <i key={index} style={{ height: `${Math.max(2, Math.min(100, value))}%` }} title={String(value)} />)}</div>}</>;
 }
 
-/** On-screen card: staged cards play their reveal once; a tap skips straight to the final state. */
-function LiveRecapCard({ card, skin, pending, nodeRef, onTouchStart, onTouchEnd }: {
-  card: RecapCard; skin: string; pending: boolean; nodeRef: (node: HTMLElement | null) => void;
+/**
+ * On-screen card. A staged card plays its reveal only while it is the visible card and only on its first visit;
+ * a tap, Enter or Space skips straight to the final state.
+ */
+function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, nodeRef, onTouchStart, onTouchEnd }: {
+  card: RecapCard; skin: string; pending: boolean; deckRank: string | null; active: boolean; fresh: boolean; onSeen: () => void;
+  nodeRef: (node: HTMLElement | null) => void;
   onTouchStart: (event: React.TouchEvent<HTMLElement>) => void; onTouchEnd: (event: React.TouchEvent<HTMLElement>) => void;
 }) {
+  // Remember the first-visit flag for this mount so marking the card as seen does not cut its reveal short.
+  const [firstVisit] = useState(fresh);
   const [skipped, setSkipped] = useState(false);
-  const staged = STAGED_KINDS.has(card.kind) && !skipped;
-  return <article className={`${recapCardClass(card, skin)} ${staged ? "is-staged" : ""}`}
-    ref={nodeRef} onClick={() => setSkipped(true)} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-    <RecapFace card={card} skin={skin} pending={pending} live={staged} />
+  useEffect(() => { if (active) onSeen(); }, [active, onSeen]);
+  const staged = active && firstVisit && STAGED_KINDS.has(card.kind) && !skipped;
+  return <article className={`${recapCardClass(card, skin)} ${staged ? "is-staged" : ""}`} ref={nodeRef}
+    tabIndex={staged ? 0 : undefined} aria-label={staged ? "누르면 바로 다 보여요" : undefined}
+    onClick={() => setSkipped(true)}
+    onKeyDown={event => { if (staged && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSkipped(true); } }}
+    onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <RecapFace card={card} deckRank={deckRank} skin={skin} pending={pending} live={staged} />
   </article>;
 }
 

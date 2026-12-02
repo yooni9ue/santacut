@@ -18,6 +18,13 @@ test("recap skips unknown card kinds and keeps the rest of the deck", async () =
   expect((await getMyRecap())?.cards.map(card => card.kind)).toEqual(["NUMBERS", "STAT", "REASON", "PERSONA"]);
 });
 
+test("a deck with no drawable cards counts as no recap", async () => {
+  api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, cards: [{ ...top, index: 0, kind: "FUTURE_CARD" }] } }));
+  expect(await getMyRecap()).toBeNull();
+  api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, cards: [] } }));
+  expect(await getMyRecap()).toBeNull();
+});
+
 test("recap treats 404 as no deck, but does not swallow other failures", async () => {
   const config = { headers: new AxiosHeaders() };
   const fail = (status: number) => new AxiosError("failed", undefined, config, undefined, { status, statusText: "", headers: {}, data: {}, config });

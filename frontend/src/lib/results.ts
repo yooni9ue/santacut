@@ -74,7 +74,9 @@ export async function getMyRecap(signal?: AbortSignal) {
   try {
     const recap = (await api.get<RecapResponse>("/me/recap", { signal })).data;
     // Skip card kinds this build does not know so a newer server deck still renders.
-    return { ...recap, cards: recap.cards.filter(card => recapKinds.has(card.kind)) };
+    const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
+    // A deck with nothing this build can draw is treated like no recap at all.
+    return cards.length > 0 ? { ...recap, cards } : null;
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return null;
     throw error;

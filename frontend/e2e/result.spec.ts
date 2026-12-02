@@ -142,32 +142,39 @@ test("새 결과의 리캡 2판 덱과 조서를 표시하고 그린 순서대�
   expect(image.readUInt32BE(20)).toBe(1920);
 });
 
-test("공개 중인 숫자 카드도 누르면 마지막 상태로 가고 저장 PNG는 마지막 상태로 뜬다", async ({ page }) => {
+test("공개 중에 저장해도 PNG는 마지막 상태로 뜨고, 누르면 화면도 마지막 상태로 간다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("reveal") }));
   await page.goto("/result");
   const card = page.locator(".flow-recap-card").first();
+  const save = async () => {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
+    expect(download.suggestedFilename()).toBe("santacut-recap-01.png");
+    return readFile(await download.path());
+  };
+  // Saved while the teaser is still the only visible line.
   await expect(card).toHaveClass(/is-staged/);
+  const duringReveal = await save();
   await card.click();
   await expect(card).not.toHaveClass(/is-staged/);
   await expect(card.locator(".flow-recap-big")).toHaveText("3,412개");
   const animations = await card.locator(".flow-beat").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationName));
   expect(animations.every(name => name === "none")).toBe(true);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
-  expect(download.suggestedFilename()).toBe("santacut-recap-01.png");
+  // The same final-state PNG either way.
+  expect(duringReveal.equals(await save())).toBe(true);
 });
 
 test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위가 나오면 바꿔 찍는다", async ({ page }) => {
-  await page.route("**/v1/me/analysis", route => route.fulfill({ json: { id: "analysis-pending", status: "RANKING_PENDING", error_code: null } }));
-  await page.route("**/v1/analyses/analysis-pending", route => route.fulfill({ json: { id: "analysis-pending", status: "RANKING_PENDING", error_code: null } }));
-  await page.route("**/v1/analyses/analysis-pending/events", route => route.fulfill({ contentType: "text/event-stream", body: "" }));
+  await page.route("**/v1/me/result", route => route.fulfill({ json: {
+    score_hundredths: 7240, verdict: "판정", rank: null, tied: false, eta: null, ranking_pending: true, recap_available: true, dossier_available: false,
+  } }));
   let recapRequests = 0;
   await page.route("**/v1/me/recap", route => {
     recapRequests++;
     return route.fulfill({ json: recapDeck("pending", recapRequests < 2 ? pendingTop : ranked) });
   });
   await page.clock.install();
-  await page.goto("/analysis");
+  await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.getByText("3,412개")).toBeVisible();
   await expect(deck.locator(".flow-recap-card-top .is-pending")).toHaveText("곧 나올 등수");
@@ -189,7 +196,7 @@ test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("nine-cards") }));
   await page.goto("/result");
   await expect(page.getByText("1 / 9")).toBeVisible();
-  await page.getByRole("button", { name: "4번째 카드 올해의 기록" }).click();
+  await page.getByRole("button", { name: /^4번째 카드 올해의 기록/ }).click();
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("하루 214개")).toBeVisible();
   await page.getByRole("button", { name: "9번째 카드 결론" }).click();
   await expect(page.getByText("9 / 9")).toBeVisible();
@@ -200,34 +207,67 @@ test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이
   await expect(page.getByRole("button", { name: "전체 9장 개별 저장", exact: true })).toBeEnabled();
 });
 
-for (const width of [320, 360]) {
-  test(`폭 ${width}px에서도 모든 카드의 글이 카드 안에 들어간다`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width, height: 740 });
-    await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
-    // Worst case from the contract limits: 20-char quotes (+ "…"), 28-char verdict line, 30-char final line, six highlights.
-    const longQuote = "○○이는 언제 가능한지 빨리 말해 줘…";
-    const deck = recapDeck("narrow", { rank: 126000, top_percent: 100, rank_label: "전국 126,000등 · 상위 100%" });
-    const cards = deck.cards.map(card => card.kind === "CONCLUSION"
-      ? { ...card, title: "약속발사대장님아", hero_quote: longQuote, final_line: "약속은 네가 쏘고 선물은 산타가, 참가자 4명 중 2등.",
-        highlights: [...conclusionCard(ranked).highlights, { label: "최장 말풍선", value: "26자" }, { label: "출석", value: "187일" }] }
-      : card.kind === "REASON" ? { ...card, quote: longQuote } : card);
-    await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...deck, cards } }));
-    await page.goto("/result");
-    await page.evaluate(() => document.fonts.ready);
-    for (const [index, card] of cards.entries()) {
-      await page.getByRole("button", { name: new RegExp(`^${index + 1}번째 카드 `) }).click();
-      const fit = await page.locator(".flow-recap-card").evaluate(node => {
-        const copy = node.querySelector(".flow-recap-copy")!.getBoundingClientRect();
-        const art = node.querySelector(".flow-recap-art")?.getBoundingClientRect();
-        const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();
-        const lastText = Array.from(node.querySelectorAll(".flow-recap-copy *")).reduce((bottom, child) => Math.max(bottom, child.getBoundingClientRect().bottom), 0);
-        return { scroll: node.scrollHeight, height: node.clientHeight, lastText, limit: art?.top ?? footer.top, copyBottom: copy.bottom };
-      });
-      expect(fit.scroll, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.height + 1);
-      expect(fit.lastText, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.limit + 1);
+// Every card at the contract length limits: teasers 20, big values 10, captions 22, comparisons 14, secondary lines 24,
+// asides 22, quotes 20 + "…", evidence lines 50, persona lines 30, three 12-character traits, verdict lines 28,
+// final lines about 30 and six highlights.
+function worstDeck(skin: "GIFT" | "COAL") {
+  const top: Top = { rank: 126000, top_percent: 100, rank_label: "전국 126,000등 · 상위 100%" };
+  const quote = "○○이는 언제 가능한지 빨리 말해 줘…";
+  const coal = skin === "COAL";
+  const cards = recapDeck("worst", top).cards.map(card => {
+    switch (card.kind) {
+      case "NUMBERS": return { ...card, teaser: "올해 단톡방에 보낸 말풍선은 무려…", big_value: "18,240,000개",
+        comparison: "방 평균의 10배 이상 · 12명 중 1위", streak_line: "최장 120일 연속, 거의 단톡 상주", santa_aside: "이 정도면 키보드가 먼저 퇴사하겠음" };
+      case "STAT": return { ...card, teaser: "올해 가장 자주 출몰한 시간대는…", big_value: "'메리크리스마스'", caption: "자기 전 수다가 하루 중 최고치를 찍음",
+        comparison: "보통 사람의 10배 이상", secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘기는 중임" };
+      case "REASON": case "CUT": return { ...card, kind: coal ? (card.kind === "REASON" ? "CUT" : "KEEP") : card.kind,
+        kicker: coal ? (card.kind === "REASON" ? "산타 픽 · 뻔뻔 부문" : "산타 픽 · 의외 부문") : (card.kind === "REASON" ? "산타 픽 · 인정 부문" : "산타 픽 · 뻔뻔 부문"),
+        quote, chip_text: "물음표 살포율 34% 기록함", chip_note: "말풍선 12개 중 1개꼴",
+        label: "약속발사대장상", line: "토요일 약속 잡자마자 물음표부터 돌렸음. 달력 앱보다 일 잘하는 사람이 등장함." };
+      case "PERSONA": return { ...card, title: "약속발사대장님", persona_line: "설명은 길게 하고 답장은 '오키' 한마디로 닫는 사람.",
+        traits: ["최장 연속 120일 출근", "ㅋㅎ 14,210개 쏟음", "최고 17연타 기록함"], archetype_name: "갑자기 약속 잡는 애", hero_quote: quote, hero_chip_text: "물음표 살포율 34%" };
+      case "VERDICT": return coal
+        ? { ...card, verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", stamp: "크게 될 상", cut_distance: "-32.00",
+          verdict_line: "웃음 대신 단답으로 방을 지킨 한 해, 내년엔 판 뒤집는다", delivery_eta: null, delivery_label: null,
+          delivery_note: "선물은 내년 크리스마스로 예약됨", band_position: 5, bands: bands.map(band => ({ ...band, current: band.code === "COAL" })) }
+        : { ...card, verdict_line: "물음표 들고 다니다 결국 판을 다 깔아 준 한 해" };
+      case "CONCLUSION": return { ...card, title: "약속발사대장님", hero_quote: quote, final_line: "약속은 네가 쏘고 선물은 산타가, 참가자 4명 중 2등.",
+        ...(coal ? { verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", band_tag: "대기만성형", friend_call: "이 방에 내년 유망주 또 있음?" } : {}),
+        santa_memo: "내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다.",
+        highlights: [...conclusionCard(top).highlights, { label: "최장 말풍선", value: "126자" }, { label: "출석", value: "187일" }] };
+      default: return card;
     }
   });
+  return { ...recapDeck("worst", top), skin, cards };
+}
+
+for (const skin of ["GIFT", "COAL"] as const) {
+  for (const width of [320, 360, 375]) {
+    test(`${skin} 덱 최악 길이도 폭 ${width}px에서 모든 카드의 글이 카드 안에 들어간다`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 740 });
+      await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+      const deck = worstDeck(skin);
+      await page.route("**/v1/me/recap", route => route.fulfill({ json: deck }));
+      await page.goto("/result");
+      // Measure with the real web fonts, not a wider fallback that is still loading.
+      await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
+      for (const [index, card] of deck.cards.entries()) {
+        await page.getByRole("button", { name: new RegExp(`^${index + 1}번째 카드 `) }).click();
+        const fit = await page.locator(".flow-recap-card").evaluate(node => {
+          const art = node.querySelector(".flow-recap-art")?.getBoundingClientRect();
+          const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();
+          const box = node.getBoundingClientRect();
+          const texts = Array.from(node.querySelectorAll(".flow-recap-copy *")).map(child => child.getBoundingClientRect());
+          return { scroll: node.scrollHeight, height: node.clientHeight, lastText: Math.max(...texts.map(rect => rect.bottom)),
+            rightmost: Math.max(...texts.map(rect => rect.right)), right: box.right, limit: art?.top ?? footer.top };
+        });
+        expect(fit.scroll, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.height + 1);
+        expect(fit.lastText, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.limit + 1);
+        expect(fit.rightmost, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.right + 1);
+      }
+    });
+  }
 }
 
 test("리캡 링크는 클릭할 때 생성하고 복사 실패 시 직접 복사할 수 있다", async ({ page }) => {
