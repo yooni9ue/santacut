@@ -46,25 +46,28 @@ class RecapRound17WriterTest {
     }
 
     @Test
-    fun `뒤집지 않고 일만 이어 말한 펀치와 긴 깔기는 벌점이다`() {
+    fun `뒤집지 않고 일만 이어 말한 펀치는 벌점이고 서술 꼴이 아닌 결과 박자는 보지 않는다`() {
         val flat = EvidenceDraft("reason", 1, key, "텐트나눔상", "텐트 하나 남는다며 나눔을 띄움. 사양하는 답장이 곧장 옴.").problems(brief, rules)
         val flatReason = flat.first { reason -> "둘째 박자가 서술만" in reason }
         assertFalse(RoastSeverity.isHard(flatReason))
         assertEquals(HEAVY, RoastSeverity.penaltyOf(listOf(flatReason)))
         val twisted = EvidenceDraft("reason", 1, key, "텐트나눔상", "텐트 하나 남는다며 나눔을 띄움. 정작 사양하는 답장만 곧장 옴.").problems(brief, rules)
         assertTrue(twisted.none { reason -> "둘째 박자가 서술만" in reason }, twisted.toString())
-        val long = EvidenceDraft("reason", 1, key, "텐트나눔상", "주말 캠핑 끝나고 남은 텐트 하나를 나눔으로 띄움. 정작 사양만 옴.").problems(brief, rules)
-        assertTrue(long.any { reason -> "첫 박자가 길다" in reason && !RoastSeverity.isHard(reason) }, long.toString())
+        val result = EvidenceDraft("reason", 1, key, "텐트나눔상", "텐트 하나 남는다며 나눔을 띄움. 주말 단톡이 덩달아 들썩임.").problems(brief, rules)
+        assertTrue(result.none { reason -> "둘째 박자가 서술만" in reason }, result.toString())
+        assertTrue(rules.narrates("뒤이어 예약까지 일찌감치 마침."))
     }
 
     @Test
     fun `음슴체 밖 끝말은 떨어지고 인용과 허용 유행어 끝은 보지 않는다`() {
-        assertEquals("이야", rules.nonEumseumEndingIn("올해 너는 텐트 나눔 손님이야~"))
-        assertEquals("했다", rules.nonEumseumEndingIn("텐트 나눔을 띄웠다. 사양만 받았다고 했다."))
+        assertEquals("이야", rules.nonEumseumEndingIn("텐트 나눔 끝에 남은 건 사양 손님이야."))
+        assertNull(rules.nonEumseumEndingIn("올해 너는 텐트 나눔 손님이야~"), "구간 펀치 틀 표지(야~)로 맺은 서버 틀 꼴은 보지 않는다")
+        assertEquals("했어", rules.nonEumseumEndingIn("텐트 나눔을 띄웠다. 사양만 받았다고 했어."))
+        assertNull(rules.nonEumseumEndingIn("텐트 나눔을 띄웠다. 일은 언제 하냐."), "~다 끝과 되묻는 말은 지난 판부터 받던 꼴이다")
         listOf("텐트 나눔 띄운 한 해.", "나눔부터 띄움. 사양만 옴.", "끝까지 '가져갈 사람'.", "텐트는 남았음. 아 줴줴이야~", "{rank}까지 빨리 외침.").forEach { text ->
             assertNull(rules.nonEumseumEndingIn(text), text)
         }
-        val reasons = TextProblems.of("올해 너는 텐트 나눔 손님이야~", RoastTextKind.VERDICT_LINE, brief, rules).toList()
+        val reasons = TextProblems.of("텐트 나눔 끝에 남은 건 사양 손님이야.", RoastTextKind.VERDICT_LINE, brief, rules).toList()
         val hard = RoastSeverity.hardOf(reasons).filter { reason -> TextProblems.NON_EUMSEUM in reason }
         assertTrue(hard.isNotEmpty(), reasons.toString())
         assertTrue(CandidateText(0, "가", hard).repairs().isNotEmpty())
@@ -79,7 +82,8 @@ class RecapRound17WriterTest {
         assertTrue("트로피에" in brief.input().avoidFrames && "산타가 라우럴" in brief.input().avoidFrames)
         assertTrue("\"avoid_frames\"" in mapper.writeValueAsString(brief.input()))
         assertTrue(brief.input().punchTemplates.none { hint -> "라우럴." in hint }, "은퇴한 틀을 품은 펀치 틀 힌트는 싣지 않는다")
-        assertTrue(rules.retiredFrameIn("버릇 보고 산타가 라우럴.") != null)
+        assertNull(rules.retiredFrameIn("썰매 출발, 산타가 라우럴."), "서버 대체 문장도 쓰는 꼴이라 검사로 막지 않고 작가에게 피하라고만 알린다")
+        assertNull(rules.staleFrameIn("선물 싣고 썰매 짐칸 예약 완료."), "서버 대체 문장의 틀은 벌점에서 뺀다")
         assertNull(rules.retiredFrameIn("나눔 공지에 읽음만 쌓임. 라우럴 모드로 또 올림."), "정해진 꼴의 라우럴은 그대로 쓴다")
         assertTrue(rules.translationeseSoftIn("환호를 외치며 박수를 건넸음.") != null)
     }

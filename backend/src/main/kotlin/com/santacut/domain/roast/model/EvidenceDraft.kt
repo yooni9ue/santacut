@@ -49,7 +49,6 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             orderClaimProblem(brief, rules, quote),
             brief.partnerActIn(line, rules, lineId, chipKey)?.let { stem -> "$LINE: $PARTNER_ACT($stem, $PARTNER_ACT_HINT)" },
             flatPunchProblem(rules),
-            longSetupProblem(rules),
             rules.fillerPunchIn(line)?.let { filler -> "$LINE: $FILLER($filler, $FILLER_HINT)" },
             missedFlipProblem(brief, rules),
             brief.restatedStatNumberIn(line, lineId, chipKey)?.let { number -> "$LINE: $RESTATED_STAT($number, 기록 카드에 없는 다른 사실로 쓴다)" },
@@ -128,20 +127,14 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
     }
 
     /**
-     * 근거 한 줄이 뒤집지 않고 일만 이어 말한 사유(무거운 벌점, 22판). 한 줄 어디에도 뒤집는 표지([RoastRules.twistIn]: 정작, 알고 보니, ~더니, 대신)가 없고
-     * 둘째 박자에 숫자·따옴표 인용·허용 유행어도 없으면 서술이다. 16차 심사 REASON·CUT 줄이 '~전함. ~나섬.', '~밝힘. ~답이 돌아옴.'처럼 요약에 그쳤다.
+     * 근거 한 줄이 뒤집지 않고 일만 이어 말한 사유(무거운 벌점, 22판). 둘째 박자가 서술 꼴([RoastRules.narrates]: 뒤이어 ~, ~답이 돌아옴, ~나섬)이고
+     * 한 줄 어디에도 뒤집는 표지([RoastRules.twistIn]: 정작, 알고 보니, ~더니, 대신)가 없으며 둘째 박자에 숫자·따옴표 인용·허용 유행어도 없으면 걸린다.
+     * 16차 심사 REASON·CUT 줄이 '~전함. ~나섬.', '~밝힘. ~답이 돌아옴.'처럼 요약에 그쳤다. 서술 꼴이 아닌 둘째 박자는 보지 않는다(멀쩡한 결과 박자를 벌주지 않는다).
      */
     private fun flatPunchProblem(rules: RoastRules): String? {
         val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.drop(1)?.joinToString(SPACE) ?: return null
         val twisted = rules.twistIn(line) != null || DIGIT.containsMatchIn(punch) || TextProblems.QUOTE.containsMatchIn(punch) || rules.slangCountIn(punch) > 0
-        return "$LINE: $FLAT_PUNCH".takeUnless { twisted }
-    }
-
-    /** 첫 박자(장면 깔기)가 [MAX_SETUP]자를 넘는 사유(벌점, 22판). 깔기가 길면 둘째 박자에 반전을 실을 자리가 모자란다. 22판은 14자 안팎을 바란다. */
-    private fun longSetupProblem(rules: RoastRules): String? {
-        val setup = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.first() ?: return null
-        val length = setup.codePointCount(0, setup.length)
-        return "$LINE: 첫 박자가 길다(${length}자, 장면 깔기는 14자 안팎으로 줄이고 둘째 박자에 반전을 싣는다)".takeIf { length > MAX_SETUP }
+        return "$LINE: $FLAT_PUNCH".takeIf { !twisted && rules.narrates(punch) }
     }
 
     /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 메시지(13차부터 다른 사람이 받아친 말의 수도 장면의 사실로 친다). */
@@ -308,8 +301,6 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         /** 근거 한 줄이 뒤집지 않고 일만 이어 말한 사유(무거운 벌점, 22판). */
         const val FLAT_PUNCH = "둘째 박자가 서술만 한다(정작·알고 보니·~더니처럼 뒤집거나 칩 숫자·과장된 결과로 찌른다)"
 
-        /** 첫 박자 글자 수 상한(22판, 벌점). */
-        private const val MAX_SETUP = 20
         private val DIGIT = Regex("[0-9]")
         private const val LAZY_PUNCH = "line: 둘째 박자가 버릇 묘사로 끝난다(연발함·외침 대신 반전, '~한 건 아님' 꼬리표, 과장된 결과로 맺는다)"
         private const val RESTATED_QUOTE = "line: 첫 문장이 말풍선을 다시 말한다(카드에 말풍선이 이미 뜬다. 그 말이 나온 장면·대상·결과를 짚는다)"

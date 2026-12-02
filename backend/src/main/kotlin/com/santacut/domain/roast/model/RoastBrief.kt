@@ -1411,7 +1411,7 @@ class RoastBrief(
                 finalShapes = catalog.rules.finalShapesFor(seed),
                 statCards = statCards,
                 deckFacts = refreshed?.let { counted -> DeckFacts.of(counted, dossier.metrics.readings(counted), isShortReplier(counted, dossier)) } ?: DeckFacts.EMPTY,
-                avoidFrames = catalog.rules.retiredFrames + catalog.rules.staleFrames,
+                avoidFrames = catalog.rules.retiredFrames + catalog.rules.staleFrames + catalog.rules.avoidOnlyFrames,
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()
