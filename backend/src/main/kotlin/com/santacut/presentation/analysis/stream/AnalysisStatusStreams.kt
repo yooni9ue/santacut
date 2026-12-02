@@ -41,6 +41,10 @@ class AnalysisStatusStreams(
         values[participantId]?.send(event)
     }
 
+    /** 이 참가자가 연 스트림이 아직 열려 있고 이 작업을 보고 있는지. */
+    fun watches(participantId: UUID, jobId: String): Boolean =
+        values[participantId]?.let { stream -> stream.isOpen() && stream.jobId == jobId } == true
+
     fun heartbeat() {
         values.values.forEach { stream -> stream.heartbeat() }
     }

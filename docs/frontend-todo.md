@@ -91,7 +91,6 @@
     - [ ] 랭킹 행 `eta_date`(`lib/rankings.ts`)
     - [ ] 리캡이 없는 사용자 재업로드 안내 `recap_available`(`screens.tsx`)
     - [ ] 인스타 스토리 이미지 공유 `navigator.share`, 카카오톡 공유(`result-share.tsx`)
-    - [ ] 산타 조서 화면(`result-extras.tsx`의 조서 장면, `lib/results.ts`)
 
 ## 개선(P2)
 
@@ -138,12 +137,15 @@
   - 기한: 문안 초안 12/3, 배포 12/5
 - [ ] **내 데이터 삭제 화면**
   - 왜: 서버에 `DELETE /v1/me`가 있지만 프론트 화면이 없다. 화면이 생기기 전에는 마케팅에서 "언제든 삭제 가능"이라고 말하지 않는다. 근거: [GTM 07 §1](../gtm/07-risk-and-compliance.md), [API 가이드 5절 「내 데이터 삭제」](api/frontend-api-guide.md)
-- [ ] **내 결과 화면 새 필드**(`GET /v1/me/result`): API 가이드 체크리스트 「내 결과 화면」. 산타 조서는 P1 「코드 있음」 목록에서 확인한다
+- [ ] **내 결과 화면 새 필드**(`GET /v1/me/result`): API 가이드 체크리스트 「내 결과 화면」. 산타 조서 화면은 2026-12-02에 뺐다(「완료」 참고)
 - [ ] **오류·한도 안내**: 지역 변경 한도(`429 REGION_CHANGE_LIMITED`, `REGION_CHANGE_SEASON_LIMIT`), 참가 등록 한도(`429 CLIENT_RATE_LIMITED`의 `retry_at`), `413 REQUEST_TOO_LARGE`. `/v1/admin/**`는 화면과 타입 생성에서 뺀다(API 가이드 체크리스트 해당 항목, 8·9절)
 
 ## 완료
 
 API 가이드 체크리스트에서 이미 체크된 항목과 프론트가 끝낸 항목이다. 2026-12-02 항목은 `feat/fe-recap-v2` 브랜치에서 했고 PR 번호는 PR을 열 때 붙인다.
+
+- [x] **결과 화면의 「산타 조서 더 보기」를 뺀다**(2026-12-02, 오너 결정, `feat/min-dance-time`): 리캡 덱 아래 접어 두던 조서 장면 목록은 필요 없다는 결정이다. `result-extras.tsx`의 조서 블록·`DossierContent`·조서 조회, `lib/results.ts`의 `getMyDossier`·`DossierScene`·`DossierResponse`·`dossier_available` 타입, `flow.css`의 조서 전용 클래스를 지웠다. 리캡 덱은 그대로다. 서버의 `GET /v1/me/dossier`와 `dossier_available` 필드는 남아 있지만 프론트는 더 부르지 않는다. e2e `result.spec.ts`는 조서 대신 「산타 조서 더 보기」가 없는지 본다(이번에는 돌리지 않았다).
+- [x] **산타 춤 최소 노출 시간**(2026-12-02, 백엔드, `feat/min-dance-time`): 같은 대화를 다시 올리면 서버가 지난 결과를 다시 써서 1~2초 만에 끝나고, 춤 화면이 번쩍 지나갔다. 이제 서버는 작업을 만든 뒤 12초(`santacut.analysis.min-visible-seconds`) 동안 상태 조회와 SSE에 `RANKING_PENDING`·`SUCCEEDED` 대신 `VALIDATING` → `ANALYZING` → `RECAP`을 시간에 맞춰 보낸다. `FAILED`는 바로 온다. 프론트는 바꿀 것이 없고, 지금처럼 상태만 보고 `/result`로 넘어가면 된다([API 가이드 6절](api/frontend-api-guide.md)).
 
 - [x] **리캡 16차: 카드를 꽉 채운다**(2026-12-02, P0, `feat/fe-recap-r16`): `NUMBERS`·`STAT`의 `details`(0~3줄)를 `secondary_line`(숫자 카드는 연속 기록) 아래, `santa_aside` 위에 점 목록으로 그린다. `HABIT`의 `ranking`(0~5줄)은 번호 1~5를 붙인 세로 TOP 5로 크게 그리고 1위 줄을 노란색으로 칠한다(횟수는 오른쪽). 둘 다 빈 배열이거나 없으면 그리지 않는다. TOP 5나 사실이 두 줄 이상 오는 카드는 `is-dense`로 간격·큰 값·혼잣말을 줄이고, 굴뚝 산타가 남는 자리만큼 줄어든다. 결론 요약 칸은 5~6칸이면 3열 2줄 격자로 꽉 채운다. 덱 장수는 원래 고정값이 없어 11장도 그대로 된다. 키커(`명장면 부문`)·`이 방 N명 중 M위`·혼잣말 숫자·`persona_line`은 서버 문자열 그대로라 코드 변경이 없고, 방 순위는 비교 상자 안, 참가자 순위는 작은 상단 바에 있어 두 줄이 섞이지 않는다.
   - 확인: 오너 지시(선 배포 후 테스트)대로 린트·타입 검사·단위 테스트·빌드만 돌렸다. e2e 고정값(`result.spec.ts`의 덱과 최악 길이 덱)에 `details`·`ranking`을 더했지만 이번에는 돌리지 않았다. 폭 320·360·375px 최악 길이 e2e와 실제 기기 화면은 배포 뒤 확인한다.

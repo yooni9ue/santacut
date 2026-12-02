@@ -1,16 +1,15 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { flushSync } from "react-dom";
 import { toBlob } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
-import { getMyDossier, getMyRecap, recapRefetchInterval, resultError, type DossierResponse, type DossierScene, type RecapCard } from "@/lib/results";
+import { getMyRecap, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
 import { deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS } from "./recap-cards";
 import { ResultLinkShare } from "./result-link-share";
 
-export function ResultExtras({ recapAvailable, dossierAvailable, ranked = false }: { recapAvailable?: boolean; dossierAvailable?: boolean; ranked?: boolean }) {
+export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailable?: boolean; ranked?: boolean }) {
   const recapQuery = useQuery({
     queryKey: ["me", "recap"],
     queryFn: ({ signal }) => getMyRecap(signal),
@@ -21,8 +20,6 @@ export function ResultExtras({ recapAvailable, dossierAvailable, ranked = false 
     refetchInterval: query => recapRefetchInterval(query.state),
   });
   const recap = recapAvailable ? recapQuery.data ?? undefined : undefined;
-  const [dossier, setDossier] = useState<DossierResponse>();
-  const [dossierError, setDossierError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const exportLock = useRef(false);
@@ -45,16 +42,7 @@ export function ResultExtras({ recapAvailable, dossierAvailable, ranked = false 
     setActiveIndex(recap.cards.length - 1);
   }
 
-  useEffect(() => {
-    if (!dossierAvailable) return;
-    const controller = new AbortController();
-    getMyDossier(controller.signal).then(setDossier).catch(failure => {
-      if (controller.signal.aborted || (isAxiosError(failure) && failure.response?.status === 404)) return;
-      setDossierError(resultError(failure));
-    });
-    return () => controller.abort();
-  }, [dossierAvailable]);
-  const error = dossierError || (recapQuery.isError ? resultError(recapQuery.error) : "");
+  const error = recapQuery.isError ? resultError(recapQuery.error) : "";
   const activeCard = recap?.cards[activeIndex];
 
   async function exportCard(resolveNode: () => HTMLElement | null | undefined, name: string, text: string, share: boolean) {
@@ -160,15 +148,6 @@ export function ResultExtras({ recapAvailable, dossierAvailable, ranked = false 
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
     </section>}
-    {dossier && <details className="flow-dossier" aria-label="산타 조서"><summary>산타 조서 더 보기 <span>↗</span></summary><section className="flow-extra">
-      <div className="flow-extra-heading"><h2>산타 조서</h2><span>{dossier.title}</span></div>
-      <div className="flow-extra-deck">{dossier.scenes.map(scene => <div key={scene.id} className="flow-extra-item">
-        <article className="flow-extra-card" ref={node => { cardRefs.current[`dossier-${scene.id}`] = node; }}>
-          <p className="flow-extra-kicker">SANTA CUT / {scene.speaker}</p><DossierContent scene={scene} />
-        </article>
-        {scene.shareable && <div className="flow-extra-actions"><button disabled={busy} onClick={() => void exportCard(() => cardRefs.current[`dossier-${scene.id}`], `santacut-dossier-${scene.id}.png`, "산타 조서", true)}>이미지 공유</button><button disabled={busy} onClick={() => void exportCard(() => cardRefs.current[`dossier-${scene.id}`], `santacut-dossier-${scene.id}.png`, "", false)}>이미지 저장</button></div>}
-      </div>)}</div>
-    </section></details>}
     {exportPreview && <div className="flow-recap-export" aria-hidden="true" style={{ width: exportPreview.width }}>
       <article ref={exportRef} className={recapCardClass(exportPreview.card, exportPreview.skin)}>
         <RecapFace card={exportPreview.card} deckRank={exportPreview.deckRank} skin={exportPreview.skin} pending={false} />
@@ -178,10 +157,6 @@ export function ResultExtras({ recapAvailable, dossierAvailable, ranked = false 
     {message && <p role="status">{message}</p>}
     {busy && <p role="status">{exportProgress || "이미지를 만들고 있어요."}</p>}
   </>;
-}
-
-function DossierContent({ scene }: { scene: DossierScene }) {
-  return <>{scene.headline && <h3>{scene.headline}</h3>}{scene.big_value && <strong className="flow-extra-value">{scene.big_value}</strong>}{scene.lines.map(line => <p key={line.id} data-private={!line.shareable}>{line.text}</p>)}{scene.memo && <p>{scene.memo}</p>}{scene.chart && <div className="flow-extra-chart" aria-label={`${scene.chart.type} 그래프`}>{scene.chart.values.map((value, index) => <i key={index} style={{ height: `${Math.max(2, Math.min(100, value))}%` }} title={String(value)} />)}</div>}</>;
 }
 
 /**
@@ -215,7 +190,6 @@ async function renderCard(node: HTMLElement) {
     canvasWidth: 1080,
     canvasHeight: 1920,
     pixelRatio: 1,
-    filter: element => !(element instanceof HTMLElement && element.dataset.private === "true"),
   });
   if (!blob) throw new Error("이미지를 만들지 못했어요.");
   return blob;

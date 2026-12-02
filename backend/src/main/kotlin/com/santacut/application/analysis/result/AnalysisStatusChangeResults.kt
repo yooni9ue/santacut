@@ -1,6 +1,8 @@
 package com.santacut.application.analysis.result
 
+import com.santacut.domain.analysis.model.AnalysisJob
 import com.santacut.domain.analysis.model.AnalysisJobs
+import com.santacut.domain.analysis.model.AnalysisProgress
 import com.santacut.domain.ranking.model.RankedAssessmentTimes
 import java.util.UUID
 
@@ -14,12 +16,19 @@ class AnalysisStatusChangeResults(private val values: List<AnalysisStatusChangeR
     }
 
     companion object {
-        /** 작업마다 그 참가자의 최신 순위 반영 시각([rankedTimes])으로 진행 단계를 정한다. */
-        fun of(jobs: AnalysisJobs, rankedTimes: RankedAssessmentTimes): AnalysisStatusChangeResults =
+        /**
+         * 작업마다 그 참가자의 최신 순위 반영 시각([rankedTimes])으로 진행 단계를 정하고, [statusOf]로 응답용 상태를 만든다.
+         * [statusOf]는 최소 노출 시간을 적용한다.
+         */
+        fun of(
+            jobs: AnalysisJobs,
+            rankedTimes: RankedAssessmentTimes,
+            statusOf: (AnalysisJob, AnalysisProgress) -> AnalysisStatusResult,
+        ): AnalysisStatusChangeResults =
             AnalysisStatusChangeResults(
                 jobs.map { job ->
                     val progress = job.progress(rankedTimes.of(job.userId))
-                    AnalysisStatusChangeResult(UUID.fromString(job.userId), AnalysisStatusResult.from(job, progress))
+                    AnalysisStatusChangeResult(UUID.fromString(job.userId), statusOf(job, progress))
                 },
             )
     }

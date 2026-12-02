@@ -7,6 +7,9 @@ santacut:
   # 운영 설정(main의 application.yml)은 그대로라 운영 폴링 시간은 바뀌지 않는다.
   scheduling:
     enabled: false
+  # 진행 화면 최소 노출 시간을 끈다. 상태 흐름 테스트가 작업이 끝나자마자 준비된 단계를 기대한다. 늦추기는 AnalysisPacingTest가 따로 확인한다.
+  analysis:
+    min-visible-seconds: 0
   rate-limit:
     registrations-per-client: 1000000
     submissions-per-client: 1000000
