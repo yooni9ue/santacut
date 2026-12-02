@@ -22,7 +22,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 표시가 없는 항목은 모두 지금 동작하는 API에 화면을 붙이는 프론트 작업이다.
 
-- [x] **심사 완료 뒤 결과 화면 이동**(프론트 작업): `SUCCEEDED`를 받으면 `내 결과 보기` 버튼으로 `/result`에 이동한다. `RANKING_PENDING` 동안에는 새 리캡을 먼저 조회해 보여 준다(6.0절). 자동 이동은 현재 사용하지 않는다.
+- [x] **리캡이 다 만들어질 때까지 춤 화면 유지, 그 뒤 자동 이동**(프론트 작업, 2026-12-02 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 리캡 덱이 이미 저장된 것이므로 `/result`로 자동 이동한다(`router.replace`). 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
 - [ ] **API 주소**: Vercel Preview·Development에 `https://api-dev.santacut.me`, Production은 운영 서버를 켠 뒤 `https://api.santacut.me`(0절).
 - [ ] **도메인 연결**: Vercel Settings → Domains에 `santacut.me`, `www.santacut.me`(main), `dev.santacut.me`(develop)를 추가한다. DNS는 백엔드가 Route 53에 걸어 두었다.
 - [ ] **쿠키·CSRF**: 모든 `fetch`에 `credentials: 'include'`, SSE는 `{ withCredentials: true }`. 쓰기 요청 전 `GET /v1/csrf` 본문의 토큰을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키는 다른 출처라 읽을 수 없다(2·3절).
@@ -40,7 +40,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **카카오톡 공유 버튼**(프론트 작업): Kakao JS SDK로 붙인다. Kakao Developers에 앱을 등록하고 JavaScript 키와 사이트 도메인을 넣어야 한다. 공유할 링크는 `POST /v1/shares`가 돌려준 `url`이다(지금 동작함).
 - [ ] **랭킹 화면** `GET /v1/rankings`: 행의 도착 정보는 `eta_date`(서울 날짜)를 쓴다. `eta`는 항상 null이다. 페이지 사이에 순위가 다시 계산되면 `409 RANKING_SNAPSHOT_CHANGED`가 오니 목록을 비우고 첫 페이지부터 다시 읽는다. 예전 숫자 cursor는 `400`이다(7절).
 - [ ] **리캡 문구 v3**(2026-11-20 바뀜): 등급 이름·공유 문구가 등급별 6종으로 바뀌었다. 유형 이름 두 개(`WORKSHOP_ELF`, `RUDOLPH_DRIVER`)도 바뀌었다. 덱 구성은 2026-11-27 v9 덱 항목을 따른다.
-- [ ] **순위 반영 대기와 리캡 먼저 보여 주기**(2026-11-20 바뀜): 서버가 작업 성공 직후 순위를 다시 계산하므로 `RANKING_PENDING`은 보통 1~2초, 작업이 몰리면 최대 약 6초 만에 `SUCCEEDED`로 바뀐다. `RANKING_PENDING`을 받으면 대기 화면에 머물지 말고 바로 `GET /v1/me/recap`으로 덱을 그리고, 순위는 위 "순위 대기 중 리캡 다시 부르기" 항목대로 채운다(6.0절, 7절 리캡 카드 덱의 전체 흐름).
+- [ ] **순위 반영 대기와 리캡 먼저 보여 주기**(2026-11-20 바뀜): 서버가 작업 성공 직후 순위를 다시 계산하므로 `RANKING_PENDING`은 보통 1~2초, 작업이 몰리면 최대 약 6초 만에 `SUCCEEDED`로 바뀐다. `RANKING_PENDING`을 받으면 덱은 이미 저장돼 있으니 대기 화면에 머물지 말고 `/result`로 넘어가 `GET /v1/me/recap`으로 덱을 그리고(2026-12-02부터 심사 화면 안에서 미리 그리지 않는다), 순위는 위 "순위 대기 중 리캡 다시 부르기" 항목대로 채운다(6.0절, 7절 리캡 카드 덱의 전체 흐름).
 - [ ] **근거 칩 글자**(2026-11-27 바뀜): 근거 카드 칩은 서버가 이름과 값을 이어 만든 `chip_text` 하나로 온다(예: `'고마워' 0번`). 그대로 찍는다. AI 글에 "티~원", "엄…" 같은 유행어가 덱 전체에서 세 개까지 들어올 수 있다.
 - [ ] **컷 아래 덱 문구에서 석탄 빼기**(2026-12-02 바뀜, 프론트 작업) `GET /v1/me/recap`: 컷 아래 덱의 큰 글자 `verdict`가 `"나쁜 아이"`에서 `"내년 유망주"`로 바뀌었다. 컷 아래 세 등급의 `grade`·`stamp`·`band_detail`·`band_tag`·`share_text`·`friend_call`도 석탄·반품·읽씹 없는 말로 바뀌었다(표는 [7절 컷 아래 덱 문구](#컷-아래-덱-문구)). `skin` 값 `COAL`, `grade_code`, 점수·컷·순위 필드는 그대로다. 화면에 손으로 넣은 석탄·나쁜 아이 문구(배지 `COAL` 글자, "석탄은 택배로 감" 같은 대체 문구)를 지우고 서버 글자만 찍는다. `COAL` 스킨은 석탄색 대신 밤하늘 톤으로 다시 칠한다. 이미 저장한 공유 덱은 저장 당시 문구 그대로다. 할 일은 [프론트엔드 할 일](../frontend-todo.md)에 있다.
 - [ ] **리캡 판정 카드 순위·도착 크게 보이기**(2026-11-29 추가, 프론트 작업) `GET /v1/me/recap`의 `VERDICT`: 새 필드 `rank_label`(예: `"전국 3등 · 상위 12%"`)을 큰 도장처럼 크게 찍고, 새 필드 `delivery_label`(예: `"12월 25일 새벽 2:24"`)로 날짜와 시각을 함께 `"12월 25일 새벽 2:24 굴뚝 도착"`처럼 찍는다. 지금 화면은 `formatKoreanDay`로 날짜만, 순위는 작은 상단 바에만 보여 준다. 운영자는 둘 다 크게 보이길 원한다. 컷 아래 덱은 `delivery_label`이 `null`이고 2026-12-02부터 서버 `delivery_note`를 그대로 찍는다(화면에서 대체 문구를 만들지 않는다). `stamp`(도장 문구)도 새로 온다(7절 [리캡 v11 새 필드 그리기](#리캡-v11-새-필드-그리기)).
@@ -77,7 +77,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 1. 닉네임과 지역(시·도 → 시·군·구)을 골라 참가 등록한다. 지역은 전국 시·도 16개와 그 아래 시·군·구 255개다.
 2. 카카오톡·인스타그램 내보내기 원본 파일을 올리거나, 정규화한 이벤트 목록을 보내 분석을 요청한다.
-3. 분석 진행 상황은 SSE로 받고, 끊기면 같은 작업의 SSE를 수동 재연결한다. 상태 GET은 초기 확인·복구용으로 제공하며 현재 프론트는 주기적으로 폴링하지 않는다.
+3. 분석 진행 상황은 SSE로 받고, 끊기면(연결 오류, 스트림 상한, 5분 종료) 같은 작업의 상태 GET을 3초마다 폴링해 이어서 기다린다(2026-12-02 바뀜).
 4. 내 점수·순위·선물 도착 예정 시각, 산타 유형·배지·항목 막대와 전체 랭킹을 본다. 2026-11-20부터는 같은 결과를 「팩폭 산타」 리캡 카드 덱(`GET /v1/me/recap`)과 산타 조서(`GET /v1/me/dossier`)로도 본다.
 5. 결과 공유 링크를 만들거나 폐기한다.
 
@@ -179,42 +179,46 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - 전체 글자 수 20만 자 이하, 이벤트 시각은 올해 1월 1일 0시(한국 시각) 이후이고 현재보다 5분 넘게 미래가 아니어야 한다(`400`, `INVALID_EVENT_RANGE`).
 - 한 사람당 24시간에 3번까지(`429`, `DAILY_USER_LIMIT`). 응답의 `retry_at`과 `Retry-After` 헤더가 다시 낼 수 있는 시점이다. 12월 25일 0시(한국 시간) 이후에는 시즌 마감(`409`).
 
-응답 `202 { id, status }`의 `id`로 진행 단계를 따라간다. 초기 상태 GET 이후 SSE(§6.0)로 변경을 받는다. 끊기면 연결을 닫고 재연결 버튼을 제공한다. 새 분석 제출이나 주기적인 GET 폴링으로 전환하지 않는다. 202 응답의 `status`도 상태 조회와 같은 값을 쓴다.
+응답 `202 { id, status }`의 `id`로 진행 단계를 따라간다. 초기 상태 GET 이후 SSE(§6.0)로 변경을 받는다. 끊기면 SSE를 닫고 같은 작업의 상태 GET을 3초마다 폴링한다. 폴링 요청이 실패해도 멈추지 않고 다음 간격에 다시 묻는다. 새 분석은 자동으로 제출하지 않는다. 202 응답의 `status`도 상태 조회와 같은 값을 쓴다.
+
+작업은 리캡 덱(팩폭 작가·편집 호출, 검증, 실패 때 서버 대체 문장)을 평가와 같은 트랜잭션에 저장한 뒤에야 `RANKING_PENDING`이 된다. 그래서 `RANKING_PENDING`이나 `SUCCEEDED`를 받은 순간 `GET /v1/me/recap`은 완성된 덱을 돌려준다(2026-12-02 바뀜. 저장 순서는 전에도 같았고, 리캡을 만드는 시간이 `ANALYZING`에 들어 있었다).
 
 | `status` | 화면 문구(기획 §4.7) | 다음 행동 |
 | --- | --- | --- |
 | `VALIDATING` | 파일 형식을 확인하고 있어요 | 계속 조회. 원본 파일 제출에서만 나온다 |
 | `QUEUED` | 산타 심사를 기다리고 있어요 | 계속 조회 |
 | `ANALYZING` | 산타가 기록을 읽고 있어요 | 계속 조회 |
-| `RANKING_PENDING` | 심사가 끝났어요. 순위와 도착일을 계산하고 있어요 | SSE를 그대로 열어 두고 리캡 덱(`GET /v1/me/recap`)을 먼저 보여 준다. 서버가 작업 성공 직후 순위를 다시 계산하므로 보통 1~2초(몰리면 최대 약 6초) 안에 `SUCCEEDED`가 온다 |
-| `SUCCEEDED` | - | 조회를 멈추고 `GET /v1/me/result`로 이동 |
+| `RECAP` | 산타가 리캡 카드를 만드는 중 | 계속 조회(2026-12-02 새 값). 채점은 끝났고 팩폭 작가·편집 호출로 덱을 만드는 중이다. 보통 수십 초, 최대 약 3분(아래 최대 대기) |
+| `RANKING_PENDING` | 리캡 완성, 결과로 가는 중 | 덱이 저장됐다. 조회를 멈추고 `/result`로 이동해 덱(`GET /v1/me/recap`)을 그린다. 순위는 보통 1~2초(몰리면 최대 약 6초) 뒤 나오며 결과 화면의 리캡이 다시 부른다 |
+| `SUCCEEDED` | 리캡 완성, 결과로 가는 중 | 조회를 멈추고 `/result`로 이동 |
 | `FAILED` | `error_code`로 구분 | 조회를 멈추고 실패 안내 |
 
 - `FAILED`의 `error_code`: `INSUFFICIENT_EVIDENCE`(근거 부족), `EXPIRED`(24시간 대기 만료), `RETRY_EXHAUSTED`·`ANALYSIS_FAILED`(AI 오류), `SEASON_FROZEN`(시즌 마감).
 - 원본 파일 제출에서만 나오는 `error_code`: `UNSUPPORTED_FILE_FORMAT`(형식 오류), `SPEAKER_NOT_IDENTIFIED`(본인 이름 없음), `INSUFFICIENT_EVENTS`(본인 메시지 20개 미만). `RETRY_EXHAUSTED`는 파일 검증을 세 번 넘게 시작했을 때도 나온다.
 - 점수·순위는 상태 응답에 없다. 결과는 `GET /v1/me/result` 하나로 읽는다.
 - 창을 닫아도 심사는 계속된다. 재방문하면 `GET /v1/me/analysis`로 가장 최근 작업 상태를 읽는다. 진행 중이면 심사 화면, `SUCCEEDED`면 결과 화면으로 보낸다. 낸 작업이 없으면 `404`(`NOT_FOUND`)다.
-- 오래 걸려도 새 분석을 자동으로 만들지 않는다. 같은 `id`를 다시 조회한다.
+- 오래 걸려도 새 분석을 자동으로 만들지 않는다. 같은 `id`를 다시 조회한다. 화면 쪽 시간 제한도 두지 않는다. 서버가 아래 상한 안에서 반드시 끝내거나 대기열로 돌린다.
+- 최대 대기(작업자가 잡은 뒤 한 번의 시도): Gemini 호출 하나의 상한은 60초(`santacut.ai.call-timeout`, 작가는 `santacut.ai.roast.call-timeout`)이고 SDK 재시도는 없다. 채점은 짧은 대화면 호출 한 묶음(약 60초 이내), 긴 대화는 첫 구간 뒤 4구간씩 동시에 불러 최대 8구간(상한 약 3분)이다. `RECAP`은 작가 호출 최대 3번(첫 호출 + 편집 + 고쳐 쓰기, `1 + max-rewrites`)이라 최대 약 3분이다. 작가가 실패하거나, 시간 상한에 걸리거나, 비용 가드에 막히면 서버 대체 문장 덱으로 채우고 작업을 끝낸다. 작업 리스는 모든 호출이 차례로 상한까지 걸린 경우로 잡는다(채점 8 × 60초 + 작가 3 × 60초 + 여유 60초 = 12분). 작업자가 죽으면 12분 뒤 다른 작업자가 다시 잡는다(시도 3번까지).
 - 서버의 한 달 AI 비용 한도에 닿았거나, Gemini가 호출을 막았거나(선불 크레딧 소진 `429` 포함), 연달아 실패하면 작업자가 15분 쉬었다가 다시 잡는다. 이때 작업은 실패하지 않고 `QUEUED`에 머문다. 하루 비용 한도는 기본으로 없다. 24시간이 지나도록 못 잡으면 `EXPIRED`로 끝난다.
 - 본인 메시지가 8개 또는 300자보다 적으면 AI를 부르지 않고 `INSUFFICIENT_EVIDENCE`로 끝난다. 이 밖의 근거 부족 실패는 본인 말이 거의 없어 어느 항목도 판단할 수 없을 때만 난다. 한두 항목만 근거가 약하면 실패하지 않고 그 항목을 사전값(중립 점수와 본인의 다른 항목 평균)으로 매긴다(§7 `low_confidence_dimensions`).
 - 같은 참가자가 같은 내용으로 다시 내면 AI를 다시 부르지 않고 지난번과 같은 결과(점수 또는 근거 부족)로 끝난다.
 
 ### 6.0 진행 상황 스트림 `GET /v1/analyses/{id}/events`
 
-현재 프론트 정책은 SSE 단독 구독이다. GET 상태 API가 남아 있는 것은 초기 확인·복구를 위한 것으로 폴링 fallback을 뜻하지 않는다. 구현 기준은 `frontend/src/lib/analyses.ts`의 `watchAnalysis`와 `screens.tsx`의 `LiveAnalysisScreen`이다.
+현재 프론트 정책은 SSE 우선, 끊기면 폴링이다(2026-12-02 바뀜). 구현 기준은 `frontend/src/lib/analyses.ts`의 `watchAnalysis`·`pollAnalysis`(3초 간격, `ANALYSIS_POLL_INTERVAL_MS`)와 `screens.tsx`의 `LiveAnalysisScreen`이다. 새로고침하면 `GET /v1/me/analysis`로 가장 최근 작업을 찾아 이어서 기다린다.
 
 - 진행 상황은 SSE로 받기를 권한다. 상태가 바뀌는 순간 서버가 보내므로, 순위 반영(`RANKING_PENDING` → `SUCCEEDED`)처럼 1~2초 만에 끝나는 단계도 놓치지 않는다.
 - 연결하자마자 현재 단계를 한 번 받고, 단계가 바뀔 때마다 하나씩 받는다.
 - 이벤트 이름은 `status`, `data`는 `GET /v1/analyses/{id}`와 같은 JSON이다.
-- `id`는 진행 단계 순번이다(`VALIDATING` 0, `QUEUED` 1, `ANALYZING` 2, `RANKING_PENDING` 3, `SUCCEEDED` 4, `FAILED` 5). AI 제공자가 잠시 막아 대기열로 돌아가면 작아질 수 있다.
+- `id`는 진행 단계 순번이다(`VALIDATING` 0, `QUEUED` 1, `ANALYZING` 2, `RANKING_PENDING` 3, `SUCCEEDED` 4, `FAILED` 5, `RECAP` 6). `RECAP`은 화면 순서로는 `ANALYZING` 다음이지만 기존 번호를 바꾸지 않으려고 맨 뒤 번호를 받았다. 순서 비교에 `id`를 쓰지 말고 `status` 값으로 판단한다. AI 제공자가 잠시 막아 대기열로 돌아가면 작아질 수 있다.
 - `SUCCEEDED`나 `FAILED`를 보낸 뒤 서버가 닫는다. 이미 끝난 작업에 연결하면 끝난 단계를 받고 바로 닫힌다.
 - 15초마다 주석 줄(`: heartbeat`)이 온다. `EventSource`는 이 줄을 이벤트로 넘기지 않는다.
-- 5분이 지나면 서버가 닫는다. 기본 EventSource에는 자동 재연결 기능이 있지만 현재 프론트는 오류 시 `close()`하고 수동 재연결 안내를 한다. 새 연결에서도 서버가 현재 상태를 보내므로 과거 이벤트 재생에 의존하지 않는다.
+- 5분이 지나면 서버가 닫는다. 리캡까지 오래 걸리면 이 종료를 만날 수 있다. 현재 프론트는 오류나 종료 때 `close()`하고 상태 GET 폴링(3초)으로 바꿔 춤 화면을 그대로 이어 간다. 상태 GET은 늘 현재 단계를 돌려주므로 과거 이벤트 재생에 의존하지 않는다.
 - 인증과 소유 규칙은 상태 조회와 같다. 세션이 없으면 `401`, 다른 참가자의 작업이면 `404`다.
 - 참가자 한 명은 스트림을 하나만 쓴다. 새로 열면 이전 스트림이 닫힌다(탭을 여러 개 열면 마지막 탭만 받는다).
-- 서버 전체 스트림 수가 상한에 닿으면 `503`(`ANALYSIS_STREAM_LIMIT`)과 `Retry-After`가 온다. 잠시 뒤 같은 SSE를 다시 연다.
+- 서버 전체 스트림 수가 상한에 닿으면 `503`(`ANALYSIS_STREAM_LIMIT`)과 `Retry-After`가 온다. 프론트는 폴링으로 바꾼다.
 
-`EventSource`는 응답 코드와 본문을 알려 주지 않는다. 연결 실패 사유를 확정하지 말고 연결 종료 안내와 재연결 버튼을 보여준다. 아래는 호출 형태이며 검증·중복 종료 방지는 실제 유틸에서 수행한다.
+`EventSource`는 응답 코드와 본문을 알려 주지 않는다. 연결 실패 사유를 확정하지 말고 폴링으로 넘어간다. 폴링 요청이 실패하면 "연결이 잠깐 불안정해요" 안내만 띄우고 다음 간격에 다시 묻는다. 아래는 호출 형태이며 검증·중복 종료 방지는 실제 유틸에서 수행한다.
 
 ```ts
 function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, onDisconnect: () => void) {
@@ -227,7 +231,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
   });
   source.addEventListener("error", () => {
     source.close();
-    onDisconnect(); // UI의 재연결 버튼에서 같은 작업을 다시 구독한다.
+    onDisconnect(); // 화면은 같은 작업의 상태 GET 폴링(pollAnalysis)으로 넘어간다.
   });
   return () => source.close();
 }
@@ -347,7 +351,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 #### 전체 흐름
 
 1. **업로드**: `POST /v1/analyses/files`(6.1절)로 원본 파일을 올린다. 응답 `202 { id, status: "VALIDATING" }`의 `id`를 잡아 둔다.
-2. **작업 따라가기**: 처음 한 번 `GET /v1/analyses/{id}`로 상태를 읽고, 그다음은 SSE `GET /v1/analyses/{id}/events`(6.0절)로 받는다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 4번(덱 받기)으로 간다. `FAILED`면 `error_code`로 실패 안내를 띄운다.
+2. **작업 따라가기**: 처음 한 번 `GET /v1/analyses/{id}`로 상태를 읽고, 그다음은 SSE `GET /v1/analyses/{id}/events`(6.0절)로 받는다. `RECAP`(리캡 만드는 중) 동안은 기다리고, `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 덱이 저장된 것이니 4번(덱 받기)으로 간다. `FAILED`면 `error_code`로 실패 안내를 띄운다.
 3. **결과 확인**: `GET /v1/me/result`를 부르고 `recap_available`을 본다.
    - `true`면 리캡 덱으로 간다.
    - `false`면 이 결과는 리캡 기능(2026-11-20) 전에 받은 것이다. 덱 대신 기존 결과 화면을 보여 주고, 시즌 마감 전이면 재업로드 안내를 함께 둔다. 마감(12월 25일 0시 KST) 뒤에는 안내 없이 결과 화면만 둔다. 재업로드도 하루 3번 한도(9절)에 들어간다.
@@ -890,7 +894,7 @@ type RecapResponse = {
 | 세션의 참가자가 지워짐 | `404` | `PARTICIPANT_NOT_FOUND` | 새 참여 안내 |
 | 잘못된 Idempotency-Key | `400` | `INVALID_IDEMPOTENCY_KEY` | 키 생성 코드 버그 |
 | 같은 키로 다른 요청 | `409` | `IDEMPOTENCY_CONFLICT` | 새 제출에는 새 키를 만든다 |
-| 진행 상황 스트림이 꽉 참 | `503` | `ANALYSIS_STREAM_LIMIT` | 연결 종료 안내 후 같은 SSE 재연결. EventSource에서는 Retry-After 헤더를 직접 읽을 수 없음 |
+| 진행 상황 스트림이 꽉 참 | `503` | `ANALYSIS_STREAM_LIMIT` | 상태 GET 폴링(3초)으로 바꿔 계속 기다림. EventSource에서는 Retry-After 헤더를 직접 읽을 수 없음 |
 | AI 모델 미설정 | `503` | `AI_NOT_CONFIGURED` | 지금은 분석을 받을 수 없다고 안내 |
 | 랭킹 cursor 오류 | `400` | `INVALID_CURSOR` | 받은 `next_cursor`만 보낸다 |
 | 페이지 사이에 순위가 다시 계산됨 | `409` | `RANKING_SNAPSHOT_CHANGED` | 목록을 비우고 `cursor` 없이 첫 페이지부터 다시 읽는다 |

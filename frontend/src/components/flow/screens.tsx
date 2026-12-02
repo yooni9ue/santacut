@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlowFrame, InfoNote, NextLink } from "./frame";
 import { sourceName, usePreview, type Source } from "./preview-context";
-import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isFinished, uploadAnalysis, watchAnalysis, type AnalysisStatus } from "@/lib/analyses";
+import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isDone, isRecapReady, pollAnalysis, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant } from "@/lib/participants";
 import { formatKoreanDate, formatScore, getMyResult, resultError } from "@/lib/results";
 import { ResultShare } from "./result-share";
@@ -152,26 +152,42 @@ function SampleAnalysisScreen() {
   </FlowFrame>;
 }
 
+const analysisTitles: Partial<Record<AnalysisState, string>> = {
+  QUEUED: "산타 앞에 줄 서는 중.",
+  RECAP: "산타가 리캡 카드를 만드는 중.",
+  RANKING_PENDING: "리캡 완성! 결과로 가는 중.",
+  SUCCEEDED: "리캡 완성! 결과로 가는 중.",
+  FAILED: "심사가 멈췄어요.",
+};
+const analysisNotes: Partial<Record<AnalysisState, string>> = {
+  RECAP: "판정은 나왔어요. 카드 덱을 끝까지 다 만들면 바로 결과로 넘어가요.",
+};
+
 function LiveAnalysisScreen() {
   const { data } = usePreview();
+  const router = useRouter();
   const [status, setStatus] = useState<AnalysisStatus | null>(null);
   const [error, setError] = useState("");
-  const [disconnected, setDisconnected] = useState(false);
-  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [polling, setPolling] = useState(false);
+  const [unstable, setUnstable] = useState(false);
   const [jobId, setJobId] = useState(data.analysisId);
   useEffect(() => { let active = true; (async () => { try { const latest = jobId ? await getAnalysis(jobId) : await getLatestAnalysis(); if (active) { setStatus(latest); if (latest) setJobId(latest.id); } } catch (failure) { if (active) setError(analysisError(failure)); } })(); return () => { active = false; }; }, [jobId]);
-  const finished = isFinished(status?.status);
+  const done = isDone(status?.status);
+  const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
-  useEffect(() => { if (!jobId || !hasStatus || finished) return; return watchAnalysis(jobId, next => { setStatus(next); setDisconnected(false); }, () => setDisconnected(true)); }, [jobId, hasStatus, finished, connectionAttempt]);
-  const title = !status ? "심사 상태를 확인하는 중." : status.status === "SUCCEEDED" ? "심사가 끝났어요." : status.status === "FAILED" ? "심사가 멈췄어요." : status.status === "QUEUED" ? "산타 앞에 줄 서는 중." : status.status === "RANKING_PENDING" ? "순위를 정리하는 중." : "산타가 기록을 읽는 중.";
-  const succeeded = status?.status === "SUCCEEDED";
-  return <FlowFrame back="/review" step={2} title={succeeded ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={succeeded ? "내 결과에서 점수와 순위를 확인하세요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={succeeded ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
-    <div className={`flow-analysis ${status?.status === "FAILED" ? "is-failed" : ""}`}>
-      <SantaDance active={hasStatus && !finished && !disconnected && !error} />
-      <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!succeeded && <p>{status?.status === "FAILED" ? analysisFailure(status.error_code) : "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
+  // Stay on the dancing screen until the recap deck is saved, then hand over to the result page.
+  useEffect(() => { if (recapReady) router.replace("/result"); }, [recapReady, router]);
+  // SSE first; if it drops (network, stream cap, 5-minute server close) keep waiting by polling instead of stopping.
+  useEffect(() => { if (!jobId || !hasStatus || done || polling) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling]);
+  useEffect(() => { if (!jobId || !hasStatus || done || !polling) return; return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, () => setUnstable(true)); }, [jobId, hasStatus, done, polling]);
+  const title = !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
+  const failed = status?.status === "FAILED";
+  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
+    <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
+      <SantaDance active={hasStatus && !failed && !error} />
+      <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
     </div>
-    {(status?.status === "RANKING_PENDING" || succeeded) && <ResultExtras recapAvailable ranked={succeeded} refreshKey={status.status} />}
-    {disconnected && !finished && <div role="alert"><p>실시간 연결이 끊겼어요. 다시 연결하면 최신 상태를 확인할 수 있어요.</p><button className="flow-secondary" onClick={() => { setDisconnected(false); setConnectionAttempt(value => value + 1); }}>실시간 상태 다시 연결</button></div>}{error && <p className="flow-error" role="alert">{error}</p>}{status?.status === "FAILED" && <Link href="/upload" className="flow-text-link">다른 파일 준비하기 ↗</Link>}
+    {unstable && !done && <p role="status">연결이 잠깐 불안정해요. 심사는 서버에서 계속되고 있고, 자동으로 다시 확인할게요.</p>}{error && <p className="flow-error" role="alert">{error}</p>}{failed && <Link href="/upload" className="flow-text-link">다른 파일 준비하기 ↗</Link>}
   </FlowFrame>;
 }
 

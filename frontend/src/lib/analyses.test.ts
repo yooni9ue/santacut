@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { analysisError, getLatestAnalysis, isFinished, uploadAnalysis, watchAnalysis } from "./analyses";
+import { analysisError, getLatestAnalysis, isDone, isFinished, isRecapReady, pollAnalysis, uploadAnalysis, watchAnalysis } from "./analyses";
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; vi.unstubAllGlobals(); });
 
@@ -57,6 +57,39 @@ test("broken SSE reports disconnection once and cleanup prevents later updates",
   stop();
   Stream.instance.dispatchEvent(new MessageEvent("status", { data: JSON.stringify({ id: "job", status: "SUCCEEDED" }) }));
   expect(update).not.toHaveBeenCalled();
+});
+test("SSE passes the RECAP stage through and keeps the stream open", () => {
+  vi.stubGlobal("EventSource", Stream);
+  const status = vi.fn();
+  watchAnalysis("job", status, vi.fn());
+  Stream.instance.dispatchEvent(new MessageEvent("status", { data: JSON.stringify({ id: "job", status: "RECAP" }) }));
+  expect(status.mock.calls.map(([event]) => event.status)).toEqual(["RECAP"]);
+  expect(Stream.instance.close).not.toHaveBeenCalled();
+});
+test("the loading screen waits through RECAP; the deck is ready only once the job is RANKING_PENDING or SUCCEEDED", () => {
+  for (const value of ["VALIDATING", "QUEUED", "ANALYZING", "RECAP"] as const) expect([isRecapReady(value), isDone(value)]).toEqual([false, false]);
+  for (const value of ["RANKING_PENDING", "SUCCEEDED"] as const) expect([isRecapReady(value), isDone(value)]).toEqual([true, true]);
+  expect([isRecapReady("FAILED"), isDone("FAILED")]).toEqual([false, true]);
+});
+test("polling keeps asking through errors and long RECAP waits, and stops once the deck is ready", async () => {
+  vi.useFakeTimers();
+  try {
+    const answers = ["ANALYZING", "error", "RECAP", "RECAP", "RANKING_PENDING"];
+    const adapter = vi.fn<AxiosAdapter>(async config => {
+      const next = answers.shift();
+      if (next === "error") throw new AxiosError("network", "ERR_NETWORK", config);
+      return { config, status: 200, statusText: "OK", headers: {}, data: { id: "job", status: next } };
+    });
+    api.defaults.adapter = adapter;
+    const seen: string[] = []; const errors = vi.fn();
+    const stop = pollAnalysis("job", status => seen.push(status.status), errors, 3_000);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(3_000 * 6);
+    expect(seen).toEqual(["ANALYZING", "RECAP", "RECAP", "RANKING_PENDING"]);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(adapter).toHaveBeenCalledTimes(5);
+    stop();
+  } finally { vi.useRealTimers(); }
 });
 test("proxy 413 works even without an API error code", () => {
   const config = { headers: new AxiosHeaders() };

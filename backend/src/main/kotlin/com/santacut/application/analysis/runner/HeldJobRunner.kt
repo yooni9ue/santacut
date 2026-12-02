@@ -84,6 +84,12 @@ class HeldJobRunner(
     }
 
     /**
+     * 채점을 마치고 리캡(팩폭 작가·편집 호출) 만들기를 시작한다고 짧은 트랜잭션으로 표시한다. 커밋 뒤 진행 상황 스트림이 RECAP 단계를 보낸다.
+     * 작업은 리캡을 평가와 함께 저장하는 [complete](또는 재사용)까지 실행 중으로 남는다.
+     */
+    fun startRecap(job: AnalysisJob) = transaction.run { analysisJobService.startRecap(job, clock.instant()) }
+
+    /**
      * 평가와 미리 만든 조서([dossier]), 팩폭 결과([roast])를 저장하고 같은 트랜잭션에서 순위 다시 계산을 요청한다.
      * 계산은 순위 다시 계산 작업자가 모아서 한다. 시즌이 이미 마감됐으면 작업 쪽 규칙에 따라 실패로 끝내고 평가를 저장하지 않는다.
      */

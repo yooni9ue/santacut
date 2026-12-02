@@ -190,6 +190,30 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect.poll(() => recapRequests).toBe(2);
 });
 
+test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 리캡이 저장되면 그때 결과로 넘어간다", async ({ page }) => {
+  let stage = "RECAP";
+  const status = () => ({ id: "analysis-recap", status: stage, error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null });
+  await page.route("**/v1/me/analysis", route => route.fulfill({ json: status() }));
+  await page.route("**/v1/analyses/analysis-recap", route => route.fulfill({ json: status() }));
+  // A stream that closes at once forces the polling fallback, like the server's 5-minute close.
+  await page.route("**/v1/analyses/analysis-recap/events", route => route.fulfill({ status: 503, json: { code: "ANALYSIS_STREAM_LIMIT" } }));
+  await page.route("**/v1/me/result", route => route.fulfill({ json: {
+    score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
+    eta: null, ranking_pending: false, recap_available: true, dossier_available: false,
+  } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("recap-wait") }));
+  await page.clock.install();
+  await page.goto("/analysis");
+  await expect(page.getByRole("heading", { name: "산타가 리캡 카드를 만드는 중." })).toBeVisible();
+  await page.clock.runFor(30_000);
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toHaveCount(0);
+  stage = "RANKING_PENDING";
+  await page.clock.runFor(3_100);
+  await expect(page).toHaveURL(/\/result$/);
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
+});
+
 test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이동한다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "판정", comment: "평", rank: 1, tied: false,

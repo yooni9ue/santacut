@@ -4,7 +4,8 @@ import { isAxiosError } from "axios";
 import { api, getApiErrorMessage } from "./api";
 import type { Source } from "@/components/flow/preview-context";
 
-export const analysisStates = ["VALIDATING", "QUEUED", "ANALYZING", "RANKING_PENDING", "SUCCEEDED", "FAILED"] as const;
+// RECAP: scoring is done and the server is writing the recap deck. The job only reaches RANKING_PENDING/SUCCEEDED after the deck is saved.
+export const analysisStates = ["VALIDATING", "QUEUED", "ANALYZING", "RECAP", "RANKING_PENDING", "SUCCEEDED", "FAILED"] as const;
 export type AnalysisState = typeof analysisStates[number];
 export interface AnalysisSubmission { id: string; status: AnalysisState }
 export interface AnalysisStatus extends AnalysisSubmission {
@@ -14,6 +15,11 @@ export interface AnalysisStatus extends AnalysisSubmission {
   finished_at: string | null;
 }
 export const isFinished = (status?: AnalysisState) => status === "SUCCEEDED" || status === "FAILED";
+/** The recap deck is saved, so GET /v1/me/recap returns the full deck. Ranking may still be pending. */
+export const isRecapReady = (status?: AnalysisState) => status === "RANKING_PENDING" || status === "SUCCEEDED";
+/** Nothing left to wait for on the loading screen: either the deck is ready or the job failed. */
+export const isDone = (status?: AnalysisState) => isRecapReady(status) || status === "FAILED";
+export const ANALYSIS_POLL_INTERVAL_MS = 3_000;
 export const analysisKey = (id: string) => ["analysis", id] as const;
 
 export async function uploadAnalysis(input: { file: File; source: Source; speaker: string; key: string }, options?: { signal?: AbortSignal; onProgress?: (percent: number) => void }) {
@@ -55,6 +61,31 @@ export function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => 
   });
   source.addEventListener("error", disconnect);
   return stop;
+}
+
+/**
+ * Polling fallback for when SSE is unavailable or closes (the server closes streams after 5 minutes).
+ * Keeps asking every [intervalMs] until the deck is ready or the job failed, and never gives up on its own:
+ * a failed request is reported through onError and retried on the next tick.
+ */
+export function pollAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, onError: (error: unknown) => void, intervalMs = ANALYSIS_POLL_INTERVAL_MS) {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  async function tick() {
+    try {
+      const status = await getAnalysis(id, controller.signal);
+      if (stopped) return;
+      onStatus(status);
+      if (isDone(status.status)) return;
+    } catch (error) {
+      if (stopped) return;
+      onError(error);
+    }
+    timer = setTimeout(tick, intervalMs);
+  }
+  timer = setTimeout(tick, 0);
+  return () => { stopped = true; clearTimeout(timer); controller.abort(); };
 }
 
 const failures: Record<string, string> = {

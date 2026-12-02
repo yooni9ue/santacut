@@ -144,6 +144,35 @@ class AnalysisJobTest {
     }
 
     @Test
+    fun `채점 뒤 리캡을 만드는 동안은 RECAP이고 리캡까지 저장해 성공해야 순위 계산 대기가 된다`() {
+        val job = newJob().apply { startAttempt(LEASE, createdAt, LEASE_DURATION) }
+        job.startRecap(createdAt.plusSeconds(10))
+        assertEquals(AnalysisJobStatus.RUNNING, job.status)
+        assertEquals(AnalysisProgress.RECAP, job.progress(null))
+        job.succeed("assessment-1", createdAt.plusSeconds(20))
+        assertEquals(AnalysisProgress.RANKING_PENDING, job.progress(null))
+    }
+
+    @Test
+    fun `리캡을 만들다 대기열로 돌아가거나 리스가 끝나 다시 잡히면 RECAP 표시를 지운다`() {
+        val requeued = newJob().apply { startAttempt(LEASE, createdAt, LEASE_DURATION) }
+        requeued.startRecap(createdAt)
+        requeued.requeueSpentAttempt(createdAt)
+        assertNull(requeued.recapStartedAt)
+        assertEquals(AnalysisProgress.QUEUED, requeued.progress(null))
+        val reclaimed = newJob().apply { startAttempt(LEASE, createdAt, LEASE_DURATION) }
+        reclaimed.startRecap(createdAt)
+        reclaimed.startAttempt("other-lease", createdAt.plus(LEASE_DURATION).plusSeconds(1), LEASE_DURATION)
+        assertEquals(AnalysisProgress.ANALYZING, reclaimed.progress(null))
+    }
+
+    @Test
+    fun `실행 중이 아닌 작업에는 리캡 시작을 표시할 수 없다`() {
+        val exception = assertFailsWith<SantaCutException> { newJob().startRecap(createdAt) }
+        assertEquals(ErrorCode.ANALYSIS_JOB_STATE_INVALID, exception.errorCode)
+    }
+
+    @Test
     fun `성공한 작업은 완료 시각 이후 순위가 계산됐을 때만 성공이고 아니면 순위 계산 대기다`() {
         val job = newJob().apply { startAttempt(LEASE, createdAt, LEASE_DURATION) }
         val finishedAt = createdAt.plusSeconds(30)

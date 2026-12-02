@@ -19,7 +19,9 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
     summary = "분석 작업 진행 상황 스트림(SSE)",
     description = "분석 작업 하나의 진행 단계를 text/event-stream으로 밀어 줍니다. 연결하자마자 현재 단계를 한 번 보내고, " +
         "단계가 바뀔 때마다 이벤트를 하나씩 보냅니다. 이벤트 이름은 status, data는 상태 조회(GET /v1/analyses/{id})와 " +
-        "같은 JSON, id는 진행 단계 순번(VALIDATING 0, QUEUED 1, ANALYZING 2, RANKING_PENDING 3, SUCCEEDED 4, FAILED 5)입니다. " +
+        "같은 JSON, id는 진행 단계 순번(VALIDATING 0, QUEUED 1, ANALYZING 2, RANKING_PENDING 3, SUCCEEDED 4, FAILED 5, RECAP 6)입니다. " +
+        "RECAP은 채점을 마치고 리캡 카드 덱을 만드는 단계라 화면 순서로는 ANALYZING 다음이지만, 기존 id를 바꾸지 않으려고 번호는 맨 뒤입니다. " +
+        "리캡 덱은 평가와 함께 저장한 뒤에야 RANKING_PENDING(또는 SUCCEEDED)이 되므로, 그 단계를 받으면 GET /v1/me/recap이 완성된 덱을 돌려줍니다. " +
         "다시 대기열로 돌아가면 id가 작아질 수 있습니다. SUCCEEDED나 FAILED를 보낸 뒤 서버가 연결을 닫습니다. " +
         "15초마다 주석 줄(: heartbeat)을 보내고, 5분이 지나면 서버가 닫습니다. 브라우저 EventSource는 Last-Event-ID를 붙여 " +
         "다시 연결하고, 서버는 다시 연결할 때마다 현재 단계를 처음부터 보냅니다. 이미 끝난 작업이면 끝난 단계를 보내고 바로 닫습니다. " +

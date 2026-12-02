@@ -180,6 +180,13 @@ class AnalysisJobService(
         save(job)
     }
 
+    /** 리스를 아직 쥐고 있으면 리캡 만들기를 시작했다고 표시하고 알린다. 다른 작업자가 가져갔거나 이미 끝났으면 건드리지 않는다. */
+    fun startRecap(claimed: AnalysisJob, now: Instant) {
+        val job = findHeld(claimed) ?: return
+        job.startRecap(now)
+        save(job)
+    }
+
     fun succeed(job: AnalysisJob, assessmentId: String, finishedAt: Instant, digestHash: String? = null) {
         job.succeed(assessmentId, finishedAt, digestHash)
         save(job)

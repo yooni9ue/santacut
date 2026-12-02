@@ -240,7 +240,7 @@ class AnalysisWorkerConcurrencyTest @Autowired constructor(
         private const val EVENT_SPACING_HOURS = 4L
         private const val SAMPLE_TEXT = "오늘 정말 고마웠어 덕분에 힘이 났어"
         private const val CACHE_KEY = "같은 채점 입력"
-        private val UNFINISHED = setOf("QUEUED", "ANALYZING")
+        private val UNFINISHED = setOf("QUEUED", "ANALYZING", "RECAP")
         private const val PROMPT = "채점 프롬프트 1판"
         private const val DIMENSION_COUNT = 4
         private val DIMENSION_SCORE = BigDecimal("100")
