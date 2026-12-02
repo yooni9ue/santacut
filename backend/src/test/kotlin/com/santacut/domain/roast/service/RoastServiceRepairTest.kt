@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 class RoastServiceRepairTest {
     private val brief = briefOf(
         GIFT, listOf(metric(KIND, 33.0, 99.0), phrase("hwaiting", "화이팅", "18번"), phrase("gomawo", "고마워", "53번")),
-        listOf("고마워 자기 진짜 최고야", "자기도 오늘 하루 화이팅이야", "포폴부터 모의면접까지 다 고마워 진심으로", "회사 앞에 놓고 왔어 약봉투"),
+        listOf("고마워 자기 진짜 최고야", "자기도 오늘 하루 화이팅이야", "포폴부터 모의면접까지 다 고마워 진심으로", "회사 앞에 놓고 왔어 도시락"),
         RoastSlots(2, 0, 0), quotes = listOf("화이팅", "고마워"), kinds = TestRoasts.dossier.kinds, transcript = true, partners = 1,
     )
     private val prompt = Prompt.initial(PromptName.ROAST, "작가 프롬프트", Instant.EPOCH)
@@ -135,10 +135,10 @@ class RoastServiceRepairTest {
             """"line_options":["첫마디부터 화이팅 보내고 시작했음. 받는 쪽 할 일이 응원 답장 쓰느라 밀림."]},""" +
             """{"kind":"reason","line_id":1,"chip_key":"$KIND","label_options":["칭찬배송상"],"line_options":["자기 최고야를 인사처럼 건넸음. 듣는 쪽 답장이 길어지는 중."]}],""" +
             """"conclusion":{"title_options":["응원 배송러"],"hero_line_id":3,"hero_chip_key":"phrase_gomawo",""" +
-            """"final_line_options":["약봉투까지 챙긴 응원단, 선물 확정."],"santa_memo_options":["화이팅 배달은 산타가 수첩에 따로 적어 둠."]}}"""
+            """"final_line_options":["도시락까지 챙긴 응원단, 선물 확정."],"santa_memo_options":["화이팅 배달은 산타가 수첩에 따로 적어 둠."]}}"""
 
         /** 판정 한 줄만 채운 고쳐 쓰기 응답. 맡지 않은 필드는 빈 배열이다. */
-        private const val REPAIR = """{"verdict_line_options":["약봉투 챙긴 화이팅, 선물 확정."],"evidence":[],""" +
+        private const val REPAIR = """{"verdict_line_options":["도시락 챙긴 화이팅, 선물 확정."],"evidence":[],""" +
             """"conclusion":{"title_options":[],"hero_line_id":null,"hero_chip_key":"","final_line_options":[],"santa_memo_options":[]}}"""
     }
 }

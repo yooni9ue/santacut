@@ -78,12 +78,12 @@ class RecapStatCopyTest {
     }
 
     @Test
-    fun `혼잣말은 변형마다 여섯 개 이상이고 숫자가 없으며 변형끼리나 숫자 카드 혼잣말과 겹치지 않는다`() {
+    fun `혼잣말은 변형마다 여섯 개 이상이고 숫자를 직접 쓰지 않으며 변형끼리나 숫자 카드 혼잣말과 겹치지 않는다`() {
         val asides = templates.values.flatMap { template -> template.asides.toList() }
         val numbersAsides = VolumeBucket.entries.flatMap(VolumeBucket::asides)
 
         templates.forEach { (key, template) -> assertTrue(template.asides.size() >= RecapStatTemplate.MIN_ASIDES, key) }
-        assertFalse(asides.any { text -> DIGIT.containsMatchIn(text) })
+        assertFalse(asides.any { text -> DIGIT.containsMatchIn(Slots.SLOT.replace(text, "")) }, "숫자는 슬롯 값으로만 들어온다(16차)")
         assertEquals(asides.size, asides.toSet().size)
         assertTrue(asides.none(numbersAsides::contains))
     }
@@ -112,9 +112,10 @@ class RecapStatCopyTest {
     }
 
     @Test
-    fun `혼잣말 숫자, 모르는 슬롯, 다른 판, 빠진 필수 문구가 있으면 앱을 띄우지 않는다`() {
-        assertThrows<IllegalStateException> { read(STATS_JSON.replace("받는 쪽 알림은 드럼 솔로였음", "받는 쪽 알림은 3번 울렸음")) }
-        assertThrows<IllegalStateException> { read(STATS_JSON.replace("받는 쪽 알림은 드럼 솔로였음", "{name}의 알림은 드럼 솔로")) }
+    fun `혼잣말 숫자, 모르는 슬롯, 덱 값 없는 혼잣말, 다른 판, 빠진 필수 문구가 있으면 앱을 띄우지 않는다`() {
+        assertThrows<IllegalStateException> { read(STATS_JSON.replace("{burst}연타 알림에 폰이 떨림", "연타 알림에 폰이 떨림")) }
+        assertThrows<IllegalStateException> { read(STATS_JSON.replace("{burst}연타 알림에 폰이 떨림", "3연타 알림에 폰이 떨림")) }
+        assertThrows<IllegalStateException> { read(STATS_JSON.replace("{burst}연타 알림에 폰이 떨림", "{name}의 알림에 폰이 떨림")) }
         assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"version\": 1", "\"version\": 2")) }
         assertThrows<IllegalStateException> { read(STATS_JSON.replace("\"HABIT.top_tie\"", "\"HABIT.top_tied\"")) }
     }
@@ -154,7 +155,8 @@ class RecapStatCopyTest {
             RecapSlot.EMOJI to "👨‍👩‍👧‍👦", RecapSlot.EMOJI_COUNT to "9,999번", RecapSlot.EMOJI2 to "🎄", RecapSlot.EMOJI2_COUNT to "9,999번",
             RecapSlot.BUSIEST to "9,999개", RecapSlot.MONTH to "12월", RecapSlot.ACTIVE to "366일", RecapSlot.WEEKDAY to "월", RecapSlot.VALUE to "100%",
             RecapSlot.CHIP to "한 번에 9.9개", RecapSlot.BURST to "999", RecapSlot.BURST_AVG to "99.9개", RecapSlot.AVG to "99.9자",
-            RecapSlot.LONGEST to "9,999자", RecapSlot.KIND to "9,999번", RecapSlot.THANKS to "9,999개",
+            RecapSlot.LONGEST to "9,999자", RecapSlot.KIND to "9,999번", RecapSlot.THANKS to "9,999개", RecapSlot.BUSY_MONTH to "12월",
+            RecapSlot.BUSY_MONTH_COUNT to "9,999개",
         )
 
         /** 실제로 흔한 긴 값(세 글자 입버릇, 세 자리 횟수). */

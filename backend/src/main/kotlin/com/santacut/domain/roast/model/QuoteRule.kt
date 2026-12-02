@@ -65,6 +65,22 @@ enum class QuoteRule(val hint: String) {
     }
 
     /**
+     * 적은 쪽 칩([RoastChip.isLowSide], 예: ㅋ 밀도 하위 2%)의 말풍선 조건 설명. 표시 글자 칩([MARK_RULES])은 그 글자 없이 친 말풍선이 버릇을 보여 준다(16차).
+     * 그 밖의 칩은 [hintWith]와 같다.
+     */
+    fun hintFor(peakHour: Int?, low: Boolean): String = if (low && this in MARK_RULES) LOW_MARK_HINT else hintWith(peakHour)
+
+    /** 그 글자가 없는 말풍선으로 적은 쪽 버릇을 보여 줄 수 있는 표시 글자 칩인지([MARK_RULES]). */
+    fun showsAbsence(): Boolean = this in MARK_RULES
+
+    /**
+     * 적은 쪽 칩의 말풍선 [quote]가 버릇을 보여 주는지. 표시 글자 칩([MARK_RULES])은 그 글자(ㅋ·ㅎ, 물음표, 느낌표)가 없는 본인 말풍선이면 된다(16차: ㅋ를 아끼는 사람의
+     * 깎인 말 카드가 ㅋ 든 말풍선을 찾지 못해 인용 없는 통계 카드로만 나갔다. '웃음이 나오냐 지금'처럼 ㅋ 없이 받아친 말이 그 버릇의 장면이다). 그 밖의 칩은 [accepts]와 같다.
+     */
+    fun acceptsLow(quote: LineQuote, peakHour: Int?, kinds: KindWords?): Boolean =
+        if (this in MARK_RULES) !accepts(quote, peakHour, kinds) && quote.text.isNotBlank() else accepts(quote, peakHour, kinds)
+
+    /**
      * 말풍선 [quote]가 이 칩의 버릇을 보여 주는지. 글자 조건은 카드에 실제로 뜨는 말풍선 표시로 본다(잘려 물음표가 사라지면 떨어진다).
      * 시각 조건은 그 줄을 보낸 한국 시각으로 본다. [PHRASE]는 여기서 보지 않고 늘 참이고, [NONE]은 늘 거짓이다.
      */
@@ -89,6 +105,9 @@ enum class QuoteRule(val hint: String) {
     }
 
     companion object {
+        /** 표시 글자로 버릇을 보이는 칩. 적은 쪽이면 그 글자 없는 말풍선을 붙인다([acceptsLow]). */
+        private val MARK_RULES = setOf(LAUGH, QUESTION, EXCLAIM)
+        private const val LOW_MARK_HINT = "칩이 적은 쪽이라 그 표시(ㅋ·ㅎ, 물음표, 느낌표) 없이 무덤덤하게 친 말풍선만"
         private const val HOUR_SLOT = "{hour}"
         private const val HOUR_UNIT = "시"
         private val QUESTION_MARKS = Regex("[?？]")

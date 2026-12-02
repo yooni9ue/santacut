@@ -24,13 +24,16 @@ data class RecapStatTemplate(
     val highlights: RecapStatLines = RecapStatLines(emptyList()),
     @JsonProperty("secondary_short") val shortSecondaries: RecapStatLines = RecapStatLines(emptyList()),
 ) {
-    /** [draft]의 슬롯으로 문구를 채워 카드 값을 만든다. 상한 안에 채울 수 있는 첫 박자·큰 값·한 줄·혼잣말이 없으면 null이라 카드를 뺀다. */
-    fun render(draft: RecapStatDraft, seed: TemplateSeed): RecapStat? {
+    /**
+     * [draft]의 슬롯으로 문구를 채워 카드 값을 만든다. 상한 안에 채울 수 있는 첫 박자·큰 값·한 줄·혼잣말이 없으면 null이라 카드를 뺀다.
+     * 한 줄과 혼잣말은 [accepts](덱 숫자와 거꾸로인 방향 말이 없는지, [DirectionWord])를 통과한 후보에서 고른다.
+     */
+    fun render(draft: RecapStatDraft, seed: TemplateSeed, accepts: (String) -> Boolean = { true }): RecapStat? {
         val slots = draft.slots
         val teaserText = teaser.firstFilled(slots, RecapStat.MAX_TEASER_LENGTH) ?: return null
         val bigValue = big.firstFilled(slots, RecapStat.MAX_BIG_VALUE_LENGTH) ?: return null
-        val caption = captions.pick(seed.of(CAPTION_PURPOSE), slots, RecapStat.MAX_CAPTION_LENGTH) ?: return null
-        val aside = asides.pickWithoutDigits(seed.of(ASIDE_PURPOSE), slots, RecapStat.MAX_ASIDE_LENGTH) ?: return null
+        val caption = captions.pickAccepted(seed.of(CAPTION_PURPOSE), slots, RecapStat.MAX_CAPTION_LENGTH, accepts) ?: return null
+        val aside = asides.pickAccepted(seed.of(ASIDE_PURPOSE), slots, RecapStat.MAX_ASIDE_LENGTH, accepts) ?: return null
         val comparison = draft.comparison?.takeIf { text -> RecapStatLines.lengthOf(text) <= RecapStat.MAX_COMPARISON_LENGTH }
         val shortened = !big.isFirstFilled(slots, RecapStat.MAX_BIG_VALUE_LENGTH)
         val secondary = (if (shortened) shortSecondaries.firstFilled(slots, RecapStat.MAX_SECONDARY_LENGTH) else null)
@@ -53,7 +56,7 @@ data class RecapStatTemplate(
             "$path: big이 없다".takeIf { big.size() == 0 },
             "$path: captions는 ${MIN_CAPTIONS}개 이상이다".takeIf { captions.size() < MIN_CAPTIONS },
             "$path: asides는 ${MIN_ASIDES}개 이상이다".takeIf { asides.size() < MIN_ASIDES },
-        ) + slotViolations(path) + asides.digitViolations("$path.asides") + teaser.digitViolations("$path.teaser")
+        ) + slotViolations(path) + asides.digitViolations("$path.asides") + asides.dataSlotViolations("$path.asides") + teaser.digitViolations("$path.teaser")
 
     private fun slotViolations(path: String): List<String> =
         teaser.violations("$path.teaser", RecapSlot.ALL) + big.violations("$path.big", RecapSlot.ALL) + captions.violations("$path.captions", RecapSlot.ALL) +

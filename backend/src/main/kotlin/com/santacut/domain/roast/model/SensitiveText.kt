@@ -5,6 +5,7 @@ package com.santacut.domain.roast.model
  * ('약 잘 챙겨 먹어줘서 고마워'는 상대의 복약을 남에게 보인다). 이런 줄은 작가에게 근거 후보 줄로도, 다른 줄의 앞뒤 창으로도 보내지 않는다([RoastLines.of], [LineContexts.of]).
  * 15차 판정: 갠톡 덱의 이유 카드 말풍선이 상대의 복약을 드러내 외모·건강(F5) 경계로 감점됐다.
  * 흔한 말은 잡지 않는다: '약속'·'예약'·'약간', 어림수 '약 10분', 놀리는 '약 올리다', 길 안내 '약도', '시간이 약', 'MBTI·성격 진단', '월급날', 술버릇 '주사', '주사위'.
+ * 작가 문장도 이런 말을 쓰면 떨어진다([DeckWordProblems], 16차: 이유 카드가 상대의 비염 소식을 짚어 F5 경계로 감점됐다).
  * 목록은 작가 검증 규칙(roast/rules.json)과 따로 둔다. 근거 후보 줄을 고르는 층의 규칙이라 작가 문장 검증과 판을 따로 올린다.
  */
 object SensitiveText {
@@ -23,7 +24,17 @@ object SensitiveText {
     /** 돈 사정. 자랑·축하로 쓰는 '월급'은 뺀다. */
     private const val MONEY = "대출|(?<![가-힣])빚|연봉|카드값|연체|파산|이자 ?독촉|생활비|통장 ?잔고|빌린 ?돈|돈 ?빌려"
 
-    private val PATTERN = Regex(listOf(BARE_MEDICINE, NAMED_MEDICINE, CARE, MONEY).joinToString("|"))
+    /**
+     * 병명과 아픈 몸(16차: 이유 카드가 상대의 비염·독감을 공유 덱에 실었다). '아파트'·'아파서 웃김' 같은 흔한 말을 덜 잡으려고 '아파'는 뒤에 '트'가 오지 않을 때만,
+     * '감기'는 '감기다'(눈 감기다)를, '열나'는 '열나게'(열심히)를 뺀다.
+     */
+    private const val ILLNESS =
+        "비염|독감|(?<![눈])감기(?![다고])|몸살|장염|위염|코로나|확진|폐렴|편도염|두드러기|식중독|열나(?!게)|열이 ?(나|났|높)|(?<![가-힣])아파(?!트)|아프(?=[다고서니대네])|아팠|깁스|골절|링거"
+
+    /** 잃은 돈. '만원 잃음', '돈 잃었', '10만 원 날림'처럼 액수나 돈과 함께 쓴 잃음·날림이다. 물건을 잃은 말('폰 잃어버림')은 잡지 않는다. */
+    private const val MONEY_LOSS = "(만 ?원|천 ?원|돈|원어치)[을를]? ?(다 )?(잃|날[려렸림]|털[렸림])"
+
+    private val PATTERN = Regex(listOf(BARE_MEDICINE, NAMED_MEDICINE, CARE, MONEY, ILLNESS, MONEY_LOSS).joinToString("|"))
 
     /** [text]에 건강·약·병원이나 돈 사정이 드러나는 말이 있는지. */
     fun reveals(text: String): Boolean = PATTERN.containsMatchIn(text)

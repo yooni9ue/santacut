@@ -72,8 +72,10 @@ data class RoastFactSpec(
     /**
      * 백분위 [percentile]에서의 말풍선 조건. 낮음·훨씬 낮음 수준이면 버릇이 드물다는 칩이라 그 버릇이 든 말풍선을 요구할 수 없어
      * 말풍선 없이 쓴다([QuoteRule.NONE]). '새벽 출몰률이 낮다' 칩에 새벽 말풍선을 붙이라고 하지 않으려는 것이다.
+     * 다만 표시 글자 칩(ㅋ·ㅎ, 물음표, 느낌표, [QuoteRule.showsAbsence])은 그 글자 없이 친 말풍선이 드문 버릇의 장면이라 조건을 남긴다(16차, [QuoteRule.acceptsLow]).
      */
-    private fun quoteRuleAt(percentile: Double): QuoteRule = if (percentile < BLAND_LOW) QuoteRule.NONE else quoteRule
+    private fun quoteRuleAt(percentile: Double): QuoteRule =
+        if (percentile < BLAND_LOW && !quoteRule.showsAbsence()) QuoteRule.NONE else quoteRule
 
     private fun levelIndexOf(percentile: Double): Int? = when {
         percentile >= VERY_HIGH -> VERY_HIGH_INDEX

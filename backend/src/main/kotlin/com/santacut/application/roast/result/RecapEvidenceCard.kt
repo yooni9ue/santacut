@@ -39,7 +39,8 @@ data class RecapEvidenceCard(
 
     companion object {
         private const val REASON_KICKER = "산타 픽 · 인정 부문"
-        private const val CUT_KICKER = "산타 픽 · 뻔뻔 부문"
+        /** 깎인 말 키커. 장면이 뻔뻔하지 않은 덱이 많아(16차: '뻔뻔 부문' 아래 위로·감사 장면) 놀림 방향을 정하지 않는 말로 부른다. */
+        private const val CUT_KICKER = "산타 픽 · 명장면 부문"
         private const val KEEP_KICKER = "산타 픽 · 의외 부문"
 
         /** 저장한 근거 [evidence]를 같은 종류 안 [ordinal]번째 카드로 만든다. 영역 태그는 싣지 않는다. */

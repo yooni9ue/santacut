@@ -9,7 +9,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  *
  * @property kicker 키커(서버 상수, 둘이 나눈 대화면 갠톡)
  * @property title 밈형 칭호(작가 문장)
- * @property personaLine 캐릭터 한 줄(작가 문장). 이 필드를 쓰기 전 작가 프롬프트로 쓴 결과면 null이고, 그때는 칭호와 특징만 그린다.
+ * @property personaLine 캐릭터 한 줄(작가 문장). 작가 문장이 비었으면 특징을 엮은 서버 한 줄([fallbackLineOf], 16차)이라 늘 있다.
  * @property traits 특징(서버 값, 많아야 세 줄, 한 줄 12자 이하). 덱의 기록 카드가 이미 보여 준 사실은 되도록 되풀이하지 않는다.
  * @property archetypeSharePercent 같은 유형 비율(%). 참가자가 모자라거나 유형을 바꿨으면 null이다.
  * @property heroQuote 대표 본인 말풍선. 없으면 null이다.
@@ -37,6 +37,22 @@ data class RecapPersonaCard(
     )
 
     companion object {
+        /** 캐릭터 한 줄 글자 수 상한(작가 문장과 같다). */
+        const val MAX_LINE_LENGTH = 30
+
+        /**
+         * 작가 캐릭터 한 줄이 비었을 때(또는 덱 되풀이 상한이 뺐을 때) 쓰는 서버 한 줄(16차: 캐릭터 카드 세 장이 한 줄 없이 나갔다). 특징 [traits](이 카드에 찍히는 숫자)를
+         * 엮어 이 사람만의 숫자로 쓰고, 상한을 넘거나 특징이 없으면 산타 유형 [archetypeName]으로 쓴다.
+         */
+        fun fallbackLineOf(traits: List<String>, archetypeName: String): String {
+            val candidates = listOfNotNull(
+                traits.takeIf { found -> found.size >= 2 }?.let { found -> found[0] + "에 " + found[1] + "까지, 숫자로 남긴 한 해." },
+                traits.firstOrNull()?.let { first -> first + ", 산타 장부 첫 줄에 적힘." },
+                "올해 '" + archetypeName + "' 쪽으로 산타 장부에 적힘.",
+            )
+            return candidates.firstOrNull { line -> line.codePointCount(0, line.length) <= MAX_LINE_LENGTH } ?: candidates.last()
+        }
+
         private const val GROUP_KICKER = "올해의 단톡 캐릭터"
         private const val PAIR_KICKER = "올해의 갠톡 캐릭터"
 
@@ -53,8 +69,9 @@ data class RecapPersonaCard(
             heroChipText: String? = conclusion.heroChipText,
         ): RecapPersonaCard? {
             if (traits.isEmpty() && personaLine == null) return null
+            val line = personaLine?.takeIf(String::isNotBlank) ?: fallbackLineOf(traits, conclusion.archetypeName)
             return RecapPersonaCard(
-                0, if (groupChat == false) PAIR_KICKER else GROUP_KICKER, conclusion.title, personaLine, traits, conclusion.archetypeCode,
+                0, if (groupChat == false) PAIR_KICKER else GROUP_KICKER, conclusion.title, line, traits, conclusion.archetypeCode,
                 conclusion.archetypeName, conclusion.archetypeSharePercent, conclusion.heroQuote, heroChipText,
             )
         }

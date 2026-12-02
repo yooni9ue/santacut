@@ -272,7 +272,7 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `모든 카드 값은 상한 안이고 혼잣말에는 숫자가 없으며 한 덱 안에서 혼잣말과 지표 key가 겹치지 않는다`() {
+    fun `모든 카드 값은 상한 안이고 혼잣말 슬롯은 다 채워지며 한 덱 안에서 혼잣말과 지표 key가 겹치지 않는다`() {
         PERSONAS.forEach { persona ->
             SEEDS.forEach { seed ->
                 listOf(true, false).forEach { group ->
@@ -357,7 +357,7 @@ class RecapStatBuilderTest {
         assertTrue(length(stat.caption) <= RecapStat.MAX_CAPTION_LENGTH, stat.caption)
         assertTrue(length(stat.comparison.orEmpty()) <= RecapStat.MAX_COMPARISON_LENGTH, stat.comparison)
         assertTrue(length(stat.secondaryLine.orEmpty()) <= RecapStat.MAX_SECONDARY_LENGTH, stat.secondaryLine)
-        assertTrue(length(stat.santaAside) <= RecapStat.MAX_ASIDE_LENGTH && !DIGIT.containsMatchIn(stat.santaAside), stat.santaAside)
+        assertTrue(length(stat.santaAside) <= RecapStat.MAX_ASIDE_LENGTH && '{' !in stat.santaAside, stat.santaAside)
     }
 
     private fun length(text: String): Int = RecapStatLines.lengthOf(text)
@@ -370,7 +370,6 @@ class RecapStatBuilderTest {
         /** 남들 말풍선을 본인 새벽 말풍선의 이 배로 두어 남들 새벽 비율을 10%로 만든다. */
         private const val OTHERS_PER_NIGHT = 10
         private val SEEDS = (0 until 40).map { index -> index * 7_919 - 120_000 }
-        private val DIGIT = Regex("[0-9]")
         private val PERSONAS = listOf(TestRecapStats.heavy, TestRecapStats.average, TestRecapStats.quiet)
 
         /** 둘이 나눈 대화에서 나오면 안 되는 말. 여럿을 전제하거나 대화 상대와 견준 것으로 읽힌다. */

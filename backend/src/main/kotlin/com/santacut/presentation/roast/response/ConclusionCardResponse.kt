@@ -84,7 +84,7 @@ data class ConclusionCardResponse(
     val friendCall: String,
     @field:ArraySchema(
         arraySchema = Schema(
-            description = "요약 칸(0~4칸, 서버 값). 말풍선 수, 기록 카드 큰 값(덱에 싣지 못한 기록 포함), 최장 연속 일수 순입니다. 2×2 격자로 그립니다. 조서 집계가 없는 결과면 빈 배열입니다.",
+            description = "요약 칸(0~6칸, 서버 값, 2026-12-02 16차에 4칸에서 6칸으로 늘림). 말풍선 수, 기록 카드 큰 값(덱에 싣지 못한 기록 포함), 최장 연속 일수 순입니다. 2×2 격자로 그립니다. 조서 집계가 없는 결과면 빈 배열입니다.",
         ),
         schema = Schema(implementation = HighlightResponse::class),
     )

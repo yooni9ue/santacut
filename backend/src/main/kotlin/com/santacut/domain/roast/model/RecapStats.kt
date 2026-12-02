@@ -10,8 +10,8 @@ class RecapStats(private val values: List<RecapStat>) {
 
     fun toList(): List<RecapStat> = values.toList()
 
-    /** [shown]에 없는 카드(자리가 모자라 덱에 싣지 못한 카드). */
-    fun except(shown: RecapStats): RecapStats = RecapStats(values.filterNot { stat -> stat.kind in shown.values.map(RecapStat::kind) })
+    /** [shown]에 없는 카드(자리가 모자라 덱에 싣지 못한 카드). 스타일 카드는 두 장일 수 있어 지표 key로 가른다. */
+    fun except(shown: RecapStats): RecapStats = RecapStats(values.filterNot { stat -> stat.metricKey in shown.values.map(RecapStat::metricKey) })
 
     /** 카드들이 이미 보여 주는 지표 key([RecapStat.coveredKeys]). */
     fun coveredKeys(): Set<String> = values.flatMap(RecapStat::coveredKeys).toSet()

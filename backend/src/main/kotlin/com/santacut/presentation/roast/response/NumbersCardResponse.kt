@@ -40,10 +40,10 @@ data class NumbersCardResponse(
     @field:Schema(description = "큰 숫자 표시(천 단위 쉼표와 단위)", example = "3,412개")
     val bigValue: String,
     @field:Schema(
-        description = "비교 한 줄. 방 집계가 있으면 같은 방과 견줍니다: 단톡은 '방 평균의 2.4배 · 5명 중 1위'(순위는 2위까지만), 배수가 안 되면 '단톡 지분 41% · 5명 중 1위'(1위일 때만 순위) 또는 '단톡 지분 12%', " +
+        description = "비교 한 줄. 방 집계가 있으면 같은 방과 견줍니다: 단톡은 '방 평균의 2.4배 · 이 방 5명 중 1위', 방 평균 이상이면 '단톡 지분 41% · 이 방 6명 중 2위', 방 평균보다 적으면 '이 방 6명 중 5위 · 말은 아껴 씀'(방 순위는 늘 붙이고, 16차부터 상단 바 참가자 순위와 헷갈리지 않게 '이 방'을 붙입니다), " +
             "1:1은 '대화의 58%가 내 말'. 방 집계가 없는 옛 결과는 기준 분포와 견줘 '보통 사람의 N배'·'상위 N%급'이고, 보통보다 적게 보냈거나 견줄 수 없으면 null입니다.",
         nullable = true,
-        example = "방 평균의 2.4배 · 5명 중 1위",
+        example = "방 평균의 2.4배 · 이 방 5명 중 1위",
     )
     val comparison: String?,
     @field:JsonProperty("longest_streak_days")
@@ -54,8 +54,9 @@ data class NumbersCardResponse(
     val streakLine: String?,
     @field:JsonProperty("santa_aside")
     @field:Schema(
-        description = "말풍선 수 구간별 산타 혼잣말(22자 이하, 숫자 없음). 방 집계가 있으면 방 안 자리로 구간을 정해(방 1위는 늘 많은 쪽) 서버 후보 가운데 참가자마다 하나를 고릅니다.",
-        example = "조용할 틈을 안 주는 타입 인정",
+        description = "말풍선 수 구간별 산타 혼잣말(22자 이하). 방 집계가 있으면 방 안 자리로 구간을 정해(방 1위는 늘 많은 쪽) 서버 후보 가운데 참가자마다 하나를 고릅니다. " +
+            "2026-12-02(16차)부터 말풍선 수·방 순위·지분·최장 연속 가운데 이 덱의 값을 하나 이상 짚어 숫자가 들 수 있습니다.",
+        example = "3,412개, 조용할 틈을 안 줌",
     )
     val santaAside: String,
     @field:JsonProperty("room_member_count")
@@ -67,6 +68,11 @@ data class NumbersCardResponse(
     @field:JsonProperty("room_share_percent")
     @field:Schema(description = "방 전체 말풍선 가운데 본인 몫(%, 반올림 0~100). 방 집계가 없으면 null입니다.", nullable = true, example = "41")
     val roomSharePercent: Int?,
+    @field:Schema(
+        description = "(2026-12-02 16차 추가) 보조 사실 줄. 0~3줄이고 줄마다 18자 이하이며 '이름 값' 꼴입니다(예: 이 방 5명 중 1위). 한 사실은 덱에서 두 장을 넘지 않습니다. 비었으면 빈 배열입니다.",
+        example = "[\"이 방 5명 중 1위\", \"사진·이모티콘 42개\"]",
+    )
+    val details: List<String>,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "NUMBERS"
@@ -74,7 +80,7 @@ data class NumbersCardResponse(
         fun from(card: RecapNumbersCard, top: RecapTopResult, scoreText: String): NumbersCardResponse = NumbersCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total,
             top.cardLabel(), card.teaser, card.messageCount, card.bigValue, card.comparison, card.longestStreakDays, card.streakLine, card.santaAside,
-            card.roomMemberCount, card.roomRank, card.roomSharePercent,
+            card.roomMemberCount, card.roomRank, card.roomSharePercent, card.details,
         )
     }
 }

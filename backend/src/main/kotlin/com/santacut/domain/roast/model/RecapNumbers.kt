@@ -5,6 +5,7 @@ import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReading
 import com.santacut.domain.dossier.model.RoomStats
+import com.santacut.domain.dossier.model.Slots
 import kotlin.math.roundToInt
 
 /**
@@ -37,15 +38,15 @@ data class RecapNumbers(
     /**
      * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선). 방 평균은 본인을 뺀 사람들의 한 사람 평균이다([RoomStats.averageMultipleOf]).
      * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다)이다. 여럿이면 방 순위("6명 중 2위")를 늘 붙인다(오너 규칙: 순위는 늘 보인다, 15차 리뷰).
-     * 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 5명 중 1위", 방 평균 이상이면 "단톡 지분 41% · 6명 중 2위",
-     * 방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인 "6명 중 5위 · 말은 아껴 씀"이다.
+     * 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 이 방 5명 중 1위", 방 평균 이상이면 "단톡 지분 41% · 이 방 6명 중 2위",
+     * 방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인 "이 방 6명 중 5위 · 말은 아껴 씀"이다. 방 순위는 "이 방"을 붙여 상단 바 참가자 순위와 가른다(16차).
      * 방 집계가 없으면 보통 사람과 견준다([globalComparison]).
      */
     fun comparison(): String? {
         val found = room ?: return globalComparison()
         val share = sharePercent() ?: return null
         if (found.isPair()) return PAIR_SHARE_PREFIX + share + PERCENT_UNIT + PAIR_SHARE_SUFFIX
-        val rank = found.memberCount.toString() + RANK_INFIX + found.selfRank + RANK_SUFFIX
+        val rank = ROOM_PREFIX + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
         val multiple = found.averageMultipleOf(messageCount) ?: return rank
         if (multiple < AT_AVERAGE) return rank + RANK_JOIN + QUIET_RANK_NOTE
         ChipNote.ofRoom(multiple, false)?.let { note -> return note + RANK_JOIN + rank }
@@ -97,8 +98,30 @@ data class RecapNumbers(
         }
     }
 
-    /** 말풍선 수 구간([VolumeBucket])의 산타 혼잣말. 시드 [seed]로 후보 하나를 고른다. */
-    fun santaAside(seed: Int): String = bucket().asideOf(seed)
+    /**
+     * 말풍선 수 구간([VolumeBucket])의 산타 혼잣말. 시드 [seed]로 덱 값([asideSlots])을 채울 수 있는 후보 하나를 고르고,
+     * 덱 숫자 [facts]와 거꾸로인 방향 말([DirectionWord])은 고르지 않는다.
+     */
+    fun santaAside(seed: Int, facts: DeckFacts = deckFacts()): String = bucket().asideOf(seed, asideSlots(), DirectionWord.acceptor(facts))
+
+    /** 혼잣말이 짚는 덱 값. 방 순위·지분·배수는 여럿이 나눈 대화에서 방 평균 이상일 때만, 최장 연속은 이틀 이상일 때만 싣는다. */
+    private fun asideSlots(): Slots {
+        val group = room?.takeUnless(RoomStats::isPair)
+        val multiple = group?.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE }
+        return Slots.of(
+            VolumeBucket.COUNT to bigValue(),
+            VolumeBucket.RANK to group?.let { found -> ROOM_PREFIX + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX },
+            VolumeBucket.SHARE to sharePercent()?.takeIf { multiple != null }?.let { share -> share.toString() + PERCENT_UNIT },
+            VolumeBucket.STREAK to streakValue(),
+            VolumeBucket.MULTIPLE to multiple?.let { value -> DossierFormat.decimal(value, TIMES) },
+        )
+    }
+
+    /** 숫자 카드만으로 아는 덱 숫자(말풍선 수, 방 배수·지분). 숫자 카드 혼잣말의 방향 말 검사에 쓴다. */
+    fun deckFacts(): DeckFacts = DeckFacts(
+        messageCount, room?.takeUnless(RoomStats::isPair)?.averageMultipleOf(messageCount),
+        room?.shareOf(messageCount)?.let { share -> (share * PERCENT).roundToInt() },
+    )
 
     /**
      * 말풍선 수 구간. 방 집계가 있으면 방 안의 자리로 정한다([VolumeBucket.ofRoom]): 방 1위는 늘 많은 쪽이라 '말은 아껴도' 같은 과묵 혼잣말이 붙지 않는다.
@@ -161,6 +184,8 @@ data class RecapNumbers(
         /** [text]가 둘이 나눈 대화의 내 말 지분("대화의 58%가 내 말", "내 말 지분 58%")을 품는지. 공유 링크에서 뺄 때 쓴다. */
         fun isPairShare(text: String): Boolean = PAIR_SHARE_SUFFIX in text || PAIR_SHARE_LABEL in text
         private const val RANK_JOIN = " · "
+        /** 방 순위 앞말. 상단 바의 참가자 순위('참가자 4명 중 4등')와 헷갈리지 않게 방 순위임을 밝힌다(16차 프론트 확인). */
+        private const val ROOM_PREFIX = "이 방 "
         private const val RANK_INFIX = "명 중 "
         private const val RANK_SUFFIX = "위"
 
@@ -189,6 +214,7 @@ data class RecapNumbers(
         private const val GROUP_ROOM_FULL = "단톡방"
         private const val PAIR_ROOM = "갠톡"
         private const val PIECES = "개"
+        private const val TIMES = "배"
         private const val DAYS = "일"
         private const val STREAK_PREFIX = "최장 "
         private const val COMMUTE_INFIX = " 연속 "

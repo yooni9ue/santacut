@@ -71,14 +71,15 @@ object ShareDeckConverter {
         return "$RANK_PREFIX$rank$RANK_SUFFIX$percent"
     }
 
-    /** 숫자 카드. 첫 박자 문구를 제목으로 두고 그 아래 큰 숫자, 비교·연속 한 줄·산타 혼잣말을 차례로 둔다. 서버 페이지는 연출 없이 마지막 상태로 그린다. */
+    /** 숫자 카드. 첫 박자 문구를 제목으로 두고 그 아래 큰 숫자, 비교·연속 한 줄·보조 사실·산타 혼잣말을 차례로 둔다. 서버 페이지는 연출 없이 마지막 상태로 그린다. */
     private fun numbersRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
-        listOfNotNull(card.bigValue, card.comparison, card.streakLine, card.santaAside).map { text -> ShareSlideRow(EMPTY, text) },
+        (listOfNotNull(card.bigValue, card.comparison, card.streakLine) + card.details.orEmpty() + listOfNotNull(card.santaAside)).map { text -> ShareSlideRow(EMPTY, text) },
     )
 
-    /** 기록 카드. 첫 박자 문구를 제목으로 두고 큰 값, 한 줄, 비교, 덧붙는 사실, 산타 혼잣말을 차례로 둔다. 그래프와 연출은 서버 페이지에서 그리지 않는다. */
+    /** 기록 카드. 첫 박자 문구를 제목으로 두고 큰 값, 한 줄, 비교, 덧붙는 사실, 입버릇 순위, 보조 사실, 산타 혼잣말을 차례로 둔다. 그래프와 연출은 서버 페이지에서 그리지 않는다. */
     private fun statRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
-        listOfNotNull(card.bigValue, card.caption, card.comparison, card.secondaryLine, card.santaAside).map { text -> ShareSlideRow(EMPTY, text) },
+        (listOfNotNull(card.bigValue, card.caption, card.comparison, card.secondaryLine) + card.ranking.orEmpty() + card.details.orEmpty() + listOfNotNull(card.santaAside))
+            .map { text -> ShareSlideRow(EMPTY, text) },
     )
 
     /** 판정 카드. 새 덱은 첫 박자, 배송 한 줄과 미니 컷 표(여섯 칸)를 더 싣는다. 옛 덱은 그 값이 없어 전과 같다. */

@@ -566,6 +566,7 @@ class TextProblems(private val values: List<String>) {
          * 근거 한 줄은 고른 말풍선을 보낸 시 [sentHour]가 받쳐 주는 시각 말('새벽 두 시')을 숫자로 보지 않는다([ClockPhrase]). 근거 글 [numberSources](칩 값, 말풍선, 앞뒤 창)에 그대로 있는 수도
          * 지어낸 수가 아니라 숫자로 보지 않는다. 화살표는 따옴표 인용 바로 뒤에만 쓴다. 12차부터 마지막 한 줄이 밈 펀치가 아니라는 벌점은 없다(판정 말 벌점으로 바꿨다, [ConclusionDraft]).
          * 판정 한 줄은 정해 준 판정 틀, 빈 판정 자리, 고마워 칩 말도 본다([verdictProblems]).
+         * 16차부터 덱 숫자와 거꾸로인 방향 말, 건강·돈 사정, 꼴찌를 짚는 순위 말, 지표 이름을 붙인 칭호도 떨어진다([DeckWordProblems]).
          */
         fun of(
             text: String,
@@ -579,7 +580,7 @@ class TextProblems(private val values: List<String>) {
         ): TextProblems =
             TextProblems(
                 wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) + safetyProblems(text, brief, rules, scene + partnerScene) +
-                    quoteProblems(text, brief, scene, partnerScene) + particles(text, brief.phraseTokens()).toList(),
+                    quoteProblems(text, brief, scene, partnerScene) + particles(text, brief.phraseTokens()).toList() + DeckWordProblems.of(text, kind, brief),
             )
 
         private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?, numberSources: List<String>): List<String> = listOfNotNull(

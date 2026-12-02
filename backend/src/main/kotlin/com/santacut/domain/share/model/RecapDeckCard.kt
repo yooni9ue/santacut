@@ -34,7 +34,7 @@ import java.time.format.DateTimeFormatter
  * @property archetypeName 결론·캐릭터 카드의 산타 유형 이름
  * @property personaLine 캐릭터 카드의 한 줄. 작가가 쓰기 전 결과면 null이다.
  * @property traits 캐릭터 카드의 특징(많아야 세 줄)
- * @property highlights 결론 카드의 요약 칸(많아야 네 칸)
+ * @property highlights 결론 카드의 요약 칸(많아야 여섯 칸)
  * @property bandTag 결론 카드의 해시태그 낱말
  * @property heroQuote 결론 카드의 대표 말풍선
  * @property heroChipText 결론 카드의 대표 칩 글자
@@ -50,6 +50,8 @@ import java.time.format.DateTimeFormatter
  * @property metricKey 기록 카드가 말하는 지표 key
  * @property caption 기록 카드의 한 줄
  * @property secondaryLine 기록 카드의 덧붙는 사실. 없으면 null이다.
+ * @property details 숫자·기록 카드의 보조 사실 줄(16차). 이 필드 전에 공유했거나 없으면 null이다.
+ * @property ranking 입버릇 기록 카드의 TOP 5 순위 줄(16차). 없으면 null이다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -98,6 +100,8 @@ data class RecapDeckCard(
     val metricKey: String? = null,
     val caption: String? = null,
     val secondaryLine: String? = null,
+    val details: List<String>? = null,
+    val ranking: List<String>? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }
