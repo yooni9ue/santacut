@@ -19,7 +19,6 @@ export interface AnalysisResult {
   weakest_dimension?: { key: string; label: string; score: number } | null;
   top_percent?: number | null;
   recap_available?: boolean;
-  dossier_available?: boolean;
   low_confidence_dimensions?: string[];
 }
 
@@ -58,18 +57,6 @@ export interface RecapResponse {
 }
 // CUTLINE stays for decks saved before 2026-12-02; the v2 deck no longer sends it.
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
-export interface DossierScene {
-  id: string;
-  kind: string;
-  speaker: "elf" | "rudolph" | "lawyer" | "santa";
-  headline: string | null;
-  big_value: string | null;
-  lines: Array<{ id: string; text: string; shareable: boolean }>;
-  memo: string | null;
-  chart: { type: string; values: number[] } | null;
-  shareable: boolean;
-}
-export interface DossierResponse { title: string; tone: "normal" | "mild"; scenes: DossierScene[] }
 export async function getMyRecap(signal?: AbortSignal) {
   try {
     const recap = (await api.get<RecapResponse>("/me/recap", { signal })).data;
@@ -88,9 +75,6 @@ export const RECAP_POLL_LIMIT = 40;
 export function recapRefetchInterval(state: { status: "pending" | "error" | "success"; data?: RecapResponse | null; dataUpdateCount: number }) {
   if (state.status === "error" || state.dataUpdateCount >= RECAP_POLL_LIMIT) return false;
   return state.data?.ranking_pending ? RECAP_POLL_MS : false;
-}
-export async function getMyDossier(signal?: AbortSignal) {
-  return (await api.get<DossierResponse>("/me/dossier", { signal })).data;
 }
 export async function createShare() {
   const share = (await api.post<ShareResponse>("/shares", { include_quote: false })).data;

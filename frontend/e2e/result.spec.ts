@@ -98,17 +98,12 @@ function recapDeck(assessment: string, top: Top = ranked) {
     ranking_pending: top.rank == null, cards };
 }
 
-test("새 결과의 리캡 2판 덱과 조서를 표시하고 그린 순서대로 PNG 이름을 붙인다", async ({ page }) => {
+test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이름을 붙인다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "선물 실었다", comment: "올해도 수고했어.", rank: 48213, tied: false,
-    eta: "2026-12-24T15:30:00Z", ranking_pending: false, recap_available: true, dossier_available: true,
+    eta: "2026-12-24T15:30:00Z", ranking_pending: false, recap_available: true,
   } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("test-assessment") }));
-  await page.route("**/v1/me/dossier", route => route.fulfill({ json: {
-    title: "웃음 과다 야간 근무자", tone: "normal", scenes: [{ id: "hook", kind: "hook", speaker: "elf", headline: "올해의 한마디",
-      big_value: "킹받네", lines: [{ id: "public", text: "312번", shareable: true }, { id: "private", text: "화면에서만 보는 말", shareable: false }],
-      memo: null, chart: null, shareable: true }],
-  } }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.getByText("1 / 9")).toBeVisible();
@@ -116,8 +111,7 @@ test("새 결과의 리캡 2판 덱과 조서를 표시하고 그린 순서대�
   await expect(deck.getByText("3,412개")).toBeVisible();
   await expect(deck.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
   await expect(page.getByText("농담 빼고 보기")).toHaveCount(0);
-  await page.getByText("산타 조서 더 보기").click();
-  await expect(page.getByText("킹받네")).toBeVisible();
+  await expect(page.getByText("산타 조서 더 보기")).toHaveCount(0);
   // Find the verdict by its name instead of assuming a fixed slot in the deck.
   await deck.getByRole("button", { name: /번째 카드 최종 판정$/ }).click();
   await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
