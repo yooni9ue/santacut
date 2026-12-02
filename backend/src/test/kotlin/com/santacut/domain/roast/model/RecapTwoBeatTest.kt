@@ -81,7 +81,7 @@ class RecapTwoBeatTest {
         assertTrue(TextProblems.mentionsHabit("질문 공세로 버텼다", brief.facts.habitTexts(), emptySet()))
         assertFalse(TextProblems.mentionsHabit("올해 너는 겨우 통과", brief.facts.habitTexts(), emptySet()))
         assertTrue(TextProblems.mentionsHabit("아무 말", emptyList(), emptySet()))
-        assertEquals(24, RoastTextKind.VERDICT_LINE.maxLength)
+        assertEquals(VERDICT_MAX, RoastTextKind.VERDICT_LINE.maxLength)
     }
 
     @Test
@@ -97,6 +97,9 @@ class RecapTwoBeatTest {
         EvidenceDraft("reason", null, key, "질문세례상", line).problems(brief, rules).filter { reason -> reason.startsWith("line:") }
 
     companion object {
+        /** 판정 한 줄 글자 수 상한(작가 프롬프트 20판에서 24자에서 늘렸다). */
+        private const val VERDICT_MAX = 28
+
         /** 65~74점 구간(굴뚝에 걸쳐서 통과). v9 실측 덱의 구간이다. */
         private const val SCRAPED = 6612
         private const val ONE_BEAT = "한 박자 묘사다(관찰 한 마디 뒤에 펀치나 결과를 한 마디 더 붙인 두 박자로 쓴다)"

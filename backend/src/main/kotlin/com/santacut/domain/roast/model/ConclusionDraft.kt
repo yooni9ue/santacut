@@ -133,7 +133,7 @@ data class ConclusionDraft(
             TextProblems.copiedExampleRun(finalLine.replace(RANK_STAND_IN, SPACE), brief, rules).labeled(FINAL_LINE) +
             TextProblems.templateTail(finalLine, brief, rules).labeled(FINAL_LINE) +
             TextProblems.timeClaims(finalLine, rules, timeSources(brief, context, hero), quote).labeled(FINAL_LINE) +
-            TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules).labeled(FINAL_LINE) +
+            TextProblems.of(finalLine, RoastTextKind.FINAL_LINE, brief, rules, numberSources = brief.statTexts()).labeled(FINAL_LINE) +
             TextProblems.particles(finalLine, listOfNotNull(title, context.keptConclusion.title)).labeled(FINAL_LINE) +
             finalGrounding(brief, rules, context, hero, quote).labeled(FINAL_LINE)
     }
@@ -231,6 +231,7 @@ data class ConclusionDraft(
      * 글자 수·숫자·말투·유행어 상한·칭찬 뒤집기 말 같은 공통 문장 검사([TextProblems.of])를 지키고, 실릴 대표 말풍선이나 대표 칩·대표 사실 칩·실릴 근거 카드 칩(이름, 뜻 풀이, 버릇 낱말),
      * 근거 카드 말풍선 가운데 하나와 낱말이 겹쳐야 한다(겹치지 않으면 일반론 벌점). 실릴 마지막 한 줄(받아 둔 것, 아니면 이 응답에서 통과한 것)과 같은 펀치 표지를 되풀이하면 벌점이고,
      * 판정 한 줄(이 응답의 것과 받아 둔 것)이나 마지막 한 줄과 똑같은 문장이면 떨어진다. 예시 문장을 그대로 옮기면 떨어지고, 대화에 없는 낱말([RoastBrief.inventedNounIn])은 무거운 벌점이다.
+     * 20판부터 숫자·기록 카드의 수는 지어낸 수가 아니라 되풀이 벌점으로만 밀고, 단체방이면 덱이 고른 장면 창의 다른 사람 반응 낱말도 받으며([RoastBrief.inventedSceneNounIn]), 채움말 펀치([RoastRules.fillerPunchIn])는 떨어진다.
      */
     fun memoCheck(brief: RoastBrief, rules: RoastRules, context: ConclusionContext = ConclusionContext()): RoastCheck {
         val parts = checks(brief, rules, context)
@@ -238,7 +239,7 @@ data class ConclusionDraft(
         val final = context.keptConclusion.finalLine ?: finalLine.takeIf { parts.any { check -> check.field == FINAL_LINE_FIELD && check.passed } }
         return RoastCheck(
             MEMO_FIELD,
-            TextProblems.of(santaMemo, RoastTextKind.SANTA_MEMO, brief, rules).toList() +
+            TextProblems.of(santaMemo, RoastTextKind.SANTA_MEMO, brief, rules, numberSources = brief.statTexts()).toList() +
                 TextProblems.copiedExample(santaMemo, brief).toList() + TextProblems.copiedExampleRun(santaMemo, brief, rules).toList() +
                 TextProblems.grounding(santaMemo, hero?.heroLineId?.let(brief::quoteOf), deckTexts(brief, context, hero)).toList() +
                 listOfNotNull(
@@ -246,9 +247,10 @@ data class ConclusionDraft(
                     "판정 한 줄이나 마지막 한 줄과 똑같은 문장이다".takeIf {
                         TextProblems.sameText(santaMemo, final) || context.verdicts().any { verdict -> TextProblems.sameText(santaMemo, verdict) }
                     },
-                    memoInventedProblem(brief, rules),
+                    memoInventedProblem(brief, rules, context.sceneLines(heroLineId)),
                     brief.silenceClaimIn(santaMemo, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
                     brief.crossDayFactsIn(santaMemo, rules)?.let { pair -> "$CROSS_DAY($pair, 한 장면만 쓴다)" },
+                    rules.fillerPunchIn(santaMemo)?.let { filler -> "${EvidenceDraft.FILLER}($filler, 대표 버릇이 낳은 한 장면으로 쓴다)" },
                     brief.restatedStatNumberIn(santaMemo)?.let { number -> "$RESTATED_STAT($number, 기록 카드에 없는 장면으로 쓴다)" },
                 ),
         )
@@ -296,12 +298,12 @@ data class ConclusionDraft(
      * 산타의 한마디의 대화에 없는 낱말 사유(13차). 첫 문장에 지어낸 낱말이 있으면 떨어지고, 둘째 문장은 비유 낱말 하나를 받으며 둘째부터 무거운 벌점이다(근거 카드와 같은 기준).
      * 12차 실측 한마디가 남의 덱 예시에서 '정산 독촉'을 끌어왔다.
      */
-    private fun memoInventedProblem(brief: RoastBrief, rules: RoastRules): String? {
+    private fun memoInventedProblem(brief: RoastBrief, rules: RoastRules, sceneLines: List<Int>): String? {
         val beats = TextProblems.beatsOf(santaMemo, rules)
-        brief.inventedNounIn(beats.firstOrNull() ?: santaMemo, rules)?.let { noun -> return "${EvidenceDraft.INVENTED}($noun, 이 사람 말풍선·칩에 나온 일로 쓴다)" }
+        brief.inventedSceneNounIn(beats.firstOrNull() ?: santaMemo, rules, sceneLines)?.let { noun -> return "${EvidenceDraft.INVENTED}($noun, 이 사람 말풍선·칩에 나온 일로 쓴다)" }
         val rest = beats.drop(1).joinToString(SPACE)
-        val metaphor = brief.inventedNounIn(rest, rules) ?: return null
-        return brief.inventedNounIn(rest.replace(metaphor, SPACE), rules)?.let { noun -> "${EvidenceDraft.INVENTED_SCENE}($noun, 비유 낱말은 하나까지)" }
+        val metaphor = brief.inventedSceneNounIn(rest, rules, sceneLines) ?: return null
+        return brief.inventedSceneNounIn(rest.replace(metaphor, SPACE), rules, sceneLines)?.let { noun -> "${EvidenceDraft.INVENTED_SCENE}($noun, 비유 낱말은 하나까지)" }
     }
 
     /** 산타의 한마디 유행어 수. 한마디를 받을 때만 덱 전체 유행어에 센다. */

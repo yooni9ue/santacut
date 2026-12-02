@@ -81,7 +81,7 @@ class RoastBrief(
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
             contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
-            quietFlag(), statCards, minQuotedCards(),
+            quietFlag(), statCards, minQuotedCards(), flips(),
         )
 
     /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
@@ -129,6 +129,15 @@ class RoastBrief(
         .filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) && (fact.chip.count() ?: 0) >= STRONG_CHIP_COUNT && !isOnStatCard(fact.key) }
         .flatMap { fact -> fittingLines(fact.key) }.toSet()
 
+    /**
+     * 작가 입력에 싣는 반전 글(20판): 앞뒤 창을 싣는 칩 후보 줄 가운데 반전을 낸 메시지(다른 사람 답, 본인 다음 말)가 있는 줄마다 그 메시지의 가린 창 글.
+     * 14차 심사에서 작가가 창에 있던 반전('그 미드 너 아님?')을 놓치고 장면을 지어냈다. 반전 글을 따로 짚어 근거 카드 둘째 문장의 재료로 준다.
+     */
+    private fun flips(): Map<String, String> = contextLineIds().mapNotNull { id -> flipOf(id)?.let { flip -> id.toString() to flip } }.toMap()
+
+    /** [lineId]번 줄에서 반전을 낸 메시지의 가린 창 글(`[다른 사람] +1분|본문`, 20판). 반전 표시가 없거나 그 줄의 창이 없으면 null이다. */
+    fun flipOf(lineId: Int?): String? = hookLines().triggerOf(lineId)?.let { offset -> contexts.lineAt(lineId, offset) }
+
     /** [lineId]번 줄의 훅 표시(무게 큰 것부터, 칩 숫자 표시 포함). 편집 입력에 싣는다. 없으면 빈 목록이다. */
     fun hooksOf(lineId: Int?): List<HookFlag> = hookLines().flagsOf(lineId)
 
@@ -144,19 +153,40 @@ class RoastBrief(
         return facts.keys().flatMap { key -> quoteLinesOf(key).take(perChip) }.distinct().take(if (quiet) QUIET_MAX_CONTEXT_LINES else MAX_CONTEXT_LINES)
     }
 
-    /** [lineId]번 줄 앞뒤 [LineContexts.RADIUS]개 메시지 본문(가린 뒤, [selfOnly]면 본인 메시지만). 다른 말풍선 엮기는 창 전체, 숫자 근거는 본인 메시지만 본다. */
+    /** [lineId]번 줄 앞 [LineContexts.RADIUS]개, 뒤 [LineContexts.FORWARD_RADIUS]개 메시지 본문(가린 뒤, [selfOnly]면 본인 메시지만). 다른 말풍선 엮기는 창 전체, 숫자 근거는 본인 메시지만 본다. */
     fun contextTextsOf(lineId: Int?, selfOnly: Boolean = false): List<String> = contexts.textsOf(lineId, selfOnly)
+
+    /** [lineId]번 줄 뒤 창(다음 답, 본인 다음 말)의 메시지 본문(가린 뒤, 20판). 근거 카드 펀치가 반전을 썼는지 볼 때 쓴다. */
+    fun contextTextsAfter(lineId: Int?): List<String> = contexts.textsAfter(lineId)
 
     /**
      * [text](근거 한 줄, 칭호, 마지막 한 줄, 산타의 한마디)에 든, 대화 어디에도 없는 내용 명사. 10차 실측에서 작가가 말풍선 하나만 보고 '장부', '자취', '자물쇠 멘트'를 지어냈다.
      * 따옴표 인용 밖의 두 음절 이상 명사꼴([nounsIn])이 보낸 본인 줄, 앞뒤 창의 본인 메시지, 고른 말풍선 [lineId] 창의 상대 메시지(상대 반응은 웃음 재료다), 칩(이름, 뜻 풀이, 버릇 낱말),
-     * 인용 후보, 허용 유행어, 판정 말, 덱 공용 낱말([RoastRules.deckWords])
+     * 인용 후보, 허용 유행어, 판정 말, 숫자·기록 카드 글(20판), 덱 공용 낱말([RoastRules.deckWords])
      * 어디에도 없으면 그 낱말이다. 세 음절 이상이면 끝 한 음절을 뗀 꼴('풋살장'의 풋살)이 있어도 받는다. 대화가 없는 입력(대체 문장만 쓰는 덱)은 보지 않는다. 없으면 null이다.
      */
-    fun inventedNounIn(text: String, rules: RoastRules, lineId: Int? = null): String? {
+    fun inventedNounIn(text: String, rules: RoastRules, lineId: Int? = null): String? =
+        inventedNounWith(text, rules, listOfNotNull(lineId), contexts.partnerTextsOf(lineId))
+
+    /**
+     * [inventedNounIn]과 같되 상대 메시지는 덱이 고른 장면 [sceneLines](근거 카드 말풍선과 대표 말풍선의 줄 번호)의 창에서 받는다(20판, 판정 한 줄과 산타의 한마디만).
+     * 줄 번호가 없는 필드가 다른 사람 반응의 낱말('공범')을 쓰면 떨어졌다(14차 사유 1위). 둘이 나눈 대화(1:1)에서는 장면을 넓히지 않는다.
+     * 상대 한 사람의 말이 공유되는 문장에 옮겨질 수 있어서다. 칭호·마지막 한 줄·캐릭터 한 줄은 공유 카드 맨 앞에 크게 찍혀 넓히지 않는다([inventedNounIn]).
+     */
+    fun inventedSceneNounIn(text: String, rules: RoastRules, sceneLines: Collection<Int>): String? {
+        val scenes = if (isOneOnOne()) emptyList() else sceneLines.distinct()
+        return inventedNounWith(text, rules, scenes, scenes.flatMap(contexts::partnerTextsOf))
+    }
+
+    /**
+     * 근거 글에 장면 창의 상대 메시지 [partnerTexts]를 더해 [text]의 지어낸 명사를 찾는다. 털어놓음 낱말([RoastRules.revealNouns]: 실토, 폭로, 자백, 선언)은
+     * 장면 [scenes] 가운데 반전 훅(되물음, 본인 말 어긋남, 바로 실행)이 붙은 줄이 있을 때만 받는다(20판 리뷰: 그런 반전이 없는 장면에 '실토'를 붙이면 지어낸 장면이다).
+     */
+    private fun inventedNounWith(text: String, rules: RoastRules, scenes: List<Int>, partnerTexts: List<String>): String? {
         if (lines.size() == 0) return null
-        val grounds = groundsFor(rules) + LINE_BREAK + contexts.partnerTextsOf(lineId).joinToString(LINE_BREAK)
-        return nounsIn(text).firstOrNull { noun -> !isGrounded(noun, grounds, rules) }
+        val grounds = groundsFor(rules) + LINE_BREAK + partnerTexts.joinToString(LINE_BREAK)
+        val flipped = scenes.any { lineId -> hooksOf(lineId).any { flag -> flag != HookFlag.CHIP_NUMBER } }
+        return nounsIn(text).firstOrNull { noun -> !isGrounded(noun, grounds, rules) && !(flipped && rules.isRevealNoun(noun)) }
     }
 
     /**
@@ -215,7 +245,9 @@ class RoastBrief(
 
     /**
      * 지어낸 낱말을 볼 근거 글: 보낸 본인 줄, 말풍선 표시, 앞뒤 창의 본인 메시지, 칩 글(이름, 값, 뜻 풀이, 버릇 낱말), 화제 후보, 인용 후보, 허용 유행어 표기, 펀치 표지,
-     * 정해 준 판정·펀치 틀, 판정 말을 줄바꿈으로 이은 것. 상대 메시지는 근거로 치지 않는다(상대 말의 낱말·이름이 카드에 실리지 않게 한다). 입력 하나에 한 번만 만든다(규칙은 앱에 하나다).
+     * 정해 준 판정·펀치 틀, 판정 말, 숫자·기록 카드 글(큰 값·비교·덧붙는 사실, 20판)을 줄바꿈으로 이은 것. 상대 메시지는 이 글에 넣지 않는다(상대 말의 낱말·이름이 카드에 실리지 않게 한다).
+     * 상대 메시지는 부르는 쪽이 장면을 정해 따로 더한다: 근거 카드는 고른 말풍선의 창([inventedNounIn]), 단체방의 판정 한 줄·산타의 한마디는 덱이 고른 장면의 창([inventedSceneNounIn])이다.
+     * 입력 하나에 한 번만 만든다(규칙은 앱에 하나다).
      */
     private fun groundsFor(rules: RoastRules): String = groundsCache ?: buildGrounds(rules).also { built -> groundsCache = built }
 
@@ -224,7 +256,8 @@ class RoastBrief(
         val chips = facts.toList().flatMap { fact -> listOf(fact.chip.label, fact.chip.value, fact.meaning) + fact.topics }
         val templates = listOfNotNull(verdictPunch?.template) + suggestedPunches.hints()
         return (lines.texts() + lineQuotes.texts() + contexts.selfTexts() + chips + topics.toList().flatMap(RoastTopic::candidates) + quotes.toList() +
-            slang.toList().map(SlangWord::word) + rules.slang.punchMarkers + templates + listOf(words.band, words.bandDetail, words.cut, words.delivery)).joinToString(LINE_BREAK)
+            slang.toList().map(SlangWord::word) + rules.slang.punchMarkers + templates + listOf(words.band, words.bandDetail, words.cut, words.delivery) + statCards.texts())
+            .joinToString(LINE_BREAK)
     }
 
     /** [groundsFor]가 만든 근거 글. 입력 하나는 작업 하나 안에서만 쓰인다. */
@@ -592,6 +625,7 @@ class RoastBrief(
                 EditField(
                     field.field, field.chipKey?.let(::chipOf)?.label, field.lineId?.let(::quoteOf),
                     field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options, hooksOf(field.lineId),
+                    flipOf(field.lineId),
                 )
             }
         }
@@ -1076,6 +1110,14 @@ class RoastBrief(
             '리', '르', '로', '만', '럼', '자', '저', '번', '등', '쯤', '뿐', '급', '격', '감', '준', '갔', '왔', '봤', '났', '줬', '렸', '켰', '쳤', '졌', '웠', '혔',
             '꿈', '름', '잼', '않', '없', '있', '같', '싶', '좋', '많', '쁨', '움', '기', '남', '듦', '꾸',
         )
+
+        /**
+         * 받침 ㄴ으로 끝나 명사처럼 보이는 지난 관형형(20판: 안 나온, 들킨, 맞선). 14차 리플레이에서 대화에 없는 낱말로 떨어졌다.
+         * 끝 음절만 보면 치킨·정산 같은 명사도 빠지므로 낱말째로 둔다.
+         */
+        private val ADNOMINAL_WORDS = setOf(
+            "나온", "들어온", "돌아온", "따라온", "넘어온", "몰려온", "나선", "맞선", "들어선", "들킨", "건넨", "꺼낸", "쳐다본", "알아본", "해본", "써본",
+        )
         private const val SATURDAY = 6
         private const val WEEKEND_WORD = "주말"
         private const val WEEKDAY_WORD = "평일"
@@ -1118,11 +1160,12 @@ class RoastBrief(
         /** 구체 낱말 뒤에서 떼는 조사(긴 꼴부터). */
         private val NOUN_PARTICLES = listOf(
             "에서는", "에서도", "까지도", "이랑", "에서", "까지", "부터", "처럼", "보다", "으로", "에도", "에는", "한테", "이나", "에게",
-            "은", "는", "이", "가", "을", "를", "에", "도", "만", "로", "랑", "과", "와", "의", "나",
+            "은", "는", "이", "가", "을", "를", "에", "도", "만", "로", "랑", "과", "와", "의", "나", "엔",
         )
 
         /**
-         * [text]의 따옴표 인용 밖 명사꼴 낱말. 조사 없이 서술어·부사 끝 음절([PREDICATE_ENDINGS])로 끝나지 않는 두 음절 이상 낱말이거나, 조사([NOUN_PARTICLES])를 뗀 두 음절 이상 낱말이다.
+         * [text]의 따옴표 인용 밖 명사꼴 낱말. 조사 없이 서술어·부사 끝 음절([PREDICATE_ENDINGS])이나 음슴체 끝([TextProblems.isNominalizedPredicate], 20판)으로 끝나지 않는 두 음절 이상 낱말이거나,
+         * 조사([NOUN_PARTICLES])를 뗀 두 음절 이상 낱말이다.
          * 형태소 분석 없이 어림한 것이라 관형형과 겹치는 조사(은·는: 칼같은, 빠지는)를 뗀 꼴, 조사를 떼면 한 음절만 남는 낱말(전부터), 서술어 줄기(남발하)는 뺀다.
          */
         private fun nounsIn(text: String): List<String> = HANGUL_RUN.findAll(TextProblems.QUOTE.replace(text, SPACE)).map { match -> match.value }
@@ -1130,12 +1173,15 @@ class RoastBrief(
 
         private fun nounCandidateOf(token: String): String? {
             val particle = NOUN_PARTICLES.firstOrNull(token::endsWith)
-            if (particle == null) return token.takeUnless { token.last() in PREDICATE_ENDINGS || token.last() in VERB_STEM_ENDINGS }
+            if (particle == null) return token.takeUnless { token.last() in PREDICATE_ENDINGS || token.last() in VERB_STEM_ENDINGS || token in ADNOMINAL_WORDS || TextProblems.isNominalizedPredicate(token) }
             val stripped = token.dropLast(particle.length)
             if (stripped.length < STEM || particle in ADNOMINAL_PARTICLES || stripped.last() in CONNECTIVE_ENDINGS) return null
             val noun = NOUN_TAILS.firstOrNull { tail -> stripped.endsWith(tail) && stripped.length - tail.length >= STEM }?.let { tail -> stripped.dropLast(tail.length) } ?: stripped
-            return noun.takeUnless { noun.last() in VERB_STEM_ENDINGS }
+            return noun.takeUnless { noun.last() in VERB_STEM_ENDINGS || noun in NOMINAL_KI_WORDS }
         }
+
+        /** 동사를 명사꼴로 만든 낱말(하기엔·보기엔·되기엔의 줄기, 20판). 조사를 뗀 낱말이 이 꼴이면 명사로 치지 않는다. 고기·얘기 같은 명사는 그대로 본다. */
+        private val NOMINAL_KI_WORDS = setOf("하기", "보기", "되기")
 
         /** 칭호처럼 사람을 부르는 꼬리. 떼고 남은 낱말이 대화에 있으면 지어낸 낱말로 치지 않는다('재촉왕'의 재촉). */
         private val PERSON_SUFFIXES = listOf("요정", "장인", "담당", "대장", "반장", "요원", "머신", "전문", "왕", "사", "러", "꾼", "봇", "님", "러버")

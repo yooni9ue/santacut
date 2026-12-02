@@ -616,7 +616,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `passed` | boolean | 선물이면 `true`. GIFT/COAL 배지는 작게 단다 |
 | `score`, `cut`, `cut_distance`, `cut_distance_value` | | 칩 `{score_text}점`, `컷 {cut_distance}`에 쓴다 |
 | `grade`, `grade_code` | string | 구간 이름과 코드 |
-| `verdict_line` | string | AI 한 줄(24자 이하). 작가 프롬프트 19판부터는 올해를 축하하는 한 줄 평이다(그 전에는 버릇을 찌르는 펀치). 옛 결과는 더 길 수 있다 |
+| `verdict_line` | string | AI 한 줄. 작가 프롬프트 20판(2026-12-02)부터 28자 이하, 그 전에는 24자 이하다. 19판부터는 올해를 축하하는 한 줄 평이다(그 전에는 버릇을 찌르는 펀치). 옛 결과는 더 길 수 있다. 좁은 화면에서 두 줄로 줄바꿈될 수 있으니 말줄임으로 자르지 않는다 |
 | `delivery_eta` | string 또는 null | 선물 도착 예정 시각(UTC). 선물이고 순위가 있을 때만 있다 |
 | `delivery_label` | string 또는 null | (2026-11-29 추가) 서버가 만든 서울 시각 도착 표시. 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분이다(예: `"12월 25일 새벽 2:24"`). 그대로 찍는다. `delivery_eta`가 `null`이면 `null` |
 | `rank_label` | string | (2026-11-29 추가) 서버가 만든 순위 표시. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 상위 비율이 없는 100명 아래 모집단이면 `"참가자 4명 중 2등"`(2026-11-30 바뀜), 참가자 수도 모르면 `"전국 3등"`이다. 순위 반영 전(`ranking_pending`)이면 `"곧 나올 등수"`(2026-12-02 바뀜, 전에는 `null`). 공통 필드와 같은 값이다 |

@@ -350,7 +350,7 @@ class RoastPromptSeedTest {
     @Test
     fun `13판은 구체 낱말 펀치, 꽉 찬 두 문장 근거, 대화 종류, 잦음·시간대 근거, 음슴체 예를 알리고 12판은 고치지 않는다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::legacyRangeOf)
             .forEach { range -> assertTrue(thirteenth.contains(range), range) }
         listOf(
             "30자에서 45자", "${EvidenceDraft.MIN_WRITTEN_LINE}자보다 짧으면", "chat_type", "participant_count", "둘이서",
@@ -371,7 +371,7 @@ class RoastPromptSeedTest {
     @Test
     fun `14판은 놀림 펀치, 칭찬 비틀기, 산타 말투, 순위 자랑 금지, 요즘 밈 틀을 알리고 13판은 고치지 않는다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::legacyRangeOf)
             .forEach { range -> assertTrue(fourteenth.contains(range), range) }
         listOf(
             "놀림 카드", "평가가 아니다", "칭찬을 놀림으로 비튼다", "산타가 이 사람에게 하는 말", "순위 자랑", "끝 표시 없이", "버릇 묘사",
@@ -392,7 +392,7 @@ class RoastPromptSeedTest {
     @Test
     fun `15판은 필드마다 후보 배열, 떨어지는 규칙과 감점 규칙, 칩별 맞는 줄, 고쳐 쓰기 입력, 덱에 하나인 밈 틀을 알리고 14판은 고치지 않는다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::legacyRangeOf)
             .forEach { range -> assertTrue(fifteenth.contains(range), range) }
         listOf(
             "verdict_line_options", "label_options", "line_options", "title_options", "final_line_options", "santa_memo_options", "떨어지는 규칙", "감점 규칙",
@@ -413,7 +413,7 @@ class RoastPromptSeedTest {
     @Test
     fun `16판은 앞뒤 메시지 창, 판정 말 마지막 한 줄, 둘째 박자 꼬리표, 밈 틀 힌트, 근거 50자를 알리고 구간 예문을 베끼기 목록에 넣으며 15판은 고치지 않는다`() {
         listOf(RoastTextKind.VERDICT_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.LABEL, RoastTextKind.TITLE, RoastTextKind.FINAL_LINE)
-            .map { kind -> "${kind.minLength}자 이상 ${kind.maxLength}자 이하" }
+            .map(::legacyRangeOf)
             .forEach { range -> assertTrue(sixteenth.contains(range), range) }
         listOf(
             "contexts", "verdict_words", "band_detail", "frame_hint", "angle", "30자에서 50자", "감격한 건 아님", "자루행", "티~원, 딸깍, 통과야~, 아뇨아뇨아뇨",
@@ -436,6 +436,11 @@ class RoastPromptSeedTest {
     }
 
     companion object {
+        /** 20판 전 프롬프트가 준 글자 수 범위. 판정 한 줄만 그때 상한(24자)이고 나머지는 지금과 같다. 20판에서 판정 한 줄이 28자까지 길어졌다. */
+        private fun legacyRangeOf(kind: RoastTextKind): String =
+            "${kind.minLength}자 이상 ${if (kind == RoastTextKind.VERDICT_LINE) LEGACY_VERDICT_MAX else kind.maxLength}자 이하"
+        private const val LEGACY_VERDICT_MAX = 24
+
         private const val MIN_MEME_EXAMPLES = 8
         private const val MIN_BAND_EXAMPLES = 18
         private const val SIXTEENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0016','roast',16,'"
@@ -445,7 +450,7 @@ class RoastPromptSeedTest {
 
         /** 11·12판이 준 글자 수 범위. 근거 한 줄만 그때 서버 검증(12~32자)이고 나머지는 지금과 같다. 13판에서 근거 한 줄이 45자까지 길어졌다. */
         private fun v11RangeOf(kind: RoastTextKind): String =
-            if (kind == RoastTextKind.EVIDENCE_LINE) "12자 이상 32자 이하" else "${kind.minLength}자 이상 ${kind.maxLength}자 이하"
+            if (kind == RoastTextKind.EVIDENCE_LINE) "12자 이상 32자 이하" else legacyRangeOf(kind)
         private const val TWELFTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0012','roast',12,'"
         private const val ELEVENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0011','roast',11,'"
         private const val TENTH_HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8b0010','roast',10,'"

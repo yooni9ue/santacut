@@ -135,7 +135,7 @@ class RoastChecks(private val values: List<RoastCheck>) {
             keptConclusion: ConclusionParts = ConclusionParts(),
             keptVerdict: String? = null,
         ): RoastChecks {
-            val verdictProblems = verdictProblemsOf(output.verdictLine, brief, rules)
+            val verdictProblems = verdictProblemsOf(output.verdictLine, brief, rules, sceneLinesOf(output, kept, keptConclusion))
             val shippedVerdict = keptVerdict ?: output.verdictLine.takeIf { verdictProblems.none(RoastSeverity::isHard) }
             val frameTexts = listOfNotNull(shippedVerdict) + keptConclusion.texts()
             val cards = output.evidence.checks(brief, rules, output.verdictLine, keptConclusion.hero?.heroLineId, frameTexts)
@@ -151,15 +151,22 @@ class RoastChecks(private val values: List<RoastCheck>) {
             )
         }
 
+        /**
+         * 판정 한 줄이 짚어도 되는 장면의 줄 번호(20판): 응답 [output]과 받아 둔 근거 카드 [kept]의 말풍선, 응답과 받아 둔 결론 [keptConclusion]의 대표 말풍선.
+         * 그 창의 다른 사람 반응 낱말은 지어낸 낱말로 치지 않는다. 후보 고르기([RoastCandidates])도 같은 장면으로 잰다.
+         */
+        fun sceneLinesOf(output: RoastOutput, kept: EvidenceDrafts, keptConclusion: ConclusionParts): List<Int> =
+            ConclusionContext(evidence = output.evidence, kept = kept, keptConclusion = keptConclusion).sceneLines(output.conclusion.heroLineId)
+
         /** 판정 한 줄 [text]의 검증 사유(공통 문장 검사, 예시 베끼기, 틀 끝말, 닳은 밈 티~원·딸깍·통과야~·아뇨아뇨아뇨와 구간 문구 되읽기는 떨어지고, 기록 카드 숫자 되풀이는 19판부터 무거운 벌점이다). 후보 고르기([RoastCandidates])도 이 사유로 잰다. */
-        fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules): List<String> =
-            TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules).toList() +
+        fun verdictProblemsOf(text: String, brief: RoastBrief, rules: RoastRules, sceneLines: List<Int> = emptyList()): List<String> =
+            TextProblems.of(text, RoastTextKind.VERDICT_LINE, brief, rules, numberSources = brief.statTexts()).toList() +
                 TextProblems.copiedExample(text, brief).toList() + TextProblems.copiedExampleRun(text, brief, rules).toList() +
                 TextProblems.templateTail(text, brief, rules).toList() +
                 listOfNotNull(
                     rules.verdictBannedIn(text)?.let { mark -> "판정 한 줄에 닳은 밈($mark, 이 사람 버릇 낱말로 찌른다)" },
                     bandLabelProblem(text, brief),
-                    brief.inventedNounIn(text, rules)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 판정 한 줄도 이 사람 말풍선·칩에 나온 일로 찌른다)" },
+                    brief.inventedSceneNounIn(text, rules, sceneLines)?.let { noun -> "${EvidenceDraft.INVENTED}($noun, 판정 한 줄도 이 사람 말풍선·칩에 나온 일로 찌른다)" },
                     brief.silenceClaimIn(text, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
                     brief.restatedStatNumberIn(text)?.let { number -> "판정 한 줄: ${ConclusionDraft.RESTATED_STAT}($number, 올해 한 줄 평은 숫자 없이 쓴다)" },
                 )

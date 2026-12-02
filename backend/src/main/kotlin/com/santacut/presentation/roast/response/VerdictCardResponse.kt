@@ -45,7 +45,7 @@ data class VerdictCardResponse(
     @field:Schema(description = "구간 코드", allowableValues = ["PREMIUM", "GIFT_DEPARTED", "SCRAPED_THROUGH", "ONE_STEP_SHORT", "OFF_LIST", "COAL"])
     val gradeCode: String,
     @field:JsonProperty("verdict_line")
-    @field:Schema(description = "AI 한 줄(24자 이하, 숫자 없음). 이 사람 버릇을 찌르는 펀치입니다. 옛 결과는 더 길 수 있습니다.")
+    @field:Schema(description = "AI 한 줄. 작가 프롬프트 20판부터 28자 이하(그 전에는 24자 이하)이고, 19판부터 올해를 축하하는 한 줄 평입니다. 옛 결과는 더 길 수 있습니다.")
     val verdictLine: String,
     @field:JsonProperty("delivery_eta")
     @field:Schema(description = "선물 도착 예정 시각(UTC). 컷 아래이거나 순위 계산 전이면 null입니다.", format = "date-time", nullable = true)

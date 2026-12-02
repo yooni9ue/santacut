@@ -26,6 +26,10 @@ class TextProblems(private val values: List<String>) {
         private val GENERIC_STEMS = setOf("산타", "올해", "이건", "그건", "이거", "그거", "인정", "장부", "말풍", "보낸", "보냈")
         private const val GENERIC_STEM_LENGTH = 2
 
+        /** [text]의 두 글자 이상 한글 낱말 앞 두 글자 가운데 흔한 말([GENERIC_STEMS])이 아닌 것(20판). 근거 카드 펀치가 반전 낱말을 썼는지 볼 때 쓴다. */
+        fun contentStemsOf(text: String): Set<String> =
+            HANGUL_RUN.findAll(QUOTE.replace(text, " ")).map { match -> match.value.take(GENERIC_STEM_LENGTH) }.filterNot(GENERIC_STEMS::contains).toSet()
+
         /** [sharesStem]이 견주는 낱말 앞 글자 수. */
         private const val STEM_LENGTH = 2
         private const val GENERIC = "일반론(말풍선·칩과 겹치는 낱말이 없다)"
@@ -172,11 +176,18 @@ class TextProblems(private val values: List<String>) {
         /** 명사형 끝으로 보는 받침: ㅁ(~함·~감·~남), ㄻ(~앎·~듦·~만듦). 음슴체로 맺은 동사·형용사의 끝 음절이다. */
         private val NOMINAL_JONGSEONG = setOf(16, 10)
 
-        /** 받침 ㅁ으로 끝나지만 명사·부사인 낱말 끝(~심: 관심·점심, 사람·바람, ~험: 시험, ~금: 지금·소금·조금, ~점: 장점, ~즘: 요즘, ~끔: 가끔). */
-        private val MIEUM_NOUN_TAILS = listOf("심", "사람", "바람", "험", "금", "점", "즘", "끔", "마감", "게임", "크림", "기념", "고집")
+        /** 받침 ㅁ으로 끝나지만 명사·부사인 낱말 끝(~심: 관심·점심, 사람·바람, ~험: 시험, ~금: 지금·소금·조금, ~점: 장점, ~즘: 요즘, ~끔: 가끔, ~범: 공범, ~잠: 낮잠, ~템: 아이템, ~램: 프로그램, ~님: 선생님). */
+        private val MIEUM_NOUN_TAILS = listOf("심", "사람", "바람", "험", "금", "점", "즘", "끔", "마감", "게임", "크림", "기념", "고집", "범", "잠", "템", "램", "님")
 
         private fun isNominalized(syllable: Char): Boolean =
             syllable in MEME_SYLLABLES || (syllable.code in HANGUL_FIRST..HANGUL_LAST && (syllable.code - HANGUL_FIRST) % JONGSEONG_COUNT in NOMINAL_JONGSEONG)
+
+        /**
+         * [word]가 음슴체로 맺은 동사·형용사 꼴(들킴, 건넴, 버팀, 갈아탐)인지(20판). 두 음절 이상이고 받침 ㅁ·ㄻ으로 끝나되 흔한 ㅁ 명사([MIEUM_NOUNS])와 그 끝말([MIEUM_NOUN_TAILS])이 아니다.
+         * 대화에 없는 낱말 검사([RoastBrief.inventedNounIn])가 이런 꼴을 명사로 세어 떨어뜨리지 않게 한다.
+         */
+        fun isNominalizedPredicate(word: String): Boolean =
+            word.length >= MIN_PARTICLE_WORD && isNominalized(word.last()) && word !in MIEUM_NOUNS && MIEUM_NOUN_TAILS.none(word::endsWith)
 
         /** 한 음절 낱말로도 밈 끝이 되는 꼴('전해 줌', '다 함'). 짐·봄·춤처럼 한 음절 명사가 흔한 음절은 뺀다. */
         private val SINGLE_MEME_SYLLABLES = setOf('함', '됨', '줌', '씀', '둠', '옴', '냄', '켬', '앎', '듦')
@@ -187,7 +198,7 @@ class TextProblems(private val values: List<String>) {
         /** 밈 끝 음절로 끝나지만 동사에서 온 꼴이 아닌 흔한 명사. 끝말로 치지 않는다. */
         private val MIEUM_NOUNS = setOf(
             "처음", "마음", "다음", "얼음", "웃음", "울음", "걸음", "소음", "고음", "발음", "모임", "아침", "기침", "그림",
-            "이름", "여름", "보름", "기름", "구름", "흐름",
+            "이름", "여름", "보름", "기름", "구름", "흐름", "알람",
         )
 
         /** 따로 띄어 쓴 낱말일 때만 밈 끝으로 보는 말('총무 각', '감탄 중'). '생각', '밤중'처럼 낱말에 붙은 꼴은 명사다. */
@@ -593,6 +604,7 @@ class TextProblems(private val values: List<String>) {
             EVALUATIVE_CLOSE.takeIf { kind in CLOSING_KINDS && rules.evaluativeCloserIn(text) != null },
             STRAY_ARROW.takeIf { strayArrowIn(text) },
             rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
+            rules.narratorIn(text)?.let { found -> "1인칭 시점($found, 이 사람을 산타가 놀리는 3인칭으로 쓴다)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 

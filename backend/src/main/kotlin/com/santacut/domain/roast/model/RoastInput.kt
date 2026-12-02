@@ -37,6 +37,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property quiet 말수 적은 사람이면 true(13차). 짧은 답과 그 뒤 다른 사람 답을 재료로 쓰게 한다. 아니면 싣지 않는다.
  * @property statCards 근거 카드보다 앞에 숫자·기록 카드로 이미 찍힌 사실([StatCardHints], 19판). 근거 카드·결론은 이 숫자를 되풀이하지 않고 다른 사실을 더한다. 비면 싣지 않는다.
  * @property minQuotedCards 말풍선(line_id)을 붙여 써야 하는 근거 카드 수(19판, [RoastBrief.minQuotedCards]). 말풍선을 붙일 칩이 모자라면 싣지 않는다.
+ * @property flips 훅 표시 붙은 줄마다 반전을 낸 메시지의 가린 창 글(20판, 줄 번호 → `[다른 사람] +1분|본문`). 근거 카드 둘째 문장의 재료다. 비면 싣지 않는다.
  */
 data class RoastInput(
     val verdict: String,
@@ -69,4 +70,5 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val quiet: Boolean? = null,
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("stat_cards") val statCards: StatCardHints = StatCardHints.EMPTY,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("min_quoted_cards") val minQuotedCards: Int? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val flips: Map<String, String> = emptyMap(),
 )
