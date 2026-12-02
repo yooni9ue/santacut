@@ -83,7 +83,7 @@ class RoastBrief(
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
             contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
-            quietFlag(), statCards, minQuotedCards(), flips(),
+            quietFlag(), statCards, minQuotedCards(), flips(), contexts.glossesFor(contextLineIds()), mustFlips(),
         )
 
     /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
@@ -136,6 +136,21 @@ class RoastBrief(
      * 14차 심사에서 작가가 창에 있던 반전('그 미드 너 아님?')을 놓치고 장면을 지어냈다. 반전 글을 따로 짚어 근거 카드 둘째 문장의 재료로 준다.
      */
     private fun flips(): Map<String, String> = contextLineIds().mapNotNull { id -> flipOf(id)?.let { flip -> id.toString() to flip } }.toMap()
+
+    /**
+     * 이 덱에서 꼭 쓸 반전 줄(21판): 반전 글이 있는 줄 가운데 다른 사람이 뒤집었거나(reply_flip) 본인 앞뒤 말이 어긋난(self_flip) 줄을 훅 무게 순서로 [MUST_FLIPS]줄까지.
+     * 15차 심사에서 창에 또렷한 반전('그 미드 너 아님?' 뒤 실토, '축하할땐 존댓말이 국룰')이 있는데 덱이 놓치고 범용 채움말을 썼다. 작가는 reason이나 cut 한 장을 이 가운데 한 줄로 쓴다.
+     * 이 덱 근거 카드 자리([hasSlotFor])에 놓을 수 있는 칩의 줄만 고른다(놓을 수 없는 줄을 꼭 쓰라 하면 작가가 칩을 억지로 붙인다).
+     * 둘이 나눈 대화(1:1)에서는 상대 답장이 뒤집은 줄(reply_flip)을 빼고 본인 앞뒤 말이 어긋난 줄만 고른다(오너 결정, 1:1 상대 말을 덱의 주인공으로 세우지 않는다).
+     */
+    fun mustFlips(): List<Int> {
+        val flips = if (isOneOnOne()) setOf(HookFlag.SELF_FLIP) else setOf(HookFlag.REPLY_FLIP, HookFlag.SELF_FLIP)
+        val placeable = facts.keys().filter(::hasSlotFor).flatMap(::fittingLines).toSet()
+        return contextLineIds()
+            .filter { id -> id in placeable && flipOf(id) != null && hookLines().flagsOf(id).any(flips::contains) }
+            .sortedByDescending { id -> hookLines().weightOf(id) }
+            .take(MUST_FLIPS)
+    }
 
     /** [lineId]번 줄에서 반전을 낸 메시지의 가린 창 글(`[다른 사람] +1분|본문`, 20판). 반전 표시가 없거나 그 줄의 창이 없으면 null이다. */
     fun flipOf(lineId: Int?): String? = hookLines().triggerOf(lineId)?.let { offset -> contexts.lineAt(lineId, offset) }
@@ -618,6 +633,8 @@ class RoastBrief(
 
     /**
      * 첫 응답의 필드별 후보 [candidates]로 만든 편집 요청([RoastEditRequest], 17판). 필드마다 편집에 넘길 만한 후보([FieldCandidates.editable])만 싣고, 그런 후보가 없는 필드는 뺀다.
+     * 21판부터 기계적 사유로만 떨어진 후보도 그 사유([EditOption.repair])와 함께 싣고, 근거 카드에는 헷갈리는 짧은 말 풀이(glosses)를 싣는다.
+     * 작가가 캐릭터 한 줄을 비워 왔으면 후보 없이 fill 표시로 실어 편집이 새로 쓰게 한다.
      * 근거 카드는 칩 이름, 가린 말풍선, 그 앞뒤 창을, 결론은 대표 칩 이름과 대표 말풍선(응답 [conclusion]의 것)을 싣는다. 대화 전문은 싣지 않는다.
      * 맡길 필드가 하나도 없으면 null이다(편집을 부르지 않는다).
      */
@@ -625,13 +642,17 @@ class RoastBrief(
         val angles = angles()
         val fields = candidates.mapNotNull { field ->
             val options = field.editable().mapIndexed { index, candidate ->
-                EditOption(index, RoastEditRequest.angleOf(candidate.position, angles.of(field.field) != null), candidate.text, candidate.softHeads(), candidate.fixWord())
+                EditOption(
+                    index, RoastEditRequest.angleOf(candidate.position, angles.of(field.field) != null), candidate.text, candidate.softHeads(), candidate.fixWord(),
+                    candidate.repairs().takeUnless { candidate.passes() }.orEmpty(),
+                )
             }
-            options.takeIf(List<EditOption>::isNotEmpty)?.let {
+            val fill = field.field == ConclusionDraft.PERSONA_FIELD && field.candidates.isEmpty()
+            options.takeIf { listed -> listed.isNotEmpty() || fill }?.let {
                 EditField(
                     field.field, field.chipKey?.let(::chipOf)?.label, field.lineId?.let(::quoteOf),
                     field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options, hooksOf(field.lineId),
-                    flipOf(field.lineId),
+                    flipOf(field.lineId), contexts.glossesOf(field.lineId), true.takeIf { fill },
                 )
             }
         }
@@ -1053,6 +1074,9 @@ class RoastBrief(
         /** 본인 글 메시지가 이보다 적으면 말수 적은 사람이다. 칩 횟수가 얇아 근거 카드를 [LOW_VOLUME_CARDS]장까지만 쓴다. */
         private const val LOW_VOLUME_TEXTS = 80
         private const val LOW_VOLUME_CARDS = 3
+
+        /** 작가 입력에 꼭 쓸 반전 줄로 싣는 수(21판). */
+        private const val MUST_FLIPS = 2
         private const val ONE_ON_ONE = "1:1"
         private const val GROUP = "group"
         private const val STEM = 2
@@ -1093,6 +1117,13 @@ class RoastBrief(
          * 10차 실측 nightowl(말풍선 535개)이 근거 카드 두 장으로 끝났다. 말풍선이 적은 사람은 항목 점수로 정한 수 그대로다.
          */
         private const val MIN_WRITTEN_CARDS = 3
+
+        /**
+         * 근거로 쓸 말풍선이 [HEAVY_LINES]줄 이상인 사람에게 맡기는 근거 카드 최소 수(21판). 15차 오너 리뷰가 리캡이 부실하다고 봤다.
+         * 말풍선이 넉넉하면 근거 카드를 네 장까지 맡긴다(놓을 칩·줄이 모자라면 [RoastSlots.limitedTo]가 다시 줄인다).
+         */
+        private const val HEAVY_WRITTEN_CARDS = 4
+        private const val HEAVY_LINES = 60
 
         /** 말풍선을 붙일 칩이 넉넉할 때 말풍선(line_id)을 붙여 써야 하는 근거 카드 수(19판, [minQuotedCards]). */
         private const val MIN_QUOTED_CARDS = 2
@@ -1283,7 +1314,12 @@ class RoastBrief(
             val refreshed = stats?.refreshedBy(dossier.phrases)
             val drawnFacts = refreshed?.let { stats -> RoastFacts.of(stats, dossier, catalog, seed) } ?: RoastFacts.EMPTY
             val scored = RoastSlots.of(verdict, dimensions)
-            val slots = if (lineQuotes.usableCount() >= RICH_LINES) scored.raisedTo(MIN_WRITTEN_CARDS) else scored
+            val usable = lineQuotes.usableCount()
+            val slots = when {
+                usable >= HEAVY_LINES -> scored.raisedTo(HEAVY_WRITTEN_CARDS)
+                usable >= RICH_LINES -> scored.raisedTo(MIN_WRITTEN_CARDS)
+                else -> scored
+            }
             val shown = drawnFacts.shownAs({ key -> dossier.phrases.find(key)?.let(all::mostFrequentForm) }, catalog.phrase, catalog.rules)
             val facts = shown.withoutSpareThanks(slots, lineQuotes.usableCount())
             val punches = catalog.punch.candidatesFor(verdict, seed)

@@ -49,14 +49,14 @@ class RecapRound15Test {
     fun `반전을 낸 메시지를 작가 입력 flips와 편집 입력 flip에 가린 창 글로 싣는다`() {
         val brief = TestRoasts.brief(legDay)
         val flip = checkNotNull(brief.flipOf(1))
-        assertTrue(flip.startsWith("[다른 사람]") && flip.endsWith("|아니 어제도 하체였잖아"), flip)
+        assertTrue(flip.startsWith("뒤1 [다른 사람]") && flip.endsWith("|아니 어제도 하체였잖아"), flip)
         assertNull(brief.flipOf(3), "훅 표시가 없는 줄은 반전 글이 없다")
         val json = TestRoasts.mapper.writeValueAsString(brief.input())
-        assertTrue("\"flips\":{\"1\":\"[다른 사람]" in json, json.substringAfter("\"flips\"", "flips 없음").take(80))
+        assertTrue("\"flips\":{\"1\":\"뒤1 [다른 사람]" in json, json.substringAfter("\"flips\"", "flips 없음").take(80))
         val key = checkNotNull(brief.facts.keys().firstOrNull { candidate -> brief.phraseOf(candidate) == "빨리" })
         val field = FieldCandidates("evidence[0]", listOf(CandidateText(0, "하체 하자고 소집함. 어제도 하체였다는 말에 반만 했다고 실토함.", emptyList())), key, 1)
         val edit = TestRoasts.mapper.writeValueAsString(checkNotNull(brief.editRequest(listOf(field), ConclusionDraft("", null, null, ""))))
-        assertTrue("\"flip\":\"[다른 사람]" in edit, edit)
+        assertTrue("\"flip\":\"뒤1 [다른 사람]" in edit, edit)
     }
 
     @Test

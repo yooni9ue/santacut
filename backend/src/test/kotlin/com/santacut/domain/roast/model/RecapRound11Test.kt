@@ -58,7 +58,7 @@ class RecapRound11Test {
         assertTrue("안 잠 화장실" in window, window.toString())
         assertTrue(window.none { text -> "사진" == text })
         assertEquals(
-            listOf("[다른 사람] -2분|토요일 다들 참가함?", "[다른 사람] -1분|저도요", "[다른 사람] +26분|안 잠 화장실", "[본인] +27분|빨리 와 몸풀어야 됨", "[다른 사람] +29분|ㅇㅋ 간다"),
+            listOf("앞2 [다른 사람] -2분|토요일 다들 참가함?", "앞1 [다른 사람] -1분|저도요", "뒤1 [다른 사람] +26분|안 잠 화장실", "뒤2 [본인] +27분|빨리 와 몸풀어야 됨", "뒤3 [다른 사람] +29분|ㅇㅋ 간다"),
             contexts.toInput(listOf(1)).getValue("1"),
         )
         assertEquals(listOf("빨리 와 몸풀어야 됨"), contexts.textsOf(1, selfOnly = true))

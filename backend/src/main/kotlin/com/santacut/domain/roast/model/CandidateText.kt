@@ -28,14 +28,39 @@ data class CandidateText(val position: Int, val text: String, val reasons: List<
     fun softHeads(): List<String> = reasons.filterNot(RoastSeverity::isHard).map { reason -> RoastSeverity.templateOf(reason).trim().trimEnd(':') }
         .filter(String::isNotBlank).distinct().take(MAX_SOFT)
 
-    /** 편집에 넘길 만한지: 떨어지지 않거나, 낱말 하나만 빼면 될 후보다. */
-    fun isEditable(): Boolean = passes() || fixWord() != null
+    /**
+     * 편집이 고쳐 써야 쓸 수 있는 떨어뜨린 사유(21판). 떨어뜨린 사유가 모두 문장만 고치면 풀리는 기계적 사유([MECHANICAL]: 글자 수, 말풍선 베낌, 대화에 없는 낱말,
+     * 숫자 표현, 순위 자리 꼴, 번역투, 맞춤법, 채움말, 예시 옮김, 다른 장면 엮기, 판정 한 줄과 겹친 낱말, 금지어, 1:1 단톡 말, 칩에 없는 시간대, 수치 방향 말, 문장 속 지표 이름, 지표 이름을 붙인 칭호)일 때만 그 사유를 [MAX_REPAIRS]개까지 돌려준다. 라벨 사유나 칩·줄 자리 사유가 섞이면 빈 목록이다.
+     * 15차 실측에서 대체 문장 18개 가운데 절반 넘게가 이런 사유였는데, 편집은 통과한 후보만 받아 고칠 기회가 없었다.
+     */
+    fun repairs(): List<String> {
+        val hard = RoastSeverity.hardOf(reasons)
+        if (hard.isEmpty() || hard.any { reason -> reason.startsWith(LABEL_PREFIX) || MECHANICAL.none(RoastSeverity.templateOf(reason)::contains) }) return emptyList()
+        return hard.take(MAX_REPAIRS)
+    }
+
+    /** 편집에 넘길 만한지: 떨어지지 않거나, 낱말 하나만 빼면 되거나, 문장만 고치면 될(기계적 사유만 걸린) 후보다. */
+    fun isEditable(): Boolean = passes() || fixWord() != null || repairs().isNotEmpty()
 
     companion object {
         private const val VALUE_OPEN = "("
         private const val VALUE_CLOSE = ")"
         private const val VALUE_SEPARATOR = ","
         private const val MAX_SOFT = 3
+        private const val MAX_REPAIRS = 3
+        private const val LABEL_PREFIX = "label:"
+
+        /**
+         * 편집이 문장만 고쳐 쓰면 풀리는 떨어뜨린 사유의 틀 머리 표지(21판). 칩·줄 자리, 안전(이름·외모·가린 낱말) 사유는 넣지 않는다.
+         * 16차 덱 쪽 검사([DeckWordProblems])의 수치 방향 말, 문장 속 지표 이름, 지표 이름을 붙인 칭호도 문장만 고치면 풀려 넣는다.
+         * 건강·돈 사정과 꼴찌 순위 말은 안전·축하 규칙이라 편집에 고쳐 쓰기를 맡기지 않고 그대로 떨어뜨린다.
+         */
+        private val MECHANICAL = listOf(
+            "글자 수", "말풍선 베낌", EvidenceDraft.INVENTED, "숫자 표현", "순위 자리", TextProblems.TRANSLATIONESE, TextProblems.MISSPELLING,
+            EvidenceDraft.FILLER, TextProblems.COPIED_RUN, ConclusionDraft.CROSS_DAY, EvidenceDraft.JOINED, "1인칭 시점", "금지 말투",
+            ConclusionDraft.SHARED_WITH_VERDICT, "금지어", "둘이 나눈 대화라", "칩이 말하지 않는 시간대",
+            DeckWordProblems.DIRECTION, DeckWordProblems.METRIC_NAME, DeckWordProblems.GLUED_TITLE,
+        )
 
         /** 낱말을 빼고 다듬을 수 있는 사유의 필드 머리. 라벨은 첫 낱말이 바뀌면 상 이름이 무너져 넘기지 않는다. */
         private val FIXABLE_FIELDS = listOf("line: ", "final_line: ")

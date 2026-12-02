@@ -76,6 +76,11 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property orderClaims 장면의 순서를 단정하는 표지(기도 전에, 20판). 14차 심사에서 '답장 오기도 전에 주소부터'가 창의 순서와 거꾸로였다.
  * 고른 말풍선과 앞뒤 창에 순서를 말한 표지([ORDER_SUPPORTS])가 없으면 근거 한 줄이 떨어진다([orderClaimIn]).
  * @property fillerPunches 누구에게나 붙는 채움말 펀치(하루가 됨, 정이 넘쳐 등, 20판). 14차 심사 '온종일 다정한 인사가 이어지는 하루가 됨'. 근거 한 줄·산타의 한마디에 쓰면 떨어진다.
+ * @property translationese 번역투 표지(답변을 받, 라고 덧붙, 반감된 등, 21판). 15차 심사 '감사가 반감된다고 덧붙임'. 어느 필드든 떨어지고 편집이 고쳐 쓴다([translationeseIn]).
+ * @property translationeseSoft 맥락에 따라 자연스러울 수도 있는 번역투 낌새(하는 것이, 에 대해, 을 통해 등, 21판). '좋아하는 것이 티 남'처럼 멀쩡한 말도 걸려 벌점만 준다([translationeseSoftIn]).
+ * @property misspellings 활용을 틀리게 쓴 꼴 → 바른 꼴(낫았 → 나았, 깔음 → 깖 등, 21판). 15차 심사 '비염 낫았다는', '판부터 깔음'. 근거 한 줄·판정 한 줄 같은 문장 필드는 떨어지고 편집이 고쳐 쓴다([misspellingIn]).
+ * @property misspellingWordStarts [misspellings] 가운데 낱말 첫머리일 때만 보는 꼴(금새, 몇일 등). '지금새로'처럼 다른 낱말 속 조각을 잡지 않게 한다.
+ * @property glosses 헷갈리는 짧은 말과 그 풀이([GlossRule], 21판: 문장 끝 '와'는 오라는 말, '마음만 받을게'는 사양). 작가·편집 입력에 줄마다 싣는다([glossesIn]).
  * @property revealNouns 털어놓음 낱말(실토, 폭로, 자백, 선언, 20판). 대화에 없어도 고른 장면에 반전 훅이 있을 때만 지어낸 낱말로 치지 않는다([isRevealNoun]).
  * @property narratorPatterns 작가 문장이 이 사람 시점 1인칭으로 흐른 꼴 정규식(문장 끝 '나', 20판). 14차 심사 '곱창 먹자 하기엔 너무 내향적인 나'. 어느 필드든 떨어진다([narratorIn]).
  * @property currentExamples 지금 작가·편집 프롬프트(18판, 편집 2판)에 실린 예문(13차). 글자 그대로 옮기면 떨어지고, 여섯 자 이어서 옮겨도 떨어진다([exampleOverlapIn]).
@@ -147,6 +152,11 @@ data class RoastRules(
     @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     @JsonProperty("order_claims") val orderClaims: List<String> = emptyList(),
     @JsonProperty("filler_punches") val fillerPunches: List<String> = emptyList(),
+    val translationese: List<String> = emptyList(),
+    @JsonProperty("translationese_soft") val translationeseSoft: List<String> = emptyList(),
+    val misspellings: Map<String, String> = emptyMap(),
+    @JsonProperty("misspelling_word_starts") val misspellingWordStarts: List<String> = emptyList(),
+    val glosses: List<GlossRule> = emptyList(),
     @JsonProperty("narrator_patterns") val narratorPatterns: List<String> = emptyList(),
     @JsonProperty("reveal_nouns") val revealNouns: List<String> = emptyList(),
     val slang: RoastSlang = RoastSlang.EMPTY,
@@ -308,7 +318,7 @@ data class RoastRules(
         slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + slang.punchMarkers + slang.banned + verdictBannedMarks + verdictTails +
             templateTails + wornTails + timeWords + evaluativeClosers + praiseWords + lazyBeatEndings + titleBannedEndings + titleBannedWords + repeatStems +
             personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + punitiveWords + retiredFrames + titlePlaceEndings + inventedCompounds +
-            orderClaims + fillerPunches +
+            orderClaims + fillerPunches + translationese + translationeseSoft + misspellings.keys +
             frequencyWords.filter { word -> word.all { character -> character in '가'..'힣' } } + listOf(labelSuffix)
         ).toSet()
 
@@ -605,6 +615,31 @@ data class RoastRules(
     /** [text]에 쓴 채움말 펀치([fillerPunches], 20판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
     fun fillerPunchIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> fillerPunches.firstOrNull(bare::contains) }
 
+    /** 메시지 본문 [text]에 든 헷갈리는 짧은 말의 풀이([glosses], 21판). 풀이는 찾은 말의 뜻만 담아 본문이 새지 않는다. 없으면 빈 목록이다. */
+    fun glossesIn(text: String): List<String> = glosses.mapNotNull { gloss -> gloss.noteFor(text.trim()) }.distinct()
+
+    /** [text]에 쓴 번역투 표지([translationese], 21판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun translationeseIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> translationese.firstOrNull(bare::contains) }
+
+    /** [text]에 쓴 번역투 낌새([translationeseSoft], 21판, 벌점). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun translationeseSoftIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> translationeseSoft.firstOrNull(bare::contains) }
+
+    /**
+     * [text]에 쓴 틀린 활용 꼴과 바른 꼴(`낫았→나았`, 21판). 따옴표로 든 본인 말은 보지 않는다. '음'으로 끝나는 꼴('깔음')은 뒤에 한글이 바로 붙지 않을 때만 본다
+     * ('팔음식' 같은 낱말 조각을 잡지 않게 한다). 없으면 null이다.
+     */
+    fun misspellingIn(text: String): String? {
+        val bare = TextProblems.QUOTE.replace(text, "")
+        return misspellingPatterns.firstOrNull { (_, pattern) -> pattern.containsMatchIn(bare) }?.let { (wrong, _) -> "$wrong→${misspellings.getValue(wrong)}" }
+    }
+
+    private val misspellingPatterns: List<Pair<String, Regex>> by lazy {
+        misspellings.keys.map { wrong ->
+            val start = if (wrong in misspellingWordStarts) NOT_HANGUL_BEFORE else ""
+            wrong to Regex(start + Regex.escape(wrong) + if (wrong.endsWith(NOUN_ENDING)) NOT_HANGUL_AFTER else "")
+        }
+    }
+
     /** 따옴표 인용 밖에 처음 나온 1인칭 시점 꼴([narratorPatterns], 20판). 없으면 null이다. */
     fun narratorIn(text: String): String? = narrators.find(TextProblems.QUOTE.replace(text, ""))?.value?.trim()
 
@@ -720,6 +755,9 @@ data class RoastRules(
         private const val SHAPE_MULTIPLIER = -0x61c88647
         private const val SHAPE_SHIFT = 16
         private const val NEVER = "(?!)"
+        private const val NOUN_ENDING = "음"
+        private const val NOT_HANGUL_AFTER = "(?![가-힣])"
+        private const val NOT_HANGUL_BEFORE = "(?<![가-힣])"
 
         /** 예시 문장과 이어서 같으면 베낀 것으로 보는 글자 수(한글만 센다, 13차). */
         const val EXAMPLE_OVERLAP = 6

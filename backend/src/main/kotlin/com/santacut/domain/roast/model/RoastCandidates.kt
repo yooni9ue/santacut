@@ -9,7 +9,8 @@ package com.santacut.domain.roast.model
  *
  * 17판부터 편집 호출([RoastEditRequest])이 필드마다 고른 후보와 다듬은 문장을 [RoastPreferences]로 넘긴다. 그 필드는 떨어지지 않는 후보 가운데
  * 편집이 앞세운 문장을 벌점보다 먼저 고르고, 다듬은 문장도 다른 후보와 똑같이 모든 검증을 거친다(떨어지면 편집이 고른 후보, 그것도 떨어지면 벌점 순서다).
- * 편집에 넘길 후보 목록([choose])도 같은 순서·같은 문맥으로 잰다.
+ * 편집에 넘길 후보 목록([choose])도 같은 순서·같은 문맥으로 잰다. 21판부터 편집이 장면을 잘못 읽었다고 막은 후보([RoastPreferences.vetoOf])는 떨어진다.
+ * 캐릭터 한 줄 후보가 모두 비었어도 빈 필드로 넘겨 편집이 새로 쓰게 한다([RoastBrief.editRequest]).
  */
 object RoastCandidates {
     /**
@@ -39,7 +40,7 @@ object RoastCandidates {
         val fields = mutableListOf<FieldCandidates>()
         val verdictField = RoastChecks.VERDICT_LINE_FIELD
         val verdict = best(preferences.ordered(verdictField, options.verdictLines.ifEmpty { listOf(output.verdictLine) }), { text -> preferences.rankOf(verdictField, text) }) { text ->
-            RoastChecks.verdictProblemsOf(text, brief, rules, RoastChecks.sceneLinesOf(output, kept.evidence, kept.conclusion))
+            RoastChecks.verdictProblemsOf(text, brief, rules, RoastChecks.sceneLinesOf(output, kept.evidence, kept.conclusion)) + preferences.vetoOf(verdictField, text)
         }
         fields += FieldCandidates.of(verdictField, textsOf(verdict))
         val shippedVerdict = kept.verdict ?: verdict.chosen.value.takeIf { verdict.chosen.passes }
@@ -71,7 +72,7 @@ object RoastCandidates {
             val field = EvidenceDrafts.fieldOf(index)
             val cardOptions = options.cardAt(index)
             val problems = { candidate: EvidenceDraft ->
-                EvidenceDrafts(passing.toList()).problemsOf(candidate, brief, rules, frame.verdictLine, frame.heroLineId, frame.texts)
+                EvidenceDrafts(passing.toList()).problemsOf(candidate, brief, rules, frame.verdictLine, frame.heroLineId, frame.texts) + preferences.vetoOf(field, candidate.line)
             }
             val rank = { candidate: EvidenceDraft -> preferences.rankOf(field, candidate.line) }
             val pick = { base: EvidenceDraft -> best(cardOptions.copy(lines = preferences.ordered(field, cardOptions.lines.ifEmpty { listOf(base.line) })).draftsFor(base), rank, problems) }
@@ -131,25 +132,25 @@ object RoastCandidates {
     ): ConclusionDraft {
         val titleField = ConclusionDraft.TITLE_FIELD
         val title = best(preferences.ordered(titleField, options.titles.ifEmpty { listOf(draft.title) }), { text -> preferences.rankOf(titleField, text) }) { text ->
-            reasonsOf(draft.copy(title = text).checks(brief, rules, context), titleField)
+            reasonsOf(draft.copy(title = text).checks(brief, rules, context), titleField) + preferences.vetoOf(titleField, text)
         }
         fields += FieldCandidates.of(titleField, textsOf(title))
         val finalField = ConclusionDraft.FINAL_LINE_FIELD
         val finalLine = best(preferences.ordered(finalField, options.finalLines.ifEmpty { listOf(draft.finalLine) }), { text -> preferences.rankOf(finalField, text) }) { text ->
-            reasonsOf(draft.copy(title = title.chosen.value, finalLine = text).checks(brief, rules, context), finalField)
+            reasonsOf(draft.copy(title = title.chosen.value, finalLine = text).checks(brief, rules, context), finalField) + preferences.vetoOf(finalField, text)
         }
         fields += FieldCandidates.of(finalField, textsOf(finalLine))
         val memoField = ConclusionDraft.MEMO_FIELD
         val memo = best(preferences.ordered(memoField, options.memos.ifEmpty { listOf(draft.santaMemo) }), { text -> preferences.rankOf(memoField, text) }) { text ->
-            draft.copy(title = title.chosen.value, finalLine = finalLine.chosen.value, santaMemo = text).memoCheck(brief, rules, context).reasons
+            draft.copy(title = title.chosen.value, finalLine = finalLine.chosen.value, santaMemo = text).memoCheck(brief, rules, context).reasons + preferences.vetoOf(memoField, text)
         }
         fields += FieldCandidates.of(memoField, textsOf(memo))
         val chosen = draft.copy(title = title.chosen.value, finalLine = finalLine.chosen.value, santaMemo = memo.chosen.value)
         val personaField = ConclusionDraft.PERSONA_FIELD
         val persona = best(preferences.ordered(personaField, options.personas.ifEmpty { listOf(draft.personaLine) }), { text -> preferences.rankOf(personaField, text) }) { text ->
-            chosen.copy(personaLine = text).personaCheck(brief, rules, context).reasons
+            chosen.copy(personaLine = text).personaCheck(brief, rules, context).reasons + preferences.vetoOf(personaField, text)
         }
-        if (persona.all.any { scored -> scored.value.isNotBlank() }) fields += FieldCandidates.of(personaField, textsOf(persona))
+        fields += FieldCandidates.of(personaField, textsOf(persona).filter { candidate -> candidate.text.isNotBlank() })
         return chosen.copy(personaLine = persona.chosen.value)
     }
 

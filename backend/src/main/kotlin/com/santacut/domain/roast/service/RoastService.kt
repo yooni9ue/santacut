@@ -29,6 +29,7 @@ import com.santacut.domain.roast.model.RoastEdit
 import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastFallback
+import com.santacut.domain.roast.model.RoastPreferences
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.domain.roast.model.StatCardHints
@@ -252,7 +253,8 @@ class RoastService(
     /**
      * 편집 호출([RoastClient.edit])로 첫 응답 [first]의 후보 가운데 필드마다 고른 문장과 다듬은 문장을 앞세워 다시 고른 검증 결과(17판).
      * 다듬은 문장도 모든 검증을 거치고, 떨어지면 편집이 고른 후보, 그것도 떨어지면 원래 벌점 순서다. 편집 호출이 실패하거나 응답을 읽지 못하면 [first] 그대로다.
-     * 편집을 따른 결과가 [first]보다 떨어진 필드가 많으면(필드끼리 걸린 검사 때문에) [first]를 쓴다.
+     * 편집을 따른 결과가 [first]보다 떨어진 필드가 많으면(필드끼리 걸린 검사 때문에) [first]를 쓴다. 편집이 장면 오독으로 막은 필드(21판, [com.santacut.domain.roast.model.EditCheck])는
+     * 일부러 비운 자리라 이 셈에 넣지 않는다. 비운 자리는 남은 호출이 있으면 고쳐 쓰기 호출이 채운다.
      * 로그에는 호출 번호 [call], 편집 프롬프트 판, 토큰 수, 고른 필드 수(0개 포함), 다듬은 문장 수, 실린 다듬은 문장 수, 되돌렸는지만 남긴다.
      */
     private fun edited(request: Call, edit: RoastEditRequest, rawText: String?, first: RoastReview, call: Int): RoastReview {
@@ -263,16 +265,25 @@ class RoastService(
             logger.warn("팩폭 편집 {}번째 호출이 실패해 첫 응답 후보를 그대로 쓴다", call)
             return first
         }
-        val preferences = RoastEdit.from(answer.text, objectMapper).toPreferences(edit)
-        val review = if (preferences.size() == 0) first else RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
-        val worse = review.checks.failedFields().count(::countsForRevert) > first.checks.failedFields().count(::countsForRevert)
+        val preferences = vetoesLimited(RoastEdit.from(answer.text, objectMapper).toPreferences(edit), call)
+        val vetoed = preferences.vetoedFields()
+        val review = if (preferences.size() == 0 && vetoed.isEmpty()) first else RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
+        val counted = { field: String -> countsForRevert(field) && field !in vetoed }
+        val worse = review.checks.failedFields().count(counted) > first.checks.failedFields().count(counted)
         logger.info(
-            "팩폭 편집 {}번째 호출(편집 프롬프트 {}판): 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 맡긴 필드 {}개, 고른 필드 {}개, 다듬은 문장 {}개, 실린 다듬은 문장 {}개, 첫 응답으로 되돌림 {}",
+            "팩폭 편집 {}번째 호출(편집 프롬프트 {}판): 입력 {}(캐시 {}) 출력 {} 생각 {} 토큰, 맡긴 필드 {}개, 고른 필드 {}개, 다듬은 문장 {}개, 실린 다듬은 문장 {}개, 장면 오독으로 막은 필드 {}개, 첫 응답으로 되돌림 {}",
             call, editor.version, answer.usage.inputTokens, answer.usage.cachedInputTokens, answer.usage.outputTokens, answer.usage.thoughtTokens,
-            edit.fields.size, preferences.size(), preferences.rewriteCount(), if (worse) 0 else review.output?.let(preferences::acceptedRewritesIn) ?: 0, worse,
+            edit.fields.size, preferences.size(), preferences.rewriteCount(), if (worse) 0 else review.output?.let(preferences::acceptedRewritesIn) ?: 0, vetoed.size, worse,
         )
         return if (worse) first else review
     }
+
+    /**
+     * 편집이 막은 필드(21판)가 [MAX_VETOED_FIELDS]개를 넘거나, 편집 호출 [call] 뒤에 막은 자리를 다시 쓸 호출이 남지 않았으면 막음을 푼 선호다.
+     * 막음을 남발하면 덱이 대체 문장으로 차고, 다시 쓸 호출이 없으면 막은 자리가 그대로 대체 문장이 되기 때문이다.
+     */
+    private fun vetoesLimited(preferences: RoastPreferences, call: Int): RoastPreferences =
+        if (preferences.vetoedFields().size > MAX_VETOED_FIELDS || call >= properties.maxCalls()) preferences.withoutVetoes() else preferences
 
     /** 편집을 따른 결과가 더 나빠졌는지 셀 때 보는 필드인지. 캐릭터 한 줄(19판)은 대체 문장 없이 비울 수 있는 덤이라 세지 않는다. */
     private fun countsForRevert(field: String): Boolean = field != ConclusionDraft.PERSONA_FIELD
@@ -325,6 +336,9 @@ class RoastService(
     companion object {
         /** 작가 호출이 이만큼 연달아 실패하면 잠시 멈춘다. */
         const val MAX_CONSECUTIVE_FAILURES = 3
+
+        /** 편집이 장면 오독으로 막아도 받는 필드 수 상한(21판). 넘으면 막음을 모두 풀고 첫 응답 후보를 쓴다. */
+        const val MAX_VETOED_FIELDS = 2
 
         private const val SEED_SEPARATOR = ":"
 
