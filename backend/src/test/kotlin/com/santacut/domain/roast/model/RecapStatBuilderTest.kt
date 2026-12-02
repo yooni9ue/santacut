@@ -180,7 +180,7 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `말수 적은 사용자는 시간대, 입버릇, 출석, 스타일 카드를 받고 말풍선 수에 끌려가는 짧은 최장 말풍선은 견주지 않는다`() {
+    fun `말수 적은 사용자는 시간대, 입버릇, 출석, 스타일 카드를 받고 짧은 최장 말풍선은 카드로 내지 않는다`() {
         val stats = cardsOf(TestRecapStats.quiet)
 
         assertEquals(listOf(RecapStatKind.TIME, RecapStatKind.HABIT, RecapStatKind.DAYS, RecapStatKind.STYLE), stats.map(RecapStat::kind))
@@ -191,10 +191,8 @@ class RecapStatBuilderTest {
         assertNull(days.comparison)
         assertEquals("주로 수요일에 나타남", days.secondaryLine)
         val style = stats[3]
-        assertEquals("longest_message_length", style.metricKey)
-        assertEquals("14자", style.bigValue)
-        assertNull(style.comparison)
-        assertEquals("평소 평균은 5.8자", style.secondaryLine)
+        assertEquals("avg_length", style.metricKey, "17차: 최장 말풍선 카드는 많은 쪽으로 크게 튈 때만 낸다")
+        assertEquals("5.8자", style.bigValue)
     }
 
     @Test
