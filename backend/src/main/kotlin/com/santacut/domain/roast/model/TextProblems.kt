@@ -20,8 +20,14 @@ class TextProblems(private val values: List<String>) {
         /** 번역투 표지를 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). */
         const val TRANSLATIONESE = "번역투"
 
-        /** 틀린 활용 꼴을 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). */
+        /** 맥락에 따라 자연스러울 수도 있는 번역투 낌새의 틀 머리(벌점, 21판). */
+        const val TRANSLATIONESE_SOFT = "번역투 낌새"
+
+        /** 틀린 활용 꼴을 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). 본인 입버릇 표기는 빼고 본다. */
         const val MISSPELLING = "맞춤법"
+
+        /** 맞춤법을 보지 않는 문장 종류(21판). 라벨·칭호는 입버릇을 붙여 지은 상 이름·부르는 말이라 활용 꼴이 아니다. */
+        private val UNSPELLED_KINDS = setOf(RoastTextKind.LABEL, RoastTextKind.TITLE)
         private const val PARENTHESES = "()"
         private val HANGUL_RUN = Regex("[가-힣]{2,}")
 
@@ -613,7 +619,8 @@ class TextProblems(private val values: List<String>) {
             rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
             rules.narratorIn(text)?.let { found -> "1인칭 시점($found, 이 사람을 산타가 놀리는 3인칭으로 쓴다)" },
             rules.translationeseIn(text)?.let { found -> "$TRANSLATIONESE($found, 단톡에서 말하듯 짧은 음슴체로 쓴다)" },
-            rules.misspellingIn(text)?.let { found -> "$MISSPELLING($found)" },
+            rules.translationeseSoftIn(text)?.let { found -> "$TRANSLATIONESE_SOFT($found, 말하듯 짧게 쓴다)" },
+            rules.misspellingIn(withoutPhrases(text, brief.facts.phrases()))?.takeUnless { kind in UNSPELLED_KINDS }?.let { found -> "$MISSPELLING($found)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 

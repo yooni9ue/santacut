@@ -29,7 +29,7 @@ enum class RoastSeverity {
             "방·단톡·분위기·공기로 열었다", "앞 카드와 같은 이야기", "예시 상투 문구", "어색한 말 짝", "같은 펀치", "칭찬 뒤집기 말", "유행어는 필드마다 하나까지",
             "대표 사실 칩", "다른 말풍선의 일을", "닳은 판결 끝말", "첫 문장이 말풍선을 다시 말한다", "지어낸 장면 낱말",
             "부인 꼬리표를 또", "밋밋한 인사말", "닳은 결론 끝말", "대표 버릇 낱말이 빠졌다", ConclusionDraft.RESTATED_STAT, ConclusionDraft.PERSONA_RESTATED,
-            EvidenceDraft.MISSED_FLIP,
+            EvidenceDraft.MISSED_FLIP, TextProblems.TRANSLATIONESE_SOFT,
         )
 
         /**

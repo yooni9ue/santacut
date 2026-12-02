@@ -77,55 +77,67 @@ class RecapRound16Test {
     }
 
     @Test
-    fun `반전 줄을 꼭 쓸 줄로 싣는다`() {
-        val brief = TestRoasts.brief(tent)
-        assertEquals(listOf(1), brief.mustFlips())
-        assertTrue("\"must_flips\":[1]" in mapper.writeValueAsString(brief.input()))
+    fun `단체방은 다른 사람이 뒤집은 반전 줄을 꼭 쓸 줄로 싣고 1대1은 상대 답장 반전을 싣지 않는다`() {
+        val group = TestRoasts.brief(tent + message((LINES + 1) * MINUTES_PER_DAY, "다들 주말에 봐", OTHER))
+        assertEquals(listOf(1), group.mustFlips())
+        assertTrue("\"must_flips\":[1]" in mapper.writeValueAsString(group.input()))
+        val pair = TestRoasts.brief(tent)
+        assertTrue(pair.mustFlips().isEmpty(), "1:1은 상대 답장이 뒤집은 줄을 꼭 쓰라 하지 않는다 ${pair.mustFlips()}")
+        assertFalse("must_flips" in mapper.writeValueAsString(pair.input()))
     }
 
     @Test
-    fun `편집이 fix로 막은 원래 후보는 쓰지 않고 다듬은 문장을 쓴다`() {
-        val request = editRequestOf("verdict_line", listOf("텐트 다 받겠다는 답만 쌓인 한 해.", "텐트 나눔 띄우다 사양만 받은 한 해."))
-        val fixed = RoastEdit.from("""{"picks":[{"field":"verdict_line","index":0,"rewrite":"텐트 나눔에 사양만 돌아온 한 해.","check":"fix"}]}""", mapper)
+    fun `번역투 낌새는 벌점이고 멀쩡한 말은 떨어지지 않는다`() {
+        listOf("집에 있어도 수영 가자고 부름. 'ㄱㄱ'만 남김.", "수영 좋아하는 것이 티 남. 아침부터 '가자'를 침.").forEach { text ->
+            val reasons = TextProblems.of(text, RoastTextKind.EVIDENCE_LINE, swim, rules).toList()
+            assertTrue(reasons.none { reason -> TextProblems.TRANSLATIONESE in reason && RoastSeverity.isHard(reason) }, "$text $reasons")
+        }
+        val soft = TextProblems.of("수영 좋아하는 것이 티 남. 아침부터 '가자'를 침.", RoastTextKind.EVIDENCE_LINE, swim, rules).toList()
+        assertTrue(soft.any { reason -> TextProblems.TRANSLATIONESE_SOFT in reason && !RoastSeverity.isHard(reason) }, soft.toString())
+    }
+
+    @Test
+    fun `맞춤법은 본인 입버릇과 라벨·칭호를 보지 않고 낱말 첫머리 꼴은 다른 낱말 속에서 잡지 않는다`() {
+        val own = briefOf(GIFT, listOf(phrase("halkke", "할께", "12번")), lines, RoastSlots(1, 1, 0), quotes = listOf("할께"), transcript = true)
+        val line = TextProblems.of("수영 간다며 할께 소리부터 침. 정작 수영복은 놓고 옴.", RoastTextKind.EVIDENCE_LINE, own, rules).toList()
+        assertTrue(line.none { reason -> TextProblems.MISSPELLING in reason }, line.toString())
+        val title = TextProblems.of("깔음왕", RoastTextKind.TITLE, swim, rules).toList()
+        assertTrue(title.none { reason -> TextProblems.MISSPELLING in reason }, title.toString())
+        assertEquals("금새→금세", rules.misspellingIn("금새 답이 옴."))
+        assertNull(rules.misspellingIn("지금새로 시작함."))
+    }
+
+    @Test
+    fun `풀이는 단정하지 않고 비 와와 물음과 아니 근데는 풀지 않는다`() {
+        assertTrue(rules.glosses.isNotEmpty(), "카탈로그를 읽을 때 풀이 정규식을 컴파일한다")
+        assertTrue(rules.glossesIn("주말에 우리 집 와").single().endsWith("일 수 있다, 앞뒤로 정한다"))
+        listOf("밖에 비 와", "졸려서 잠 와", "주말에 우리 집 와?", "아니 근데 진짜임").forEach { text -> assertTrue(rules.glossesIn(text).isEmpty(), text) }
+        assertTrue(rules.glossesIn("아니 나 안 감").isNotEmpty())
+        assertTrue(runCatching { GlossRule("(", "깨진 풀이") }.isFailure, "깨진 정규식은 만들 때 실패한다")
+        assertNull(swim.inventedNounIn("수영 가자는 말에 사양만 돌아옴.", rules), "풀이 낱말(사양)은 지어낸 낱말이 아니다")
+    }
+
+    @Test
+    fun `캐릭터 한 줄은 편집이 drop해도 막지 않고 fix의 다듬은 문장이 떨어지면 원래 후보를 쓴다`() {
+        val request = editRequestOf(ConclusionDraft.PERSONA_FIELD, listOf("나눔 띄우고 빨리 오라 부르는 사람."))
+        val dropped = RoastEdit.from("""{"picks":[{"field":"persona_line","index":0,"rewrite":"","check":"drop"}]}""", mapper).toPreferences(request)
+        assertTrue(dropped.vetoedFields().isEmpty())
+        val fixed = RoastEdit.from("""{"picks":[{"field":"persona_line","index":0,"rewrite":"빨리 오라 부르는 사람.","check":"fix"}]}""", mapper).toPreferences(request)
+        assertTrue(fixed.vetoedFields().isEmpty())
+        assertEquals(listOf("빨리 오라 부르는 사람.", "나눔 띄우고 빨리 오라 부르는 사람."), fixed.ordered(ConclusionDraft.PERSONA_FIELD, emptyList()))
+    }
+
+    @Test
+    fun `fix인데 다듬은 문장이 없거나 같으면 원래 후보를 막지 않는다`() {
+        val request = editRequestOf("verdict_line", listOf("텐트 나눔 띄우다 사양만 받은 한 해."))
+        listOf("", "텐트 나눔 띄우다 사양만 받은 한 해.").forEach { rewrite ->
+            val preferences = RoastEdit.from("""{"picks":[{"field":"verdict_line","index":0,"rewrite":"$rewrite","check":"fix"}]}""", mapper).toPreferences(request)
+            assertTrue(preferences.vetoedFields().isEmpty(), rewrite)
+        }
+        val vetoed = RoastEdit.from("""{"picks":[{"field":"verdict_line","index":0,"rewrite":"텐트 나눔에 사양만 돌아온 한 해.","check":"fix"}]}""", mapper)
             .toPreferences(request)
-        assertEquals(listOf(RoastPreferences.VETOED), fixed.vetoOf("verdict_line", "텐트 다 받겠다는 답만 쌓인 한 해."))
-        assertTrue(fixed.vetoOf("verdict_line", "텐트 나눔 띄우다 사양만 받은 한 해.").isEmpty(), "고르지 않은 후보는 막지 않는다")
-        assertEquals(listOf("텐트 나눔에 사양만 돌아온 한 해.", "x"), fixed.ordered("verdict_line", listOf("x")))
-        assertEquals(setOf("verdict_line"), fixed.vetoedFields())
-        assertTrue(RoastSeverity.isHard(RoastPreferences.VETOED))
-    }
-
-    @Test
-    fun `편집이 drop하면 그 필드의 원래 후보를 모두 막고 확인 값이 없으면 keep이다`() {
-        val request = editRequestOf("santa_memo", listOf("한 장면.", "다른 장면."))
-        val dropped = RoastEdit.from("""{"picks":[{"field":"santa_memo","index":1,"rewrite":"","check":"drop"}]}""", mapper).toPreferences(request)
-        assertTrue(dropped.vetoOf("santa_memo", "한 장면.").isNotEmpty() && dropped.vetoOf("santa_memo", "다른 장면.").isNotEmpty())
-        assertEquals(0, dropped.size(), "앞세울 문장이 없다")
-        val kept = RoastEdit.from("""{"picks":[{"field":"santa_memo","index":1,"rewrite":""}]}""", mapper).toPreferences(request)
-        assertTrue(kept.vetoedFields().isEmpty())
-        assertEquals(EditCheck.KEEP, EditCheck.of("모름"))
-    }
-
-    @Test
-    fun `작가가 캐릭터 한 줄을 비워 오면 편집에 fill로 맡기고 편집이 쓴 문장을 받는다`() {
-        val brief = TestRoasts.brief(tent)
-        val persona = FieldCandidates(ConclusionDraft.PERSONA_FIELD, emptyList())
-        val request = checkNotNull(brief.editRequest(listOf(persona), ConclusionDraft("", null, null, "")))
-        val field = request.fields.single()
-        assertEquals(true, field.fill)
-        assertTrue(field.options.isEmpty())
-        val preferences = RoastEdit.from("""{"picks":[{"field":"persona_line","index":null,"rewrite":"나눔 띄우고 빨리 오라 부르는 사람."}]}""", mapper)
-            .toPreferences(request)
-        assertEquals(listOf("나눔 띄우고 빨리 오라 부르는 사람.", ""), preferences.ordered(ConclusionDraft.PERSONA_FIELD, listOf("")))
-    }
-
-    @Test
-    fun `기계적 사유로만 떨어진 후보는 그 사유와 함께 편집 요청에 실린다`() {
-        val brief = TestRoasts.brief(tent)
-        val text = "텐트 나눔부터 띄움. 마음만 받겠다는 사양이 돌아오자 주말에 집으로 오라고 바로 부르기까지 함."
-        val field = FieldCandidates("verdict_line", listOf(CandidateText(0, text, listOf("글자 수 51자(6~28자)"))))
-        val option = checkNotNull(brief.editRequest(listOf(field), ConclusionDraft("", null, null, ""))).fields.single().options.single()
-        assertEquals(listOf("글자 수 51자(6~28자)"), option.repair)
+        assertTrue(vetoed.withoutVetoes().vetoedFields().isEmpty(), "막음을 풀어도 다듬은 문장은 남는다")
+        assertEquals("텐트 나눔에 사양만 돌아온 한 해.", vetoed.withoutVetoes().ordered("verdict_line", emptyList()).first())
     }
 
     private fun editRequestOf(field: String, texts: List<String>): RoastEditRequest = RoastEditRequest(
@@ -138,6 +150,7 @@ class RecapRound16Test {
 
     companion object {
         private const val PARTNER = "다른사람"
+        private const val OTHER = "또다른사람"
         private const val GIFT = 8120
         private const val LINES = 30
         private const val MINUTES_PER_DAY = 24L * 60

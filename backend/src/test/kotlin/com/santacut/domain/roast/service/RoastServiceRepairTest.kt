@@ -137,7 +137,34 @@ class RoastServiceRepairTest {
         assertTrue(RoastPreferences.VETOED in repair, repair)
     }
 
+    @Test
+    fun `편집이 산타의 한마디를 drop하면 고쳐 쓰기 호출이 산타의 한마디도 맡는다`() {
+        val model = ScriptedChatModel(listOf(FIRST, DROP_MEMO, REPAIR))
+        val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
+        serviceOf(model).ask(brief, prompt, editor) { }
+
+        val repair = model.userTexts[2]
+        assertTrue("\"field\":\"santa_memo\"" in repair, repair)
+        assertTrue(RoastPreferences.VETOED in repair, repair)
+    }
+
+    @Test
+    fun `편집 뒤에 남은 호출이 없거나 막은 필드가 너무 많으면 막음을 풀고 첫 응답 후보를 쓴다`() {
+        val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
+        val plain = serviceOf(ScriptedChatModel(listOf(FIRST, EDIT)), RoastModelProperties(maxRewrites = 1)).ask(brief, prompt, editor) { }
+        val noCallsLeft = serviceOf(ScriptedChatModel(listOf(FIRST, DROP_CARD)), RoastModelProperties(maxRewrites = 1)).ask(brief, prompt, editor) { }
+        assertEquals(plain.keptEvidence().toKept(), noCallsLeft.keptEvidence().toKept(), "다시 쓸 호출이 없으면 막지 않는다")
+
+        val model = ScriptedChatModel(listOf(FIRST, DROP_MANY, REPAIR))
+        val many = serviceOf(model).ask(brief, prompt, editor) { }
+        assertFalse(RoastPreferences.VETOED in model.userTexts[2], "막은 필드가 셋 이상이면 막음을 푼다")
+        assertEquals(plain.keptEvidence().toKept(), many.keptEvidence().toKept())
+    }
+
     companion object {
+        private const val DROP_MEMO = """{"picks":[{"field":"santa_memo","index":0,"rewrite":"","check":"drop"}]}"""
+        private const val DROP_MANY = """{"picks":[{"field":"evidence[0]","index":0,"rewrite":"","check":"drop"},""" +
+            """{"field":"evidence[1]","index":0,"rewrite":"","check":"drop"},{"field":"santa_memo","index":0,"rewrite":"","check":"drop"}]}"""
         private const val DROP_CARD = """{"picks":[{"field":"evidence[0]","index":0,"rewrite":"","check":"drop"}]}"""
         private const val EDIT = """{"picks":[]}"""
         private const val GIFT = 7600

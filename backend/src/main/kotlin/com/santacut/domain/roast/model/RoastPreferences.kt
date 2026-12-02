@@ -25,6 +25,9 @@ class RoastPreferences(
     /** [field]의 [text]를 편집이 장면을 잘못 읽었다고 막았으면 그 사유(떨어진다), 아니면 빈 목록이다. */
     fun vetoOf(field: String, text: String): List<String> = listOfNotNull(VETOED.takeIf { vetoed[field]?.contains(text) == true })
 
+    /** 막은 후보를 모두 풀고 앞세운 문장만 남긴 선호(21판). 막은 필드가 너무 많거나 막은 자리를 다시 쓸 호출이 남지 않았을 때 쓴다. */
+    fun withoutVetoes(): RoastPreferences = RoastPreferences(values, rewrites)
+
     /** 편집이 원래 후보를 막은 필드. 편집을 따른 결과가 더 나빠졌는지 셀 때 이 필드는 세지 않는다(일부러 비운 자리다). */
     fun vetoedFields(): Set<String> = vetoed.keys
 

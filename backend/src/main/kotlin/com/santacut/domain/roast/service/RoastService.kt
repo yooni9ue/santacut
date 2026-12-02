@@ -29,6 +29,7 @@ import com.santacut.domain.roast.model.RoastEdit
 import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastFallback
+import com.santacut.domain.roast.model.RoastPreferences
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.domain.roast.model.StatCardHints
@@ -264,7 +265,7 @@ class RoastService(
             logger.warn("팩폭 편집 {}번째 호출이 실패해 첫 응답 후보를 그대로 쓴다", call)
             return first
         }
-        val preferences = RoastEdit.from(answer.text, objectMapper).toPreferences(edit)
+        val preferences = vetoesLimited(RoastEdit.from(answer.text, objectMapper).toPreferences(edit), call)
         val vetoed = preferences.vetoedFields()
         val review = if (preferences.size() == 0 && vetoed.isEmpty()) first else RoastReview.of(rawText, request.brief, catalog.rules, objectMapper, preferences = preferences)
         val counted = { field: String -> countsForRevert(field) && field !in vetoed }
@@ -276,6 +277,13 @@ class RoastService(
         )
         return if (worse) first else review
     }
+
+    /**
+     * 편집이 막은 필드(21판)가 [MAX_VETOED_FIELDS]개를 넘거나, 편집 호출 [call] 뒤에 막은 자리를 다시 쓸 호출이 남지 않았으면 막음을 푼 선호다.
+     * 막음을 남발하면 덱이 대체 문장으로 차고, 다시 쓸 호출이 없으면 막은 자리가 그대로 대체 문장이 되기 때문이다.
+     */
+    private fun vetoesLimited(preferences: RoastPreferences, call: Int): RoastPreferences =
+        if (preferences.vetoedFields().size > MAX_VETOED_FIELDS || call >= properties.maxCalls()) preferences.withoutVetoes() else preferences
 
     /** 편집을 따른 결과가 더 나빠졌는지 셀 때 보는 필드인지. 캐릭터 한 줄(19판)은 대체 문장 없이 비울 수 있는 덤이라 세지 않는다. */
     private fun countsForRevert(field: String): Boolean = field != ConclusionDraft.PERSONA_FIELD
@@ -328,6 +336,9 @@ class RoastService(
     companion object {
         /** 작가 호출이 이만큼 연달아 실패하면 잠시 멈춘다. */
         const val MAX_CONSECUTIVE_FAILURES = 3
+
+        /** 편집이 장면 오독으로 막아도 받는 필드 수 상한(21판). 넘으면 막음을 모두 풀고 첫 응답 후보를 쓴다. */
+        const val MAX_VETOED_FIELDS = 2
 
         private const val SEED_SEPARATOR = ":"
 

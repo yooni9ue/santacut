@@ -140,11 +140,17 @@ class RoastBrief(
     /**
      * 이 덱에서 꼭 쓸 반전 줄(21판): 반전 글이 있는 줄 가운데 다른 사람이 뒤집었거나(reply_flip) 본인 앞뒤 말이 어긋난(self_flip) 줄을 훅 무게 순서로 [MUST_FLIPS]줄까지.
      * 15차 심사에서 창에 또렷한 반전('그 미드 너 아님?' 뒤 실토, '축하할땐 존댓말이 국룰')이 있는데 덱이 놓치고 범용 채움말을 썼다. 작가는 reason이나 cut 한 장을 이 가운데 한 줄로 쓴다.
+     * 이 덱 근거 카드 자리([hasSlotFor])에 놓을 수 있는 칩의 줄만 고른다(놓을 수 없는 줄을 꼭 쓰라 하면 작가가 칩을 억지로 붙인다).
+     * 둘이 나눈 대화(1:1)에서는 상대 답장이 뒤집은 줄(reply_flip)을 빼고 본인 앞뒤 말이 어긋난 줄만 고른다(오너 결정, 1:1 상대 말을 덱의 주인공으로 세우지 않는다).
      */
-    fun mustFlips(): List<Int> = contextLineIds()
-        .filter { id -> flipOf(id) != null && hookLines().flagsOf(id).any { flag -> flag == HookFlag.REPLY_FLIP || flag == HookFlag.SELF_FLIP } }
-        .sortedByDescending { id -> hookLines().weightOf(id) }
-        .take(MUST_FLIPS)
+    fun mustFlips(): List<Int> {
+        val flips = if (isOneOnOne()) setOf(HookFlag.SELF_FLIP) else setOf(HookFlag.REPLY_FLIP, HookFlag.SELF_FLIP)
+        val placeable = facts.keys().filter(::hasSlotFor).flatMap(::fittingLines).toSet()
+        return contextLineIds()
+            .filter { id -> id in placeable && flipOf(id) != null && hookLines().flagsOf(id).any(flips::contains) }
+            .sortedByDescending { id -> hookLines().weightOf(id) }
+            .take(MUST_FLIPS)
+    }
 
     /** [lineId]번 줄에서 반전을 낸 메시지의 가린 창 글(`[다른 사람] +1분|본문`, 20판). 반전 표시가 없거나 그 줄의 창이 없으면 null이다. */
     fun flipOf(lineId: Int?): String? = hookLines().triggerOf(lineId)?.let { offset -> contexts.lineAt(lineId, offset) }

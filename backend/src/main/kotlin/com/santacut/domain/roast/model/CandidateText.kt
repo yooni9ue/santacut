@@ -50,7 +50,10 @@ data class CandidateText(val position: Int, val text: String, val reasons: List<
         private const val MAX_REPAIRS = 3
         private const val LABEL_PREFIX = "label:"
 
-        /** 편집이 문장만 고쳐 쓰면 풀리는 떨어뜨린 사유의 틀 머리 표지(21판). 칩·줄 자리, 안전(이름·외모·가린 낱말) 사유는 넣지 않는다. */
+        /**
+         * 편집이 문장만 고쳐 쓰면 풀리는 떨어뜨린 사유의 틀 머리 표지(21판). 칩·줄 자리, 안전(이름·외모·가린 낱말) 사유는 넣지 않는다.
+         * 16차 덱 쪽 검사(수치 방향 말, 지표 이름, 칭호 붙임)가 develop에 들어오면 그 사유 머리도 문장만 고치면 풀리므로 이 목록에 더한다.
+         */
         private val MECHANICAL = listOf(
             "글자 수", "말풍선 베낌", EvidenceDraft.INVENTED, "숫자 표현", "순위 자리", TextProblems.TRANSLATIONESE, TextProblems.MISSPELLING,
             EvidenceDraft.FILLER, TextProblems.COPIED_RUN, ConclusionDraft.CROSS_DAY, EvidenceDraft.JOINED, "1인칭 시점", "금지 말투",

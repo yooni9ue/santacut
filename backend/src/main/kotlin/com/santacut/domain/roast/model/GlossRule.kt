@@ -8,7 +8,8 @@ package com.santacut.domain.roast.model
  * @property note 작가에게 보이는 풀이. 대화 낱말 대신 찾은 짧은 말만 담는다.
  */
 data class GlossRule(val pattern: String, val note: String) {
-    private val regex: Regex by lazy { Regex(pattern) }
+    /** 카탈로그를 읽을 때 바로 컴파일한다. 깨진 정규식이면 앱이 뜰 때 실패한다(첫 작가 호출 때 터지지 않게 한다). */
+    private val regex: Regex = Regex(pattern)
 
     /** [text]에 이 말이 있으면 풀이, 없으면 null이다. */
     fun noteFor(text: String): String? = note.takeIf { regex.containsMatchIn(text) }

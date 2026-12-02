@@ -11,6 +11,8 @@ package com.santacut.domain.roast.model
  * @property evidenceFilled 근거 카드가 kind별 슬롯 수만큼 다 찼는지
  * @property rejections 마지막으로 받은 응답에서 검증은 통과했지만 받아 둔 문장과 겹쳐 받지 않은 사유
  * @property conclusion 지금까지 통과한 결론 조각. 빈 조각은 대체 문장으로 채운다.
+ * @property memoWanted 편집이 산타의 한마디를 장면 오독으로 막아(21판, [RoastPreferences.vetoOf]) 고쳐 쓰기 호출에 맡겨야 하는지. 산타의 한마디는 평소 빈 묶음으로 세지 않고 대체 문장을 쓰지만,
+ * 편집 프롬프트(5판)가 drop이면 작가가 다시 쓴다고 알리므로 이때만 빈 묶음으로 센다.
  */
 class RoastSheet(
     private val verdictLine: String?,
@@ -18,6 +20,7 @@ class RoastSheet(
     private val evidenceFilled: Boolean,
     private val conclusion: ConclusionParts = ConclusionParts(),
     private val rejections: List<String> = emptyList(),
+    private val memoWanted: Boolean = false,
 ) {
     /** 응답 [review]에서 통과한 묶음과 근거 카드로 빈칸을 채운다. 근거 카드 슬롯 수는 [brief]를 따른다. 읽을 수 없는 응답이면 그대로다. */
     fun absorb(review: RoastReview, brief: RoastBrief, rules: RoastRules): RoastSheet {
@@ -27,7 +30,9 @@ class RoastSheet(
         val newVerdict = output.verdictLine.takeIf { verdictLine == null && checks.passed(RoastChecks.VERDICT_LINE_FIELD) }
         val withVerdict = start.copy(verdictLine = verdictLine ?: newVerdict).orIfRejected(start, rules, RoastChecks.VERDICT_LINE_FIELD)
         val withEvidence = withVerdict.withEvidenceFrom(output.evidence, checks, brief, rules).orIfRejected(withVerdict, rules, EvidenceDrafts.FIELD)
-        return ConclusionParts.FIELDS.fold(withEvidence) { sheet, field ->
+        val vetoedMemo = checks.reasonsFor(listOf(ConclusionDraft.MEMO_FIELD)).any { reason -> RoastPreferences.VETOED in reason }
+        val asked = if (vetoedMemo) withEvidence.copy(memoWanted = true) else withEvidence
+        return ConclusionParts.FIELDS.fold(asked) { sheet, field ->
             if (sheet.conclusion.has(field) || !checks.passed(field)) {
                 sheet
             } else {
@@ -40,7 +45,7 @@ class RoastSheet(
     fun missingFields(): List<String> = listOfNotNull(
         RoastChecks.VERDICT_LINE_FIELD.takeIf { verdictLine == null },
         EvidenceDrafts.FIELD.takeUnless { evidenceFilled },
-    ) + conclusion.missingFields()
+    ) + conclusion.missingFields() + listOfNotNull(ConclusionDraft.MEMO_FIELD.takeIf { memoWanted && !conclusion.has(ConclusionDraft.MEMO_FIELD) })
 
     fun isComplete(): Boolean = missingFields().isEmpty()
 
@@ -117,7 +122,7 @@ class RoastSheet(
      * 대체 마지막 한 줄은 먼저 덱에 정해 준 마지막 한 줄 꼴을 대표 칩으로 채운 순위 자리 문장([RoastBrief.shapedFinal], 13차)이고, 쓸 수 없으면
      * 이 사람의 펀치 틀 후보(시드 순서)에서 판정 한 줄과 펀치가 겹치지 않는 첫 틀의 빈칸을 그 버릇 이름으로 채운 문장이다([RoastBrief.punchFallback]).
      * 채울 수 없으면 그 틀의 고정 문장, 후보가 없으면 구간 고정 문장이다. 받아 둔 산타의 한마디는 마지막 한 줄과 펀치가 겹쳐도 그대로 쓴다(펀치 되풀이는 벌점 규칙이다).
-     * 캐릭터 한 줄(19판)은 받아 둔 작가 문장만 싣고, 없으면 대체 문장 없이 비운다(캐릭터 카드는 칭호와 특징만 그린다).
+     * 캐릭터 한 줄(19판)은 받아 둔 작가 문장만 싣는다. 없으면 비우고, 캐릭터 카드가 특징으로 엮은 서버 한 줄을 쓴다([com.santacut.application.roast.result.RecapPersonaCard.fallbackLineOf]).
      * 받아 둔 대표 말 줄은 대체 근거 카드 말풍선으로 다시 쓰지 않고, 대체 대표는 근거 카드에 쓰지 않은 같은 칩의 본인 줄이 있으면 그 줄을 띄운다([RoastBrief.freshHeroLine]).
      * 항목 점수를 알면 근거 카드를 덱에 실을 꼴([RoastEvidences.completedFor])로 미리 채워 저장한다. 저장한 내용과 리캡이 보여 주는 내용이 어긋나지 않게 한다
      * (예전에는 선물 덱의 빈 깎인 말 자리를 조회 때만 항목 점수 카드로 채워 저장본에는 없는 카드가 떴다).
@@ -153,7 +158,7 @@ class RoastSheet(
                 title = RoastText.of(conclusion.title, title ?: band.title),
                 finalLine = RoastText.of(conclusion.finalLine, finalText),
                 santaMemo = RoastText.of(memo, habit?.memo ?: fallback.memoOf(null, null, brief.seed, emptyList())),
-                personaLine = conclusion.persona?.let { written -> RoastText(written, RoastSource.AI) },
+                personaLine = conclusion.persona?.let { line -> RoastText(line, RoastSource.AI) },
             ),
             shortReplier = brief.shortReplier.takeIf { replier -> replier },
             groupChat = brief.isGroupChat(),
@@ -217,7 +222,8 @@ class RoastSheet(
         evidenceFilled: Boolean = this.evidenceFilled,
         conclusion: ConclusionParts = this.conclusion,
         rejections: List<String> = this.rejections,
-    ): RoastSheet = RoastSheet(verdictLine, evidence, evidenceFilled, conclusion, rejections)
+        memoWanted: Boolean = this.memoWanted,
+    ): RoastSheet = RoastSheet(verdictLine, evidence, evidenceFilled, conclusion, rejections, memoWanted)
 
     private fun slangCount(rules: RoastRules): Int =
         (verdictLine?.let(rules::slangCountIn) ?: 0) + evidence.slangCount(rules) + conclusion.slangCount(rules)
