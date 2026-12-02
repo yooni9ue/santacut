@@ -28,7 +28,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 통계 칩만 대표로 띄우면 떨어진다. 본인 말풍선을 붙일 칩이 없으면 싣지 않는다.
  * @property chatType 대화 종류("1:1" 둘이 나눈 대화, "group" 여럿). 1:1이면 단톡·방·다들을 쓰지 않는다. 모르면 싣지 않는다.
  * @property participantCount 본인을 포함한 대화 참여자 수. 모르면 싣지 않는다.
- * @property contexts 칩에 붙일 수 있는 줄 가운데 일부의 앞뒤 메시지(본인·상대, 가린 뒤, [LineContexts.toInput]). 줄 번호 → `상대 +26분|본문` 목록이다. 없으면 싣지 않는다.
+ * @property contexts 칩에 붙일 수 있는 줄 가운데 일부의 앞뒤 메시지(본인·상대, 가린 뒤, [LineContexts.sceneInput]). 줄 번호 → `뒤1 [다른 사람] +26분|본문` 목록이고 22판부터 가운데 말풍선(`지금 [본인]|본문`)도 순서대로 낀다. 없으면 싣지 않는다.
  * @property verdictWords 마지막 한 줄이 판결에 묶을 판정 말(구간 이름, 구간 문구, 컷 거리 말, 선물 도착 말)
  * @property angles 필드마다 정해 준 후보 각도와 밈 틀([RoastAngles], 17판). 비면 싣지 않는다.
  * @property hooks 칩 후보 줄 가운데 훅 표시([HookFlag])가 붙은 줄의 표시(13차, 줄 번호 → 표시 목록). 비면 싣지 않는다.
@@ -39,6 +39,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property minQuotedCards 말풍선(line_id)을 붙여 써야 하는 근거 카드 수(19판, [RoastBrief.minQuotedCards]). 말풍선을 붙일 칩이 모자라면 싣지 않는다.
  * @property glosses 앞뒤 창을 싣는 줄마다 헷갈리는 짧은 말 풀이(21판, 줄 번호 → `말풍선: 문장 끝 '와'는 오라는 말` 목록). 비면 싣지 않는다.
  * @property mustFlips 이 덱에서 가장 센 반전 줄(21판, [RoastBrief.mustFlips], 많아야 두 줄). reason이나 cut 카드 한 장은 이 가운데 한 줄로 쓴다. 비면 싣지 않는다.
+ * @property mustUse 이 덱에서 다른 사람이 가장 크게 웃거나 놀란 줄(22판, [RoastBrief.mustUse], 많아야 세 줄). 근거 카드는 이 줄부터 쓴다. 비면 싣지 않는다.
+ * @property avoidFrames 쓰지 말 틀(은퇴한 밈 틀과 덱마다 되풀이된 틀, 22판). 비면 싣지 않는다.
  * @property flips 훅 표시 붙은 줄마다 반전을 낸 메시지의 가린 창 글(20판, 줄 번호 → `[다른 사람] +1분|본문`). 근거 카드 둘째 문장의 재료다. 비면 싣지 않는다.
  */
 data class RoastInput(
@@ -75,4 +77,6 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val flips: Map<String, String> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val glosses: Map<String, List<String>> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("must_flips") val mustFlips: List<Int> = emptyList(),
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("must_use") val mustUse: List<Int> = emptyList(),
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("avoid_frames") val avoidFrames: List<String> = emptyList(),
 )

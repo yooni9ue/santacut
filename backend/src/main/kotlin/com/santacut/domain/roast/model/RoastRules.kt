@@ -73,6 +73,14 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property silenceWords 아무도 답하지 않았다는 말(조용, 아무도 답, 읽씹 등, 13차). 다른 사람이 실제로 답했으면 떨어진다([RoastBrief.silenceClaimIn]).
  * @property punitiveWords 벌주는 말(석탄, 반품, 나쁜 아이, 깎, 탈락, 블랙리스트, 감점, 19판). 리캡 2판은 컷 아래를 내년 유망주로 부르고 놀려도 벌주지 않는다. 작가 문장에 쓰면 떨어진다([punitiveIn]).
  * @property retiredFrames 은퇴한 밈 틀 표지(여기서 난, 이 부분 진짜 감동, 54000, 거북아, 시상대, 19판). 13차 심사에서 장면과 어긋나 웃음이 꺾이고 문장이 깨졌다. 작가 문장에 쓰면 떨어진다([retiredFrameIn]).
+ * @property staleFrames 덱마다 되풀이된 작가 틀(트로피에 새김, 수첩에, 굴뚝 앞에서 등, 22판). 16차 심사에서 같은 틀이 여러 덱에 찍혀 범용 문구로 읽혔다. 쓰면 무거운 벌점이고 작가 입력 avoid_frames로 미리 알린다([staleFrameIn]).
+ * @property avoidOnlyFrames 작가에게 피하라고만 알리는 틀(서버 대체 문장에도 있는 '수첩에', '썰매 좌석', 문장 끝 '라우럴.' 등, 22판). 서버 대체 문장도 쓰는 말이라 검사로 막지 않고 작가 입력 avoid_frames와 판정·펀치 틀 힌트 거르기에만 쓴다.
+ * @property receptionMarks 다른 사람이 한 말·일을 이 사람이 받은 말로 쓴다는 표지(라는, 냐는, 답, 물음, 돌아옴 등, 22판). 다른 사람 말에만 나온 낱말을 이 표지 없이 쓰면 남의 일을 본인 일로 쓴 것이다([RoastBrief.partnerActIn]).
+ * @property sharedAdverbs 누가 했는지와 상관없이 두 사람 말에 함께 붙는 부사·때 말의 앞 두 글자(먼저, 벌써, 바로, 오늘 등, 22판). 다른 사람 말에만 나왔어도 남의 일로 보지 않는다.
+ * @property twistMarks 근거 한 줄 펀치가 뒤집는다고 보는 표지(정작, 알고 보니, ~더니, 대신, 벌써 등, 22판). 둘째 박자에 이 표지도 숫자도 인용도 밈 틀도 없으면 서술만 한 것이다([twistIn]).
+ * @property narrationEndings 일만 이어 말한 펀치의 끝말(옴, 돌아옴, 잇따름, 나섬, 전함 등, 22판). [narrates]가 본다.
+ * @property narrationOpeners 일만 이어 말한 펀치의 여는 말(뒤이어, 이어서, 그리고 등, 22판). [narrates]가 본다.
+ * @property nonEumseumEndings 음슴체가 아닌 문장 끝 정규식(~이야, ~했다, ~어요 등, 22판). 16차 심사 '바지 걸린 손님이야~'. 카드 문장에 쓰면 떨어지고 편집이 고쳐 쓴다([nonEumseumEndingIn]).
  * @property orderClaims 장면의 순서를 단정하는 표지(기도 전에, 20판). 14차 심사에서 '답장 오기도 전에 주소부터'가 창의 순서와 거꾸로였다.
  * 고른 말풍선과 앞뒤 창에 순서를 말한 표지([ORDER_SUPPORTS])가 없으면 근거 한 줄이 떨어진다([orderClaimIn]).
  * @property fillerPunches 누구에게나 붙는 채움말 펀치(하루가 됨, 정이 넘쳐 등, 20판). 14차 심사 '온종일 다정한 인사가 이어지는 하루가 됨'. 근거 한 줄·산타의 한마디에 쓰면 떨어진다.
@@ -149,6 +157,14 @@ data class RoastRules(
     @JsonProperty("silence_words") val silenceWords: List<String> = emptyList(),
     @JsonProperty("punitive_words") val punitiveWords: List<String> = emptyList(),
     @JsonProperty("retired_frames") val retiredFrames: List<String> = emptyList(),
+    @JsonProperty("stale_frames") val staleFrames: List<String> = emptyList(),
+    @JsonProperty("avoid_only_frames") val avoidOnlyFrames: List<String> = emptyList(),
+    @JsonProperty("reception_marks") val receptionMarks: List<String> = emptyList(),
+    @JsonProperty("shared_adverbs") val sharedAdverbs: List<String> = emptyList(),
+    @JsonProperty("twist_marks") val twistMarks: List<String> = emptyList(),
+    @JsonProperty("narration_endings") val narrationEndings: List<String> = emptyList(),
+    @JsonProperty("narration_openers") val narrationOpeners: List<String> = emptyList(),
+    @JsonProperty("non_eumseum_endings") val nonEumseumEndings: List<String> = emptyList(),
     @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     @JsonProperty("order_claims") val orderClaims: List<String> = emptyList(),
     @JsonProperty("filler_punches") val fillerPunches: List<String> = emptyList(),
@@ -173,6 +189,8 @@ data class RoastRules(
     private val quotableBans = Regex(alternationOfPatterns(listOf(alternation(bannedWords + slang.banned)) + slang.bannedPatterns))
     private val slangStems = Regex(alternationOfPatterns(slang.allowed.countPatterns()))
     private val slangMatchers = slang.allowed.toList().map { word -> word.stem to Regex(word.countPattern()) }
+    private val nonEumseum = nonEumseumEndings.takeIf(List<String>::isNotEmpty)?.let { patterns -> Regex(alternationOfPatterns(patterns)) }
+    private val slangTails = slang.allowed.toList().map { word -> word.word.removeSuffix(TILDE).trim() }.filter(String::isNotEmpty)
     private val slangBans = Regex(alternationOfPatterns(listOf(alternation(slang.banned + slang.dated)) + slang.bannedPatterns))
     private val coreBans = Regex(alternation(bannedWords))
     private val punchMarkers = Regex(alternation(slang.punchMarkers))
@@ -317,7 +335,7 @@ data class RoastRules(
     private val logSafeWords: Set<String> = (
         slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + slang.punchMarkers + slang.banned + verdictBannedMarks + verdictTails +
             templateTails + wornTails + timeWords + evaluativeClosers + praiseWords + lazyBeatEndings + titleBannedEndings + titleBannedWords + repeatStems +
-            personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + punitiveWords + retiredFrames + titlePlaceEndings + inventedCompounds +
+            personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + punitiveWords + retiredFrames + staleFrames + titlePlaceEndings + inventedCompounds +
             orderClaims + fillerPunches + translationese + translationeseSoft + misspellings.keys +
             frequencyWords.filter { word -> word.all { character -> character in '가'..'힣' } } + listOf(labelSuffix)
         ).toSet()
@@ -649,6 +667,42 @@ data class RoastRules(
     /** [text]에 쓴 은퇴한 밈 틀 표지([retiredFrames], 19판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
     fun retiredFrameIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> retiredFrames.firstOrNull(bare::contains) }
 
+    /** [text]에 쓴 덱마다 되풀이된 틀([staleFrames], 22판, 벌점). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun staleFrameIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> staleFrames.firstOrNull(bare::contains) }
+
+    /** 박자 [beat]가 다른 사람의 말·일을 받은 말로 쓰는지([receptionMarks], 22판). 따옴표 인용 안도 본다('아니'라는 답). */
+    fun receives(beat: String): Boolean = receptionMarks.any(beat::contains)
+
+    /**
+     * 펀치 박자 [punch]가 일만 이어 말하는지(22판): 여는 말([narrationOpeners])로 열거나 마지막 낱말이 서술 끝말([narrationEndings])이다.
+     * 16차 심사 '뒤이어 예약까지 일찌감치 마침', '플러스 등급이 아니라는 답이 돌아옴'. 뒤집는지는 [twistIn]이 따로 본다.
+     */
+    fun narrates(punch: String): Boolean {
+        val bare = TRAILING_MARKS.replace(TextProblems.QUOTE.replace(punch, " ").trim(), "")
+        val last = bare.substringAfterLast(SPACE)
+        return narrationOpeners.any(bare::startsWith) || narrationEndings.any { ending -> last == ending || (ending.length > 1 && last.endsWith(ending)) }
+    }
+
+    /** 펀치 박자 [punch]의 뒤집는 표지([twistMarks], 22판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun twistIn(punch: String): String? = TextProblems.QUOTE.replace(punch, " ").let { bare -> twistMarks.firstOrNull(bare::contains) }
+
+    /**
+     * [text]의 문장 가운데 음슴체가 아닌 끝([nonEumseumEndings], 22판)으로 맺은 첫 끝말. 문장 끝 부호·따옴표를 떼고 보며, 따옴표 인용이나 허용 유행어([RoastSlang.allowed], '줴줴이야'),
+     * 구간 펀치 틀 표지([RoastSlang.punchMarkers], '올해 너는 ○○이야~'의 '야~')로 끝난 문장은 보지 않는다(서버 구간 펀치 틀과 대체 문장이 쓰는 꼴이다).
+     * 16차 심사에서 '바지 걸린 손님이야~'가 음슴체 덱에서 튀었다. 없으면 null이다.
+     */
+    fun nonEumseumEndingIn(text: String): String? {
+        val pattern = nonEumseum ?: return null
+        return SENTENCE_END.split(text).asSequence()
+            .map(String::trim)
+            .filterNot(QUOTED_END::containsMatchIn)
+            .filterNot { sentence -> slang.punchMarkers.any(sentence::endsWith) }
+            .map { sentence -> TRAILING_MARKS.replace(sentence, "") }
+            .filter { sentence -> sentence.isNotEmpty() && slangTails.none(sentence::endsWith) }
+            .mapNotNull { sentence -> pattern.find(sentence)?.value }
+            .firstOrNull()
+    }
+
     /** [text]에 쓴 둘 사이 순위 말([pairRankPatterns]). 따옴표 인용은 보지 않는다. 없으면 null이다. */
     fun pairRankIn(text: String): String? = pairRanks.find(TextProblems.QUOTE.replace(text, ""))?.value
 
@@ -828,6 +882,12 @@ data class RoastRules(
         private val LOG_NUMERIC = Regex("[0-9０-９~.,% 자번개점분시초배]+")
         private val LOG_PART_SEPARATOR = Regex(",|→|·")
         private val TRAILING_MARKS = Regex("[\\s.,~…?!'\"‘’“”]+$")
+
+        /** 문장을 가르는 자리: 문장 끝 부호(마침표, 물음표, 느낌표, 말줄임표, 물결표) 뒤의 공백(22판 음슴체 끝 검사). */
+        private val SENTENCE_END = Regex("(?<=[.?!…~])\\s+")
+
+        /** 따옴표 인용으로 끝난 문장(끝 부호가 뒤에 붙어도 된다). 인용한 본인 말의 끝은 음슴체로 보지 않는다. */
+        private val QUOTED_END = Regex("['\"‘’“”」』][.?!…~]*$")
 
         /** 방 낱말 뒤에 붙어도 주어로 보는 조사·꼬리. */
         private const val ROOM_PARTICLES = "이|가|은|는|도|의|에|에서|까지| 공기| 분위기| 온도| 볼륨"

@@ -23,6 +23,19 @@ class TextProblems(private val values: List<String>) {
         /** 맥락에 따라 자연스러울 수도 있는 번역투 낌새의 틀 머리(벌점, 21판). */
         const val TRANSLATIONESE_SOFT = "번역투 낌새"
 
+        /** 음슴체가 아닌 끝으로 맺은 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 22판). */
+        const val NON_EUMSEUM = "음슴체 밖 끝말"
+
+        /** 덱마다 되풀이된 틀을 쓴 사유의 틀 머리(무거운 벌점, 22판). */
+        const val STALE_FRAME = "덱마다 되풀이된 틀"
+
+        /** 캐릭터 한 줄이 숫자를 늘어놓은 사유의 틀 머리(무거운 벌점, 22판). 16차 '최고 3연타, 그리고 평균 11자'. */
+        const val PERSONA_NUMBERS = "캐릭터 한 줄이 숫자를 늘어놓았다"
+
+        /** 음슴체 끝을 보는 문장 종류(22판). 라벨·칭호는 명사구라 보지 않는다. */
+        private val SENTENCE_KINDS = setOf(RoastTextKind.VERDICT_LINE, RoastTextKind.EVIDENCE_LINE, RoastTextKind.FINAL_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.PERSONA_LINE)
+        private val DIGIT = Regex("[0-9]")
+
         /** 틀린 활용 꼴을 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). 본인 입버릇 표기는 빼고 본다. */
         const val MISSPELLING = "맞춤법"
 
@@ -621,6 +634,9 @@ class TextProblems(private val values: List<String>) {
             rules.translationeseIn(text)?.let { found -> "$TRANSLATIONESE($found, 단톡에서 말하듯 짧은 음슴체로 쓴다)" },
             rules.translationeseSoftIn(text)?.let { found -> "$TRANSLATIONESE_SOFT($found, 말하듯 짧게 쓴다)" },
             rules.misspellingIn(withoutPhrases(text, brief.facts.phrases()))?.takeUnless { kind in UNSPELLED_KINDS }?.let { found -> "$MISSPELLING($found)" },
+            rules.nonEumseumEndingIn(text)?.takeIf { kind in SENTENCE_KINDS }?.let { found -> "$NON_EUMSEUM($found, ~함·~임·~음처럼 음슴체로 맺는다)" },
+            rules.staleFrameIn(text)?.let { found -> "$STALE_FRAME($found, 이 사람 장면의 낱말로 새로 쓴다)" },
+            "$PERSONA_NUMBERS(숫자 대신 버릇과 반전 장면으로 캐릭터를 부른다)".takeIf { kind == RoastTextKind.PERSONA_LINE && DIGIT.containsMatchIn(text) },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 

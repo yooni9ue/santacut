@@ -13,8 +13,9 @@ data class ContextLine(val self: Boolean, val offset: Int, val minutes: Long, va
      * 작가 입력 꼴 `뒤1 [다른 사람] +26분|본문`. 한 시간이 넘으면 시간, 하루가 넘으면 일로 적는다.
      * 작가 프롬프트 17판(12차)에서 '상대'를 '[다른 사람]'으로 바꿨다. 작가가 '상대'를 카드 문장에 그대로 옮기고(두 덱), 남의 말을 본인 말처럼 썼다.
      * 21판부터 맨 앞에 순서 표시([orderTag]: 앞2, 앞1, 뒤1…)를 붙인다. 15차 심사에서 같은 분에 오간 말의 앞뒤(한우 신청 → 등급 소식)를 거꾸로 썼다.
+     * 22판부터 가운데 말풍선([offset] 0)도 `지금 [본인]|본문`으로 창 사이에 끼운다([LineContexts.sceneInput]). 16차 심사에서 다른 사람이 한 일을 본인 일로 썼다.
      */
-    fun toInputLine(): String = "${orderTag()} ${if (self) SELF else PARTNER} ${gapText()}$SEPARATOR$text"
+    fun toInputLine(): String = if (offset == CENTER) "${orderTag()} $SELF$SEPARATOR$text" else "${orderTag()} ${if (self) SELF else PARTNER} ${gapText()}$SEPARATOR$text"
 
     /** 가운데 말풍선에서 본 순서 표시. 앞 메시지는 `앞1`(바로 앞)부터, 뒤 메시지는 `뒤1`(바로 다음)부터다. */
     fun orderTag(): String = orderTagOf(offset)
@@ -46,8 +47,16 @@ data class ContextLine(val self: Boolean, val offset: Int, val minutes: Long, va
         private const val MINUTES_PER_DAY = 1_440L
         private const val ELLIPSIS = "…"
 
-        /** 창 자리 [offset](앞은 음수, 뒤는 양수)의 순서 표시(`앞1`, `뒤2`). */
-        fun orderTagOf(offset: Int): String = if (offset < 0) "$BEFORE${-offset}" else "$AFTER$offset"
+        /** 가운데 말풍선의 창 자리(22판). */
+        const val CENTER = 0
+        private const val NOW = "지금"
+
+        /** 창 자리 [offset](앞은 음수, 뒤는 양수, 가운데 말풍선은 [CENTER])의 순서 표시(`앞1`, `지금`, `뒤2`). */
+        fun orderTagOf(offset: Int): String = when {
+            offset < 0 -> "$BEFORE${-offset}"
+            offset == CENTER -> NOW
+            else -> "$AFTER$offset"
+        }
 
         /** [text]를 [MAX_TEXT]자에서 자른 본문. */
         fun clipped(text: String): String = if (text.length <= MAX_TEXT) text else text.take(MAX_TEXT).trimEnd() + ELLIPSIS
