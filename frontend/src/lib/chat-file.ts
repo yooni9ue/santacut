@@ -4,7 +4,7 @@ export const MAX_CHAT_BYTES = 20 * 1024 * 1024;
 const pc = /^\[(.{1,100}?)\] \[(오전|오후) \d{1,2}:\d{2}\] .*$/;
 const ios = /^\d{4}\. \d{1,2}\. \d{1,2}\. (?:(?:오전|오후) )?\d{1,2}:\d{2}, (.{1,100}?) : .*$/;
 const android = /^\d{4}년 \d{1,2}월 \d{1,2}일 (?:오전|오후) \d{1,2}:\d{2}, (.{1,100}?) : .*$/;
-const formatError = () => new Error("지원하는 UTF-8 대화 파일을 선택해 주세요. 카카오톡은 TXT, 인스타그램은 압축을 푼 message_1.json을 사용해요.");
+const formatError = () => new Error("카카오톡에서 내보낸 UTF-8 대화 TXT 파일을 선택해 주세요.");
 
 function instagramName(value: string) {
   if ([...value].some(character => character.codePointAt(0)! > 255)) return value;
