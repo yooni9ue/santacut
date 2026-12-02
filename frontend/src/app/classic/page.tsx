@@ -20,7 +20,7 @@ function SantaSeal() {
 }
 
 const steps = [
-  ["01", "올해의 기록을 꺼내요", "카톡 대화 또는 지원되는 인스타 활동 파일을 준비해 주세요."],
+  ["01", "올해의 기록을 꺼내요", "카카오톡 대화 TXT을 준비해 주세요."],
   ["02", "산타의 심사를 기다려요", "AI 산타가 기록을 읽고 나만의 점수와 유쾌한 판정을 만들어요."],
   ["03", "내 선물은 언제 올까요?", "통합 순위로 달라지는 선물 도착 예정일을 확인하고 공유해요."],
 ];
@@ -72,7 +72,7 @@ export default function Home() {
 
         <section className="delivery-note"><span className="note-star" aria-hidden="true">✳</span><div><p className="section-label">A LITTLE NOTE FROM SANTA</p><h2>크리스마스 선물인데,<br className="mobile-break" /> 새해에 도착할 수도.</h2><p>산타도 하루 6시간만 일하거든요. 점수가 높은 순서대로 출발하니까,<br className="desktop-break" /> 내 순위에 따라 선물 도착 예정일도 달라져요.</p></div><span className="note-signature">From,<br /><b>Santa.</b></span></section>
       </main>
-      <div className="start-dock"><button className="primary-button" onClick={() => noticeRef.current?.showModal()}>내 산타 점수 알아보기 <span aria-hidden="true">↗</span></button><p className="button-note">카톡 대화 · 인스타 활동 기록으로 참여해요</p></div>
+      <div className="start-dock"><button className="primary-button" onClick={() => noticeRef.current?.showModal()}>내 산타 점수 알아보기 <span aria-hidden="true">↗</span></button><p className="button-note">카카오톡 대화 기록으로 참여해요</p></div>
       <footer className="site-footer"><a className="footer-brand" href="#">✳ 산타컷</a><p>기록으로 웃고, 판정은 가볍게.<br />오락용 AI 해석과 배송 시뮬레이션이며 실제 선물을 배송하지 않습니다.</p><span>© 2026 SANTA CUT</span></footer>
       <dialog ref={noticeRef} className="launch-notice" aria-labelledby="notice-title"><button className="close-button" aria-label="안내 닫기" onClick={() => noticeRef.current?.close()} autoFocus>×</button><span className="notice-star">✳</span><p className="section-label">A LETTER FROM SANTA</p><h2 id="notice-title">산타가 심사실을<br />준비하고 있어요.</h2><p>아직 심사는 시작되지 않았어요.<br />데이터 업로드와 AI 심사 기능은 준비 중입니다.</p><button className="primary-button" onClick={() => noticeRef.current?.close()}>알겠어요 <span>↗</span></button></dialog>
     </div>

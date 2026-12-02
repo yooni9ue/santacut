@@ -32,6 +32,6 @@ export function UploadDraftScreen() {
     {reading && <p role="status">브라우저에서 본인 화자 목록을 확인하고 있어요. 아직 서버로 보내지 않아요.</p>}
     {error && <p className="flow-error" role="alert">{error}</p>}
     {data.fileName && !reading && <div className="flow-field"><label htmlFor="speaker">이 대화에서 나는? {data.sample && <span>선택 화면 예시</span>}</label><select id="speaker" value={data.speaker} onChange={event => update({ speaker: event.target.value, uploadKey: crypto.randomUUID() })}><option value="">본인 이름 선택</option>{data.speakers.map(speaker => <option key={speaker} value={speaker}>{speaker}</option>)}</select><p>두 플랫폼 모두 대화 속 본인 이름을 직접 골라 주세요. 다른 사람의 메시지는 심사 대상에서 제외돼요.</p></div>}
-    <InfoNote>카카오톡은 UTF-8 대화 TXT, 인스타그램은 압축을 푼 message_1.json을 선택해 주세요. 등록과 마지막 전송 동의 전에는 파일을 서버로 보내지 않아요. 새로고침하면 파일을 다시 골라야 해요.</InfoNote>
+    <InfoNote>카카오톡에서 내보낸 UTF-8 대화 TXT를 선택해 주세요. 등록과 마지막 전송 동의 전에는 파일을 서버로 보내지 않아요. 새로고침하면 파일을 다시 골라야 해요.</InfoNote>
   </FlowFrame>;
 }

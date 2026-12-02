@@ -19,35 +19,28 @@ import { getRankings, rankingError, type RankingRow } from "@/lib/rankings";
 export function StartScreen() {
   const { update } = usePreview();
   const router = useRouter();
-  function choose(source: Source) {
-    update({ source, fileName: "", file: null, speaker: "", speakers: [], uploadKey: "", analysisId: null, sample: false });
+  function choose() {
+    update({ source: "KAKAO", fileName: "", file: null, speaker: "", speakers: [], uploadKey: "", analysisId: null, sample: false });
     router.push("/prepare");
   }
   return <FlowFrame step={0} title={<>산타한테 뭘<br />보여줄 건데?</>} description="말로만 착했다고 하면 산타도 곤란해.">
     <div className="flow-source-list">
-      <button className="flow-source" onClick={() => choose("KAKAO")}><span className="flow-source-icon">K</span><span><b>카카오톡 대화</b><small>내 말투와 대화 속 행동으로 심사받기</small><em>TXT · JSON</em></span><i>↗</i></button>
-      <button className="flow-source" onClick={() => choose("INSTAGRAM")}><span className="flow-source-icon flow-instagram">◎</span><span><b>인스타그램 활동</b><small>내보낸 활동 기록으로 심사받기</small><em>JSON</em></span><i>↗</i></button>
+      <button className="flow-source" onClick={choose}><span className="flow-source-icon">K</span><span><b>카카오톡 대화</b><small>내 말투와 대화 속 행동으로 심사받기</small><em>TXT</em></span><i>↗</i></button>
     </div>
     <InfoNote>파일을 선택하고 참가 정보를 등록한 뒤, 마지막 확인 단계에서 분석을 요청할 수 있어요.</InfoNote>
     <Link className="flow-text-link" href="/join" onClick={() => update({ sample: false })}>참가 정보 먼저 등록·확인하기 ↗</Link>
-    <div className="flow-side-note"><span aria-hidden="true">( •_• )</span><p>하나만 내도 돼.<br />두 개 낸다고 선물 두 개 아님.</p></div>
+    <div className="flow-side-note"><span aria-hidden="true">( •_• )</span><p>올해 기록 하나면 충분해.<br />산타가 꼼꼼히 읽어볼게.</p></div>
   </FlowFrame>;
 }
 
 export function PrepareScreen() {
-  const { data } = usePreview();
-  const isKakao = data.source === "KAKAO";
-  const instructions = isKakao ? [
+  const instructions = [
     ["심사받을 대화를 골라요", "내가 참여한 대화방의 기록을 준비해 주세요."],
     ["대화 내용을 내보내요", "카카오톡 대화방 메뉴에서 대화 내용을 TXT로 저장해요."],
     ["파일을 가져와요", "TXT 파일을 선택하면 대화 참여자 목록을 확인할 수 있어요."],
-  ] : [
-    ["내 정보 내보내기를 찾아요", "인스타그램 계정 센터의 내 정보 내보내기를 이용해 주세요."],
-    ["JSON 형식으로 준비해요", "내 정보 내보내기에서 메시지 JSON을 포함해 요청해 주세요."],
-    ["준비된 파일을 가져와요", "압축을 풀고 message_1.json 파일을 선택해 주세요."],
   ];
-  return <FlowFrame back="/start" step={0} title={<>기록 좀<br />꺼내볼까요.</>} description={`${sourceName(data.source)} 파일을 준비해 주세요.`} action={<NextLink href="/upload">파일 준비됐어요</NextLink>}>
-    <div className="flow-guide-top"><span>{isKakao ? "K" : "◎"}</span><div><b>{sourceName(data.source)}</b><p>파일을 이미 갖고 있다면 바로 넘어가도 돼요.</p></div></div>
+  return <FlowFrame back="/start" step={0} title={<>기록 좀<br />꺼내볼까요.</>} description="카카오톡 대화 TXT 파일을 준비해 주세요." action={<NextLink href="/upload">파일 준비됐어요</NextLink>}>
+    <div className="flow-guide-top"><span>K</span><div><b>카카오톡 대화</b><p>파일을 이미 갖고 있다면 바로 넘어가도 돼요.</p></div></div>
     <ol className="flow-guide-list">{instructions.map(([title, detail], index) => <li key={title}><b>{String(index + 1).padStart(2, "0")}</b><div><h2>{title}</h2><p>{detail}</p></div></li>)}</ol>
     <InfoNote>올해 1월 1일부터의 대화를 분석해요(본인 메시지 2,000개, 상대 포함 6,000개까지). 파일은 최대 20MB까지 선택할 수 있어요. 서버 전송은 참가 정보와 동의 내용을 확인한 뒤 진행돼요.</InfoNote>
     <Link className="flow-text-link" href="/start">다른 기록으로 바꾸기 ↗</Link>
