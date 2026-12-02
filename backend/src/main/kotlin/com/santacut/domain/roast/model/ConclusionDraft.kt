@@ -252,6 +252,8 @@ data class ConclusionDraft(
                     brief.crossDayFactsIn(santaMemo, rules)?.let { pair -> "$CROSS_DAY($pair, 한 장면만 쓴다)" },
                     rules.fillerPunchIn(santaMemo)?.let { filler -> "${EvidenceDraft.FILLER}($filler, 대표 버릇이 낳은 한 장면으로 쓴다)" },
                     brief.restatedStatNumberIn(santaMemo)?.let { number -> "$RESTATED_STAT($number, 기록 카드에 없는 장면으로 쓴다)" },
+                    rules.idiomMisuseIn(santaMemo)?.let { idiom -> "${TextProblems.TRANSLATIONESE_SOFT}($idiom, ${EvidenceDraft.IDIOM_HINT})" },
+                    repeatedSceneIn(santaMemo, context.verdicts())?.let { shared -> "$SCENE_REPEAT($shared, 판정 한 줄과 다른 사실이나 장면으로 쓴다)" },
                 ),
         )
     }
@@ -278,8 +280,21 @@ data class ConclusionDraft(
                     brief.silenceClaimIn(personaLine, rules)?.let { word -> "${EvidenceDraft.SILENCE}($word)" },
                     brief.crossDayFactsIn(personaLine, rules)?.let { pair -> "$CROSS_DAY($pair, 한 장면만 쓴다)" },
                     brief.restatedStatNumberIn(personaLine)?.let { number -> "$PERSONA_RESTATED($number)" },
+                    rules.idiomMisuseIn(personaLine)?.let { idiom -> "${TextProblems.TRANSLATIONESE_SOFT}($idiom, ${EvidenceDraft.IDIOM_HINT})" },
+                    repeatedSceneIn(personaLine, context.verdicts() + listOf(santaMemo))?.let { shared -> "$SCENE_REPEAT($shared, 판정 한 줄·산타의 한마디와 다른 버릇으로 부른다)" },
                 ),
         )
+    }
+
+    /**
+     * [text]가 다른 결론 필드 [others](판정 한 줄, 산타의 한마디) 가운데 하나와 함께 쓴 내용 낱말(앞 두 글자, 따옴표 인용과 흔한 낱말 제외)이 [MIN_SCENE_REPEAT]개 이상이면 그 낱말들(23판).
+     * 17차 심사에서 한 덱이 '괜찮다는 말에 별로였다며'를 판정 한 줄·산타의 한마디·캐릭터 한 줄에 세 번 되풀이했다. 아니면 null이다.
+     */
+    private fun repeatedSceneIn(text: String, others: List<String>): String? {
+        if (text.isBlank()) return null
+        val stems = contentStemsOf(text)
+        return others.filter(String::isNotBlank).map { other -> stems.intersect(contentStemsOf(other)) }
+            .firstOrNull { shared -> shared.size >= MIN_SCENE_REPEAT }?.joinToString(MIDDLE_DOT)
     }
 
     /**
@@ -447,6 +462,12 @@ data class ConclusionDraft(
 
         /** 판정 한 줄과 마지막 한 줄이 함께 써도 되는 내용 낱말 수. 이보다 많으면 떨어진다. */
         private const val MAX_SHARED_WITH_VERDICT = 1
+
+        /** 결론 필드끼리 같은 장면으로 보는 함께 쓴 내용 낱말 수(23판, [repeatedSceneIn]). */
+        private const val MIN_SCENE_REPEAT = 3
+
+        /** 산타의 한마디·캐릭터 한 줄이 다른 결론 필드와 같은 장면을 되풀이한 사유의 틀 머리(무거운 벌점, 23판). */
+        const val SCENE_REPEAT = "다른 결론 필드와 같은 장면"
 
         /** 판정 한 줄과 낱말을 많이 겹친 마지막 한 줄 사유. 값이 대화 낱말이라 로그에서 늘 가린다([RoastChecks]). */
         const val SHARED_WITH_VERDICT = "판정 한 줄과 낱말 둘 이상이 겹친다"

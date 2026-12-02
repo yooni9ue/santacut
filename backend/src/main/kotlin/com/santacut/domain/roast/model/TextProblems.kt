@@ -29,6 +29,12 @@ class TextProblems(private val values: List<String>) {
         /** 덱마다 되풀이된 틀을 쓴 사유의 틀 머리(무거운 벌점, 22판). */
         const val STALE_FRAME = "덱마다 되풀이된 틀"
 
+        /** 적은 횟수의 버릇을 '언제나', '달고 살아'로 부풀린 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 23판, [RoastBrief.inflatedHabitIn]). */
+        const val INFLATED_HABIT = "부풀린 잦음"
+
+        /** 부풀린 잦음을 보는 문장 종류(23판). 근거 한 줄은 카드 칩으로 [frequencyClaims]가 따로 본다. */
+        private val HABIT_CLAIM_KINDS = setOf(RoastTextKind.VERDICT_LINE, RoastTextKind.FINAL_LINE, RoastTextKind.SANTA_MEMO, RoastTextKind.PERSONA_LINE)
+
         /** 캐릭터 한 줄이 숫자를 늘어놓은 사유의 틀 머리(무거운 벌점, 22판). 16차 '최고 3연타, 그리고 평균 11자'. */
         const val PERSONA_NUMBERS = "캐릭터 한 줄이 숫자를 늘어놓았다"
 
@@ -636,6 +642,7 @@ class TextProblems(private val values: List<String>) {
             rules.misspellingIn(withoutPhrases(text, brief.facts.phrases()))?.takeUnless { kind in UNSPELLED_KINDS }?.let { found -> "$MISSPELLING($found)" },
             rules.nonEumseumEndingIn(text)?.takeIf { kind in SENTENCE_KINDS }?.let { found -> "$NON_EUMSEUM($found, ~함·~임·~음처럼 음슴체로 맺는다)" },
             rules.staleFrameIn(text)?.let { found -> "$STALE_FRAME($found, 이 사람 장면의 낱말로 새로 쓴다)" },
+            brief.inflatedHabitIn(text, rules)?.takeIf { kind in HABIT_CLAIM_KINDS }?.let { found -> "$INFLATED_HABIT($found, 10번이 안 되는 버릇은 실제 횟수나 한 장면으로 쓴다)" },
             "$PERSONA_NUMBERS(숫자 대신 버릇과 반전 장면으로 캐릭터를 부른다)".takeIf { kind == RoastTextKind.PERSONA_LINE && DIGIT.containsMatchIn(text) },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())

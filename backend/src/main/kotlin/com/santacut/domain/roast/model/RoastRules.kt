@@ -76,6 +76,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property staleFrames 덱마다 되풀이된 작가 틀(트로피에 새김, 수첩에, 굴뚝 앞에서 등, 22판). 16차 심사에서 같은 틀이 여러 덱에 찍혀 범용 문구로 읽혔다. 쓰면 무거운 벌점이고 작가 입력 avoid_frames로 미리 알린다([staleFrameIn]).
  * @property avoidOnlyFrames 작가에게 피하라고만 알리는 틀(서버 대체 문장에도 있는 '수첩에', '썰매 좌석', 문장 끝 '라우럴.' 등, 22판). 서버 대체 문장도 쓰는 말이라 검사로 막지 않고 작가 입력 avoid_frames와 판정·펀치 틀 힌트 거르기에만 쓴다.
  * @property receptionMarks 다른 사람이 한 말·일을 이 사람이 받은 말로 쓴다는 표지(라는, 냐는, 답, 물음, 돌아옴 등, 22판). 다른 사람 말에만 나온 낱말을 이 표지 없이 쓰면 남의 일을 본인 일로 쓴 것이다([RoastBrief.partnerActIn]).
+ * @property actVerbs 무엇을 먼저 꺼냈다는 행동 말(제안, 던짐, 꺼냄, 띄움, 추진함 등, 23판). 창에서 다른 사람이 먼저 꺼낸 낱말에 이 말을 붙이면 남의 제안을 본인 일로 쓴 것이다([RoastBrief.partnerActIn]).
  * @property sharedAdverbs 누가 했는지와 상관없이 두 사람 말에 함께 붙는 부사·때 말의 앞 두 글자(먼저, 벌써, 바로, 오늘 등, 22판). 다른 사람 말에만 나왔어도 남의 일로 보지 않는다.
  * @property twistMarks 근거 한 줄 펀치가 뒤집는다고 보는 표지(정작, 알고 보니, ~더니, 대신, 벌써 등, 22판). 둘째 박자에 이 표지도 숫자도 인용도 밈 틀도 없으면 서술만 한 것이다([twistIn]).
  * @property narrationEndings 일만 이어 말한 펀치의 끝말(옴, 돌아옴, 잇따름, 나섬, 전함 등, 22판). [narrates]가 본다.
@@ -85,6 +86,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 고른 말풍선과 앞뒤 창에 순서를 말한 표지([ORDER_SUPPORTS])가 없으면 근거 한 줄이 떨어진다([orderClaimIn]).
  * @property fillerPunches 누구에게나 붙는 채움말 펀치(하루가 됨, 정이 넘쳐 등, 20판). 14차 심사 '온종일 다정한 인사가 이어지는 하루가 됨'. 근거 한 줄·산타의 한마디에 쓰면 떨어진다.
  * @property translationese 번역투 표지(답변을 받, 라고 덧붙, 반감된 등, 21판). 15차 심사 '감사가 반감된다고 덧붙임'. 어느 필드든 떨어지고 편집이 고쳐 쓴다([translationeseIn]).
+ * @property emptyFrames 장면 없이도 붙는 빈 틀(장부에, 밑줄, 빨간 줄, 산타 눈썹, 펜이 멈 등, 23판). 서버 대체 문장 꼴이라 작가 근거 한 줄에만 막는다([emptyFrameIn], [EvidenceDraft]).
+ * @property idiomMisuses 뜻과 다르게 쓰기 쉬운 관용구(입이 무거, 23판). 서버 대체 문장도 쓰는 꼴이라 작가 근거 한 줄·산타의 한마디·캐릭터 한 줄에만 번역투 낌새 벌점을 준다([idiomMisuseIn]).
  * @property translationeseSoft 맥락에 따라 자연스러울 수도 있는 번역투 낌새(하는 것이, 에 대해, 을 통해 등, 21판). '좋아하는 것이 티 남'처럼 멀쩡한 말도 걸려 벌점만 준다([translationeseSoftIn]).
  * @property misspellings 활용을 틀리게 쓴 꼴 → 바른 꼴(낫았 → 나았, 깔음 → 깖 등, 21판). 15차 심사 '비염 낫았다는', '판부터 깔음'. 근거 한 줄·판정 한 줄 같은 문장 필드는 떨어지고 편집이 고쳐 쓴다([misspellingIn]).
  * @property misspellingWordStarts [misspellings] 가운데 낱말 첫머리일 때만 보는 꼴(금새, 몇일 등). '지금새로'처럼 다른 낱말 속 조각을 잡지 않게 한다.
@@ -161,6 +164,7 @@ data class RoastRules(
     @JsonProperty("avoid_only_frames") val avoidOnlyFrames: List<String> = emptyList(),
     @JsonProperty("reception_marks") val receptionMarks: List<String> = emptyList(),
     @JsonProperty("shared_adverbs") val sharedAdverbs: List<String> = emptyList(),
+    @JsonProperty("act_verbs") val actVerbs: List<String> = emptyList(),
     @JsonProperty("twist_marks") val twistMarks: List<String> = emptyList(),
     @JsonProperty("narration_endings") val narrationEndings: List<String> = emptyList(),
     @JsonProperty("narration_openers") val narrationOpeners: List<String> = emptyList(),
@@ -168,8 +172,10 @@ data class RoastRules(
     @JsonProperty("current_examples") val currentExamples: List<String> = emptyList(),
     @JsonProperty("order_claims") val orderClaims: List<String> = emptyList(),
     @JsonProperty("filler_punches") val fillerPunches: List<String> = emptyList(),
+    @JsonProperty("empty_frames") val emptyFrames: List<String> = emptyList(),
     val translationese: List<String> = emptyList(),
     @JsonProperty("translationese_soft") val translationeseSoft: List<String> = emptyList(),
+    @JsonProperty("idiom_misuses") val idiomMisuses: List<String> = emptyList(),
     val misspellings: Map<String, String> = emptyMap(),
     @JsonProperty("misspelling_word_starts") val misspellingWordStarts: List<String> = emptyList(),
     val glosses: List<GlossRule> = emptyList(),
@@ -336,7 +342,7 @@ data class RoastRules(
         slang.allowed.toList().flatMap { word -> listOf(word.word, word.stem) } + slang.punchMarkers + slang.banned + verdictBannedMarks + verdictTails +
             templateTails + wornTails + timeWords + evaluativeClosers + praiseWords + lazyBeatEndings + titleBannedEndings + titleBannedWords + repeatStems +
             personalityWords + rankClaimWords + appearanceWords + stockPhrases + flipWords + bannedWords + punitiveWords + retiredFrames + staleFrames + titlePlaceEndings + inventedCompounds +
-            orderClaims + fillerPunches + translationese + translationeseSoft + misspellings.keys +
+            orderClaims + fillerPunches + emptyFrames + idiomMisuses + translationese + translationeseSoft + misspellings.keys +
             frequencyWords.filter { word -> word.all { character -> character in '가'..'힣' } } + listOf(labelSuffix)
         ).toSet()
 
@@ -633,6 +639,12 @@ data class RoastRules(
     /** [text]에 쓴 채움말 펀치([fillerPunches], 20판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
     fun fillerPunchIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> fillerPunches.firstOrNull(bare::contains) }
 
+    /** [text]에 쓴 빈 틀([emptyFrames], 23판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun emptyFrameIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> emptyFrames.firstOrNull(bare::contains) }
+
+    /** [text]에 뜻과 다르게 쓰기 쉬운 관용구([idiomMisuses], 23판). 따옴표로 든 본인 말은 보지 않는다. 없으면 null이다. */
+    fun idiomMisuseIn(text: String): String? = TextProblems.QUOTE.replace(text, "").let { bare -> idiomMisuses.firstOrNull(bare::contains) }
+
     /** 메시지 본문 [text]에 든 헷갈리는 짧은 말의 풀이([glosses], 21판). 풀이는 찾은 말의 뜻만 담아 본문이 새지 않는다. 없으면 빈 목록이다. */
     fun glossesIn(text: String): List<String> = glosses.mapNotNull { gloss -> gloss.noteFor(text.trim()) }.distinct()
 
@@ -672,6 +684,12 @@ data class RoastRules(
 
     /** 박자 [beat]가 다른 사람의 말·일을 받은 말로 쓰는지([receptionMarks], 22판). 따옴표 인용 안도 본다('아니'라는 답). */
     fun receives(beat: String): Boolean = receptionMarks.any(beat::contains)
+
+    /**
+     * 박자 [beat]가 무엇을 먼저 꺼냈다는 행동 말([actVerbs])을 쓰고, 그 말을 빼고도 받은 말 표지([receives])가 없는지(23판). '가평 제안을 바로 던져 버림'은
+     * '제안'이 받은 말 표지이기도 해 [receives]만으로는 남의 제안을 본인 일로 쓴 것을 못 가른다. '가자는 제안을 받음'은 '자는'·'받음'이 남아 받은 말이다.
+     */
+    fun actsFirst(beat: String): Boolean = actVerbs.any(beat::contains) && !receives(actVerbs.fold(beat) { rest, verb -> rest.replace(verb, SPACE) })
 
     /**
      * 펀치 박자 [punch]가 일만 이어 말하는지(22판): 여는 말([narrationOpeners])로 열거나 마지막 낱말이 서술 끝말([narrationEndings])이다.

@@ -84,17 +84,21 @@ class RoastBrief(
             quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null && !avoids(hint) },
             verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null || avoids(template) }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
-            contexts.sceneInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
-            quietFlag(), statCards, minQuotedCards(), flips(), contexts.glossesFor(contextLineIds()), mustFlips(), mustUse(), avoidFrames,
+            contexts.sceneInput(sceneLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds() + sceneLineIds(), sceneLineIds().toSet()), angles().frameMenu(),
+            finalShapeTemplate(), quietFlag(), statCards, minQuotedCards(), flips(), contexts.glossesFor(sceneLineIds()), mustFlips(), mustUse(), avoidFrames, contradictions(),
         )
 
     /** 판정·펀치 틀 힌트 [hint]가 쓰지 말 틀([avoidFrames])을 품었는지(22판). 16차 '산타가 라우럴.'은 이 힌트를 그대로 따라 썼다. */
     private fun avoids(hint: String): Boolean = avoidFrames.any(hint::contains)
 
-    /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
+    /**
+     * 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다.
+     * 23판부터 쓰지 말 틀([avoidFrames])을 품은 꼴은 건너뛴다. 17차 덱 셋이 정해 준 꼴 '{rank} 트로피에 '{habit}' 새김.'을 그대로 따라 되풀이 틀 벌점을 받았다.
+     */
     private fun finalShapeTemplate(): String? {
         val key = heroKey() ?: signatureKey()
-        return shapesFor(key).firstOrNull()?.templateFor(key?.let(::phraseOf) != null)
+        val quoted = key?.let(::phraseOf) != null
+        return shapesFor(key).map { shape -> shape.templateFor(quoted) }.firstOrNull { template -> !avoids(template) }
     }
 
     /**
@@ -140,18 +144,51 @@ class RoastBrief(
      * 작가 입력에 싣는 반전 글(20판): 앞뒤 창을 싣는 칩 후보 줄 가운데 반전을 낸 메시지(다른 사람 답, 본인 다음 말)가 있는 줄마다 그 메시지의 가린 창 글.
      * 14차 심사에서 작가가 창에 있던 반전('그 미드 너 아님?')을 놓치고 장면을 지어냈다. 반전 글을 따로 짚어 근거 카드 둘째 문장의 재료로 준다.
      */
-    private fun flips(): Map<String, String> = contextLineIds().mapNotNull { id -> flipOf(id)?.let { flip -> id.toString() to flip } }.toMap()
+    private fun flips(): Map<String, String> = sceneLineIds().mapNotNull { id -> flipOf(id)?.let { flip -> id.toString() to flip } }.toMap()
+
+    /**
+     * 작가 입력에 앞뒤 창을 싣는 줄(23판): 칩 후보 줄([contextLineIds])에 근거 카드 자리에 놓을 수 있는 자기모순 줄([placeableContradictions])을 더한다.
+     * 자기모순 줄이 칩 후보 앞 몇 줄 밖에 있어도 작가가 그 장면을 창째 읽게 한다.
+     */
+    private fun sceneLineIds(): List<Int> = (contextLineIds() + placeableContradictions()).distinct()
+
+    /** 근거 카드 자리([hasSlotFor])에 놓을 수 있는 칩의 줄 번호. */
+    private fun placeableLines(): Set<Int> = facts.keys().filter(::hasSlotFor).flatMap(::fittingLines).toSet()
+
+    /** 자기모순 짝([contradictions])이 있는 줄 가운데 근거 카드 자리에 놓을 수 있는 줄(23판). */
+    private fun placeableContradictions(): List<Int> = contradictionLines().filter(placeableLines()::contains)
+
+    /**
+     * 자기모순 표시([HookFlag.SELF_CONTRADICTION])가 붙고 짝 글을 만들 수 있는 줄(23판). 근거 카드 자리에 놓을 수 있는 줄, 다른 사람 반응 점수가 큰 줄이 앞이고 [MAX_CONTRADICTIONS]줄까지다.
+     */
+    private fun contradictionLines(): List<Int> {
+        val placeable = placeableLines()
+        return hookLines().linesWith(HookFlag.SELF_CONTRADICTION)
+            .filter { id -> pairOf(id) != null }
+            .sortedWith(compareByDescending<Int> { id -> id in placeable }.thenByDescending { id -> hookLines().reactionOf(id) })
+            .take(MAX_CONTRADICTIONS)
+    }
+
+    /** [lineId]번 줄 말풍선과 그 말을 스스로 무른 본인 다음 말의 짝 글(23판, [LineContexts.pairOf]). 자기모순 표시가 없거나 창이 없으면 null이다. */
+    private fun pairOf(lineId: Int): String? = hookLines().triggerOf(lineId)?.let { offset -> contexts.pairOf(lineId, offset) }
+
+    /**
+     * 이 덱의 자기모순 짝(23판): 줄번호 → `지금 [본인]|본문 → 뒤2 [본인] +1분|본문`. 17차 심사에서 점수를 가장 많이 받은 문장('양심상 랭은 안 돌린다더니 펜타킬부터 올림',
+     * '한우 신청하고 존댓말 수호함')이 모두 본인 말을 본인 다음 말이 뒤집는 장면이었다. 근거 카드 재료(must_use 맨 앞)이고, 근거 카드가 쓰지 않은 짝은 판정 한 줄·마지막 한 줄 재료다.
+     */
+    fun contradictions(): Map<String, String> = contradictionLines().mapNotNull { id -> pairOf(id)?.let { pair -> id.toString() to pair } }.toMap()
 
     /**
      * 이 덱에서 꼭 쓸 반전 줄(21판): 반전 글이 있는 줄 가운데 다른 사람이 뒤집었거나(reply_flip) 본인 앞뒤 말이 어긋난(self_flip) 줄을 훅 무게 순서로 [MUST_FLIPS]줄까지.
      * 15차 심사에서 창에 또렷한 반전('그 미드 너 아님?' 뒤 실토, '축하할땐 존댓말이 국룰')이 있는데 덱이 놓치고 범용 채움말을 썼다. 작가는 reason이나 cut 한 장을 이 가운데 한 줄로 쓴다.
      * 이 덱 근거 카드 자리([hasSlotFor])에 놓을 수 있는 칩의 줄만 고른다(놓을 수 없는 줄을 꼭 쓰라 하면 작가가 칩을 억지로 붙인다).
      * 둘이 나눈 대화(1:1)에서는 상대 답장이 뒤집은 줄(reply_flip)을 빼고 본인 앞뒤 말이 어긋난 줄만 고른다(오너 결정, 1:1 상대 말을 덱의 주인공으로 세우지 않는다).
+     * 23판부터 본인 다음 말이 스스로 무른 자기모순 줄([HookFlag.SELF_CONTRADICTION])도 고르고, 창을 싣는 줄은 [sceneLineIds]다.
      */
     fun mustFlips(): List<Int> {
-        val flips = if (isOneOnOne()) setOf(HookFlag.SELF_FLIP) else setOf(HookFlag.REPLY_FLIP, HookFlag.SELF_FLIP)
-        val placeable = facts.keys().filter(::hasSlotFor).flatMap(::fittingLines).toSet()
-        return contextLineIds()
+        val flips = if (isOneOnOne()) setOf(HookFlag.SELF_FLIP, HookFlag.SELF_CONTRADICTION) else setOf(HookFlag.REPLY_FLIP, HookFlag.SELF_FLIP, HookFlag.SELF_CONTRADICTION)
+        val placeable = placeableLines()
+        return sceneLineIds()
             .filter { id -> id in placeable && flipOf(id) != null && hookLines().flagsOf(id).any(flips::contains) }
             .sortedByDescending { id -> hookLines().weightOf(id) }
             .take(MUST_FLIPS)
@@ -161,15 +198,17 @@ class RoastBrief(
      * 이 덱에서 꼭 쓸 재료 줄(22판): 근거 카드 자리에 놓을 수 있고 앞뒤 창을 싣는 줄 가운데 뒤 창 다른 사람 답의 반응 점수([LineHooks.reactionOf]: 'ㅋ' 수, 미쳤·레전드 같은 반응 말)와
      * 훅 무게를 더한 점수가 [MIN_MUST_USE_SCORE] 이상인 줄을 점수 순으로 [MUST_USE]줄까지. 16차 심사에서 덱이 방이 가장 크게 웃은 장면('25분 걸려서 두글자')을 두고 밋밋한 줄을 골랐다.
      * 둘이 나눈 대화(1:1)에서는 상대 답장 반전(reply_flip) 무게를 빼고 센다([mustFlips]와 같은 오너 결정).
+     * 23판부터 근거 카드 자리에 놓을 수 있는 자기모순 줄([placeableContradictions])을 맨 앞에 둔다(17차 심사 최고 점수 문장이 모두 자기모순 장면이었다).
      */
     fun mustUse(): List<Int> {
-        val placeable = facts.keys().filter(::hasSlotFor).flatMap(::fittingLines).toSet()
-        return contextLineIds().filter(placeable::contains)
+        val placeable = placeableLines()
+        val contradictions = placeableContradictions()
+        val scored = contextLineIds().filter(placeable::contains)
             .map { id -> id to hookLines().reactionOf(id) + hookLines().flagsOf(id).filterNot { flag -> isOneOnOne() && flag == HookFlag.REPLY_FLIP }.sumOf(HookFlag::weight) }
             .filter { (_, score) -> score >= MIN_MUST_USE_SCORE }
             .sortedByDescending { (_, score) -> score }
-            .take(MUST_USE)
             .map { (id, _) -> id }
+        return (contradictions + scored).distinct().take(MUST_USE)
     }
 
     /**
@@ -180,9 +219,35 @@ class RoastBrief(
     fun partnerActIn(text: String, rules: RoastRules, lineId: Int?, chipKey: String): String? {
         val partner = contexts.partnerTextsOf(lineId).flatMap(TextProblems::contentStemsOf).toSet().ifEmpty { return null }
         val own = (ownSceneOf(lineId) + chipTextsOf(chipKey)).flatMap(TextProblems::contentStemsOf).toSet()
-        return TextProblems.beatsOf(text, rules).filterNot(rules::receives).firstNotNullOfOrNull { beat ->
+        val beats = TextProblems.beatsOf(text, rules)
+        return beats.filterNot(rules::receives).firstNotNullOfOrNull { beat ->
             TextProblems.contentStemsOf(beat).firstOrNull { stem -> stem in partner && stem !in own && stem !in rules.sharedAdverbs }
+        } ?: partnerFirstActIn(beats, rules, lineId, chipKey)
+    }
+
+    /**
+     * 박자 [beats] 가운데 무엇을 먼저 꺼냈다는 행동 말([RoastRules.actsFirst]: 제안, 던짐, 꺼냄)을 쓴 박자가 창에서 다른 사람이 먼저 꺼낸 낱말([LineContexts.partnerFirstStems])을 품었으면 그 낱말(23판).
+     * 본인도 뒤에 같은 낱말을 썼어도 처음 꺼낸 사람은 다른 사람이다. 17차 심사 '가평 제안을 바로 던져 버림'(다른 사람이 '가평?'이라 먼저 물었다). 칩 글의 낱말은 이 사람의 버릇이라,
+     * 카드에 뜬 말풍선의 낱말은 이 사람이 그 말로 직접 띄운 일이라('소고기 ㄱ?') 보지 않는다.
+     */
+    private fun partnerFirstActIn(beats: List<String>, rules: RoastRules, lineId: Int?, chipKey: String): String? {
+        val own = (chipTextsOf(chipKey) + listOfNotNull(lineId?.let(::quoteOf))).flatMap(TextProblems::contentStemsOf).toSet()
+        val first = contexts.partnerFirstStems(lineId).ifEmpty { return null } - own
+        return beats.filter(rules::actsFirst).firstNotNullOfOrNull { beat ->
+            TextProblems.contentStemsOf(beat).firstOrNull { stem -> stem in first && stem !in rules.sharedAdverbs }
         }
+    }
+
+    /**
+     * [text](판정 한 줄, 마지막 한 줄, 산타의 한마디, 캐릭터 한 줄)가 잦음 말([RoastRules.frequencyWordIn]: 언제나, 달고 살, 입에 붙, 매번, 늘)로 부풀린 입버릇 칩의 횟수가
+     * [RARE_HABIT_COUNT]번 아래일 때 `잦음 말, 칩 이름 칩 값`(23판). 17차 심사 '축하' 4번에 '언제나 '축하해' 건네며'. 문장에 그 입버릇이 없거나 넉넉하면 null이다.
+     */
+    fun inflatedHabitIn(text: String, rules: RoastRules): String? {
+        val word = rules.frequencyWordIn(text) ?: return null
+        return facts.toList().filter { fact -> fact.key.startsWith(PhraseFactSpec.KEY_PREFIX) }.firstOrNull { fact ->
+            val count = fact.chip.count() ?: 0
+            fact.chip.quotedPhrase()?.let(text::contains) == true && count in 1 until RARE_HABIT_COUNT
+        }?.let { fact -> "$word, ${fact.chip.label} ${fact.chip.value}" }
     }
 
     /** [lineId]번 줄에서 반전을 낸 메시지의 가린 창 글(`[다른 사람] +1분|본문`, 20판). 반전 표시가 없거나 그 줄의 창이 없으면 null이다. */
@@ -694,7 +759,7 @@ class RoastBrief(
         val heroChip = conclusion.heroChipKey?.takeIf(::hasFact)?.let(::chipOf)?.label
         return RoastEditRequest(
             RoastEditRequest.TASK, verdict.key(), verdictWords(), chatType(), heroChip, conclusion.heroLineId?.let(::quoteOf), ConclusionDraft.RANK_SLOT, fields,
-            finalShapeTemplate(),
+            finalShapeTemplate(), contradictions(),
         )
     }
 
@@ -1124,6 +1189,12 @@ class RoastBrief(
 
         /** 작가 입력에 꼭 쓸 반전 줄로 싣는 수(21판). */
         private const val MUST_FLIPS = 2
+
+        /** 잦음 말로 부를 수 있는 입버릇 횟수 하한(23판, [inflatedHabitIn]). 근거 한 줄의 잦음 기준([TextProblems.frequencyClaims])과 같다. */
+        private const val RARE_HABIT_COUNT = 10
+
+        /** 작가·편집 입력에 싣는 자기모순 짝 수(23판, [contradictions]). */
+        private const val MAX_CONTRADICTIONS = 3
 
         /** 꼭 쓸 재료 줄 수(22판, [mustUse]). */
         private const val MUST_USE = 3

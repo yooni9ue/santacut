@@ -49,7 +49,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             orderClaimProblem(brief, rules, quote),
             brief.partnerActIn(line, rules, lineId, chipKey)?.let { stem -> "$LINE: $PARTNER_ACT($stem, $PARTNER_ACT_HINT)" },
             flatPunchProblem(rules),
-            rules.fillerPunchIn(line)?.let { filler -> "$LINE: $FILLER($filler, $FILLER_HINT)" },
+            scenelessPunchProblem(brief, rules, quote),
+            (rules.fillerPunchIn(line) ?: rules.emptyFrameIn(line))?.let { filler -> "$LINE: $FILLER($filler, $FILLER_HINT)" },
+            rules.idiomMisuseIn(line)?.let { idiom -> "$LINE: ${TextProblems.TRANSLATIONESE_SOFT}($idiom, $IDIOM_HINT)" },
             missedFlipProblem(brief, rules),
             brief.restatedStatNumberIn(line, lineId, chipKey)?.let { number -> "$LINE: $RESTATED_STAT($number, 기록 카드에 없는 다른 사실로 쓴다)" },
             brief.inventedLabelHeadIn(label, rules.labelSuffix, rules, lineId)?.let { stem -> "$LABEL: $INVENTED($stem, 말풍선 낱말 + 행동 + 상으로 짓는다)" },
@@ -135,6 +137,19 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
         val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.drop(1)?.joinToString(SPACE) ?: return null
         val twisted = rules.twistIn(line) != null || DIGIT.containsMatchIn(punch) || TextProblems.QUOTE.containsMatchIn(punch) || rules.slangCountIn(punch) > 0
         return "$LINE: $FLAT_PUNCH".takeIf { !twisted && rules.narrates(punch) }
+    }
+
+    /**
+     * 둘째 박자(펀치)가 고른 말풍선 [quote], 그 앞뒤 창, 칩 글 어디의 낱말도 쓰지 않은 사유(무거운 벌점, 23판). 숫자·따옴표 인용이 있으면 칩 숫자나 말로 찌른 것이라 보지 않는다.
+     * 17차 심사에서 근거 카드 웃음 점수가 9~15/20에 머물렀다. 펀치가 창에 있는 반응·다음 말 대신 '어차피 오늘 울려고 했음', '리액션은 챙겼음'처럼 장면 밖 말로 맺었다.
+     * 창이 없는 줄은 보지 않는다(말풍선 하나와 칩 숫자로만 쓰는 줄이다).
+     */
+    private fun scenelessPunchProblem(brief: RoastBrief, rules: RoastRules, quote: String?): String? {
+        val window = brief.contextTextsOf(lineId).ifEmpty { return null }
+        val punch = TextProblems.beatsOf(line, rules).takeIf { beats -> beats.size >= MIN_BEATS }?.drop(1)?.joinToString(SPACE) ?: return null
+        if (DIGIT.containsMatchIn(punch) || TextProblems.QUOTE.containsMatchIn(punch)) return null
+        val scene = (window + listOfNotNull(quote) + brief.chipTextsOf(chipKey)).flatMap(TextProblems::contentStemsOf).toSet()
+        return "$LINE: $SCENELESS_PUNCH".takeIf { TextProblems.contentStemsOf(punch).none(scene::contains) }
     }
 
     /** 숫자를 지어낸 것으로 보지 않는 근거 글: 칩 값, 고른 말풍선 [quote], 그 앞뒤 창의 메시지(13차부터 다른 사람이 받아친 말의 수도 장면의 사실로 친다). */
@@ -287,8 +302,11 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
          */
         const val RESTATED_STAT = "기록 카드에 찍힌 숫자를 되읽었다"
 
-        /** 누구에게나 붙는 채움말 펀치를 쓴 사유(떨어진다, 20판, [RoastRules.fillerPunchIn]). */
+        /** 누구에게나 붙는 채움말 펀치를 쓴 사유(떨어진다, 20판, [RoastRules.fillerPunchIn]). 23판부터 근거 한 줄의 빈 틀([RoastRules.emptyFrameIn]: 장부에, 밑줄, 빨간 줄)도 이 사유다. */
         const val FILLER = "채움말 펀치"
+
+        /** 뜻과 다르게 쓰기 쉬운 관용구 사유의 풀이(벌점, 23판). 17차 심사 '입이 무거움'(고맙다는 말을 아꼈다는 뜻으로 씀). */
+        const val IDIOM_HINT = "관용구 뜻대로만 쓴다. 입이 무겁다는 비밀을 지킨다는 말이다"
         private const val FILLER_HINT = "다음 답이나 본인 다음 말, 칩 숫자로 뒤집는다"
 
         /** 반전 글이 있는 말풍선인데 펀치가 그 반전을 쓰지 않은 사유(벌점, 20판). */
@@ -300,6 +318,9 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
 
         /** 근거 한 줄이 뒤집지 않고 일만 이어 말한 사유(무거운 벌점, 22판). */
         const val FLAT_PUNCH = "둘째 박자가 서술만 한다(정작·알고 보니·~더니처럼 뒤집거나 칩 숫자·과장된 결과로 찌른다)"
+
+        /** 둘째 박자가 말풍선·창·칩 어디의 낱말도 쓰지 않은 사유(무거운 벌점, 23판). */
+        const val SCENELESS_PUNCH = "둘째 박자가 장면 밖이다(창에 있는 다음 답·본인 다음 말이나 칩 숫자로 뒤집는다)"
 
         private val DIGIT = Regex("[0-9]")
         private const val LAZY_PUNCH = "line: 둘째 박자가 버릇 묘사로 끝난다(연발함·외침 대신 반전, '~한 건 아님' 꼬리표, 과장된 결과로 맺는다)"

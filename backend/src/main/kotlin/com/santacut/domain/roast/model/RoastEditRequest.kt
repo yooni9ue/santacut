@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property rankSlot 마지막 한 줄의 순위 자리 표기. 서버가 조회 때 `참가자 4명 중 2등`처럼 채운다.
  * @property finalShape 이 덱에 정해 준 마지막 한 줄 꼴(13차). 고른 마지막 한 줄이 밋밋하면 편집이 이 꼴로 다시 쓴다. 없으면 싣지 않는다.
  * @property fields 고를 필드
+ * @property contradictions 이 덱의 자기모순 짝(23판, [RoastBrief.contradictions], 줄번호 → `지금 [본인]|본문 → 뒤2 [본인] +1분|본문`). 판정 한 줄·마지막 한 줄을 고쳐 쓸 때 근거 카드가 쓰지 않은 짝을 쓴다. 비면 싣지 않는다.
  */
 data class RoastEditRequest(
     val task: String,
@@ -27,6 +28,7 @@ data class RoastEditRequest(
     @JsonProperty("rank_slot") val rankSlot: String,
     val fields: List<EditField>,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("final_shape") val finalShape: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contradictions: Map<String, String> = emptyMap(),
 ) {
     /** [name] 필드. 맡기지 않은 필드면 null이다. */
     fun fieldNamed(name: String): EditField? = fields.firstOrNull { field -> field.field == name }

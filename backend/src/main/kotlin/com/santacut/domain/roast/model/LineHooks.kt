@@ -24,6 +24,9 @@ class LineHooks(private val values: Map<Int, Set<HookFlag>>, private val trigger
     fun withChipNumbers(lineIds: Collection<Int>): LineHooks =
         LineHooks((values.keys + lineIds).associateWith { id -> values[id].orEmpty() + listOfNotNull(HookFlag.CHIP_NUMBER.takeIf { id in lineIds }) }, triggers, reactions)
 
+    /** 표시 [flag]가 붙은 줄 번호(작은 번호부터, 23판 자기모순 줄 찾기). */
+    fun linesWith(flag: HookFlag): List<Int> = values.filterValues { flags -> flag in flags }.keys.sorted()
+
     /** [lineId]번 줄을 앞세우는 무게(표시 무게의 합). 표시가 없으면 0이다. */
     fun weightOf(lineId: Int): Int = values[lineId].orEmpty().sumOf(HookFlag::weight)
 

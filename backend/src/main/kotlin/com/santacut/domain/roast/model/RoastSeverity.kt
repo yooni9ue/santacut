@@ -30,6 +30,7 @@ enum class RoastSeverity {
             "대표 사실 칩", "다른 말풍선의 일을", "닳은 판결 끝말", "첫 문장이 말풍선을 다시 말한다", "지어낸 장면 낱말",
             "부인 꼬리표를 또", "밋밋한 인사말", "닳은 결론 끝말", "대표 버릇 낱말이 빠졌다", ConclusionDraft.RESTATED_STAT, ConclusionDraft.PERSONA_RESTATED,
             EvidenceDraft.MISSED_FLIP, TextProblems.TRANSLATIONESE_SOFT, "둘째 박자가 서술만", TextProblems.STALE_FRAME, TextProblems.PERSONA_NUMBERS,
+            "둘째 박자가 장면 밖", ConclusionDraft.SCENE_REPEAT,
         )
 
         /**
@@ -39,7 +40,7 @@ enum class RoastSeverity {
          */
         private val HEAVY_MARKS = listOf(
             "둘째 박자가 칭찬 평가로 끝난다", "둘째 박자가 버릇 묘사로 끝난다", "닳은 판결 끝말", "지어낸 장면 낱말", "닳은 결론 끝말", "대표 버릇 낱말이 빠졌다",
-            ConclusionDraft.RESTATED_STAT, "둘째 박자가 서술만", TextProblems.STALE_FRAME, TextProblems.PERSONA_NUMBERS,
+            ConclusionDraft.RESTATED_STAT, "둘째 박자가 서술만", TextProblems.STALE_FRAME, TextProblems.PERSONA_NUMBERS, "둘째 박자가 장면 밖", ConclusionDraft.SCENE_REPEAT,
         )
         private const val HEAVY_PENALTY = 5
         private const val PENALTY = 1
