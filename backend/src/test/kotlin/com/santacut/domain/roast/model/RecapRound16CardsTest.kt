@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
 class RecapRound16CardsTest {
     private val catalog = TestRoasts.catalog
 
-    /** 말 많은 사람: 방 평균의 4배, 지분 43%, 출석 67일, 가장 바쁜 날이 평소의 5배, 짧은 말은 보통보다 적다. */
-    private val busy = DeckFacts(messageCount = 569, roomMultiple = 4.0, sharePercent = 43, activeDays = 67, busiestMultiple = 5.3, shortReplyHigh = false)
+    /** 말 많은 사람: 방 평균의 4배, 지분 43%, 335일 중 출석 67일, 가장 바쁜 날이 평소의 5배, 짧은 말은 보통보다 적다. */
+    private val busy = DeckFacts(messageCount = 569, roomMultiple = 4.0, sharePercent = 43, activeDays = 67, busiestMultiple = 5.3, shortReplyHigh = false, periodDays = 335)
 
     private val brief = briefOf(GIFT, listOf(phrase("ppalli", "빨리", "41번"), phrase("wa", "와", "8번")), quotes = listOf("빨리", "와"), deckFacts = busy)
 
