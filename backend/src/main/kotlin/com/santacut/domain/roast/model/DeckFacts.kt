@@ -20,6 +20,8 @@ import kotlin.math.roundToInt
  * @property organizer 단톡에서 방을 이끈 흔적이 있는지(방 1위이거나 방 평균의 1.5배 이상, [RecapNumbers.organizerLike]와 같은 기준). '회의 소집' 같은 말을 막는다(17차).
  * 둘이 나눈 대화이거나 방 집계가 없으면 null이다.
  * @property phraseCounts 입버릇 표기 → 칩에 찍는 횟수. '매번 고마워', '최다 입버릇' 같은 잦음·순위 말을 횟수와 견준다(17차).
+ * @property questionLow 물음표 비율이 적은 쪽(백분위 [LOW_PERCENTILE] 아래)인지. '물음표살포기' 같은 말을 막는다(18차). 읽을 수 없으면 null이다.
+ * @property nightLow 새벽 비율이 적은 쪽(백분위 [LOW_PERCENTILE] 아래)인지. '밤 출몰러', '야행성' 같은 말을 막는다(18차: 새벽 2%인 사람에게 '밤 출몰러'). 읽을 수 없으면 null이다.
  *
  * 말수 판단([isTalkative])은 방 집계가 있으면 방 평균 대비로만, 없으면 말풍선 [RecapNumbers.QUIET_MESSAGES]개 기준으로만 본다. 숫자 카드 혼잣말 구간([VolumeBucket])과
  * 같은 쪽을 보게 하려는 것이다(방 평균보다 적게 보낸 569개 사용자는 '말을 아낀다'가 맞고, 방 집계가 없는 569개 사용자는 '조용한 한 해'가 틀리다).
@@ -35,6 +37,8 @@ data class DeckFacts(
     val longWriter: Boolean? = null,
     val organizer: Boolean? = null,
     val phraseCounts: Map<String, Int> = emptyMap(),
+    val questionLow: Boolean? = null,
+    val nightLow: Boolean? = null,
 ) {
     /** 대화 기간 대비 출석 비율. 출석이나 기간을 모르면 null이다. */
     fun attendanceRatio(): Double? {
@@ -59,6 +63,9 @@ data class DeckFacts(
         private const val SHORT_RATIO_KEY = "short_ratio"
         private const val AVG_LENGTH_KEY = "avg_length"
         private const val MIDDLE_PERCENTILE = 50.0
+        private const val LOW_PERCENTILE = 40.0
+        private const val QUESTION_RATIO_KEY = "question_ratio"
+        private const val NIGHT_RATIO_KEY = "night_ratio"
         private const val ORGANIZER_MULTIPLE = 1.5
 
         private const val DAYS_PER_MONTH = 30.4
@@ -79,6 +86,8 @@ data class DeckFacts(
                 room?.let { found -> found.leadsRoom() || (found.averageMultipleOf(stats.messageCount()) ?: 0.0) >= ORGANIZER_MULTIPLE },
                 (stats.words.phrasesFrequent.toList() + stats.words.phrasesDistinct.toList())
                     .associate { tally -> tally.shownPhrase() to tally.shownCount() },
+                readings.find(QUESTION_RATIO_KEY)?.let { reading -> reading.percentileRank() < LOW_PERCENTILE },
+                readings.find(NIGHT_RATIO_KEY)?.let { reading -> reading.percentileRank() < LOW_PERCENTILE },
             )
         }
     }

@@ -54,6 +54,18 @@ enum class DirectionWord(val pattern: Regex, private val contradicts: (DeckFacts
         Regex("회의 소집|소집(함|했|하는)|총대|판을? 깔|모임을? (잡|주도)|약속을? 다 잡|진두지휘"),
         { facts -> facts.organizer == false },
     ),
+
+    /** 물음표를 많이 친다는 말. 물음표 비율이 적은 쪽([DeckFacts.questionLow])이면 거짓이다(18차: 물음표 2%인 사람의 칭호 '물음표살포기'). */
+    QUESTION(
+        Regex("물음표|질문(왕|봇|러|폭격|담당|공장|요정)|궁금증 ?(대장|폭발|왕)"),
+        { facts -> facts.questionLow == true },
+    ),
+
+    /** 밤·새벽에 산다는 말. 새벽 비율이 적은 쪽([DeckFacts.nightLow])이면 거짓이다(18차: 새벽 2%인 사람의 칭호 '밤 출몰러'). 시각을 적은 사실('새벽 1시')은 보지 않는다. */
+    NIGHT(
+        Regex("새벽(형|파|러|족|반|감성|출몰|담당|마다)|야행성|올빼미|밤 ?출몰|밤샘|밤마다|밤의 (지배자|제왕|주인)"),
+        { facts -> facts.nightLow == true },
+    ),
     ;
 
     /** [text]가 이 낱말을 덱 숫자 [facts]와 거꾸로 쓰면 그 낱말. 아니면 null이다. 따옴표 인용, 바로 뒤 부정, 방을 꾸미는 말은 보지 않는다. */
