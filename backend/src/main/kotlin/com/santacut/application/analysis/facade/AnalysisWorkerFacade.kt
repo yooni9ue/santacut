@@ -19,7 +19,9 @@ import org.springframework.scheduling.annotation.Scheduled
 /**
  * 대기 중인 분석 작업을 꺼내 AI 점수를 매기고 순위 다시 계산을 요청하는 백그라운드 작업자.
  *
- * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 팩폭 쓰기 → 결과 기록`, 실패하면 `정리`다.
+ * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 리캡 시작 표시(RECAP) → 팩폭 쓰기 → 결과 기록`, 실패하면 `정리`다.
+ * 리캡(팩폭 작가·편집 호출, 검증, 실패 때 서버 대체 문장)은 평가·조서와 같은 트랜잭션에 저장한 뒤에야 작업을 성공으로 끝낸다.
+ * 그래서 작업이 RANKING_PENDING·SUCCEEDED가 되면 `GET /v1/me/recap`이 완성된 덱을 바로 돌려준다.
  * 채점 스레드와 자리는 [AnalysisWorkerRunner], 리스와 트랜잭션은 [HeldJobRunner], 비용 가드와 잠금은 [AiBudgetRunner],
  * 채점과 독립된 팩폭 작가 호출(실패해도 대체 문장)은 [RoastRunner]가 맡는다.
  *
@@ -82,10 +84,12 @@ class AnalysisWorkerFacade(
         val attempt = scoring.prepare(job, promptService.latest(PromptName.SCORE))
         val dossier = heldJobs.draftDossier(job)
         val freshRoast = heldJobs.assessmentNeedingRoast(attempt)?.let { previous ->
+            heldJobs.startRecap(job)
             roasts.write(job, previous.scoreHundredths, previous.dimensionScores(), dossier, budget::spendingOnRoast)
         }
         if (heldJobs.reuseIfSameDigest(attempt, dossier, freshRoast)) return
         val scored = score(attempt)
+        heldJobs.startRecap(job)
         val roast = roasts.write(job, scored.score.hundredths, scored.score.components, dossier, budget::spendingOnRoast)
         heldJobs.complete(attempt, scored, dossier, roast)
         budget.recordSuccess()

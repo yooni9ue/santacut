@@ -29,7 +29,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 
 ## 문서 기준
 
-현재 API 계약은 DTO·OpenAPI, 런타임 기본값은 `application.yml`, 배포는 워크플로·Compose를 기준으로 확인한다. 아래 그림의 시험 수·성능·비용·시즌 카운트다운은 작성 시점 기록이며 실시간 지표가 아니다. 그림에 남은 폴링 대안도 과거 설명으로, 현재 프론트는 SSE와 수동 재연결을 사용한다. 문서와 코드의 미완료 연결은 [전체 점검 기록](../docs/development/implementation-audit.md)을 참고한다. 그림(`stats.svg`, `api.svg`, `erd.svg` 등)은 2026-11-17 기록이라 그 뒤에 더한 `GET /v1/me/dossier`·`GET /v1/me/recap`(지금 엔드포인트 20개, dev 전용 3개 별도), `dossiers`·`roasts` 테이블(지금 15개), 「팩폭 산타」 작가 호출(`gemini-3.5-flash`)이 빠져 있다. 2026-11-20부터 분석 작업자는 1초마다 돌고 순위는 작업 성공 직후 다시 계산한다. 그림의 3초·30초는 그 전 값이다. 지금 기준은 아래 글과 표다.
+현재 API 계약은 DTO·OpenAPI, 런타임 기본값은 `application.yml`, 배포는 워크플로·Compose를 기준으로 확인한다. 아래 그림의 시험 수·성능·비용·시즌 카운트다운은 작성 시점 기록이며 실시간 지표가 아니다. 현재 프론트는 SSE를 먼저 쓰고 끊기면 상태 GET을 3초마다 폴링한다(2026-12-02). 문서와 코드의 미완료 연결은 [전체 점검 기록](../docs/development/implementation-audit.md)을 참고한다. 그림(`stats.svg`, `api.svg`, `erd.svg` 등)은 2026-11-17 기록이라 그 뒤에 더한 `GET /v1/me/dossier`·`GET /v1/me/recap`(지금 엔드포인트 20개, dev 전용 3개 별도), `dossiers`·`roasts` 테이블(지금 15개), 「팩폭 산타」 작가 호출(`gemini-3.5-flash`)이 빠져 있다. 2026-11-20부터 분석 작업자는 1초마다 돌고 순위는 작업 성공 직후 다시 계산한다. 그림의 3초·30초는 그 전 값이다. 지금 기준은 아래 글과 표다.
 
 ## 한눈에 보기
 
@@ -46,7 +46,8 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 - 결과는 「2026 산타 조서」로도 본다. 본인 메시지에서 센 숫자(입버릇, ㅋ 밀도, 시간대, 답장 간격 등)만 저장하고, 조회할 때 템플릿으로 장면(한마디, 입버릇 장부, 극값 3장, 3막, 칭호·죄목·공로, 판결)을 만든다(`GET /v1/me/dossier`, [설계 §14.17](docs/backend-design.md)).
 - 결과는 「팩폭 산타」 리캡 카드 덱으로도 본다. 채점이 끝나면 AI 작가(기본 `gemini-3.5-flash`)가 칭호, 판결, 말버릇 놀림과 뒤집기, 산타 쪽지, 세 막 줄거리를 쓰고 서버가 검증해 `roasts`에 저장한다. 숫자는 모두 서버가 정하고 문장에는 숫자를 넣지 않는다. 선물 판정은 총점 65점 컷이고 재심은 없다(`GET /v1/me/recap`, [팩폭 산타 작가](#팩폭-산타-작가)).
 - 결과에는 크리스마스 유형 10종, 배지, 본인 한마디(`quote`), 항목 막대 4개, 가장 약한 항목, 상위 %, 같은 유형 비율이 함께 나온다.
-- 진행 상태 SSE와 단건 조회 API를 제공한다. 현재 프론트는 SSE 연결 종료 시 수동 재연결하며 폴링하지 않는다. 최근 작업 조회 API는 있지만 프론트 새로고침 복귀 동선은 보완이 필요하다.
+- 진행 상태 SSE와 단건 조회 API를 제공한다. 현재 프론트는 SSE가 끊기면 상태 GET을 3초마다 폴링하고, 새로고침하면 최근 작업 조회(`GET /v1/me/analysis`)로 이어서 기다린다.
+- 작업은 리캡 덱(팩폭 작가·편집 호출, 검증, 실패 때 대체 문장)까지 평가와 함께 저장한 뒤에야 끝난다. 리캡을 만드는 동안 진행 단계는 `RECAP`이다(2026-12-02).
 - 순위표는 공개다. 50줄씩 cursor로 넘기고, 동점은 `공동 N위`로 보인다. 남에게는 도착 날짜(`eta_date`)만 보이고, 정확한 도착 시각은 본인 결과에만 있다.
 - 공유 링크는 그 순간의 결과를 1200×630 카드와 HTML로 고정한다. 한마디는 본인이 고를 때만(`include_quote`) 싣고, 다시 공유하면 같은 링크에서 넣고 뺄 수 있다. 상대 말은 싣지 않는다. 취소한 링크는 안내 페이지로 바뀐다.
 - 시즌 마감 전에는 지역을 24시간 2번, 시즌 5번까지 바꿀 수 있다. 내 데이터는 언제든 지운다.
@@ -68,7 +69,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 
 <p align="center"><img src="docs/images/architecture.svg" alt="요청 흐름: 클라이언트가 HTTPS(Caddy, Let's Encrypt 인증서, HSTS)를 거쳐 Lightsail micro_3_0(1GB) 위 Spring Boot 앱의 4계층으로 들어간다. application은 흐름만 쓰는 facade와 실행 기법을 맡는 runner로 나뉜다. 진행 상황은 SSE 스트림이나 폴링으로 받는다. 작업자 셋이 원본 검증(1초), AI 채점(3초, 동시 3개), 순위 모아 계산(30초)을 하고, SQLite에 저장하고, Gemini 3.5 Flash-Lite를 부른다. SQLite는 매시 KMS로 암호화한 S3로 백업한다" width="100%"></p>
 
-- 분석은 큐에 넣는다. 화면은 SSE(`/v1/analyses/{id}/events`)로 상태를 받는다. GET은 초기 확인·복구용이며 주기적인 브라우저 폴링은 하지 않는다.
+- 분석은 큐에 넣는다. 화면은 SSE(`/v1/analyses/{id}/events`)로 상태를 받고, 끊기면(스트림 상한, 5분 종료, 연결 오류) 상태 GET을 3초마다 폴링한다.
 - 작업자는 셋이다. 원본 검증과 AI 채점은 1초 간격으로 돌고, 채점은 작업 3개를 동시에 한다(`ANALYSIS_WORKER_CONCURRENCY`). 순위는 작업이 성공해 커밋되면 1초 기다려 그 사이 요청을 모아 바로 계산한다. 다만 지난 계산이 끝난 뒤 5초 안에는 다시 계산하지 않는다. 30초마다 도는 예약 작업이 놓친 요청을 처리한다.
 - AI 채점은 Spring AI와 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. 채점 뒤 「팩폭 산타」 작가는 따로 설정한 모델(기본 `gemini-3.5-flash`)을 부른다.
 - 채점 프롬프트(`score`)와 작가 프롬프트(`roast`)는 DB(`prompts`)에 판으로 쌓인다. AI를 부를 때마다 최신 판을 읽는다.
@@ -379,7 +380,10 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 
 - 원본은 접수할 때 한 번 보고, 검증 작업자가 한 번 더 본다.
 - 빈 파일, zip, 바이너리는 바로 `422`다. 20MB를 넘으면 `413`이다. 카카오톡 TXT는 한 줄씩 읽고, 100만 줄을 넘으면 `UNSUPPORTED_FILE_FORMAT`이다.
-- 평가 저장과 대화 내용 삭제는 한 트랜잭션이다. 순위는 계산 요청만 표시해 두고, 커밋되면 1초(`santacut.ranking.rebuild-debounce`) 기다려 그 사이 들어온 요청을 모아 한 번 계산한다. 지난 계산이 끝난 지 5초(`santacut.ranking.rebuild-min-interval`)가 안 됐으면 남은 시간만큼 더 기다린다. 그동안 상태는 `RANKING_PENDING`이고, 계산이 끝나면 SSE로 `SUCCEEDED`가 간다. 보통 1~2초, 작업이 몰리면 최대 약 6초다.
+- 채점이 끝나면 작업에 리캡 시작 시각(`analysis_jobs.recap_started_at`)을 짧은 트랜잭션으로 적는다. 이때부터 진행 단계는 `RECAP`이다. 그다음 트랜잭션 밖에서 팩폭 작가를 부른다. 첫 호출, 편집, 고쳐 쓰기를 합쳐 최대 `1 + santacut.ai.roast.max-rewrites` = 3번이고, 호출마다 60초 상한이며 SDK 재시도는 없다. 작가가 꺼져 있거나, 실패하거나, 시간 상한·비용 가드에 걸리면 서버 대체 문장 덱으로 채운다. 리캡 단계의 최대 대기는 약 3분이다.
+- 리캡 시작 표시는 진행 단계 안내일 뿐이다. 표시를 저장하다 실패해도 작업 ID와 예외 종류만 로그에 남기고 리캡 쓰기를 이어 간다.
+- 배포 순서: `RECAP`을 모르는 옛 프론트 번들은 이 값을 받으면 SSE를 끊는다. 그래서 이 단계를 내는 백엔드보다 프론트를 먼저 배포한다. 새 번들은 모르는 단계를 "아직 작업 중"으로 다룬다.
+- 평가·조서·리캡(`roasts`) 저장, 대화 내용 삭제, 작업 성공 표시는 한 트랜잭션이다. 그래서 작업이 `RANKING_PENDING`이 된 순간 `GET /v1/me/recap`은 완성된 덱을 돌려준다. 리캡 시작 시각은 대기열로 되돌리거나 리스가 끝나 다시 잡을 때 지운다. 순위는 계산 요청만 표시해 두고, 커밋되면 1초(`santacut.ranking.rebuild-debounce`) 기다려 그 사이 들어온 요청을 모아 한 번 계산한다. 지난 계산이 끝난 지 5초(`santacut.ranking.rebuild-min-interval`)가 안 됐으면 남은 시간만큼 더 기다린다. 그동안 상태는 `RANKING_PENDING`이고, 계산이 끝나면 SSE로 `SUCCEEDED`가 간다. 보통 1~2초, 작업이 몰리면 최대 약 6초다.
 - 24시간 넘게 기다린 작업은 만료된다. AI가 꺼져 있어도 마찬가지다.
 - Gemini가 호출을 막으면(선불 크레딧 소진 `429` 포함) 작업은 실패하지 않는다. `QUEUED`로 돌아가고 작업자가 15분 쉰 뒤 다시 잡는다. API 키 오류(401·403·404, 키 오류가 담긴 400)도 설정 오류로 보고 똑같이 쉰다.
 - 앞 구간이 과금된 뒤 막힌 시도는 시도 횟수로 센다. 작업 하나의 최악 과금은 3번분이고, 다 쓰면 `RETRY_EXHAUSTED`다.
@@ -413,15 +417,17 @@ sequenceDiagram
     end
     W->>AI: 구간별 채점 요청 (최대 8구간: 첫 구간 뒤 4개씩 동시에, 한 구간이면 3번 동시에, 앱 전체 동시 6개까지)
     AI-->>W: 구조화 점수와 근거 줄 번호
-    W->>DB: 평가 저장 + 대화 내용 삭제 + 순위 요청 표시 (한 트랜잭션)
+    W->>DB: 리캡 시작 표시 (RECAP)
+    W->>AI: 팩폭 작가·편집 (최대 3번, 호출마다 60초, 실패하면 대체 문장)
+    W->>DB: 평가 + 조서 + 리캡 저장 + 대화 내용 삭제 + 순위 요청 표시 (한 트랜잭션)
     Note over W,R: 커밋 뒤 1초 기다려 그 사이 요청을 모은다
     R->>DB: 요청을 모아 순위·도착 시각 계산
     loop 30초마다(안전망)
         R->>DB: 남은 요청이 있으면 계산
     end
     C->>API: GET /v1/analyses/{id}/events (SSE)
-    API-->>C: event: status (VALIDATING → QUEUED → ANALYZING → RANKING_PENDING → SUCCEEDED)
-    Note over C,API: 스트림 종료 안내 후 같은 작업의 SSE를 수동 재연결
+    API-->>C: event: status (VALIDATING → QUEUED → ANALYZING → RECAP → RANKING_PENDING → SUCCEEDED)
+    Note over C,API: 스트림이 끊기면 GET /v1/analyses/{id}를 3초마다 폴링
 ```
 
 </details>

@@ -541,6 +541,50 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
+    fun `작가를 부르는 동안 작업은 RECAP이고 팩폭 결과를 평가와 함께 저장한 뒤에야 끝난다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        val job = submitAnalysis()
+        val roastsBefore = roastRepository.count()
+        val seen = mutableListOf<Pair<String, Long>>()
+        given(roastClient.request(anyString(), anyString())).willAnswer { invocation ->
+            val during = analysisStatusFacade.getStatus(job)
+            assertNull(during.assessmentId)
+            seen += during.status to roastRepository.count()
+            RoastAnswer(roastJson(invocation.getArgument(1), VALID_TITLE), ROAST_USAGE)
+        }
+
+        analysisWorkerFacade.processNextJob()
+
+        assertTrue(seen.isNotEmpty())
+        assertTrue(seen.all { (status, roasts) -> status == "RECAP" && roasts == roastsBefore }, seen.toString())
+        val finished = analysisStatusFacade.getStatus(job)
+        assertTrue(finished.status in DONE_WITH_RECAP, finished.status)
+        assertNotNull(roastRepository.findByAssessmentId(assertNotNull(finished.assessmentId)))
+        assertEquals("SUCCEEDED", rankedStatus(job).status)
+    }
+
+    @Test
+    fun `작가가 실패해도 RECAP 단계를 거쳐 대체 문장 덱을 저장한 뒤 작업을 끝낸다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        val job = submitAnalysis()
+        val seen = mutableListOf<String>()
+        given(roastClient.request(anyString(), anyString())).willAnswer {
+            seen += analysisStatusFacade.getStatus(job).status
+            throw IllegalStateException("작가 장애")
+        }
+
+        analysisWorkerFacade.processNextJob()
+
+        assertEquals(listOf("RECAP"), seen)
+        val finished = analysisStatusFacade.getStatus(job)
+        assertTrue(finished.status in DONE_WITH_RECAP, finished.status)
+        val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(finished.assessmentId)))
+        assertTrue(roast.contentJson.contains("\"source\":\"FALLBACK\""))
+    }
+
+    @Test
     fun `작가 호출 사용량은 채점 사용량과 따로 작가 단가 칸에 더한다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
@@ -858,6 +902,9 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
 
     companion object {
         const val SEASON_YEAR = 2099
+
+        /** 리캡 덱까지 저장해 끝난 작업의 진행 단계. 순위 다시 계산이 커밋 뒤 바로 돌면 SUCCEEDED일 수도 있다. */
+        private val DONE_WITH_RECAP = setOf("RANKING_PENDING", "SUCCEEDED")
         private const val CONSECUTIVE_JOB_COUNT = 6
         private const val EVENT_COUNT = 20
 

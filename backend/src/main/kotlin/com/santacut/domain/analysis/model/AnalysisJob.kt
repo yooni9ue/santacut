@@ -105,6 +105,15 @@ class AnalysisJob(
     var digestHash: String? = null
         protected set
 
+    /**
+     * 이번 시도에서 채점을 마치고 리캡(팩폭 작가·편집 호출과 검증·대체 문장) 만들기를 시작한 시각. 실행 중에만 있고,
+     * 대기열로 되돌리면 지운다. 진행 단계를 [AnalysisProgress.RECAP]으로 보여 주는 데만 쓴다.
+     */
+    @Convert(converter = UtcInstantConverter::class)
+    @Column(name = "recap_started_at")
+    var recapStartedAt: Instant? = null
+        protected set
+
     fun matchesRequestHash(hash: String): Boolean = requestHash == hash
 
     fun isValidating(): Boolean = status == AnalysisJobStatus.VALIDATING
@@ -121,6 +130,16 @@ class AnalysisJob(
         attempts++
         leaseToken = lease
         leaseUntil = now.plus(leaseDuration)
+        recapStartedAt = null
+    }
+
+    /**
+     * 채점을 마치고 리캡 만들기를 시작했다고 표시한다. 실행 중인 작업만 표시할 수 있다. 작업은 리캡을 저장할 때까지 실행 중으로 남고,
+     * 리캡을 평가와 같은 트랜잭션에 저장한 뒤에야 [succeed]로 끝난다.
+     */
+    fun startRecap(now: Instant) {
+        verifyTransition(status == AnalysisJobStatus.RUNNING)
+        recapStartedAt = now
     }
 
     /** 실행 중인 작업만 성공으로 끝낼 수 있다. [digestHash]가 있으면 같은 입력의 재제출에 이 결과를 다시 쓴다. */
@@ -180,6 +199,7 @@ class AnalysisJob(
         status = AnalysisJobStatus.QUEUED
         leaseToken = null
         leaseUntil = null
+        recapStartedAt = null
     }
 
     /** 같은 입력으로 성공한 작업이면 다시 쓸 평가 ID. */
@@ -234,8 +254,10 @@ class AnalysisJob(
     /**
      * 응답용 진행 단계. 성공한 작업은 참가자의 최신 순위 스냅숏이 담은 평가의 생성 시각([latestRankedAt])이
      * 완료 시각 이후일 때만 순위에 반영된 것으로 본다. 이 작업의 평가나 그 뒤 평가가 순위에 올랐다는 뜻이다.
+     * 실행 중이고 리캡 만들기를 시작했으면([recapStartedAt]) [AnalysisProgress.RECAP]이다.
      */
-    fun progress(latestRankedAt: Instant?): AnalysisProgress = status.toProgress(isRankedBy(latestRankedAt))
+    fun progress(latestRankedAt: Instant?): AnalysisProgress =
+        if (status == AnalysisJobStatus.RUNNING && recapStartedAt != null) AnalysisProgress.RECAP else status.toProgress(isRankedBy(latestRankedAt))
 
     private fun isRankedBy(latestRankedAt: Instant?): Boolean {
         val finished = finishedAt ?: return false

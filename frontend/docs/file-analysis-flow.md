@@ -21,7 +21,7 @@
 
 ## 상태 표시
 
-`VALIDATING` → `QUEUED` → `ANALYZING` → `RANKING_PENDING` → `SUCCEEDED` 또는 `FAILED` 상태를 그대로 표시한다. `INSUFFICIENT_EVIDENCE`, `SPEAKER_NOT_IDENTIFIED`, `UNSUPPORTED_FILE_FORMAT` 등 서버 오류 코드는 사용자 행동 안내로 변환한다.
+`VALIDATING` → `QUEUED` → `ANALYZING` → `RECAP`(리캡 만드는 중) → `RANKING_PENDING` → `SUCCEEDED` 또는 `FAILED` 상태를 표시한다. 리캡 덱이 저장된 `RANKING_PENDING`·`SUCCEEDED`가 오면 `/result`로 자동 이동하고, 그 전까지는 산타·루돌프 춤 화면을 유지한다. SSE가 끊기면 상태 GET을 3초마다 폴링한다. `INSUFFICIENT_EVIDENCE`, `SPEAKER_NOT_IDENTIFIED`, `UNSUPPORTED_FILE_FORMAT` 등 서버 오류 코드는 사용자 행동 안내로 변환한다.
 
 `/result`는 실제 결과 API, `/ranking`은 실제 랭킹 API와 연결되어 있다. 실제 `/analysis`에서 성공 상태가 되면 `내 결과 보기` 버튼으로 이동한다. 새로고침 뒤 최근 실제 작업으로 자동 복귀하는 흐름은 아직 완성되지 않았다.
 

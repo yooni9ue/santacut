@@ -4,7 +4,8 @@ import { isAxiosError } from "axios";
 import { api, getApiErrorMessage } from "./api";
 import type { Source } from "@/components/flow/preview-context";
 
-export const analysisStates = ["VALIDATING", "QUEUED", "ANALYZING", "RANKING_PENDING", "SUCCEEDED", "FAILED"] as const;
+// RECAP: scoring is done and the server is writing the recap deck. The job only reaches RANKING_PENDING/SUCCEEDED after the deck is saved.
+export const analysisStates = ["VALIDATING", "QUEUED", "ANALYZING", "RECAP", "RANKING_PENDING", "SUCCEEDED", "FAILED"] as const;
 export type AnalysisState = typeof analysisStates[number];
 export interface AnalysisSubmission { id: string; status: AnalysisState }
 export interface AnalysisStatus extends AnalysisSubmission {
@@ -14,6 +15,11 @@ export interface AnalysisStatus extends AnalysisSubmission {
   finished_at: string | null;
 }
 export const isFinished = (status?: AnalysisState) => status === "SUCCEEDED" || status === "FAILED";
+/** The recap deck is saved, so GET /v1/me/recap returns the full deck. Ranking may still be pending. */
+export const isRecapReady = (status?: AnalysisState) => status === "RANKING_PENDING" || status === "SUCCEEDED";
+/** Nothing left to wait for on the loading screen: either the deck is ready or the job failed. */
+export const isDone = (status?: AnalysisState) => isRecapReady(status) || status === "FAILED";
+export const ANALYSIS_POLL_INTERVAL_MS = 3_000;
 export const analysisKey = (id: string) => ["analysis", id] as const;
 
 export async function uploadAnalysis(input: { file: File; source: Source; speaker: string; key: string }, options?: { signal?: AbortSignal; onProgress?: (percent: number) => void }) {
@@ -48,13 +54,57 @@ export function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => 
     if (closed) return;
     try {
       const status: AnalysisStatus = JSON.parse((event as MessageEvent).data);
-      if (status.id !== id || !analysisStates.includes(status.status)) { disconnect(); return; }
+      // Unknown but well-formed stages (added by a newer server) mean "still working"; only a wrong job or a broken body drops the stream.
+      if (status.id !== id || typeof status.status !== "string" || !status.status) { disconnect(); return; }
       onStatus(status);
       if (isFinished(status.status)) stop();
     } catch { disconnect(); }
   });
   source.addEventListener("error", disconnect);
   return stop;
+}
+
+/** The job (or the participant's latest job) does not exist. */
+export const isAnalysisNotFound = (error: unknown) => isAxiosError(error) && error.response?.status === 404;
+/** Errors worth retrying: no response (network, timeout), 408, 429 and 5xx. Other 4xx (401/403/404…) end the wait. */
+export function isRetryableAnalysisError(error: unknown) {
+  if (!isAxiosError(error)) return true;
+  const status = error.response?.status;
+  return status == null || status === 408 || status === 429 || status >= 500;
+}
+/** Delay before the next poll after [failures] consecutive retryable errors: 3s, 6s, 12s, then 30s. */
+export const pollBackoffMs = (failures: number) => [3_000, 6_000, 12_000, 30_000][Math.min(Math.max(failures, 1), 4) - 1];
+
+/**
+ * Polling fallback for when SSE is unavailable or closes (the server closes streams after 5 minutes).
+ * Asks every [intervalMs] until the deck is ready or the job failed. Retryable errors back off (3s → 6s → 12s → 30s, reset on success)
+ * and are reported with fatal=false; any other error (401/403/404…) is reported with fatal=true and stops polling.
+ * Ticks are skipped while the tab is hidden.
+ */
+export function pollAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, onError: (error: unknown, fatal: boolean) => void, intervalMs = ANALYSIS_POLL_INTERVAL_MS) {
+  let stopped = false;
+  let failures = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  const schedule = (delay: number) => { if (!stopped) timer = setTimeout(tick, delay); };
+  async function tick() {
+    if (typeof document !== "undefined" && document.hidden) { schedule(intervalMs); return; }
+    try {
+      const status = await getAnalysis(id, controller.signal);
+      if (stopped) return;
+      failures = 0;
+      onStatus(status);
+      if (!isDone(status.status)) schedule(intervalMs);
+    } catch (error) {
+      if (stopped) return;
+      if (!isRetryableAnalysisError(error)) { stopped = true; onError(error, true); return; }
+      failures++;
+      onError(error, false);
+      schedule(pollBackoffMs(failures));
+    }
+  }
+  schedule(0);
+  return () => { stopped = true; clearTimeout(timer); controller.abort(); };
 }
 
 const failures: Record<string, string> = {

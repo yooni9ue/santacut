@@ -10,9 +10,9 @@ import { getMyDossier, getMyRecap, recapRefetchInterval, resultError, type Dossi
 import { deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS } from "./recap-cards";
 import { ResultLinkShare } from "./result-link-share";
 
-export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ranked = false }: { recapAvailable?: boolean; dossierAvailable?: boolean; refreshKey?: string; ranked?: boolean }) {
+export function ResultExtras({ recapAvailable, dossierAvailable, ranked = false }: { recapAvailable?: boolean; dossierAvailable?: boolean; ranked?: boolean }) {
   const recapQuery = useQuery({
-    queryKey: ["me", "recap", refreshKey ?? ""],
+    queryKey: ["me", "recap"],
     queryFn: ({ signal }) => getMyRecap(signal),
     enabled: Boolean(recapAvailable),
     staleTime: 0,
@@ -53,7 +53,7 @@ export function ResultExtras({ recapAvailable, dossierAvailable, refreshKey, ran
       setDossierError(resultError(failure));
     });
     return () => controller.abort();
-  }, [dossierAvailable, refreshKey]);
+  }, [dossierAvailable]);
   const error = dossierError || (recapQuery.isError ? resultError(recapQuery.error) : "");
   const activeCard = recap?.cards[activeIndex];
 

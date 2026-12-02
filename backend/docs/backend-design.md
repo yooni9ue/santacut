@@ -405,7 +405,7 @@ JPA 엔티티가 기준이다. Hibernate `ddl-auto: update`가 엔티티대로 �
 | regions | code PK, name, latitude, longitude, parent_code FK→regions(code) NULL |
 | participants | id PK, nickname, nickname_key UNIQUE, region_code FK→regions, created_at |
 | sessions | token_hash PK, user_id FK→participants CASCADE, expires_at; 원본 세션 토큰은 저장하지 않음 |
-| analysis_jobs | id PK, user_id FK CASCADE, idempotency_key, request_hash, source, payload NULL, status, attempts, lease_token, lease_until, error_code, assessment_id FK→assessments SET NULL, created_at, finished_at; UNIQUE(user_id, idempotency_key) |
+| analysis_jobs | id PK, user_id FK CASCADE, idempotency_key, request_hash, source, payload NULL, status, attempts, lease_token, lease_until, error_code, assessment_id FK→assessments SET NULL, created_at, finished_at, digest_hash NULL, recap_started_at NULL; UNIQUE(user_id, idempotency_key) |
 | analysis_uploads | job_id PK FK→analysis_jobs CASCADE, source, self_speaker, content BLOB, created_at; created_at 색인 |
 | assessments | id PK, user_id FK CASCADE, source CHECK(KAKAO, INSTAGRAM), score_hundredths CHECK 0..10000, verdict, comment, components, created_at, prompt_version NULL |
 | result_snapshots | id PK, user_id FK CASCADE, assessment_id FK CASCADE, rank, delivery_sequence, eta, computed_at, tied |
@@ -418,6 +418,7 @@ JPA 엔티티가 기준이다. Hibernate `ddl-auto: update`가 엔티티대로 �
 - `regions.parent_code`는 앱이 뜰 때 `RegionFacade`가 코드 접두어를 보고 채운다. 시드 SQL은 지역 행만 넣는다.
 - `prompts`는 AI 시스템 프롬프트의 판이다. 저장한 판은 바꾸지 않고 새 판을 더한다. `score` 1판, 2판, 3판은 `prompts.sql`이 앱 시작 때 넣는다(`INSERT OR IGNORE`라 다시 돌아도 그대로다).
 - `analysis_jobs.digest_hash`는 같은 채점 입력의 재제출에 지난 결과를 다시 쓰기 위한 해시다(§4.4). 기존 DB에는 Hibernate가 컬럼을 더한다.
+- `analysis_jobs.recap_started_at`은 채점을 마치고 리캡(팩폭 작가·편집 호출) 만들기를 시작한 시각이다. 실행 중에만 값이 있고, 이 값이 있으면 진행 단계가 `RECAP`이다. 대기열로 돌리거나 다시 잡을 때 지운다. 기존 DB에는 Hibernate가 컬럼을 더한다. 리캡은 평가와 같은 트랜잭션에 저장한 뒤에야 작업이 성공한다.
 - `ai_usage_days`는 날짜(한국)별 AI 토큰 사용량 합계다(§4.4). 본문은 담지 않는다.
 - `assessments.prompt_version`은 그 평가에 쓴 `score` 판 번호다. 기존 DB에는 Hibernate가 컬럼을 더하고, 그 전 평가는 NULL이다.
 - `dossiers`는 평가 하나의 「2026 산타 조서」 집계값과 문구 톤 플래그(`tone`: `NORMAL`·`MILD`)다(§14.17). 원문, 위기 표현의 낱말과 횟수는 담지 않는다.

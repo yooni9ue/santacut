@@ -9,7 +9,7 @@ data class AnalysisSubmissionResponse(
     @field:Schema(
         description = "처음 진행 단계. 같은 요청을 다시 보냈다면 기존 작업의 현재 단계입니다. 값은 상태 조회 응답과 같습니다.",
         example = "QUEUED",
-        allowableValues = ["VALIDATING", "QUEUED", "ANALYZING", "RANKING_PENDING", "SUCCEEDED", "FAILED"],
+        allowableValues = ["VALIDATING", "QUEUED", "ANALYZING", "RECAP", "RANKING_PENDING", "SUCCEEDED", "FAILED"],
     )
     val status: String,
 ) {
