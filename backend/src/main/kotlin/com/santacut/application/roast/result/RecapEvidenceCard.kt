@@ -16,7 +16,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property label 상 이름 라벨(예: 답장독촉상)
  * @property line 한 줄(숫자 없음)
  * @property dimTag 영역 태그. 점수 장부라 리캡 덱(2판)에는 싣지 않아 늘 null이다. 응답 필드는 남겨 둔다.
- * @property kicker 상 부문 키커(서버 상수, 예: 산타 픽 · 훈훈 부문). 점수 깎인 말도 애정 섞인 놀림으로 부른다.
+ * @property kicker 상 부문 키커(서버 상수, 예: 산타 픽 · 인정 부문). 점수 깎인 말도 애정 섞인 놀림으로 부른다.
  */
 data class RecapEvidenceCard(
     override val index: Int,
@@ -38,7 +38,7 @@ data class RecapEvidenceCard(
     )
 
     companion object {
-        private const val REASON_KICKER = "산타 픽 · 훈훈 부문"
+        private const val REASON_KICKER = "산타 픽 · 인정 부문"
         private const val CUT_KICKER = "산타 픽 · 뻔뻔 부문"
         private const val KEEP_KICKER = "산타 픽 · 의외 부문"
 

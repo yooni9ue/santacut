@@ -19,6 +19,7 @@ import com.santacut.domain.share.model.RecapDeckKind
 import com.santacut.domain.roast.model.EvidenceKind
 import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RecapStatBuilder
+import com.santacut.domain.roast.model.RecapStatKind
 import com.santacut.domain.roast.model.RecapSummary
 import com.santacut.domain.roast.model.RoastChip
 import com.santacut.domain.roast.model.RoastContent
@@ -69,7 +70,7 @@ class RecapResultTest {
             listOf("NUMBERS", "STAT", "STAT", "REASON", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
-        assertEquals(listOf("HABIT", "DAYS"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat))
+        assertEquals(listOf("TIME", "HABIT"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat), "15차: 말풍선 124개도 시간대 카드를 받는다")
         assertEquals(3, result.cards.values.filterIsInstance<RecapPersonaCard>().single().traits.size)
     }
 
@@ -156,6 +157,31 @@ class RecapResultTest {
     }
 
     @Test
+    fun `15차 - 대표 칩이 기록 카드에 이미 나왔으면 캐릭터 카드는 칩을 싣지 않고 결론 카드는 다른 사실을 싣는다`() {
+        val habit = HEAVY.cards(true, 0, RecapStatKind.entries.size).toList().first { stat -> stat.kind == RecapStatKind.HABIT }
+        val hero = RoastChip("'ㄱㄱ'", habit.value)
+        val base = currentContent(GiftVerdict(GIFT), cards(EvidenceKind.REASON, 1) + cards(EvidenceKind.CUT, 1), null, null, null)
+        val content = base.copy(conclusion = base.conclusion?.copy(heroChipKey = habit.metricKey, heroChip = hero))
+        val result = resultOf(GIFT, "[90,80,70,50]", emptyList(), numbers = NUMBERS, stats = HEAVY, base = content)
+        val persona = result.cards.values.filterIsInstance<RecapPersonaCard>().single()
+        val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
+
+        assertNull(persona.heroChipText)
+        assertNotNull(conclusion.heroChipText)
+        assertTrue(conclusion.heroChipText != hero.text() && conclusion.heroChipText !in conclusion.highlights.values.map { item -> item.value }, conclusion.heroChipText)
+    }
+
+    @Test
+    fun `15차 - 숫자 카드가 보여 주는 최장 연속은 요약 칸에만 한 번 더 싣고 캐릭터 특징에는 싣지 않는다`() {
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 2), numbers = NUMBERS, stats = HEAVY)
+        val persona = result.cards.values.filterIsInstance<RecapPersonaCard>().single()
+        val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
+
+        assertTrue(persona.traits.none { trait -> "연속" in trait }, persona.traits.toString())
+        assertTrue(conclusion.highlights.values.any { item -> item.label == "최장 연속" })
+    }
+
+    @Test
     fun `판정 카드는 첫 박자와 미니 컷 표를 싣고 컷 아래 덱만 배송 한 줄을 싣는다`() {
         val gift = resultOf(GIFT, "[90,80,70,50]", emptyList()).cards.values.filterIsInstance<RecapVerdictCard>().single()
         val coal = resultOf(COAL, "[40,40,40,70]", emptyList()).cards.values.filterIsInstance<RecapVerdictCard>().single()
@@ -181,7 +207,7 @@ class RecapResultTest {
         assertEquals(
             listOf(
                 RecapHighlightResult("말풍선", "3,412개"), RecapHighlightResult("최장 연속", "23일"), RecapHighlightResult("올해 ㅋㅎ", "4,210개"),
-                RecapHighlightResult("최고 연타", "17연타"),
+                RecapHighlightResult("입버릇", "'진짜' 31번"),
             ),
             conclusion.highlights.values,
         )
@@ -263,7 +289,7 @@ class RecapResultTest {
         val shared = resultOf(COAL, "[40,50,60,70]", listOf(thanks)).toDeck().cards.convertEach { card -> card }.filter { card -> card.kind == RecapDeckKind.CUT }
 
         assertEquals(listOf("산타 픽 · 뻔뻔 부문", "산타 픽 · 의외 부문"), coal.map(RecapEvidenceCard::kicker))
-        assertEquals("산타 픽 · 훈훈 부문", gift.first().kicker)
+        assertEquals("산타 픽 · 인정 부문", gift.first().kicker)
         assertTrue((coal + gift).all { card -> card.dimTag == null })
         assertEquals(listOf("산타 픽 · 뻔뻔 부문"), shared.map { card -> card.kicker })
         assertTrue(shared.all { card -> card.dimTag == null })
@@ -421,7 +447,7 @@ class RecapResultTest {
         private const val MAX_DECK = 9
         private const val GIFT_GRADES = 6
         private val GRADE_SCORES = listOf(9500, 8000, 7000, 6000, 5200, 4000)
-        private val HEAVY_TRAITS = listOf("최장 23일 연속", "ㅋㅎ 4,210개", "최고 17연타")
+        private val HEAVY_TRAITS = listOf("최고 17연타", "평균 11자", "밤 11시 출몰")
         private const val PERSONA_LINE = "새벽 두 시에 혼자 '빨리'를 외치는 사람."
         private val NUMBERS = RecapNumbers(3_412, null, 23)
         private const val PAIR_OTHERS = 3_000

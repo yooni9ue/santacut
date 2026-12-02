@@ -66,6 +66,7 @@ data class RecapConclusionCard(
          * 'ㅇㅇ만 치는 애'는 짧은 답·ㅇㅇ 근거 [shortReplier]가 있을 때만, '총대 메는 애'는 방을 이끈 흔적 [organizer]가 있을 때만 싣는다([Archetype.gatedBy]).
          * 바뀌었으면 같은 유형 비율은 원래 유형의 것이라 싣지 않는다.
          * 친구 소환 문구는 대화 종류 [groupChat]과 시드 [seed]로 고른다. 요약 칸은 [highlights]다. 마지막 한 줄의 순위 자리({rank})는 순위 말 [rank]로 채운다(작가 프롬프트 17판).
+         * 대표 칩 글자는 [heroChipText]이고, 주지 않으면 저장한 대표 칩이다(덱의 다른 카드가 이미 그 숫자를 보여 줬으면 다른 사실을 준다, [RecapCards]).
          */
         fun of(
             gift: GiftVerdict,
@@ -77,6 +78,7 @@ data class RecapConclusionCard(
             rank: String,
             highlights: RecapHighlightResults = RecapHighlightResults.EMPTY,
             organizer: Boolean = true,
+            heroChipText: String? = conclusion.heroChip?.text(),
         ): RecapConclusionCard {
             val grade = gift.grade()
             val archetype = (if (gift.passed) profile.archetype else profile.archetype.forCoal()).gatedBy(shortReplier, profile.dimensionScores, organizer)
@@ -84,7 +86,7 @@ data class RecapConclusionCard(
             return RecapConclusionCard(
                 0, gift.childLabel(), gift.passed, grade.label, grade.name, grade.tag, grade.ordinal, conclusion.title.text,
                 archetype.name, archetype.koreanName, sharePercent, conclusion.heroQuote,
-                conclusion.heroChip?.text(), ConclusionDraft.withRank(conclusion.finalLine.text, rank), conclusion.santaMemo?.text.orEmpty(), gift.cutDistanceText(), gift.friendCall(groupChat, seed),
+                heroChipText, ConclusionDraft.withRank(conclusion.finalLine.text, rank), conclusion.santaMemo?.text.orEmpty(), gift.cutDistanceText(), gift.friendCall(groupChat, seed),
                 highlights,
             )
         }

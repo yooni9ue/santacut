@@ -52,7 +52,7 @@ data class ReasonCardResponse(
     @field:JsonProperty("dim_tag")
     @field:Schema(description = "영역 태그. 점수 장부라 리캡 덱에는 싣지 않아 늘 null입니다(옛 클라이언트 호환으로 필드만 남깁니다).", nullable = true, example = "협력 +")
     val dimTag: String?,
-    @field:Schema(description = "상 부문 키커(서버 상수). 카드 위에 그대로 찍습니다. '점수 깎인 말' 같은 고정 문구 대신 씁니다.", example = "산타 픽 · 훈훈 부문")
+    @field:Schema(description = "상 부문 키커(서버 상수). 카드 위에 그대로 찍습니다. '점수 깎인 말' 같은 고정 문구 대신 씁니다.", example = "산타 픽 · 인정 부문")
     val kicker: String,
 ) : RecapCardResponse {
     companion object {

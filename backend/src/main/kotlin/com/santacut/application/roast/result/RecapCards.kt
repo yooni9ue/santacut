@@ -48,6 +48,8 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
          * 친구 소환 문구([GiftVerdict.friendCall])와 숫자·기록 카드 문구를 고른다. 조서 숫자 [numbers]가 없으면(조서 집계 없음) 숫자 카드를 빼고,
          * 기록 카드 재료 [stats]가 없으면 기록 카드를 뺀다. [rank]는 결론 마지막 한 줄의 순위 자리를 채울 순위 말([RecapTopResult.rankWording])이다.
          * 캐릭터 특징과 결론 요약 칸은 덱의 기록 카드가 보여 준 사실을 되도록 피해 고른다([RecapSummary]). 근거 카드는 대표 버릇이 아닌 카드를 먼저 고른다.
+         * 대표 칩이 기록 카드나 근거 카드에 이미 나왔으면 캐릭터 카드에는 대표 칩을 싣지 않고, 결론 카드에는 아직 덜 쓴 다른 사실을 대표 칩 자리에 싣는다
+         * ([RecapSummary.spareHeroFact], 15차: '뭐임' 38번이 세 장에 찍혔다). 칭호와 대표 말풍선은 그대로 둔다.
          * 대화 종류는 여기서 한 번 정해 모든 카드에 넘긴다: 방 집계가 있으면 사람 수로, 없으면 저장한 값으로([RecapNumbers.groupChatOf]).
          */
         fun of(
@@ -65,14 +67,13 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             val evidence = content.evidence.forRecap(gift.passed, content.conclusion?.heroChipKey).toList()
             val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed) })
             val shown = allStats.limitedTo(statRoomOf(numbers, head.size + evidence.size))
-            val summary = RecapSummary(shown, allStats.except(shown), numbers, stats?.extraFacts().orEmpty())
-            val conclusion = content.conclusion?.let { found ->
-                RecapConclusionCard.of(
-                    gift, profile, found, content.isShortReplier(), groupChat, seed, rank, RecapHighlightResults.of(summary.highlights()),
-                    numbers?.organizerLike(groupChat) ?: (groupChat != false),
-                )
+            val summary = RecapSummary(
+                shown, allStats.except(shown), numbers, stats?.extraFacts().orEmpty(), evidence.map(RoastEvidence::chipKey).toSet(), content.conclusion?.heroChipKey,
+            )
+            val conclusion = conclusionOf(gift, content, profile, Ending(groupChat, seed, rank, numbers?.organizerLike(groupChat) ?: (groupChat != false)), summary)
+            val persona = conclusion?.let { card ->
+                RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, summary.traits(), groupChat, card.heroChipText.takeUnless { summary.repeatsHero() })
             }
-            val persona = conclusion?.let { card -> RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, summary.traits(), groupChat) }
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
                 listOfNotNull(persona, RecapVerdictCard.of(gift, content.verdictLine.text, eta), conclusion)
             return RecapCards((head + shown.toList().map(RecapStatCard::of) + tail).mapIndexed { index, card -> card.at(index) }, groupChat == false)
@@ -83,6 +84,18 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             val deckLimit = if (numbers?.isQuiet() == true) MAX_QUIET_DECK_CARDS else MAX_DECK_CARDS
             return (deckLimit - others - TAIL_CARDS).coerceAtMost(MAX_STAT_CARDS)
         }
+
+        /** 결론 카드. 대표 칩이 덱의 다른 카드에 이미 나왔으면 대표 칩 자리에 덜 쓴 다른 사실을 싣는다([RecapSummary.spareHeroFact]). 저장한 결론이 없으면 null이다. */
+        private fun conclusionOf(gift: GiftVerdict, content: RoastContent, profile: ResultProfile, ending: Ending, summary: RecapSummary): RecapConclusionCard? =
+            content.conclusion?.let { found ->
+                RecapConclusionCard.of(
+                    gift, profile, found, content.isShortReplier(), ending.groupChat, ending.seed, ending.rank, RecapHighlightResults.of(summary.highlights()),
+                    ending.organizer, if (summary.repeatsHero()) summary.spareHeroFact() else found.heroChip?.text(),
+                )
+            }
+
+        /** 결론 카드를 꾸미는 값: 대화 종류 [groupChat], 덱 시드 [seed], 순위 말 [rank], 방을 이끈 흔적 [organizer]. */
+        private class Ending(val groupChat: Boolean?, val seed: Int, val rank: String, val organizer: Boolean)
 
         private fun evidenceCard(evidence: RoastEvidence, before: List<RoastEvidence>): RecapEvidenceCard =
             RecapEvidenceCard.of(evidence, before.count { previous -> previous.kind == evidence.kind } + 1)

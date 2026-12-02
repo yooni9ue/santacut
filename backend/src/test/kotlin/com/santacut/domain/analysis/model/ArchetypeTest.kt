@@ -71,7 +71,7 @@ class ArchetypeTest {
         assertEquals(Archetype.GRINCH_APPRENTICE, Archetype.SANTA_CANDIDATE.forCoal().gatedBy(true, dimensions))
         assertEquals(Archetype.GIFT_WRAPPER, Archetype.SANTA_CANDIDATE.forCoal().gatedBy(false, dimensions))
         assertEquals(Archetype.GIFT_WRAPPER, Archetype.GRINCH_APPRENTICE.gatedBy(false, dimensions))
-        assertEquals(Archetype.WORKSHOP_ELF, Archetype.WORKSHOP_ELF.gatedBy(false, dimensions))
+        assertEquals(Archetype.WORKSHOP_ELF, Archetype.WORKSHOP_ELF.gatedBy(false, components(40, 38, 45, 60)))
     }
 
     @Test
@@ -82,6 +82,14 @@ class ArchetypeTest {
         assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.WORKSHOP_ELF.gatedBy(false, dimensions, organizer = false))
         assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.RUDOLPH_DRIVER.forCoal().gatedBy(false, dimensions, organizer = false))
         assertEquals(Archetype.RUDOLPH_DRIVER, Archetype.RUDOLPH_DRIVER.gatedBy(false, dimensions, organizer = false))
+    }
+
+    @Test
+    fun `15차 - 판 깔기 점수가 60점 아래면 방을 이끈 흔적이 있어도 총대 메는 애로 부르지 않는다`() {
+        val coal = components(40, 35, 30, 48)
+
+        assertEquals(Archetype.FIREPLACE_KEEPER, Archetype.RUDOLPH_DRIVER.forCoal().gatedBy(false, coal, organizer = true))
+        assertEquals(Archetype.WORKSHOP_ELF, Archetype.WORKSHOP_ELF.gatedBy(false, components(40, 35, 30, 60), organizer = true))
     }
 
     @Test
