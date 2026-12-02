@@ -58,14 +58,18 @@ data class RoastFactSpec(
         val chip = RoastChip(chipLabel, reading.chipValue(), ChipNote.ofPercentile(reading.percentileRank(), reading.medianMultiple()))
         return RoastFact(
             key, meaning, levels[index], group, chip, extremenessOf(reading.percentileRank()) * weight, quoteRuleAt(reading.percentileRank()),
-            directionAt(index, reading.rawValue()), dimension, topics, low = reading.percentileRank() < BLAND_LOW,
+            directionAt(index, reading.rawValue(), reading.percentileRank() < BLAND_LOW), dimension, topics, low = reading.percentileRank() < BLAND_LOW,
         )
     }
 
-    /** [index] 수준에서 값 [value]의 방향. 나쁜 쪽인데 값이 [cutMaxValue]보다 크면 깎을 만큼 튀지 않아 중립이다. */
-    private fun directionAt(index: Int, value: Double): ChipDirection {
+    /**
+     * [index] 수준에서 값 [value]의 방향. 나쁜 쪽인데 값이 [cutMaxValue]보다 크면 깎을 만큼 튀지 않아 중립이다.
+     * 보통보다 적은 쪽([low])도 나쁜 쪽으로 쓰지 않고 중립이다(17차: '짧은 말풍선 2%', 'ㅋ 밀도 보통 사람의 2분의 1'처럼 덜 한 것이 옥에 티로 잡혔다).
+     * 깎인 말 칩은 그 사람이 많이 한 버릇 쪽에서만 고른다.
+     */
+    private fun directionAt(index: Int, value: Double, low: Boolean): ChipDirection {
         val direction = directions.getOrElse(index) { ChipDirection.NEUTRAL }
-        val mild = direction == ChipDirection.BAD && cutMaxValue != null && value > cutMaxValue
+        val mild = direction == ChipDirection.BAD && (low || cutMaxValue != null && value > cutMaxValue)
         return if (mild) ChipDirection.NEUTRAL else direction
     }
 

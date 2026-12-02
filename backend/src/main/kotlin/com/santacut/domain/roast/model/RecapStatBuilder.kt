@@ -23,7 +23,7 @@ class RecapStatBuilder(
         build(RecapStatContext(stats, readings, phrases, copy.habitUnheadlined.toSet(), groupChat), TemplateSeed(seed.toString())).limitedTo(limit)
 
     /**
-     * 시간대·입버릇·날짜·스타일 카드에, 데이터가 받쳐 주면 다른 지표의 스타일 카드 한 장을 더 만든다(16차: 덱을 꽉 채운다). 한 줄·혼잣말은 덱 숫자와 거꾸로인 방향 말
+     * 시간대·입버릇·날짜·스타일 카드에, 데이터가 받쳐 주면 다른 계열 지표의 스타일 카드 한 장을 더 만든다(16차: 덱을 꽉 채운다, 17차: 같은 계열 두 장 금지). 한 줄·혼잣말은 덱 숫자와 거꾸로인 방향 말
      * ([DirectionWord])을 고르지 않는다.
      */
     private fun build(context: RecapStatContext, root: TemplateSeed): RecapStats {
@@ -34,7 +34,9 @@ class RecapStatBuilder(
         val days = RecapDaysRule.draftsOf(context).firstRendered(templates, root, accepts)
         val used = RecapStats(listOfNotNull(time, habit, days)).metricKeys().toSet()
         val style = RecapStyleRule.draftsOf(context, templates, used).firstRendered(templates, root, accepts)
-        val spare = style?.let { first -> RecapStyleRule.draftsOf(context, templates, used + first.coveredKeys()).firstRendered(templates, root, accepts) }
+        val spare = style?.let { first ->
+            RecapStyleRule.draftsOf(context, templates, used + first.coveredKeys() + RecapStyleRule.familyKeysOf(first.metricKey)).firstRendered(templates, root, accepts)
+        }
         return RecapStats(listOfNotNull(time, habit, days, style, spare))
     }
 

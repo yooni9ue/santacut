@@ -47,7 +47,10 @@ data class RecapResult(
                 val line = copy.lines.plainTexts().firstOrNull() ?: return@mapNotNull null
                 RecapEvidenceReplacement(RecapCardKind.valueOf(kind.name), label, line)
             }
-            return RecapReplacements(fallback.memoOf(null, null, 0, emptyList()), band.plainFinalLine, band.plainVerdictLine, band.title, evidence)
+            return RecapReplacements(
+                fallback.memoOf(null, null, 0, emptyList()), band.plainFinalLine, band.plainVerdictLine, band.title, evidence,
+                fallback.genericTexts().toSet(), fallback.genericTemplates(),
+            )
         }
         private const val SEED_SEPARATOR = ":"
 
