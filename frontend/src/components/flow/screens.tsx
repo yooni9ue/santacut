@@ -48,7 +48,7 @@ export function PrepareScreen() {
   return <FlowFrame back="/start" step={0} title={<>기록 좀<br />꺼내볼까요.</>} description={`${sourceName(data.source)} 파일을 준비해 주세요.`} action={<NextLink href="/upload">파일 준비됐어요</NextLink>}>
     <div className="flow-guide-top"><span>{isKakao ? "K" : "◎"}</span><div><b>{sourceName(data.source)}</b><p>파일을 이미 갖고 있다면 바로 넘어가도 돼요.</p></div></div>
     <ol className="flow-guide-list">{instructions.map(([title, detail], index) => <li key={title}><b>{String(index + 1).padStart(2, "0")}</b><div><h2>{title}</h2><p>{detail}</p></div></li>)}</ol>
-    <InfoNote>파일은 최대 20MB까지 선택할 수 있어요. 서버 전송은 참가 정보와 동의 내용을 확인한 뒤 진행돼요.</InfoNote>
+    <InfoNote>올해 1월 1일부터의 대화를 분석해요(본인 메시지 2,000개, 상대 포함 6,000개까지). 파일은 최대 20MB까지 선택할 수 있어요. 서버 전송은 참가 정보와 동의 내용을 확인한 뒤 진행돼요.</InfoNote>
     <Link className="flow-text-link" href="/start">다른 기록으로 바꾸기 ↗</Link>
   </FlowFrame>;
 }
@@ -124,7 +124,7 @@ function LiveReviewScreen() {
   return <FlowFrame back="/join" step={2} title={<>마지막 확인.<br />이번엔 진짜 전송해.</>} description="동의한 뒤에만 파일을 심사 서버로 보냅니다." action={<button className="flow-primary" disabled={!ready} onClick={submit}>{sending ? `전송 중 ${progress}%` : "파일 전송하고 심사 시작"}<span aria-hidden="true">↗</span></button>}>
     {!participant && !error && <p role="status">참가 정보를 확인하고 있어요.</p>}
     <dl className="flow-summary"><div><dt>참가자</dt><dd>{participant?.nickname ?? (data.nickname || "확인 중")}</dd></div><div><dt>거주 지역</dt><dd>{data.province} {data.district}</dd></div><div><dt>기록 출처</dt><dd>{sourceName(data.source)}</dd></div><div><dt>파일</dt><dd className="flow-filename">{data.fileName || "파일이 없어요"}</dd></div><div><dt>본인 화자</dt><dd>{data.speaker || "선택하지 않음"}</dd></div></dl>
-    <div className="flow-privacy"><h2>전송 전에 꼭 읽어줘요.</h2><ul><li>선택한 본인 화자의 메시지만 분석해요.</li><li>원문과 상대방 이름은 검증 후 최대 24시간 안에 삭제해요.</li><li>닉네임·점수·순위는 공개될 수 있어요.</li></ul></div>
+    <div className="flow-privacy"><h2>전송 전에 꼭 읽어줘요.</h2><ul><li>고른 대화방의 올해(1월 1일부터) 대화를 내 메시지와 상대방 메시지 모두 Google Gemini로 보내 채점해요. 점수는 내 말만 평가하고, 대화 내용은 채점이 끝나면 지워요.</li><li>상대방 이름은 보내지 않고 &apos;상대&apos;로 바꿔서 보내요.</li><li><strong>상대 메시지도 함께 AI에 전달돼요. 상대가 원하지 않을 만한 대화방은 올리지 말아 주세요.</strong></li><li>리캡 숫자 비교를 위해 상대방 메시지는 개수만 세어 보관해요(내용과 이름은 보관하지 않아요).</li><li>본인 메시지 2,000개(상대 포함 6,000개)까지 분석하고, 넘으면 달마다 고르게 골라 써요.</li><li>원본 파일은 검증이 끝나면 지우고, 늦어도 24시간 안에 삭제해요.</li><li>닉네임·점수·순위는 공개될 수 있어요.</li></ul></div>
     <label className="flow-checkbox"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /><span>이 파일에서 선택한 화자가 나라는 것을 확인했어요.</span></label>
     <label className="flow-checkbox"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>파일을 전송하고 AI 심사를 받는 데 동의해요.</span></label>
     {error && <p className="flow-error" role="alert">{error}</p>}

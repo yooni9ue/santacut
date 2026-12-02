@@ -60,7 +60,7 @@ export function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => 
 const failures: Record<string, string> = {
   UNSUPPORTED_FILE_FORMAT: "지원하지 않는 파일 형식이에요. 원본 TXT 또는 message_1.json을 다시 선택해 주세요.",
   SPEAKER_NOT_IDENTIFIED: "고른 화자의 메시지를 찾지 못했어요. 파일과 본인 화자를 다시 확인해 주세요.",
-  INSUFFICIENT_EVENTS: "최근 90일 안의 본인 메시지가 20개 이상 있는 대화를 준비해 주세요.",
+  INSUFFICIENT_EVENTS: "올해 1월 1일부터의 본인 메시지가 20개 이상 있는 대화를 준비해 주세요.",
   INSUFFICIENT_EVIDENCE: "판정할 근거가 부족해요. 짧은 인사만 있는 대화 대신 내용이 충분한 기록을 준비해 주세요.",
   EXPIRED: "대기 시간이 지나 심사가 종료됐어요. 잠시 후 다른 요청으로 다시 시도해 주세요.",
   RETRY_EXHAUSTED: "서버에서 여러 번 확인했지만 처리하지 못했어요. 다른 파일을 준비해 주세요.",

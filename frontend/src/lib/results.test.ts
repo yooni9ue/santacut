@@ -13,9 +13,16 @@ const recap: RecapResponse = {
 };
 
 test("recap skips unknown card kinds and keeps the rest of the deck", async () => {
-  const cards = [...recap.cards, { ...top, index: 1, kind: "FUTURE_CARD" }];
+  const cards = [{ ...top, index: 0, kind: "NUMBERS" }, { ...top, index: 1, kind: "STAT" }, ...recap.cards, { ...top, index: 3, kind: "FUTURE_CARD" }, { ...top, index: 4, kind: "PERSONA" }];
   api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, cards } }));
-  expect((await getMyRecap())?.cards.map(card => card.kind)).toEqual(["REASON"]);
+  expect((await getMyRecap())?.cards.map(card => card.kind)).toEqual(["NUMBERS", "STAT", "REASON", "PERSONA"]);
+});
+
+test("a deck with no drawable cards counts as no recap", async () => {
+  api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, cards: [{ ...top, index: 0, kind: "FUTURE_CARD" }] } }));
+  expect(await getMyRecap()).toBeNull();
+  api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, cards: [] } }));
+  expect(await getMyRecap()).toBeNull();
 });
 
 test("recap treats 404 as no deck, but does not swallow other failures", async () => {
