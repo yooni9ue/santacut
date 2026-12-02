@@ -674,12 +674,12 @@ class TextProblems(private val values: List<String>) {
             quote.length <= RoastBrief.PARTNER_QUOTE_MAX && quote.none(Char::isWhitespace) && partnerScene.any { line -> quote in line }
 
         /**
-         * 안전 검사. 벌주는 말과 은퇴한 밈 틀(19판)은 이 사람 본인 줄이나 고른 장면 [scene](말풍선과 앞뒤 창)에 그 말이 그대로 있으면 받는다(본인 대화를 짚는 것이다).
+         * 안전 검사. 벌주는 말과 은퇴한 밈 틀(19판)은 고른 장면 [scene](근거 카드의 말풍선과 앞뒤 창)에 그 말이 그대로 있을 때만 받는다(그 장면을 짚는 것이다). 줄 번호가 없는 필드는 예외가 없다.
          */
         private fun safetyProblems(text: String, brief: RoastBrief, rules: RoastRules, scene: List<String>): List<String> = listOfNotNull(
             rules.bannedIn(text)?.takeUnless { found -> rules.isSlangBan(found) && brief.saidInChat(found) }?.let { found -> "금지어($found)" },
-            rules.punitiveIn(text)?.takeUnless { found -> saidInScene(found, brief, scene) }?.let { found -> "벌주는 말($found, 컷 아래도 놀리되 벌주지 않는다)" },
-            rules.retiredFrameIn(text)?.takeUnless { found -> saidInScene(found, brief, scene) }?.let { found -> "은퇴한 밈 틀($found, 틀 없이 관찰과 대화 속 반전으로 쓴다)" },
+            rules.punitiveIn(text)?.takeUnless { found -> saidInScene(found, scene) }?.let { found -> "벌주는 말($found, 컷 아래도 놀리되 벌주지 않는다)" },
+            rules.retiredFrameIn(text)?.takeUnless { found -> saidInScene(found, scene) }?.let { found -> "은퇴한 밈 틀($found, 틀 없이 관찰과 대화 속 반전으로 쓴다)" },
             rules.inventedIn(text)?.let { found -> "지어낸 유행어($found, slang 목록 밖 밈은 쓰지 않는다)" },
             rules.inventedCompoundIn(text)?.let { found -> "지어낸 합성어($found, 말이 되는 낱말로 쓴다)" },
             rules.appearanceWordIn(text)?.takeUnless(brief::saidInChat)?.let { found -> "외모·성별 단정어($found, 놀림은 행동에만 한다)" },
@@ -690,8 +690,11 @@ class TextProblems(private val values: List<String>) {
             brief.partnerNameIn(text, rules)?.let { found -> "이름 의심($found)" },
         )
 
-        /** [word]가 이 사람 본인 줄이나 고른 장면 [scene]에 그대로 있는지. */
-        private fun saidInScene(word: String, brief: RoastBrief, scene: List<String>): Boolean = brief.saidInChat(word) || scene.any { line -> word in line }
+        /**
+         * [word]가 고른 장면 [scene](고른 말풍선과 그 앞뒤 창)에 그대로 있는지. 줄 번호가 없는 필드(판정 한 줄, 칭호, 마지막 한 줄, 산타의 한마디, 캐릭터 한 줄)는
+         * 장면이 비어 있어 예외가 없다. 대화 어딘가에 한 번 나온 말로 덱 전체 문장의 벌주는 말을 풀어 주지 않으려는 것이다.
+         */
+        private fun saidInScene(word: String, scene: List<String>): Boolean = scene.any { line -> word in line }
 
         /**
          * 작은따옴표 인용 검사. 인용 후보([RoastBrief.isQuotable])나 본인 말풍선의 짧은 조각([RoastBrief.isOwnFragment]), 고른 말풍선과 그 앞뒤 본인 메시지 [scene]에

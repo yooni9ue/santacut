@@ -49,8 +49,16 @@ class StatCardHints(private val values: List<StatCardHint>) {
         private const val SPACE = " "
         private const val JOIN = " · "
 
-        /** 사실로 보는 수와 단위. 순위(위)·사람 수(명)·달(월)·시각(시)은 빼고, 날짜('8월 14일')의 일도 뺀다. */
-        private val AMOUNT = Regex("(?<![0-9.,])(?<!월 )(?<!월)([0-9][0-9,]*(?:\\.[0-9]+)?)\\s?(번|개|일|%|배|자|연타)(?!월)")
+        /** 기록 카드 사실로 견주는 단위. 기록 카드 글에 새 단위가 생기면 여기나 [IGNORED_UNITS]에 넣는다(테스트가 본다). */
+        val COUNTED_UNITS = listOf("연타", "번", "개", "일", "%", "배", "자")
+
+        /** 사실의 되풀이로 보지 않는 단위: 순위(위), 사람 수(명), 달(월), 시각(시). */
+        val IGNORED_UNITS = listOf("위", "명", "월", "시")
+
+        /** 사실로 보는 수와 단위([COUNTED_UNITS]). 날짜('8월 14일')의 일은 뺀다. */
+        private val AMOUNT = Regex(
+            "(?<![0-9.,])(?<!월 )(?<!월)([0-9][0-9,]*(?:\\.[0-9]+)?)\\s?(" + COUNTED_UNITS.joinToString("|") { unit -> Regex.escape(unit) } + ")(?!월)",
+        )
 
         /** [text]에서 따옴표 인용을 뺀 수와 단위('27번', '3412개'). [MIN_RESTATED] 아래 수는 뺀다. */
         private fun amountsIn(text: String): List<String> =
