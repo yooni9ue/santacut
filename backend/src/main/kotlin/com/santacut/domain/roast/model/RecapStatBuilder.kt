@@ -6,6 +6,7 @@ import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.MetricReadings
 import com.santacut.domain.dossier.model.PhraseEntries
 import com.santacut.domain.dossier.model.TemplateSeed
+import com.santacut.domain.dossier.model.WordCounter
 
 /**
  * 한 사람의 리캡 기록 카드(STAT)를 만든다. 조서 집계 [stats](입버릇은 지금 사전으로 다시 읽은 것)와 그 지표 읽기 [readings], 입버릇 사전 [phrases],
@@ -30,9 +31,9 @@ class RecapStatBuilder(
         val templates = copy.templates
         val accepts = DirectionWord.acceptor(DeckFacts.of(stats, readings))
         val time = RecapTimeRule.draftsOf(context, copy.timeRatios).firstRendered(templates, root, accepts)
-        val habit = RecapHabitRule.draftsOf(context).firstRendered(templates, root, accepts)?.let(::withRanking)
+        val habit = RecapHabitRule.draftsOf(context).firstRendered(templates, root, accepts)?.let(::withRanking)?.let(::withThanksCovered)
         val days = RecapDaysRule.draftsOf(context).firstRendered(templates, root, accepts)
-        val used = RecapStats(listOfNotNull(time, habit, days)).metricKeys().toSet()
+        val used = RecapStats(listOfNotNull(time, habit, days)).metricKeys().toSet() + habit?.alsoShows.orEmpty().filter { key -> key == RecapDetailFacts.THANKS_KEY }
         val style = RecapStyleRule.draftsOf(context, templates, used).firstRendered(templates, root, accepts)
         val spare = style?.let { first ->
             RecapStyleRule.draftsOf(context, templates, used + first.coveredKeys() + RecapStyleRule.familyKeysOf(first.metricKey)).firstRendered(templates, root, accepts)
@@ -57,6 +58,19 @@ class RecapStatBuilder(
         )
     }
 
+    /**
+     * 입버릇 카드가 고맙다는 말('고마워', '감사')을 입버릇 횟수로 보여 주면 고맙다는 말풍선 수([RecapDetailFacts.THANKS_KEY])도 이 카드가 보여 준 사실로 친다(18차).
+     * 18차 심사: 한 덱에 '고마워' 55번(입버릇 셈)과 '고맙다는 말풍선 70개'(말풍선 셈)가 함께 찍혀 같은 말이 두 숫자로 읽혔다. 보조 사실과 스타일 카드 덧붙는 사실이 그 셈을 다시 싣지 않는다.
+     */
+    private fun withThanksCovered(stat: RecapStat): RecapStat {
+        val phrases = (stat.ranking + stat.bigValue).mapNotNull { text -> QUOTED.find(text)?.groupValues?.get(1) }
+        if (phrases.none { phrase -> WordCounter.THANKS.containsMatchIn(phrase) }) return stat
+        return stat.copy(alsoShows = stat.alsoShows + RecapDetailFacts.THANKS_KEY)
+    }
+
+    /** [text]에 이 사람 숫자와 거꾸로인 방향 말([DirectionWord])이 없는지. 조회 때 칭호를 덱 숫자와 견줄 때 쓴다(18차: 물음표 2%에 '물음표살포기'). */
+    fun accepts(text: String): Boolean = DirectionWord.contradictionOf(text, DeckFacts.of(stats, readings)) == null
+
     /** 숫자·기록 카드의 보조 사실 후보([RecapDetailFacts]). */
     fun detailFacts(): List<RecapDetail> = RecapDetailFacts.of(stats, copy.habitUnheadlined.toSet())
 
@@ -73,6 +87,7 @@ class RecapStatBuilder(
         /** 입버릇 순위 줄 상한(TOP 5). */
         const val MAX_RANKING = 5
         private const val QUOTE = "'"
+        private val QUOTED = Regex("'([^']+)'")
         private const val SPACE = " "
 
         /**

@@ -35,6 +35,19 @@ class RecapStatLines @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     fun pickAccepted(seed: TemplateSeed, slots: Slots, maxLength: Int, accepts: (String) -> Boolean): String? =
         filledWithin(slots, maxLength).filter(accepts).let(seed::pickFrom)
 
+    /**
+     * [pickAccepted]와 같되 덱 값 슬롯(방 이름·여럿 표시 말고)을 가장 많이 품은 후보만 고른다(18차). 덱 값이 하나도 없는 후보뿐이면 null이다.
+     * 18차 심사: '하루 마감은 단톡으로 치는 타입', '놀릴 게 없어서 산타가 당황함' 같은 값 없는 한 줄이 여러 덱에 똑같이 찍혔고,
+     * 값 하나('{hour}')만 든 혼잣말도 피크 시각이 같은 두 덱에 똑같이 찍혔다. 값을 둘 품은 후보가 있으면 그것만 고른다.
+     */
+    fun pickWithData(seed: TemplateSeed, slots: Slots, maxLength: Int, accepts: (String) -> Boolean): String? {
+        val candidates = values.mapNotNull { template ->
+            slots.fillOrNull(template)?.takeIf { text -> lengthOf(text) <= maxLength && accepts(text) }?.let { text -> dataSlotCount(template) to text }
+        }.filter { (count, _) -> count > 0 }
+        val most = candidates.maxOfOrNull { (count, _) -> count } ?: return null
+        return candidates.filter { (count, _) -> count == most }.map { (_, text) -> text }.let(seed::pickFrom)
+    }
+
     /** 슬롯 이름이 [registered]에 없는 후보의 위반 설명. [path]는 위반 위치다. 순위 말(2위)처럼 숫자가 든 고정문은 한 줄·덧붙는 사실에 쓸 수 있다. */
     fun violations(path: String, registered: Set<String>): List<String> =
         values.flatMap(Slots::namesIn).filterNot(registered::contains).map { name -> "$path: 미등록 슬롯 {$name}" }
@@ -52,6 +65,8 @@ class RecapStatLines @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
 
     /** 서로 다른 후보 문구. 덱 안에서 혼잣말이 겹치지 않는지 검사할 때 쓴다. */
     fun distinctTexts(): Set<String> = values.toSet()
+
+    private fun dataSlotCount(template: String): Int = Slots.namesIn(template).filterNot(PLAIN_SLOTS::contains).distinct().size
 
     private fun filledWithin(slots: Slots, maxLength: Int): List<String> =
         values.mapNotNull(slots::fillOrNull).filter { text -> lengthOf(text) <= maxLength }

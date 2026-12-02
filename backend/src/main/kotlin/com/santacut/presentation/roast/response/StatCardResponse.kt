@@ -46,8 +46,8 @@ data class StatCardResponse(
     @field:JsonProperty("big_value")
     @field:Schema(description = "큰 값(10자 이하, 단위까지 서버가 붙임)", example = "밤 11시")
     val bigValue: String,
-    @field:Schema(description = "큰 값 아래 한 줄(22자 이하)", example = "밤 11시부터 엄지가 출근함")
-    val caption: String,
+    @field:Schema(description = "큰 값 아래 한 줄(22자 이하). 덱 값(시각·횟수·달)을 품은 한 줄이 없으면 null입니다(18차).", nullable = true, example = "3월의 어느 날이었음")
+    val caption: String?,
     @field:Schema(
         description = "비교(14자 이하). 카드에 찍힌 숫자와 같은 수로 서버가 계산합니다(방 평균의 N배, 이 방에선 나만 씀, 상대의 N배, 상대는 0번, 보통 사람의 N배, 상위 N%급, 내 평소의 N배, 100명 중 N명꼴, 말풍선 N개 중 1개꼴). " +
             "방 집계가 있으면 같은 방과, 없으면 기준 분포와 견주고 기준 분포 비교는 늘 '보통 사람의'라 씁니다. 정직하게 말할 거리가 없으면 null입니다. TIME은 늘 null이고 비교는 secondary_line 안에 있습니다. 배수로 말할 수 있으면 늘 배수이고, 비율은 5%급보다 세게 말하지 않습니다.",

@@ -109,7 +109,7 @@ object RecapDetailFacts {
             (stats.messageCount() - texts).takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.MEDIA_RATIO.key, "사진·이모티콘", amount(count), RecapStatKind.STYLE)
             },
-            stats.words.thanksCount?.takeIf { count -> count > 0 }?.let { count -> detail(THANKS_KEY, "고마워", DossierFormat.times(count), RecapStatKind.STYLE) },
+            stats.words.thanksCount?.takeIf { count -> count > 0 }?.let { count -> detail(THANKS_KEY, "고맙다는 말", DossierFormat.times(count), RecapStatKind.STYLE) },
             stats.words.kindWords.total().takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.KIND_WORDS_DENSITY.key, "다정한 말", DossierFormat.times(count), RecapStatKind.STYLE)
             },

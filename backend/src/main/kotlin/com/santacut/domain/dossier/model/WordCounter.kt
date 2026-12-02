@@ -33,7 +33,7 @@ class WordCounter(private val catalog: DossierCatalog) {
     fun tone(textCount: Int): DossierTone = catalog.heavy.toneOf(heavy, textCount)
 
     companion object {
-        /** 고맙다는 말로 보는 표기. 한 말풍선에 여러 번 나와도 말풍선 하나로 센다. */
-        private val THANKS = Regex("고마워|고맙|ㄱㅅ|감사|땡큐")
+        /** 고맙다는 말로 보는 표기. 한 말풍선에 여러 번 나와도 말풍선 하나로 센다. 리캡 입버릇 카드가 같은 말을 다른 셈으로 보여 주는지 볼 때도 쓴다. */
+        val THANKS = Regex("고마워|고맙|ㄱㅅ|감사|땡큐")
     }
 }

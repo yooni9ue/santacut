@@ -29,8 +29,11 @@ class RecapDetails(
         const val MIN_PER_CARD = 2
         const val MAX_PER_CARD = 3
 
-        /** 한 사실이 덱에 나와도 되는 카드 수. */
-        const val MAX_CARDS_PER_FACT = 2
+        /**
+         * 한 사실이 덱에 나와도 되는 카드 수(18차: 2 → 1). 보조 사실은 다른 자리(큰 값·덧붙는 사실·요약 칸·특징·근거 칩)가 이미 보여 준 사실이면 싣지 않고,
+         * 보조 사실끼리도 한 번만 싣는다. 18차 심사: '주말 35%'·'피크 달 10월 · 63개'·'새벽 33%'가 두세 장의 보조 사실에 되풀이됐다.
+         */
+        const val MAX_CARDS_PER_FACT = 1
 
         val EMPTY = RecapDetails(emptyList(), emptyList())
     }

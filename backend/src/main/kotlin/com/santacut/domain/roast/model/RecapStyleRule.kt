@@ -31,7 +31,7 @@ object RecapStyleRule {
         } ?: return RecapStatDrafts.EMPTY
         return RecapStatDrafts.of(
             RecapStatDraft(
-                RecapStatKind.STYLE, RecapStatTemplates.STYLE_PREFIX + reading.directionKey(), reading.key, slotsOf(context, reading),
+                RecapStatKind.STYLE, RecapStatTemplates.STYLE_PREFIX + reading.directionKey(), reading.key, slotsOf(context, reading, used),
                 comparisonOf(context, reading), null,
             ),
         )
@@ -50,7 +50,8 @@ object RecapStyleRule {
     private fun comparisonOf(context: RecapStatContext, reading: MetricReading): String? =
         if (!reading.isHigh() && reading.key in NO_LOW_COMPARISON) null else context.comparisonOf(reading)
 
-    private fun slotsOf(context: RecapStatContext, reading: MetricReading): Slots {
+    /** 고맙다는 말풍선 수는 입버릇 카드가 같은 말을 이미 보여 줬으면([used]에 [RecapDetailFacts.THANKS_KEY]) 비워 다른 셈으로 다시 싣지 않는다(18차). */
+    private fun slotsOf(context: RecapStatContext, reading: MetricReading, used: Set<String>): Slots {
         val stats = context.stats
         val style = stats.style
         return Slots.of(
@@ -59,7 +60,7 @@ object RecapStyleRule {
             RecapSlot.AVG to DossierFormat.decimal(style.avgLength, CHARACTERS),
             RecapSlot.LONGEST to DossierFormat.amount(style.longestMessageLength.toDouble(), CHARACTERS),
             RecapSlot.KIND to DossierFormat.times(stats.words.kindWords.total()),
-            RecapSlot.THANKS to stats.words.thanksCount?.takeIf { count -> count > 0 }?.let { count -> DossierFormat.amount(count.toDouble(), PIECES) },
+            RecapSlot.THANKS to stats.words.thanksCount?.takeIf { count -> count > 0 && RecapDetailFacts.THANKS_KEY !in used }?.let { count -> DossierFormat.amount(count.toDouble(), PIECES) },
             RecapSlot.EMOJI to stats.emoji.top.top()?.emoji,
         )
     }
