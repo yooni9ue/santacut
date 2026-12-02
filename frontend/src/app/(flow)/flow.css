@@ -96,8 +96,6 @@
 .flow-recap-copy { position: relative; display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 10px; padding-bottom: 10px; }
 .flow-recap-copy h3 { font-family: 'Santa Headline', sans-serif; font-weight: 700; font-size: clamp(28px, 8vw, 35px); line-height: 1.25; letter-spacing: 0; word-break: keep-all; }
 .flow-recap-copy p { font-size: 15px; line-height: 1.65; word-break: keep-all; }
-.flow-recap-badge { align-self: flex-start; padding: 3px 8px; border: 1.5px solid currentColor; border-radius: 5px; color: #d9362b; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
-.flow-recap-card.is-coal .flow-recap-badge { color: #3a3835; }
 .flow-recap-copy .flow-recap-hero { font-size: clamp(48px, 16vw, 64px); line-height: 1.05; }
 .flow-recap-copy .flow-recap-grade { font-size: 17px; font-weight: 800; }
 .flow-recap-copy .flow-recap-line { font-size: 15px; line-height: 1.6; color: #3c3c37; }
@@ -125,11 +123,6 @@
 .flow-recap-card.is-conclusion .flow-recap-bubble { padding: 8px 12px; font-size: 16px; }
 .flow-recap-card.is-conclusion .flow-recap-chip.is-giant { font-size: 24px; }
 .flow-recap-card.is-conclusion .flow-recap-line { font-size: 14px; line-height: 1.5; }
-.flow-recap-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
-.flow-recap-strip i { height: 10px; border-radius: 3px; background: #e5e5df; }
-.flow-recap-strip i.is-below-cut { box-shadow: -3px 0 0 #fff, -5px 0 0 #d9362b; }
-.flow-recap-strip i.is-current { background: #d9362b; }
-.flow-recap-card.is-coal .flow-recap-strip i.is-current { background: #3a3835; }
 .flow-recap-copy .flow-recap-friend { font-size: 14px; font-weight: 800; }
 .flow-recap-copy .flow-recap-hashtags { color: #62625b; font-size: 12px; }
 .flow-recap-art { display: flex; justify-content: center; flex: 0 0 150px; height: 150px; margin: 0 -8px; }
@@ -175,4 +168,115 @@
 .flow-recap-chip-note { margin-top: -6px !important; color: #62625b; font-size: 12px !important; line-height: 1.4 !important; }
 .flow-recap-memo { padding: 8px 10px; border-left: 3px solid #d9362b; background: #fff; color: #3c3c37; font-family: 'Santa Pen', cursive; font-size: 18px !important; line-height: 1.45 !important; }
 .flow-recap-copy .flow-recap-line { overflow-wrap: anywhere; }
-.flow-recap-card.is-conclusion .flow-recap-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Recap v2: numbers, stat, persona, verdict mini table, conclusion highlights (2026-12-02). */
+.flow-recap-card.is-numbers { background: #d9362b; border-color: #c42e24; color: #fff; }
+.flow-recap-card.is-stat { background: #1f1f1d; border-color: #1f1f1d; color: #fff; }
+.flow-recap-card.is-stat-time { background: #18213d; border-color: #18213d; }
+.flow-recap-card.is-stat-days { background: #2a1f1a; border-color: #2a1f1a; }
+.flow-recap-card.is-persona { background: #fff4d6; }
+.flow-recap-card.is-verdict { background: #fff; }
+.flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-card-top span:last-child { color: #fff; }
+/* Safe centering: spare room splits above and below, but tall copy starts at the top instead of clipping. */
+.flow-recap-card .flow-recap-copy { justify-content: flex-start; }
+.flow-recap-copy > :first-child { margin-top: auto !important; }
+.flow-recap-copy > :last-child { margin-bottom: auto !important; }
+.flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-kicker { color: #ffd166; }
+.flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-card-bottom { border-top-color: #ffffff2e; background: #0000001f; color: #ffffffb3; }
+.flow-recap-card-top span.is-pending { animation: flow-recap-pulse 1.4s ease-in-out infinite; }
+.flow-recap-rank-skeleton { display: inline-block; width: 96px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #0000001a, #0000000d, #0000001a); background-size: 200% 100%; animation: flow-recap-shimmer 1.4s linear infinite; }
+.flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-rank-skeleton { background-color: #ffffff40; }
+.flow-recap-copy .flow-recap-boxcap { align-self: flex-start; max-width: 100%; padding: 6px 10px; background: #fff; color: #242424; font-size: 15px; font-weight: 900; line-height: 1.35; letter-spacing: -.02em; }
+.flow-recap-copy .flow-recap-boxcap.is-accent { background: #ffd166; color: #242424; }
+.flow-recap-card.is-numbers .flow-recap-boxcap.is-accent { background: #242424; color: #fff; }
+.flow-recap-copy .flow-recap-big { display: block; font-family: 'Santa Headline', sans-serif; font-size: clamp(46px, 15vw, 60px); font-weight: 700; line-height: 1.08; letter-spacing: -.02em; word-break: keep-all; font-variant-numeric: tabular-nums; }
+.flow-recap-copy .flow-recap-big.is-medium { font-size: clamp(36px, 11.5vw, 46px); }
+.flow-recap-copy .flow-recap-big.is-long { font-size: clamp(28px, 9vw, 36px); }
+.flow-recap-burst { position: relative; display: grid; place-items: center; min-height: 168px; margin: 2px -6px; padding: 30px 26px; text-align: center; }
+.flow-recap-burst::before { content: ""; position: absolute; inset: 0; background: #fff3c4; clip-path: polygon(50.0% 0.0%, 58.9% 11.0%, 71.7% 5.0%, 74.9% 18.7%, 89.1% 18.8%, 86.0% 32.6%, 98.7% 38.9%, 90.0% 50.0%, 98.7% 61.1%, 86.0% 67.4%, 89.1% 81.2%, 74.9% 81.3%, 71.7% 95.0%, 58.9% 89.0%, 50.0% 100.0%, 41.1% 89.0%, 28.3% 95.0%, 25.1% 81.3%, 10.9% 81.2%, 14.0% 67.4%, 1.3% 61.1%, 10.0% 50.0%, 1.3% 38.9%, 14.0% 32.6%, 10.9% 18.8%, 25.1% 18.7%, 28.3% 5.0%, 41.1% 11.0%); }
+.flow-recap-burst .flow-recap-big { position: relative; color: #d9362b; }
+.flow-recap-copy .flow-recap-streak { align-self: flex-start; padding: 2px 0 2px 12px; border-left: 4px solid #ffd166; font-size: 16px; font-weight: 900; line-height: 1.35; }
+.flow-recap-copy .flow-recap-aside { font-family: 'Santa Pen', cursive; font-size: 19px; line-height: 1.3; opacity: .92; }
+.flow-recap-copy .flow-recap-caption { font-size: 17px; font-weight: 800; line-height: 1.4; }
+.flow-recap-copy .flow-recap-secondary { font-size: 14px; font-weight: 700; line-height: 1.4; color: #ffffffd9; }
+.flow-recap-bars { display: flex; align-items: flex-end; gap: 2px; height: 58px; padding-bottom: 2px; border-bottom: 1px solid #ffffff40; }
+.flow-recap-bars i { flex: 1; min-width: 2px; border-radius: 2px 2px 0 0; background: #ffffff3d; }
+.flow-recap-bars i.is-current { background: #ffd166; }
+.flow-recap-bars.is-bar12 { gap: 4px; }
+.flow-recap-copy .flow-recap-teaser { color: #62625b; font-size: 14px; font-weight: 800; }
+.flow-recap-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.flow-recap-card.is-verdict .flow-recap-copy { justify-content: flex-start; gap: 8px; padding-top: 4px; }
+.flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: clamp(40px, 13vw, 50px); }
+.flow-recap-card.is-verdict .flow-recap-stamp { font-size: 17px; }
+.flow-recap-card.is-verdict .flow-recap-line { font-size: 15px; line-height: 1.5; }
+.flow-recap-rank-chip.is-big { display: inline-block; padding: 8px 14px; font-size: 17px; }
+.flow-recap-copy .flow-recap-delivery { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 13px; line-height: 1.4; }
+.flow-recap-delivery b { font-size: 15px; font-weight: 900; }
+.flow-recap-delivery span { color: #62625b; font-size: 12px; }
+.flow-recap-minibands { display: grid; gap: 2px; margin: 2px 0 0; padding: 0; list-style: none; }
+.flow-recap-minibands li { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: #f1f1ec; color: #77776f; font-size: 11px; line-height: 1.35; }
+.flow-recap-minibands li span { flex: 1; font-weight: 700; }
+.flow-recap-minibands li b { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flow-recap-minibands li em { padding-left: 6px; font-style: normal; font-size: 10px; font-weight: 900; }
+.flow-recap-minibands li.is-current { background: #d9362b; color: #fff; }
+.flow-recap-minibands li.is-below-cut { margin-top: 13px; }
+.flow-recap-minibands li small { position: absolute; left: 0; right: 0; top: -12px; border-top: 1.5px dashed #d9362b; color: #d9362b; font-size: 9px; font-weight: 800; line-height: 1.2; text-align: right; }
+.flow-recap-card.is-persona .flow-recap-copy { gap: 12px; }
+.flow-recap-copy .flow-recap-persona { color: #d9362b; font-size: clamp(40px, 13vw, 52px); line-height: 1.1; }
+.flow-recap-copy .flow-recap-persona-line { font-size: 18px; font-weight: 800; line-height: 1.45; }
+.flow-recap-traits { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flow-recap-traits li { padding: 5px 12px; border: 2px solid #242424; border-radius: 999px; background: #fff; font-size: 15px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.flow-recap-traits li.is-hero { background: #242424; color: #fff; }
+.flow-recap-copy .flow-recap-archetype { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; line-height: 1.4; }
+.flow-recap-archetype span { color: #77776f; font-size: 12px; font-weight: 700; }
+.flow-recap-archetype em { padding: 2px 8px; border-radius: 999px; background: #242424; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; }
+.flow-recap-highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.flow-recap-highlights.is-dense { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.flow-recap-highlights > div { min-width: 0; padding: 5px 8px; border-radius: 8px; background: #f4f1ea; }
+.flow-recap-highlights dt { color: #77776f; font-size: 10px; font-weight: 700; line-height: 1.3; }
+.flow-recap-highlights dd { margin: 0; font-size: 17px; font-weight: 900; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.flow-recap-highlights.is-dense dd { font-size: 15px; }
+.flow-recap-card.is-conclusion .flow-recap-memo { padding: 5px 9px; font-size: 16px !important; line-height: 1.35 !important; }
+.flow-recap-card.is-conclusion .flow-recap-friend { font-size: 13px; }
+
+/* The santa art takes whatever room the copy leaves, so dense cards shrink it instead of clipping text. */
+.flow-recap-art { flex-shrink: 1; min-height: 0; }
+
+/* Reveal timeline: staged cards only. Tap, reduced motion and the export copy all show the final state. */
+.flow-recap-card.is-staged { cursor: pointer; }
+.flow-recap-card.is-staged .flow-beat { animation: flow-recap-in .5s cubic-bezier(.2, .8, .2, 1) var(--beat, 0s) both; }
+.flow-recap-card.is-staged .flow-beat.is-pop, .flow-recap-card.is-staged .flow-beat.is-count-up { animation-name: flow-recap-pop; animation-duration: .7s; }
+.flow-recap-card.is-staged .flow-beat.is-slot { animation-name: flow-recap-slot; animation-duration: .9s; }
+.flow-recap-card.is-staged .flow-beat.is-flip { animation-name: flow-recap-flip; animation-duration: .8s; }
+@keyframes flow-recap-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes flow-recap-pop { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.12) rotate(2deg); } 100% { opacity: 1; transform: none; } }
+@keyframes flow-recap-slot { 0% { opacity: 0; transform: translateY(-110%); filter: blur(6px); } 35% { opacity: 1; transform: translateY(35%); filter: blur(4px); } 65% { transform: translateY(-12%); filter: blur(1px); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes flow-recap-flip { 0% { opacity: 0; transform: perspective(600px) rotateX(90deg); } 60% { opacity: 1; transform: perspective(600px) rotateX(-14deg); } 100% { opacity: 1; transform: none; } }
+@keyframes flow-recap-pulse { 50% { opacity: .45; } }
+@keyframes flow-recap-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+ .flow-recap-card.is-staged .flow-beat, .flow-recap-card-top span.is-pending, .flow-recap-rank-skeleton { animation: none !important; }
+}
+@media (max-width: 360px) {
+ .flow-recap-burst { min-height: 136px; padding: 24px 20px; }
+ .flow-recap-card.is-numbers .flow-recap-art { flex-basis: 104px; height: 104px; }
+ .flow-recap-copy .flow-recap-aside { font-size: 17px; }
+ .flow-recap-card.is-verdict .flow-recap-copy { gap: 5px; }
+ .flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: 36px; }
+ .flow-recap-card.is-verdict .flow-recap-stamp { padding: 2px 8px; font-size: 15px; }
+ .flow-recap-card.is-verdict .flow-recap-line { font-size: 14px; line-height: 1.4; }
+ .flow-recap-rank-chip.is-big { padding: 6px 12px; font-size: 15px; }
+ .flow-recap-minibands li { padding: 2px 8px; font-size: 10px; }
+ .flow-recap-minibands li.is-below-cut { margin-top: 11px; }
+ .flow-recap-card.is-persona .flow-recap-copy { gap: 9px; }
+ .flow-recap-card.is-conclusion .flow-recap-copy { gap: 4px; }
+ .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { font-size: 26px; }
+ .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-title { font-size: 13px; }
+ .flow-recap-card.is-conclusion .flow-recap-rank-chip { padding: 5px 10px; font-size: 13px; }
+ .flow-recap-highlights > div { padding: 3px 7px; }
+ .flow-recap-highlights dt { font-size: 9px; }
+ .flow-recap-highlights dd, .flow-recap-highlights.is-dense dd { font-size: 14px; }
+ .flow-recap-card.is-conclusion .flow-recap-memo { font-size: 14px !important; }
+ .flow-recap-card.is-conclusion .flow-recap-friend { font-size: 12px; line-height: 1.4; }
+ .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-hashtags { font-size: 11px; line-height: 1.4; }
+}
