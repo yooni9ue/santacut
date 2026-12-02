@@ -8,7 +8,20 @@ import java.time.Duration
  * 10차 실측에서 작가가 말풍선 하나만 보고 장면('장부', '자취')을 지어내거나, 상대가 받아친 말('안 잠 화장실')을 모른 채 '칼같은 포착'이라 썼다.
  * 작가 입력([toInput])과 검증([textsOf])이 같은 창을 본다. 상대 말은 이 창과 검증에만 쓰고 저장하지 않으며, 로그 사유에서도 가린다([containsBare]).
  */
-class LineContexts(private val values: Map<Int, List<ContextLine>>, private val hiddenNames: Set<String> = emptySet()) {
+class LineContexts(
+    private val values: Map<Int, List<ContextLine>>,
+    private val hiddenNames: Set<String> = emptySet(),
+    private val glosses: Map<Int, List<String>> = emptyMap(),
+) {
+    /**
+     * [lineId]번 줄 말풍선과 앞뒤 창의 헷갈리는 짧은 말 풀이(21판, [RoastRules.glossesIn]). `말풍선: 풀이`, `뒤1: 풀이`처럼 어느 메시지의 말인지 붙인다. 없으면 빈 목록이다.
+     */
+    fun glossesOf(lineId: Int?): List<String> = lineId?.let(glosses::get).orEmpty()
+
+    /** 작가 입력에 싣는 풀이. 줄 [lineIds] 가운데 풀이가 있는 것만 `줄번호 → 풀이 목록`으로 싣는다. */
+    fun glossesFor(lineIds: Collection<Int>): Map<String, List<String>> =
+        lineIds.distinct().mapNotNull { id -> glosses[id]?.takeIf(List<String>::isNotEmpty)?.let { notes -> id.toString() to notes } }.toMap()
+
     /** [word]가 창 안에서 어림으로 가린 상대 쪽 성명('김윤아')인지. 차단 목록에는 넣지 않지만 작가 문장에 나오면 이름 의심으로 떨어뜨린다. */
     fun hidesName(word: String): Boolean = word in hiddenNames
 
@@ -72,6 +85,7 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
 
     companion object {
         val EMPTY = LineContexts(emptyMap())
+        private const val QUOTE_TAG = "말풍선: "
         private val NOT_WORD = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]")
 
         /** 작가 입력과 검증이 보는 앞 메시지 수. */
@@ -117,7 +131,22 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
                     after.mapIndexed { order, index -> lineOf(messages[center], messages[index], order + 1, rules, names, ownText, Collected(masked, learned, hidden)) }
                 number to lines.sortedBy(ContextLine::offset)
             }.toMap()
-            return LineContexts(values, hidden)
+            val glosses = numbers.mapNotNull { number -> selfIndices.getOrNull(number - 1)?.let { center -> glossesAt(messages, center, rules)?.let { notes -> number to notes } } }.toMap()
+            return LineContexts(values, hidden, glosses)
+        }
+
+        /**
+         * 가운데 메시지 [center]와 그 앞뒤 창의 헷갈리는 짧은 말 풀이(21판). 풀이는 찾은 짧은 말의 뜻만 담고 본문은 담지 않으므로 [hooksOf]처럼 가리기 전 원문에서 찾는다
+         * (가린 본문에서는 '마음만'이 이름 꼴로 가려져 사양 풀이를 놓쳤다). 창 메시지는 순서 표시([ContextLine.orderTagOf])를 붙인다. 풀이가 없으면 null이다.
+         */
+        private fun glossesAt(messages: List<ScoringMessage>, center: Int, rules: RoastRules): List<String>? {
+            val own = rules.glossesIn(messages[center].normalizedText()).map { note -> "$QUOTE_TAG$note" }
+            val before = neighbors(messages, center, BACKWARD).mapIndexed { order, index -> -(order + 1) to index }
+            val after = neighbors(messages, center, FORWARD).mapIndexed { order, index -> order + 1 to index }
+            val window = (before + after).sortedBy { (offset, _) -> offset }.flatMap { (offset, index) ->
+                rules.glossesIn(messages[index].normalizedText()).map { note -> "${ContextLine.orderTagOf(offset)}: $note" }
+            }
+            return (own + window).distinct().takeIf(List<String>::isNotEmpty)
         }
 
         /**

@@ -37,7 +37,29 @@ class RoastReview(val output: RoastOutput?, val checks: RoastChecks, val candida
             if (node == null || !node.isObject) return RoastReview(null, RoastChecks.unreadable())
             val parsed = RoastOutput.from(node).resolved(brief, kept)
             val pick = RoastCandidates.choose(parsed, RoastOptions.from(node), brief, rules, RoastCandidates.Kept(kept, keptConclusion, keptVerdict), preferences)
-            return RoastReview(pick.output, RoastChecks.of(pick.output, brief, rules, kept, keptConclusion, keptVerdict), pick.fields)
+            val checks = RoastChecks.of(pick.output, brief, rules, kept, keptConclusion, keptVerdict)
+            return RoastReview(pick.output, if (preferences.vetoedFields().isEmpty()) checks else vetoed(checks, pick.output, preferences), pick.fields)
+        }
+
+        /**
+         * 편집이 장면을 잘못 읽었다고 막은 문장(21판, [RoastPreferences.vetoOf])이 고른 응답 [output]에 남은 필드에 그 사유를 더한 검증. 필드의 후보가 모두 막혀
+         * 후보 고르기가 막힌 문장을 남겼을 때 그 필드를 떨어뜨려 고쳐 쓰기 호출이나 대체 문장으로 넘기게 한다.
+         */
+        private fun vetoed(checks: RoastChecks, output: RoastOutput, preferences: RoastPreferences): RoastChecks = RoastChecks(
+            checks.toList().map { check ->
+                val veto = textOf(output, check.field)?.let { text -> preferences.vetoOf(check.field, text) }.orEmpty()
+                if (veto.isEmpty()) check else check.copy(reasons = check.reasons + veto)
+            },
+        )
+
+        /** [output]에서 [field](verdict_line, evidence[0], conclusion.title …)의 문장. 문장 필드가 아니면 null이다. */
+        private fun textOf(output: RoastOutput, field: String): String? = when (field) {
+            RoastChecks.VERDICT_LINE_FIELD -> output.verdictLine
+            ConclusionDraft.TITLE_FIELD -> output.conclusion.title
+            ConclusionDraft.FINAL_LINE_FIELD -> output.conclusion.finalLine
+            ConclusionDraft.MEMO_FIELD -> output.conclusion.santaMemo
+            ConclusionDraft.PERSONA_FIELD -> output.conclusion.personaLine
+            else -> output.evidence.toList().withIndex().firstOrNull { (index, _) -> EvidenceDrafts.fieldOf(index) == field }?.value?.line
         }
     }
 }

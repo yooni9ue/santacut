@@ -8,6 +8,7 @@ import com.santacut.TestRoasts
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.roast.model.RoastChecks
+import com.santacut.domain.roast.model.RoastPreferences
 import com.santacut.domain.roast.model.RoastSlots
 import com.santacut.infrastructure.global.config.RoastModelProperties
 import com.santacut.infrastructure.roast.client.RoastClient
@@ -123,7 +124,21 @@ class RoastServiceRepairTest {
         assertTrue(model.userTexts.none { text -> "\"task\":\"edit\"" in text }, model.userTexts.toString())
     }
 
+    @Test
+    fun `편집이 장면 오독으로 drop한 필드는 비워 고쳐 쓰기 호출이 그 사유와 함께 다시 쓰고 비어 온 캐릭터 한 줄은 편집에 채우게 맡긴다`() {
+        val model = ScriptedChatModel(listOf(FIRST, DROP_CARD, REPAIR))
+        val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
+        serviceOf(model).ask(brief, prompt, editor) { }
+
+        assertTrue("\"fill\":true" in model.userTexts[1], model.userTexts[1])
+        val repair = model.userTexts[2]
+        assertTrue("\"task\":\"repair\"" in repair, repair)
+        assertTrue("\"field\":\"evidence\"" in repair, repair)
+        assertTrue(RoastPreferences.VETOED in repair, repair)
+    }
+
     companion object {
+        private const val DROP_CARD = """{"picks":[{"field":"evidence[0]","index":0,"rewrite":"","check":"drop"}]}"""
         private const val EDIT = """{"picks":[]}"""
         private const val GIFT = 7600
         private const val MAX_CALLS = 3

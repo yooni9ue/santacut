@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
  * @property text 후보 문장
  * @property soft 이 후보가 걸린 벌점 사유의 틀 머리(값 없이). 없으면 싣지 않는다.
  * @property fix 이 후보를 떨어뜨린 대화에 없는 낱말. 있으면 이 낱말을 뺀 문장으로 다듬어야만 쓸 수 있다.
+ * @property repair 이 후보를 떨어뜨린 기계적 사유([CandidateText.repairs], 21판: 글자 수, 말풍선 베낌, 번역투 등). 있으면 그 사유를 고친 문장으로 다듬어야만 쓸 수 있다.
  */
 data class EditOption(
     val index: Int,
@@ -17,4 +18,5 @@ data class EditOption(
     val text: String,
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val soft: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val fix: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val repair: List<String> = emptyList(),
 )

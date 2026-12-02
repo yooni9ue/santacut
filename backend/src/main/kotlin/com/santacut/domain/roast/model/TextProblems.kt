@@ -16,6 +16,12 @@ class TextProblems(private val values: List<String>) {
     companion object {
         /** 따옴표·낫표 인용. 곧은·둥근 작은따옴표와 큰따옴표, 홑·겹낫표를 본다. 유행어 세기도 이 인용 밖만 본다([RoastRules.slangCountIn]). */
         val QUOTE = Regex("'([^'\\n]*)'|‘([^’\\n]*)’|\"([^\"\\n]*)\"|“([^”\\n]*)”|「([^」\\n]*)」|『([^』\\n]*)』")
+
+        /** 번역투 표지를 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). */
+        const val TRANSLATIONESE = "번역투"
+
+        /** 틀린 활용 꼴을 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). */
+        const val MISSPELLING = "맞춤법"
         private const val PARENTHESES = "()"
         private val HANGUL_RUN = Regex("[가-힣]{2,}")
 
@@ -606,6 +612,8 @@ class TextProblems(private val values: List<String>) {
             STRAY_ARROW.takeIf { strayArrowIn(text) },
             rules.rankClaimIn(text)?.takeIf { found -> kind in RANK_KINDS && !brief.saidInChat(found) }?.let { found -> "순위 자랑($found, 작가는 순위를 모른다. 판정·구간으로 찌른다)" },
             rules.narratorIn(text)?.let { found -> "1인칭 시점($found, 이 사람을 산타가 놀리는 3인칭으로 쓴다)" },
+            rules.translationeseIn(text)?.let { found -> "$TRANSLATIONESE($found, 단톡에서 말하듯 짧은 음슴체로 쓴다)" },
+            rules.misspellingIn(text)?.let { found -> "$MISSPELLING($found)" },
         ) + titleProblems(text, kind, brief, rules) + verdictProblems(text, kind, brief, rules) + santaVoiceProblems(text, kind, brief, rules) +
             (if (kind == RoastTextKind.EVIDENCE_LINE) beatProblems(text, rules) else emptyList())
 

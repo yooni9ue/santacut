@@ -133,8 +133,10 @@ class RecapRound12Test {
         val request = checkNotNull(sweet.editRequest(review.candidates, checkNotNull(review.output).conclusion))
         val verdict = checkNotNull(request.fieldNamed("verdict_line"))
 
-        assertEquals(listOf("'화이팅' 던지고 바로 잘 준비함."), verdict.options.map(EditOption::text), "떨어진 후보는 싣지 않는다")
-        assertEquals("A", verdict.options.single().angle)
+        assertEquals("'화이팅' 던지고 바로 잘 준비함.", verdict.options.first().text)
+        assertTrue(verdict.options.first().repair.isEmpty(), "통과한 후보는 고칠 사유가 없다")
+        assertTrue(verdict.options.drop(1).all { option -> option.repair.isNotEmpty() }, "기계적 사유로만 떨어진 후보는 그 사유와 함께 싣는다(21판)")
+        assertEquals("A", verdict.options.first().angle)
         assertFalse("transcript" in mapper.writeValueAsString(request))
 
         val edit = RoastEdit.from("""{"picks":[{"field":"verdict_line","index":0,"rewrite":"'화이팅' 보내고 바로 이불 속 직행함."},{"field":"없는필드","index":0,"rewrite":""}]}""", mapper)
@@ -166,7 +168,7 @@ class RecapRound12Test {
         )
         val contexts = LineContexts.of(messages, setOf(1), rules, null, "", mutableListOf(), mutableListOf())
 
-        assertEquals(listOf("[다른 사람] +5분|ㅇㅋ 간다"), contexts.toInput(listOf(1)).getValue("1"))
+        assertEquals(listOf("뒤1 [다른 사람] +5분|ㅇㅋ 간다"), contexts.toInput(listOf(1)).getValue("1"))
     }
 
     @Test
