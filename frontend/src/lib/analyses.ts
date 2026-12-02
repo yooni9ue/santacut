@@ -121,14 +121,8 @@ const failures: Record<string, string> = {
 };
 export const analysisFailure = (code: string | null) => failures[code ?? ""] ?? "심사를 완료하지 못했어요. 다른 파일로 다시 시도해 주세요.";
 export function analysisError(error: unknown) {
-  if (isAxiosError<{ code?: string; retry_at?: string }>(error)) {
+  if (isAxiosError<{ code?: string }>(error)) {
     if (error.response?.status === 413) return "파일이 너무 커요. 20MB 이하 파일을 선택해 주세요. 전송 경로에서 더 작은 크기 제한을 적용할 수도 있어요.";
-    if (error.response?.status === 429) {
-      const retryAt = error.response.data?.retry_at;
-      const date = retryAt ? new Date(retryAt) : null;
-      const suffix = date && Number.isFinite(date.getTime()) ? ` ${date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 이후 다시 시도해 주세요.` : " 잠시 후 다시 시도해 주세요.";
-      return `하루 제출 한도에 도달했어요.${suffix}`;
-    }
     const code = error.response?.data?.code;
     if (code && failures[code]) return failures[code];
   }

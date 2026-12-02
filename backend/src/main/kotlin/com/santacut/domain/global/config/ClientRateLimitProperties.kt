@@ -11,7 +11,7 @@ import java.time.Duration
  *
  * 국내 이동통신사는 공인 IPv4 하나를 많은 가입자가 나눠 쓰고(CGNAT), 학교·회사·카페 와이파이도 한 주소로 나간다.
  * 그래서 IP 한도는 한 사람의 남용을 막는 선이 아니라 한 네트워크가 비용을 몰아 쓰지 못하게 하는 큰 울타리로 둔다.
- * 사람 한 명의 한도는 참가자별 하루 제출 한도가, 전체 AI 비용은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.*`)가 맡는다.
+ * 전체 AI 비용은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.*`)가 맡는다.
  *
  * @property enabled 켜져 있을 때만 IP별 한도를 센다(`CLIENT_RATE_LIMIT_ENABLED`). 꺼져 있으면 아무 요청도 막지 않는다
  * @property registrationsPerClient IP 하나가 [registrationWindow] 동안 만들 수 있는 참가자 수

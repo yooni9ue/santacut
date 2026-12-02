@@ -33,7 +33,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 
 ## 한눈에 보기
 
-<p align="center"><img src="docs/images/stats.svg" alt="핵심 숫자: HTTP 엔드포인트 18개(dev 전용 3개 별도), SQLite 테이블 13개, 자동 테스트 575개, 오류 코드 39개, 지역 271개, 참가자당 24시간 3회 제출(AI 비용은 앱 안의 토큰 가드가 막음). 검증 작업자 1초, 분석 작업자 3초, 작업 임대 9분, 대기 작업 만료 24시간. 설계 선택 6가지." width="100%"></p>
+<p align="center"><img src="docs/images/stats.svg" alt="핵심 숫자: HTTP 엔드포인트 18개(dev 전용 3개 별도), SQLite 테이블 13개, 자동 테스트 575개, 오류 코드 40개, 지역 271개, 참가자별 제출 횟수 제한 없음(AI 비용은 앱 안의 토큰 가드가 막음). 검증 작업자 1초, 분석 작업자 3초, 작업 임대 9분, 대기 작업 만료 24시간. 설계 선택 6가지." width="100%"></p>
 
 ## 할 수 있는 일
 
@@ -74,7 +74,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 - AI 채점은 Spring AI와 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. 채점 뒤 「팩폭 산타」 작가는 따로 설정한 모델(기본 `gemini-3.5-flash`)을 부른다.
 - 채점 프롬프트(`score`)와 작가 프롬프트(`roast`)는 DB(`prompts`)에 판으로 쌓인다. AI를 부를 때마다 최신 판을 읽는다.
 - 같은 입력을 다시 내면 AI를 부르지 않고 지난 결과를 쓴다.
-- 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). IP별 한도는 기본으로 꺼 둔다. 같은 와이파이나 통신사 CGNAT, Vercel 프록시 뒤에 있는 실제 사용자를 IP 때문에 막지 않기 위해서다. 비용 상한은 AI 비용 가드와 참가자별 하루 제출 한도가 맡는다([클라이언트 IP와 IP별 한도](#클라이언트-ip와-ip별-한도)). 파일이 아닌 요청 본문은 2MB까지 받는다.
+- 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). IP별 한도는 기본으로 꺼 둔다. 같은 와이파이나 통신사 CGNAT, Vercel 프록시 뒤에 있는 실제 사용자를 IP 때문에 막지 않기 위해서다. 비용 상한은 AI 비용 가드가 맡는다([클라이언트 IP와 IP별 한도](#클라이언트-ip와-ip별-한도)). 파일이 아닌 요청 본문은 2MB까지 받는다.
 - 운영 프로필은 `SESSION_SECURE=true`가 아니면 뜨지 않고 Swagger를 끈다. HTTPS에서는 CSRF 쿠키 이름이 `__Host-XSRF-TOKEN`이다.
 - 서버는 환경마다 Lightsail `micro_3_0`(1GB) 한 대다. Caddy가 Let's Encrypt 인증서로 HTTPS를 맡고, HTTP는 HTTPS로 넘기며 HSTS를 붙인다.
 - 브라우저는 Vercel 화면의 rewrite로 같은 출처처럼 API를 부른다. API를 바로 부르는 출처는 CORS 허용 목록으로 정한다(dev는 `dev.santacut.me`와 `localhost:3000` 포함).
@@ -622,7 +622,6 @@ dev 전용이다. `PROMPT_ADMIN_ENABLED=true`이고 `PROMPT_ADMIN_TOKEN`이 있�
 - 앱 안의 비용 가드가 날짜별 토큰 합계로 한 달 9달러(`AI_BUDGET_MONTHLY_USD`)를 넘지 않게 막고, 호출 전에 그 호출의 어림 비용도 더해 본다.
 - 작가 호출 한 번은 입력 약 7,300토큰, 출력 약 500토큰이라 약 1.5센트이고, 작업 하나가 2~3번 부른다. 전에는 작가도 채점 단가로 세어 한도가 이 비용을 약 5분의 1로 덜 셌다. 호출 전 예약은 (입력 어림 + 어림 출력 1,500토큰(`santacut.ai.roast.estimated-output-tokens`)) × 3번이라 작업 하나에 약 7센트를 잠깐 잡아 둔다. 실제 사용량은 응답 메타데이터로 기록한다.
 - 하루 한도는 기본으로 없다(`AI_BUDGET_DAILY_USD=0`). Gemini는 선불 크레딧으로 써서 크레딧이 실제 상한이다.
-- 참가자당 24시간 3회 제출 한도는 비용 장치가 아니라 점수를 거듭 다시 뽑지 못하게 하는 제품 규칙이다.
 
 ## 기술 스택
 

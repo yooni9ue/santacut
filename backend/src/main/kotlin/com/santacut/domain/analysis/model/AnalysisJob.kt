@@ -289,18 +289,8 @@ class AnalysisJob(
         private const val STATUS_COLUMN_DEFINITION = "TEXT NOT NULL DEFAULT 'QUEUED'"
         private const val ZERO_COLUMN_DEFINITION = "INTEGER NOT NULL DEFAULT 0"
 
-        /** 한 참가자가 [SUBMISSION_WINDOW] 동안 제출할 수 있는 작업 수. */
-        const val MAX_DAILY_SUBMISSIONS = 3
-
         /**
-         * 참가자별 제출 한도를 세는 기간. 지금부터 거슬러 올라가는 이동 구간이다.
-         * [QUEUE_EXPIRY]와 길이는 같지만 뜻이 다르다. 이 값은 참가자 한도, 저 값은 작업 하나의 대기 수명이다.
-         */
-        val SUBMISSION_WINDOW: Duration = Duration.ofDays(1)
-
-        /**
-         * 대기 상태로 이 시간이 지나면 만료한다. AI가 꺼져 있거나 AI 비용 한도에 막혀 오래 밀린 작업을 정리하기 위한 값으로,
-         * 제출 한도 기간([SUBMISSION_WINDOW])과는 따로 조정할 수 있다.
+         * 대기 상태로 이 시간이 지나면 만료한다. AI가 꺼져 있거나 AI 비용 한도에 막혀 오래 밀린 작업을 정리하기 위한 값이다.
          */
         val QUEUE_EXPIRY: Duration = Duration.ofHours(24)
 
@@ -320,18 +310,6 @@ class AnalysisJob(
 
         /** 이 시각보다 먼저 만든 대기 작업은 [QUEUE_EXPIRY]를 넘겨 만료 대상이다. */
         fun queueExpiryCutoff(now: Instant): Instant = now.minus(QUEUE_EXPIRY)
-
-        /** 제출 한도를 셀 기간의 시작 시각. 이 시각 이후 만든 작업만 센다. */
-        fun submissionWindowStart(now: Instant): Instant = now.minus(SUBMISSION_WINDOW)
-
-        /**
-         * 기간 안에 이미 낸 작업 수가 한도에 닿았으면 더 받지 않는다.
-         * 기간 안 가장 오래된 제출([oldestSubmittedAt])이 기간 밖으로 빠지는 시각을 다시 낼 수 있는 시각으로 알린다.
-         */
-        fun verifyWithinDailyLimit(recentSubmissions: Long, oldestSubmittedAt: Instant?) {
-            if (recentSubmissions < MAX_DAILY_SUBMISSIONS) return
-            throw SantaCutException(ErrorCode.DAILY_USER_LIMIT, retryAt = oldestSubmittedAt?.plus(SUBMISSION_WINDOW))
-        }
 
         fun enqueue(
             participantId: UUID,
