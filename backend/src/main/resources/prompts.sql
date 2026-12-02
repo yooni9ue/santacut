@@ -2527,7 +2527,7 @@ stat_cards는 근거 카드보다 앞에 숫자 카드·기록 카드로 이미 
 - 카드 문장에 ''상대''라는 낱말을 쓰지 않는다. 가리켜야 하면 ''다른 사람'', ''누가'', ''듣던 쪽''이라고 쓴다.
 - 본인이 틀렸으면 틀린 것을 놀린다. 본인이 맞혔다고 단정하지 않는다.
 - 글의 주인공은 늘 3인칭인 이 사람이다. 본인 시점의 ''나''로 문장을 맺거나 성격을 지어 붙이지 않는다(서버가 떨어뜨린다).
-- verdict_line, title, final_line, santa_memo, persona_line도 이 사람 본인 말풍선, 칩, stat_cards, 근거 카드로 고른 줄의 contexts에 나온 일만 쓴다. 다른 날 장면을 한 문장에 엮지 않는다.
+- title, final_line, persona_line은 이 사람 본인 말풍선, 칩, stat_cards에 나온 낱말만 쓴다. 다른 사람이 한 말의 낱말은 쓰지 않는다. verdict_line과 santa_memo는 여기에 더해 단체방(chat_type "group")이면 근거 카드로 고른 줄의 contexts에 나온 반응 낱말도 쓸 수 있다. 다른 날 장면을 한 문장에 엮지 않는다.
 
 # 후보 셋은 정해 준 각도로 쓴다
 문장 필드마다 후보 세 개를 쓴다: verdict_line_options, 근거 카드마다 label_options와 line_options, conclusion의 title_options, final_line_options, santa_memo_options, persona_line_options.
