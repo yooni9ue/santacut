@@ -20,6 +20,22 @@ class SensitiveTextTest {
     }
 
     @Test
+    fun `15차 리뷰 - 어림수·약 올리기·약도·시간이 약·성격 진단·월급날·술주사·주사위는 잡지 않는다`() {
+        listOf(
+            "약 10분 늦음", "약 3시간 걸림", "약 올리지 마", "자꾸 약 올려", "약도 보내 줘", "시간이 약이다", "MBTI 진단 해 봄", "성격 진단 결과 웃김",
+            "월급날 쏜다", "월급 들어왔다 치킨 ㄱ", "술주사 또 시작", "주사위 굴려",
+        ).forEach { text -> assertFalse(SensitiveText.reveals(text), text) }
+    }
+
+    @Test
+    fun `15차 리뷰 - 이름 붙은 약과 복용 문맥, 마음의 병, 돈 사정 말을 잡는다`() {
+        listOf(
+            "피임약 챙겼어?", "혈압약 드셨대", "알약 삼키기 힘듦", "한약 지어 옴", "우울증약 바꿨대", "비타민약 먹었어", "정신과 예약함", "요즘 우울증 심함",
+            "공황 와서 쉼", "항우울제 줄였대", "주사 맞고 옴", "약값 너무 비쌈", "카드 연체됨", "파산 신청한대", "이자 독촉 전화 옴", "생활비 모자람", "통장 잔고 0원",
+        ).forEach { text -> assertTrue(SensitiveText.reveals(text), text) }
+    }
+
+    @Test
     fun `민감한 본인 줄은 순번만 쓰고 말풍선 후보에서 빼며 남은 줄의 순번은 그대로다`() {
         val messages = TestDossiers.selves(listOf("오늘 점심 뭐 먹지", "다행이다 약 잘 챙겨 먹어줘서 고마워", "저녁은 곱창 ㄱㄱ"))
         val lines = RoastLines.of(messages, rules)
