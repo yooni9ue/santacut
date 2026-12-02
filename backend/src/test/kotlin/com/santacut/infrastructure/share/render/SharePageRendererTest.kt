@@ -43,7 +43,7 @@ class SharePageRendererTest {
     fun `공유 페이지는 기존과 같은 문서 시작과 끝을 가지고 치환되지 않은 자리 표시자가 없다`() {
         val html = renderPage()
         assertTrue(html.startsWith("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">"))
-        assertTrue(html.endsWith("<a href=\"https://santacut.example\">나도 산타컷 받아보기</a></body></html>"))
+        assertTrue(html.endsWith("<a class=\"cta\" href=\"https://santacut.example\">나도 산타컷 받아보기 <span aria-hidden=\"true\">↗</span></a></body></html>"))
         assertFalse(html.contains("{{"))
     }
 

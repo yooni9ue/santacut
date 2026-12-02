@@ -54,12 +54,12 @@ class SharePageDeckRendererTest {
         assertContainsAll(
             html,
             longText,
-            ".card h3{min-width:0;",
-            ".card-text,.card-row{min-width:0;",
-            "overflow-wrap:anywhere;word-break:normal",
-            ".deck-head>div{min-width:0;flex:1}",
+            ".card h3 { min-width: 0;",
+            ".card-text, .card-row { min-width: 0;",
+            "overflow-wrap: anywhere; word-break: normal;",
+            ".deck-head > div { min-width: 0; flex: 1; }",
         )
-        assertFalse(html.contains(".card h3{font-family:SantaHeadline,sans-serif;font-size:28px;line-height:1.3;margin:0 0 14px;word-break:keep-all}"))
+        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
     }
 
     @Test
@@ -86,7 +86,7 @@ class SharePageDeckRendererTest {
                 "font-src 'self' https://santacut.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
             renderer.contentSecurityPolicy(PUBLIC_ORIGIN),
         )
-        assertTrue(html.contains("src:url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
+        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
     }
 
     private fun deckOf(vararg slides: ShareSlide): ShareDeck = ShareDeck(true, ShareSlides(slides.toList()))
