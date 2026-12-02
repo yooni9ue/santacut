@@ -184,6 +184,9 @@ class RoastService(
     /** 서버 대체 문장(roast/fallback.json). 리캡 덱의 되풀이 상한이 작가 문장을 구간 고정 문장으로 바꿀 때 쓴다(16차). */
     fun fallback(): RoastFallback = catalog.fallback
 
+    /** 펀치 틀의 대체 문장(roast/punch.json). 리캡 덱이 조회 때 덱 값을 품은 문장으로 바꿀 고정 문장에 더한다(17차). */
+    fun punchFallbacks(): List<String> = catalog.punch.fallbackTexts()
+
     /** [assessmentId] 평가에 팩폭 결과(리캡 카드 문장)가 있는지. */
     fun exists(assessmentId: String): Boolean = roastRepository.existsByAssessmentId(assessmentId)
 

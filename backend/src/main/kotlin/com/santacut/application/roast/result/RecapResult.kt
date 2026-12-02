@@ -38,7 +38,7 @@ data class RecapResult(
         private const val HUNDREDTHS_SCALE = 2
 
         /** 덱 되풀이 상한의 대체 글([RecapReplacements]). 구간 [gift]의 유행어 없는 고정 문장과 버릇 없이 쓰는 고정 산타의 한마디다. 대체 문장이 없으면 바꾸지 않는다. */
-        private fun replacementsOf(gift: GiftVerdict, fallback: RoastFallback?): RecapReplacements {
+        private fun replacementsOf(gift: GiftVerdict, fallback: RoastFallback?, punchFallbacks: Collection<String>): RecapReplacements {
             fallback ?: return RecapReplacements.NONE
             val band = fallback.bandOf(gift.grade())
             val evidence = EvidenceKind.entries.mapNotNull { kind ->
@@ -49,7 +49,7 @@ data class RecapResult(
             }
             return RecapReplacements(
                 fallback.memoOf(null, null, 0, emptyList()), band.plainFinalLine, band.plainVerdictLine, band.title, evidence,
-                fallback.genericTexts().toSet(), fallback.genericTemplates(),
+                (fallback.genericTexts() + punchFallbacks).toSet(), fallback.genericTemplates(),
             )
         }
         private const val SEED_SEPARATOR = ":"
@@ -57,7 +57,7 @@ data class RecapResult(
         /**
          * 최신 평가 [latest]와 그 평가의 순위 스냅숏 [snapshot](아직 순위에 오르지 않았으면 null), 꾸밈 값 [profile],
          * 덱에 맞춘 팩폭 내용 [content]([com.santacut.domain.roast.model.RoastContent.forDeck]), 조서 숫자 [numbers](조서 집계가 없으면 null이라 숫자 카드를 뺀다),
-         * 기록 카드 재료 [stats](없으면 기록 카드를 뺀다), 덱 되풀이 상한이 쓸 서버 대체 문장 [fallback](없으면 작가 문장을 바꾸지 않는다)으로 만든다.
+         * 기록 카드 재료 [stats](없으면 기록 카드를 뺀다), 덱 되풀이 상한이 쓸 서버 대체 문장 [fallback](없으면 작가 문장을 바꾸지 않는다), 조회 때 덱 값 문장으로 바꿀 펀치 틀 대체 문장 [punchFallbacks]로 만든다.
          * 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 싣고, 최신 평가가 아직 순위에 반영되지 않았을 때만 null이다.
          * 상위 비율은 참가자가 [ResultProfile.MIN_PARTICIPANTS_FOR_TOP_PERCENT]명 아래면 null이다(작은 모집단의 '상위 100%'는 꼴찌로 읽힌다).
          * 결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 순위로 채운다([RecapTopResult.rankWording]). 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구와 숫자·기록 카드 문구를 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
@@ -70,6 +70,7 @@ data class RecapResult(
             numbers: RecapNumbers?,
             stats: RecapStatBuilder? = null,
             fallback: RoastFallback? = null,
+            punchFallbacks: Collection<String> = emptyList(),
         ): RecapResult {
             val gift = GiftVerdict(latest.scoreHundredths)
             val rank = snapshot?.rank
@@ -77,7 +78,7 @@ data class RecapResult(
             return RecapResult(
                 latest.id, gift.skin(), BigDecimal.valueOf(latest.scoreHundredths.toLong(), HUNDREDTHS_SCALE), gift.scoreText(), gift.shareText(content.groupChat),
                 top, RecapCards.of(gift, content, profile, snapshot?.eta, "${latest.userId}$SEED_SEPARATOR${latest.scoreHundredths}".hashCode(), top.rankWording(),
-                    numbers, stats, replacementsOf(gift, fallback),
+                    numbers, stats, replacementsOf(gift, fallback, punchFallbacks),
                 ),
             )
         }

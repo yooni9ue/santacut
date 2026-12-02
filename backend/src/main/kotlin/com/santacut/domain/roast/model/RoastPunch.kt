@@ -48,6 +48,9 @@ data class RoastPunch(
         )
     }
 
+    /** 모든 틀의 대체 문장(구간 풀, 판정 풀, 판정 한 줄 풀). 덱 값이 없는 고정 문장이라 조회 때 덱 값을 품은 문장으로 바꾼다(17차, RecapPlainLines). */
+    fun fallbackTexts(): List<String> = bands.fallbacks() + skins.fallbacks() + verdicts.fallbacks()
+
     /** 판정 [verdict] 구간이 마지막 한 줄에 쓸 수 있는 모든 틀(구간 풀과 판정 풀). 배포 전에 대체 문장이 검증 규칙을 통과하는지 테스트가 확인한다. */
     fun poolOf(verdict: GiftVerdict): PunchTemplates = bands.of(verdict.grade().name) + skins.of(verdict.skin())
 
