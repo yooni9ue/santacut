@@ -3,6 +3,7 @@ package com.santacut.domain.roast.model
 /**
  * 리캡 기록 카드(STAT) 한 장의 서버 값. 조서 집계에서 바로 만들고 AI를 부르지 않는다. 문구는 recap/stats.json 후보를 참가자 시드로 고른 것이다.
  * 첫 박자 [teaser] 다음에 큰 값 [bigValue]가 터지고, 한 줄 [caption], 비교 [comparison], 덧붙는 사실 [secondaryLine], 산타 혼잣말 [santaAside]가 따라온다.
+ * 한 줄은 덱 값을 품은 후보가 없으면 null이다(18차: 값 없는 고정 한 줄이 여러 덱에 똑같이 찍혔다).
  *
  * @property kind 기록 종류(TIME, HABIT, DAYS, STYLE)
  * @property metricKey 카드가 말하는 지표 key(metrics.json key, 입버릇이면 `phrase_<key>`). 분석과 중복 막기에 쓴다.
@@ -23,7 +24,7 @@ data class RecapStat(
     val metricKey: String,
     val teaser: String,
     val bigValue: String,
-    val caption: String,
+    val caption: String?,
     val comparison: String?,
     val secondaryLine: String?,
     val santaAside: String,

@@ -47,8 +47,8 @@ data class CutCardResponse(
     val chipNote: String?,
     @field:Schema(description = "상 이름 꼴 라벨(8자 이하)", example = "감사품절상")
     val label: String,
-    @field:Schema(description = "한 줄(50자 이하, 숫자 없음). 관찰 한 문장과 펀치·결과 한 문장을 마침표로 끊은 두 문장입니다. 옛 결과는 32자 이하이거나 한 박자일 수 있습니다.")
-    val line: String,
+    @field:Schema(description = "한 줄(50자 이하, 숫자 없음). 관찰 한 문장과 펀치·결과 한 문장을 마침표로 끊은 두 문장입니다. 옛 결과는 32자 이하이거나 한 박자일 수 있습니다. 서버 고정 문장이었으면 null입니다(18차).", nullable = true)
+    val line: String?,
     @field:JsonProperty("dim_tag")
     @field:Schema(description = "영역 태그. 점수 장부라 리캡 덱에는 싣지 않아 늘 null입니다(옛 클라이언트 호환으로 필드만 남깁니다).", nullable = true, example = "협력 +")
     val dimTag: String?,

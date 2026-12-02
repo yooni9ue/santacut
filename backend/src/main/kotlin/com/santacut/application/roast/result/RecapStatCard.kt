@@ -24,7 +24,7 @@ data class RecapStatCard(
     val metricKey: String,
     val teaser: String,
     val bigValue: String,
-    val caption: String,
+    val caption: String?,
     val comparison: String?,
     val secondaryLine: String?,
     val santaAside: String,

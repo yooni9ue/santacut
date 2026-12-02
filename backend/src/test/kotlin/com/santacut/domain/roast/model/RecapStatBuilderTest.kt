@@ -48,9 +48,9 @@ class RecapStatBuilderTest {
         val five = timeAt(5)
 
         assertEquals("밤 12시", midnight.bigValue)
-        assertTrue(midnight.caption in captionsOf(RecapStatKeys.TIME_NIGHT), midnight.caption)
+        assertTrue(isVariant(midnight, RecapStatKeys.TIME_NIGHT), midnight.santaAside)
         assertEquals("새벽 5시", five.bigValue)
-        assertTrue(five.caption in captionsOf(RecapStatKeys.TIME_DAWN), five.caption)
+        assertTrue(isVariant(five, RecapStatKeys.TIME_DAWN), five.santaAside)
     }
 
     @Test
@@ -62,7 +62,7 @@ class RecapStatBuilderTest {
         assertEquals(ChipNote.ofPhrase(false, 141, 3_300, GOGO_BASELINE), habit.comparison, "근거 칩과 같은 분모(글 메시지 수)로 계산한다")
         assertEquals("보통 사람의 5.3배", habit.comparison)
         assertEquals("2위 '진짜' 31번", habit.secondaryLine)
-        assertTrue(habit.caption in captionsOf(RecapStatKeys.HABIT_TOP_GAP), habit.caption)
+        assertTrue(isVariant(habit, RecapStatKeys.HABIT_TOP_GAP), habit.santaAside)
         assertEquals("phrase_gogo", habit.metricKey)
     }
 
@@ -134,9 +134,9 @@ class RecapStatBuilderTest {
         val tie = cardOf(withPhrases(TestRecapStats.heavy, listOf(tally("gogo", "ㄱㄱ", 300), tally("ok", "ㅇㅋ", 300))), RecapStatKind.HABIT)
         val lead = cardOf(withPhrases(TestRecapStats.heavy, listOf(tally("gogo", "ㄱㄱ", 300), tally("ok", "ㅇㅋ", 200))), RecapStatKind.HABIT)
 
-        assertTrue(tie.caption in captionsOf(RecapStatKeys.HABIT_TOP_TIE), tie.caption)
+        assertTrue(isVariant(tie, RecapStatKeys.HABIT_TOP_TIE), tie.santaAside)
         assertEquals("공동 1위 'ㅇㅋ' 300번", tie.secondaryLine)
-        assertTrue(lead.caption in captionsOf(RecapStatKeys.HABIT_TOP_LEAD), lead.caption)
+        assertTrue(isVariant(lead, RecapStatKeys.HABIT_TOP_LEAD), lead.santaAside)
     }
 
     @Test
@@ -165,7 +165,7 @@ class RecapStatBuilderTest {
         val days = cardOf(TestRecapStats.heavy, RecapStatKind.DAYS)
 
         assertEquals("하루 214개", days.bigValue)
-        assertTrue("8월" in days.caption, days.caption)
+        assertTrue("8월" in days.caption.orEmpty(), days.caption)
         assertEquals("내 평소의 12배", days.comparison)
         assertEquals("올해 출석 187일", days.secondaryLine)
         assertEquals(7, assertNotNull(days.chart).highlight)
@@ -240,9 +240,9 @@ class RecapStatBuilderTest {
         assertEquals("ㅋㅎ 4,210개", mid.bigValue)
         assertEquals("최장 37연타, 7월 새벽 2시", mid.secondaryLine)
         assertEquals("laugh_density", mid.metricKey)
-        assertTrue(mid.caption in captionsOf(RecapStatKeys.HABIT_LAUGH_MID), mid.caption)
+        assertTrue(isVariant(mid, RecapStatKeys.HABIT_LAUGH_MID), mid.santaAside)
         assertNull(mid.comparison)
-        assertTrue(high.caption in captionsOf(RecapStatKeys.HABIT_LAUGH), high.caption)
+        assertTrue(isVariant(high, RecapStatKeys.HABIT_LAUGH), high.santaAside)
         assertEquals("보통 사람의 4.6배", high.comparison)
     }
 
@@ -256,7 +256,7 @@ class RecapStatBuilderTest {
         assertEquals("🎄 120번", emoji.bigValue)
         assertEquals("2위는 😂 40번", emoji.secondaryLine)
         assertNull(emoji.comparison)
-        assertFalse("얼굴" in emoji.caption || "얼굴" in emoji.santaAside, emoji.caption)
+        assertFalse("얼굴" in emoji.caption.orEmpty() || "얼굴" in emoji.santaAside, emoji.caption)
     }
 
     @Test
@@ -338,6 +338,17 @@ class RecapStatBuilderTest {
         cardOf(TestRecapStats.heavy.copy(clock = TestRecapStats.heavy.clock.copy(peakHour = hour)), RecapStatKind.TIME)
 
     /** [key] 변형의 한 줄 후보를 여럿이 있는 단톡 기준으로 채운 글. */
+    /** 18차: 값 없는 한 줄은 싣지 않아(null) 변형은 그 변형의 혼잣말 틀(슬롯 밖 글)로 가린다. 한 줄이 있으면 그 변형의 한 줄 틀이어야 한다. */
+    private fun isVariant(stat: RecapStat, key: String): Boolean {
+        val template = assertNotNull(templates.find(key))
+        val captionFits = stat.caption?.let { caption -> caption in captionsOf(key) || template.captions.toList().any { line -> fitsTemplate(caption, line) } } ?: true
+        return captionFits && template.asides.toList().any { line -> fitsTemplate(stat.santaAside, line) }
+    }
+
+    /** [text]가 틀 [template]의 슬롯 밖 글(두 글자 이상, 조사 한 글자는 뗀다)을 모두 품는지. */
+    private fun fitsTemplate(text: String, template: String): Boolean =
+        Slots.SLOT.split(template).map { part -> part.drop(1) }.filter { part -> part.length >= 2 }.all { part -> part in text }
+
     private fun captionsOf(key: String): List<String> =
         assertNotNull(templates.find(key)).captions.toList().mapNotNull(Slots.of(RecapSlot.ROOM to "단톡", RecapSlot.CROWD to "")::fillOrNull)
 
@@ -352,7 +363,7 @@ class RecapStatBuilderTest {
     private fun assertWithinLimits(stat: RecapStat) {
         assertTrue(length(stat.teaser) <= RecapStat.MAX_TEASER_LENGTH && stat.teaser.endsWith("…"), stat.teaser)
         assertTrue(length(stat.bigValue) <= RecapStat.MAX_BIG_VALUE_LENGTH, stat.bigValue)
-        assertTrue(length(stat.caption) <= RecapStat.MAX_CAPTION_LENGTH, stat.caption)
+        assertTrue(length(stat.caption.orEmpty()) <= RecapStat.MAX_CAPTION_LENGTH, stat.caption)
         assertTrue(length(stat.comparison.orEmpty()) <= RecapStat.MAX_COMPARISON_LENGTH, stat.comparison)
         assertTrue(length(stat.secondaryLine.orEmpty()) <= RecapStat.MAX_SECONDARY_LENGTH, stat.secondaryLine)
         assertTrue(length(stat.santaAside) <= RecapStat.MAX_ASIDE_LENGTH && '{' !in stat.santaAside, stat.santaAside)

@@ -15,7 +15,7 @@ object RecapPartnerNotes {
     /**
      * 공유 링크에 저장할 [card]. 상대 말에서 나온 조각을 뺀다. 남는 게 없으면 그 칸을 비운다.
      * 16차부터 칩 글자(덱 규칙이 칩 비교 문구를 칩 자리에 올린 경우의 방어), 보조 사실, 입버릇 순위 줄도 거르고,
-     * 캐릭터 한 줄이 상대 말에서 나온 비교를 품으면 남은 특징으로 엮은 서버 한 줄로 바꾼다.
+     * 캐릭터 한 줄이 상대 말에서 나온 비교를 품으면 뺀다(18차: 서버 고정 한 줄을 넣지 않는다).
      */
     fun publicOf(card: RecapDeckCard): RecapDeckCard {
         val traits = card.traits?.filterNot(::isPartnerDerived)
@@ -28,9 +28,7 @@ object RecapPartnerNotes {
             traits = traits,
             details = card.details?.filterNot(::isPartnerDerived),
             ranking = card.ranking?.filterNot(::isPartnerDerived),
-            personaLine = card.personaLine?.let { line ->
-                if (isPartnerDerived(line)) RecapPersonaCard.fallbackLineOf(traits.orEmpty(), card.archetypeName.orEmpty()) else line
-            },
+            personaLine = card.personaLine?.takeUnless(::isPartnerDerived),
         )
     }
 

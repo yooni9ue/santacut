@@ -166,7 +166,8 @@ class RecapApiTest @Autowired constructor(
 
         mockMvc.perform(get(RECAP_PATH).cookie(session))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.cards.length()").value(MIN_CARDS))
+            .andExpect(jsonPath("$.cards.length()").value(COAL_FALLBACK_CARDS))
+            .andExpect(jsonPath("$.cards[*].kind", contains("VERDICT", "CONCLUSION")))
     }
 
     @Test
@@ -234,7 +235,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[1].stat").value(`in`(listOf("TIME", "HABIT", "DAYS", "STYLE"))))
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].teaser", everyItem(endsWith("…"))))
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].big_value", everyItem(notNullValue())))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].caption", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].reveal", everyItem(`in`(listOf("COUNT_UP", "SLOT", "FLIP")))))
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
@@ -254,7 +255,6 @@ class RecapApiTest @Autowired constructor(
                 .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("CUTLINE")))))
                 .andExpect(jsonPath("$.cards[-3].kicker").value("올해의 단톡 캐릭터"))
                 .andExpect(jsonPath("$.cards[-3].title").isString)
-                .andExpect(jsonPath("$.cards[-3].persona_line").isNotEmpty)
                 .andExpect(jsonPath("$.cards[-3].traits.length()").value(allOf(greaterThanOrEqualTo(1), lessThanOrEqualTo(3))))
                 .andExpect(jsonPath("$.cards[-3].archetype_name").isString)
                 .andExpect(jsonPath("$.cards[-2].teaser").value("그래서 산타의 올해 판정은…"))
@@ -359,7 +359,10 @@ class RecapApiTest @Autowired constructor(
         /** 최장 연속 일수를 세기 전(집계 3판, 2026-12-02 전)에 저장한 volume 꼴(합성 예시). */
         private const val LEGACY_VOLUME_JSON =
             "{\"message_count\":40,\"text_count\":40,\"char_count\":400,\"active_days\":2,\"busiest_day\":{\"count\":24,\"month\":3}}"
-        private const val MIN_CARDS = 4
+        private const val MIN_CARDS = 3
+
+        /** 18차: 석탄 대체 덱의 깎인 말·살아남은 말 항목 점수 카드는 못 한 것을 짚는 카드라 싣지 않아 판정·결론 두 장이다. */
+        private const val COAL_FALLBACK_CARDS = 2
         private const val MAX_CARDS = 9
         private const val LEGACY_PROMPT_VERSION = 4
         private const val LEGACY_MODEL = "legacy-model"

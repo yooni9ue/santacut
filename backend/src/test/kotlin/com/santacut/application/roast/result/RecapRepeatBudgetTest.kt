@@ -6,6 +6,7 @@ import com.santacut.domain.share.model.RecapDeckKind
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -78,12 +79,12 @@ class RecapRepeatBudgetTest {
     }
 
     @Test
-    fun `16차 리뷰 M2 - 건강·돈 사정을 말한 근거 한 줄과 말풍선은 조회 때 대체 문구로 바꾼다`() {
+    fun `16차 리뷰 M2 - 건강·돈 사정을 말한 근거 한 줄과 말풍선은 조회 때 뺀다`() {
         val sick = evidenceCard("'빨리' 41번", null).copy(quote = "비염 도져서 못 감", line = "비염 나았다는 답이 옴. 산타도 안심함.")
         val cut = RecapRepeatBudget(emptyList(), replacements).applyTo(listOf(sick)).single() as RecapEvidenceCard
 
         assertNull(cut.quote)
-        assertEquals("이 장면은 산타 장부에 따로 남겨 둠. 내년에 다시 봄.", cut.line)
+        assertNull(cut.line, "18차: 고정 대체 문장 대신 뺀다")
         val fine = evidenceCard("'빨리' 41번", null).copy(line = "배 아파 죽겠다며 ㅋㅋ만 침. 산타도 웃음.")
         assertEquals(fine, RecapRepeatBudget(emptyList(), replacements).applyTo(listOf(fine)).single(), "웃음이 붙은 '배 아파'는 농담이다")
     }
@@ -100,18 +101,16 @@ class RecapRepeatBudgetTest {
     }
 
     @Test
-    fun `캐릭터 한 줄이 비면 입버릇 하나와 특징 하나만 엮은 30자 안의 서버 한 줄을 쓴다`() {
-        val line = RecapPersonaCard.fallbackLineOf(listOf("최고 8연타", "평균 20.2자"), "선 안 넘는 애", listOf("ㄱ?"))
+    fun `캐릭터 한 줄이 비면 입버릇 하나와 특징 하나를 엮은 30자 안의 서버 한 줄을 쓰고 엮을 값이 없으면 비운다`() {
+        val line = assertNotNull(RecapPersonaCard.fallbackLineOf(listOf("최고 8연타", "평균 20.2자"), listOf("ㄱ?")))
         assertTrue("'ㄱ?'" in line && "평균 20.2자" !in line, "17차: 특징 둘을 늘어놓지 않는다: $line")
         assertTrue(line.length <= RecapPersonaCard.MAX_LINE_LENGTH, line)
-        val single = RecapPersonaCard.fallbackLineOf(listOf("ㅋㅎ 3개", "최고 4연타"), "선 안 넘는 애")
-        assertTrue("ㅋㅎ 3개" in single && "최고 4연타" !in single, single)
-        assertEquals("올해 '선 안 넘는 애' 쪽으로 산타 장부에 적힘.", RecapPersonaCard.fallbackLineOf(emptyList(), "선 안 넘는 애"))
+        assertNull(RecapPersonaCard.fallbackLineOf(listOf("ㅋㅎ 3개", "최고 4연타")), "18차: 사실 하나만 든 '이게 이 사람 한 줄 요약' 틀은 쓰지 않는다")
+        assertNull(RecapPersonaCard.fallbackLineOf(emptyList(), listOf("ㄱㄱ")), "18차: 유형·고정 문장으로 채우지 않는다")
         val lines = listOf(listOf("밤 11시 출몰"), listOf("ㅋㅎ 4,210개"), listOf("평균 11자"), listOf("주말 41%"))
-            .map { traits -> RecapPersonaCard.fallbackLineOf(traits, "선 안 넘는 애", listOf("ㄱㄱ")) }
+            .map { traits -> assertNotNull(RecapPersonaCard.fallbackLineOf(traits, listOf("ㄱㄱ"))) }
         assertTrue(lines.all { found -> found.length <= RecapPersonaCard.MAX_LINE_LENGTH }, lines.toString())
         assertTrue(lines.map { found -> found.take(TAIL) }.distinct().size > 1, lines.toString())
-        assertTrue(RecapPersonaCard.fallbackLineOf(emptyList(), "아주아주아주아주아주아주 긴 유형 이름이라서 넘침").length <= RecapPersonaCard.MAX_LINE_LENGTH)
     }
 
     private fun deckWithHabitEverywhere(): List<RecapCard> = listOf(

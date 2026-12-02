@@ -27,13 +27,14 @@ class RecapDetailsTest {
     }
 
     @Test
-    fun `이미 두 장에 나온 사실은 싣지 않고 한 장에 나온 사실은 한 번만 더 싣는다`() {
-        val details = RecapDetails(pool, listOf("active_days", "active_days", "busiest_month"))
+    fun `18차 - 다른 자리에 이미 나온 사실은 싣지 않고 보조 사실끼리도 한 번만 싣는다`() {
+        val details = RecapDetails(pool, listOf("active_days", "busiest_month"))
 
         val first = details.next(RecapStatKind.DAYS, emptySet())
         val second = details.next(RecapStatKind.DAYS, emptySet())
         assertTrue("출석 187일" !in first + second)
-        assertEquals(1, (first + second).count { line -> line == "피크 달 8월 · 40개" })
+        assertEquals(0, (first + second).count { line -> line == "피크 달 8월 · 40개" })
+        assertEquals((first + second).size, (first + second).distinct().size)
     }
 
     @Test

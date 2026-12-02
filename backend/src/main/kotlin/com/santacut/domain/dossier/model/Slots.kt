@@ -14,7 +14,8 @@ class Slots(private val values: Map<String, String>) {
     /**
      * 슬롯을 값이나 조사로 바꾼 글. 값이 없는 슬롯이 있으면 [canFill]로 먼저 걸러야 한다.
      * 조사 슬롯 없이 값 슬롯 바로 뒤에 조사를 적은 꼴(`{kind}로`, `{longest}이면`)도 값의 끝소리에 맞춰 고친다(17차: '4번로', '37자이면').
-     * 끝소리를 알 수 없는 값(자모로 끝남)이면 적힌 조사를 그대로 둔다.
+     * 끝소리를 알 수 없는 값(자모로 끝남)이면 적힌 조사를 그대로 둔다. 빈 값(여럿 표시 슬롯)은 조사를 붙일 낱말이 없어 뒤 글을 그대로 둔다
+     * (18차: '{crowd}이 말 들리면'의 '이'를 빈 값의 조사로 보고 '가'로 바꿔 '가 말 들리면'이 찍혔다).
      */
     fun fill(template: String): String = filled(template, keepUnknown = false)
 
@@ -29,7 +30,7 @@ class Slots(private val values: Map<String, String>) {
             val replaced = if (keepUnknown && match.groupValues[NAME_GROUP] !in values) match.value else replacementOf(match)
             builder.append(replaced)
             cursor = match.range.last + 1
-            if (match.groupValues[JOSA_GROUP].isNotEmpty() || match.groupValues[NAME_GROUP] !in values) continue
+            if (match.groupValues[JOSA_GROUP].isNotEmpty() || match.groupValues[NAME_GROUP] !in values || replaced.isEmpty()) continue
             val trailing = TRAILING_PARTICLE.find(template.substring(cursor)) ?: continue
             val josa = Josa.of(trailing.groupValues[PARTICLE_GROUP]) ?: continue
             if (FinalSound.of(replaced) == FinalSound.UNKNOWN) continue

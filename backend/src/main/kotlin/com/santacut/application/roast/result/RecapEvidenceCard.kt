@@ -14,7 +14,8 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property chipText 서버 칩 글자(예: `'고마워' 0번`)
  * @property chipNote 칩 아래 비교 문구(예: "상위 8%급"). 견줄 근거가 없으면 null이다.
  * @property label 상 이름 라벨(예: 답장독촉상)
- * @property line 한 줄(숫자 없음)
+ * @property line 한 줄(숫자 없음). 서버 고정 문장이었거나 민감한 글이면 null이다(18차).
+ * @property chipText 서버 칩 글자. 말풍선과 맞지 않는 칩을 뺐으면 빈 글이다(18차, [RecapRepeatBudget.chipFits]).
  * @property dimTag 영역 태그. 점수 장부라 리캡 덱(2판)에는 싣지 않아 늘 null이다. 응답 필드는 남겨 둔다.
  * @property kicker 상 부문 키커(서버 상수, 예: 산타 픽 · 인정 부문). 점수 깎인 말도 애정 섞인 놀림으로 부른다.
  */
@@ -26,7 +27,7 @@ data class RecapEvidenceCard(
     val chipText: String,
     val chipNote: String?,
     val label: String,
-    val line: String,
+    val line: String?,
     val dimTag: String?,
     val kicker: String,
 ) : RecapCard {
