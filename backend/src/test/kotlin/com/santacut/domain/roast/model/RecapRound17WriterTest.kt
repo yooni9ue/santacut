@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * 리캡 17차(작가 프롬프트 22판, 편집 6판): 창 가운데 말풍선 끼우기, 남의 일을 본인 일로 쓴 줄 막기, 서술만 한 펀치와 긴 깔기 벌점, 음슴체 밖 끝말,
  * 덱마다 되풀이된 틀, 숫자만 늘어놓은 캐릭터 한 줄, 다른 사람이 크게 반응한 재료 줄. 예문은 이 테스트를 위해 새로 지은 합성 문장이다.
  */
-class RecapRound17Test {
+class RecapRound17WriterTest {
     private val rules = TestRoasts.catalog.rules
     private val mapper = TestRoasts.mapper
 
