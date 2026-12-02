@@ -43,6 +43,26 @@ class SharePageDeckRendererTest {
     }
 
     @Test
+    fun `긴 공유 문구는 좁은 화면에서 줄바꿈할 수 있도록 스타일을 포함한다`() {
+        val longText = "산타컷공유페이지에서잘리지않도록확인하는긴문구".repeat(8)
+        val html = renderer.renderDeck(
+            CARD,
+            deckOf(VERDICT.copy(headline = longText, rows = ShareSlideRows(listOf(ShareSlideRow("설명", longText))))),
+            PUBLIC_ORIGIN,
+        )
+
+        assertContainsAll(
+            html,
+            longText,
+            ".card h3 { min-width: 0;",
+            ".card-text, .card-row { min-width: 0;",
+            "overflow-wrap: anywhere; word-break: normal;",
+            ".deck-head > div { min-width: 0; flex: 1; }",
+        )
+        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
+    }
+
+    @Test
     fun `카드 글에 든 태그와 따옴표는 이스케이프해 스크립트 태그로 해석되지 않는다`() {
         val malicious = "<script>alert(1)</script>\"'</script>\u2028"
         val html = renderer.renderDeck(
@@ -66,7 +86,7 @@ class SharePageDeckRendererTest {
                 "font-src 'self' https://santacut.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
             renderer.contentSecurityPolicy(PUBLIC_ORIGIN),
         )
-        assertTrue(html.contains("src:url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
+        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
     }
 
     private fun deckOf(vararg slides: ShareSlide): ShareDeck = ShareDeck(true, ShareSlides(slides.toList()))
