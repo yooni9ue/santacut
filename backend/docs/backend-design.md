@@ -542,8 +542,8 @@ stateDiagram-v2
 - 분석 작업자의 폴링은 빈 채점 스레드마다 작업을 하나씩 잡아 넘긴다. 채점 스레드는 `santacut.ai.worker.concurrency`개(기본 3)이고, 작업을 끝내면 쉬지 않고 다음 작업을 잡다가 대기열이 비면 물러난다. 검증 작업자는 지금처럼 한 번에 원본 하나만 다룬다.
 - 작업 잡기(찾기와 리스 기록)는 한 트랜잭션에서 하고, 커밋까지 앱 안 잠금으로 묶는다. 비용 확인은 진행 중인 작업의 어림 비용까지 예약해 함께 더한다. 확인·예약과 사용량 기록도 커밋까지 한 잠금 안에서 한다. 동시에 확인을 통과한 작업들이 함께 한도를 넘지 않게 하려는 것이다(§4.4). 제공자 멈춤 상태는 모든 채점 스레드가 함께 쓴다.
 - 24시간 넘게 기다린 `VALIDATING`·`QUEUED` 작업은 `EXPIRED`로 끝낸다. 분석 작업자는 AI 모델이 꺼져 있어도 만료 정리부터 하고 쉰다. 검증 작업자도 돌 때마다 같은 정리를 한다.
-- 참가자 한 명은 최근 24시간 동안 3번까지 제출할 수 있다. 두 제출 API를 합쳐서 센다. 넘으면 `429 DAILY_USER_LIMIT`이고, 본문 `retry_at`과 `Retry-After` 헤더로 다시 낼 수 있는 시각을 알린다.
-- 앱에는 AI 호출 수 한도가 없다. 대신 토큰 비용 가드(한 달 9달러, 하루 한도는 기본으로 끔)와 호출 전 어림 비용 확인이 있다(§4.4). 참가자별 24시간 3회 제출 한도는 비용 장치가 아니라 제품 규칙이라 남긴다(점수를 거듭 다시 뽑지 못하게).
+- 참가자별 분석 제출 횟수 제한은 두지 않는다. 파일 크기·이벤트 수·시즌 기간과 선택적 IP 비상 제한은 계속 적용한다.
+- 앱에는 AI 호출 수 한도가 없다. 대신 토큰 비용 가드(한 달 9달러, 하루 한도는 기본으로 끔)와 호출 전 어림 비용 확인이 있다(§4.4).
 - 검증 작업자는 만료 정리, 원본 꺼내기, 결과 기록을 트랜잭션 셋으로 나눈다. 파싱은 트랜잭션 밖에서 하므로 그동안 DB 커넥션을 쥐지 않는다.
 - 검증을 세 번 넘게 시작하면 `RETRY_EXHAUSTED`로 끝낸다. 통과하면 점수 산정 시도 횟수를 0부터 센다.
 - 원본과 본인 이름은 검증이 끝나는 트랜잭션에서 지운다. 24시간 넘게 남은 원본은 지우고 그 작업은 `EXPIRED`로 끝낸다.
@@ -552,7 +552,7 @@ stateDiagram-v2
 
 ### 10.2 오류 코드
 
-HTTP 오류 본문은 `{ timestamp, status, error, path, code, message, retry_at }`이다. `code`는 [`ErrorCode.kt`](../src/main/kotlin/com/santacut/domain/global/exception/ErrorCode.kt)의 상수 이름이고 API 계약이다. CSRF 오류(`403`)나 없는 경로처럼 프레임워크가 만든 오류에는 `code`가 없다. `retry_at`은 기다리면 풀리는 한도 오류(`DAILY_USER_LIMIT`, `CLIENT_RATE_LIMITED`, `REGION_CHANGE_LIMITED`, `UPLOAD_BUSY`, `ANALYSIS_STREAM_LIMIT`)에만 붙는다.
+HTTP 오류 본문은 `{ timestamp, status, error, path, code, message, retry_at }`이다. `code`는 [`ErrorCode.kt`](../src/main/kotlin/com/santacut/domain/global/exception/ErrorCode.kt)의 상수 이름이고 API 계약이다. CSRF 오류(`403`)나 없는 경로처럼 프레임워크가 만든 오류에는 `code`가 없다. `retry_at`은 기다리면 풀리는 한도 오류(`CLIENT_RATE_LIMITED`, `REGION_CHANGE_LIMITED`, `UPLOAD_BUSY`, `ANALYSIS_STREAM_LIMIT`)에만 붙는다.
 
 | 코드 | 상태 | 뜻 |
 | --- | --- | --- |
@@ -581,7 +581,6 @@ HTTP 오류 본문은 `{ timestamp, status, error, path, code, message, retry_at
 | `INSUFFICIENT_EVIDENCE` | 422 | 점수를 매길 근거 부족(작업자 내부, 응답에는 `error_code`로) |
 | `UNSUPPORTED_FILE_FORMAT` | 422 | 지원하지 않는 파일 형식 |
 | `SPEAKER_NOT_IDENTIFIED` | 422 | 고른 본인 이름이 대화에 없음(작업자 내부, 응답에는 `error_code`로) |
-| `DAILY_USER_LIMIT` | 429 | 24시간 제출 한도 초과 |
 | `REGION_CHANGE_LIMITED` | 429 | 24시간 지역 변경 한도 초과(`retry_at` 있음) |
 | `REGION_CHANGE_SEASON_LIMIT` | 429 | 시즌 지역 변경 한도 초과 |
 | `ANALYSIS_PAYLOAD_MISSING` | 500 | 대기 작업에 입력이 없음(내부) |
@@ -669,7 +668,7 @@ HTTP 오류 본문은 `{ timestamp, status, error, path, code, message, retry_at
 - 원본은 작업 행이 아니라 `analysis_uploads` 테이블에 둔다. 폴링이 작업 행을 자주 읽는데, 같은 행에 20MB BLOB을 둘 수는 없다.
 - 검증 작업자는 만료 정리, 원본 꺼내기, 결과 기록을 트랜잭션 셋으로 나누고 파싱은 트랜잭션 밖에서 한다. 커넥션 풀이 1개라서, 파싱하는 동안 DB 커넥션과 SQLite 쓰기 잠금을 쥐면 안 된다.
 - 원본과 본인 이름은 검증이 끝나는 트랜잭션에서 지운다. 남아 있는 원본도 24시간 뒤에는 지운다. 파일 이름은 저장하지 않는다.
-- 하루 제출 한도와 Idempotency-Key는 이벤트 제출과 함께 쓴다. 같은 키를 두 API에 쓰면 `409 IDEMPOTENCY_CONFLICT`다.
+- Idempotency-Key는 이벤트 제출과 파일 제출이 함께 쓴다. 같은 키를 두 API에 쓰면 `409 IDEMPOTENCY_CONFLICT`다.
 
 ### 14.4 공유 카드와 비활성 링크 (2026-11-16)
 

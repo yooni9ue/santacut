@@ -79,13 +79,13 @@ class AnalysisFacade(
         now: Instant,
     ): AnalysisJob {
         analysisScoringService.verifyEnabled()
-        analysisJobService.verifyAcceptingSubmission(command.participantId, command.clientIp, now)
+        analysisJobService.verifyAcceptingSubmission(command.clientIp, now)
         return analysisJobService.enqueue(command.participantId, idempotencyKey, submission, payload, now)
     }
 
     private fun verifyNewUploadAcceptable(command: UploadAnalysisCommand, now: Instant) {
         analysisScoringService.verifyEnabled()
-        analysisJobService.verifyAcceptingSubmission(command.participantId, command.clientIp, now)
+        analysisJobService.verifyAcceptingSubmission(command.clientIp, now)
     }
 
     /**

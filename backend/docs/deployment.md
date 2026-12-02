@@ -125,7 +125,7 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | `springdoc.api-docs.enabled`, `springdoc.swagger-ui.enabled` (`SWAGGER_ENABLED`) | `true`(운영 프로필 `false`) | OpenAPI 명세(`/v3/api-docs`)와 Swagger UI. dev와 운영 모두 운영 프로필로 뜨므로 dev `app.env`에만 `SWAGGER_ENABLED=true`를 두고, 운영은 두지 않아 `404`다 |
 | `santacut.rate-limit.enabled` (`CLIENT_RATE_LIMIT_ENABLED`) | `false` | IP별 참가 등록·분석 제출 한도의 비상 스위치. 같은 와이파이·CGNAT·Vercel 뒤의 사용자를 IP로 막지 않도록 기본으로 끈다. 비용 상한은 AI 비용 가드가 맡는다. 꺼져 있으면 아래 `rate-limit`·`client-ip` 값은 쓰이지 않는다 |
 | `santacut.rate-limit.registrations-per-client`, `registration-window` | `60`, `1h` | 한도를 켰을 때 클라이언트 IP 하나가 창 동안 만들 수 있는 참가자 수. 넘으면 `429 CLIENT_RATE_LIMITED`와 `retry_at`. 이동통신사 CGNAT·공용 와이파이를 생각해 넉넉히 둔다 |
-| `santacut.rate-limit.submissions-per-client`, `submission-window` | `100`, `24h` | 한도를 켰을 때 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 참가자별 24시간 3회 한도와 함께 보고, 비용 상한은 AI 비용 가드가 맡는다 |
+| `santacut.rate-limit.submissions-per-client`, `submission-window` | `100`, `24h` | 비상시에 IP 한도를 켰을 때 클라이언트 IP 하나가 창 동안 낼 수 있는 분석 제출 수(JSON·원본 파일 합산). 기본은 꺼져 있다. 비용 상한은 AI 비용 가드가 맡는다 |
 | `santacut.client-ip.proxy-secrets` (`PROXY_SHARED_SECRET`) | 없음 | 선택. 없어도 막히는 것은 없다. 프론트엔드(Vercel)가 `X-SantaCut-Proxy-Key`로 보내는 공유 비밀. 바꾸는 동안은 쉼표로 `새값,옛값`을 둔다. 값마다 32자 이상이어야 하고, 아니면 앱이 뜨지 않는다. 로그에 남기지 않는다. `app.env`(KMS 암호화)에만 둔다. 예: `openssl rand -hex 32` |
 | `santacut.client-ip.enforce` (`CLIENT_IP_ENFORCE`) | `true` | 비밀이 있을 때 맞는 요청의 `X-Real-IP`만 믿는다. `false`면 보고 전용(맞음·틀림·없음을 세어 로그만 남기고 헤더는 믿는다). 프론트 배포를 확인하는 동안만 `false`로 둔다 |
 | `santacut.client-ip.trust-without-secret` (`CLIENT_IP_TRANSITION`) | `false`(운영 프로필 `true`) | 비밀이 없을 때 `X-Real-IP`를 확인 없이 믿는다(전환 모드). 비상 스위치를 켰을 때 방문자가 Vercel 주소 하나로 묶이지 않게 해 주는 값이다. 비밀을 넣으면 쓰이지 않는다 |
@@ -205,7 +205,7 @@ IP 한도는 기본으로 꺼져 있다. 켜면 앱 메모리에서 센다. 앱�
 
 Caddy 한도는 multipart 경계와 다른 파트를 감안해 파일 한도보다 1MB 크다. Tomcat `max-swallow-size`는 업로드를 거절한 뒤에도 남은 본문을 읽어, 연결을 끊지 않고 `413 FILE_TOO_LARGE` JSON을 보내게 한다. Caddy가 먼저 막으면 `code` 없는 `413`이 간다. 한도를 바꿀 때는 세 곳을 함께 바꾼다.
 
-256MB 힙을 지키려고 원본 파일 접수는 이 순서로 한다. 시즌·참가자·같은 `Idempotency-Key`의 작업·하루 제출 한도·IP 한도를 먼저 보고, 통과한 요청만 파일 내용을 메모리로 한 번 읽는다. 요청 해시는 내용을 이어 붙이지 않고 해시에 바로 흘려 넣으며, 저장할 때도 복사하지 않는다. 내용을 읽고 저장하는 일은 동시에 2개(`santacut.upload-intake.max-concurrent-uploads`)까지만 하고, 넘으면 `503 UPLOAD_BUSY`로 바로 돌려보낸다. 업로드 원본은 `analysis_uploads` 테이블에 잠깐 머물다 검증이 끝나면 지워지므로 별도 볼륨은 필요 없다.
+256MB 힙을 지키려고 원본 파일 접수는 이 순서로 한다. 시즌·참가자·같은 `Idempotency-Key`의 기존 작업·선택적 IP 한도를 먼저 보고, 통과한 요청만 파일 내용을 메모리로 한 번 읽는다. 요청 해시는 내용을 이어 붙이지 않고 해시에 바로 흘려 넣으며, 저장할 때도 복사하지 않는다. 내용을 읽고 저장하는 일은 동시에 2개(`santacut.upload-intake.max-concurrent-uploads`)까지만 하고, 넘으면 `503 UPLOAD_BUSY`로 바로 돌려보낸다. 업로드 원본은 `analysis_uploads` 테이블에 잠깐 머물다 검증이 끝나면 지워지므로 별도 볼륨은 필요 없다.
 
 ### 지역 시드
 

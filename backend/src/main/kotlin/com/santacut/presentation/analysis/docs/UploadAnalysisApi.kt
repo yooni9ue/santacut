@@ -25,7 +25,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "카카오톡 TXT가 100만 줄을, 인스타그램 JSON이 객체 100만 개를 넘으면 UNSUPPORTED_FILE_FORMAT입니다. " +
         "검증 실패는 상태 조회의 error_code(UNSUPPORTED_FILE_FORMAT, SPEAKER_NOT_IDENTIFIED, INSUFFICIENT_EVENTS)로 알립니다. " +
         "원본과 본인 이름은 검증이 끝나면 지우고, 늦어도 24시간 뒤에는 지웁니다. 파일 이름은 저장하지 않습니다. " +
-        "하루 제출 한도와 Idempotency-Key 규칙은 POST /v1/analyses와 같고 두 경로가 한도를 함께 셉니다. " +
+        "Idempotency-Key 규칙은 POST /v1/analyses와 같습니다. " +
         "같은 키로 같은 파일·출처·본인 이름을 다시 보내면 처음 작업을 돌려주고, 하나라도 다르면 충돌합니다.",
     tags = ["Analysis"],
     security = [SecurityRequirement(name = ApiDocs.SESSION_SECURITY)],
@@ -47,7 +47,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         ApiResponse(responseCode = "409", description = "같은 키로 다른 요청을 보냄(IDEMPOTENCY_CONFLICT) 또는 시즌 마감(SEASON_FROZEN)", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
         ApiResponse(responseCode = "413", description = "파일이 20MB를 넘음(FILE_TOO_LARGE). 앞단 프록시가 막으면 code 없이 올 수 있으며 같은 뜻으로 다룹니다.", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
         ApiResponse(responseCode = "422", description = "빈 파일, zip 파일, 바이너리 파일(UNSUPPORTED_FILE_FORMAT)", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
-        ApiResponse(responseCode = "429", description = "참가자 하루 제출 한도 초과(DAILY_USER_LIMIT) 또는 같은 IP의 제출 한도 초과(CLIENT_RATE_LIMITED). IP 한도는 기본으로 꺼져 있어 운영자가 비상시에 켰을 때만 나옵니다(켜면 24시간 100회). 본문 retry_at과 Retry-After 헤더(초)로 다시 낼 수 있는 시점을 알립니다.", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
+        ApiResponse(responseCode = "429", description = "같은 IP의 제출 한도 초과(CLIENT_RATE_LIMITED). IP 한도는 기본으로 꺼져 있어 운영자가 비상시에 켰을 때만 나옵니다(켜면 24시간 100회). 본문 retry_at과 Retry-After 헤더(초)로 다시 낼 수 있는 시점을 알립니다.", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
         ApiResponse(responseCode = "503", description = "점수 산정용 AI 모델이 설정되지 않음(AI_NOT_CONFIGURED) 또는 원본 파일 동시 접수 상한에 걸림(UPLOAD_BUSY). UPLOAD_BUSY는 Retry-After 헤더(초)와 retry_at 뒤에 같은 Idempotency-Key로 다시 올립니다.", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
         ApiResponse(responseCode = "500", description = ApiDocs.SERVER_ERROR_DESCRIPTION, content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
     ],

@@ -99,12 +99,8 @@ class AnalysisJobService(
         return existing
     }
 
-    /**
-     * 새 작업을 받을 수 있는지 확인한다. 참가자별 하루 제출 한도(JSON 제출과 원본 파일 합산)와
-     * 클라이언트 IP([clientIp])별 제출 한도를 함께 본다. IP 한도는 기본으로 꺼져 있고, 켜면 이 확인을 부를 때마다 하나씩 센다.
-     */
-    fun verifyAcceptingSubmission(participantId: UUID, clientIp: String?, now: Instant) {
-        verifyWithinDailyLimit(participantId, now)
+    /** 새 작업을 받을 수 있는지 확인한다. IP 한도는 기본으로 꺼져 있고, 켜면 이 확인을 부를 때마다 하나씩 센다. */
+    fun verifyAcceptingSubmission(clientIp: String?, now: Instant) {
         submissionLimit.acquire(clientIp, now)
     }
 
@@ -240,16 +236,6 @@ class AnalysisJobService(
 
     private fun findValidating(jobId: String): AnalysisJob? =
         analysisJobRepository.findById(jobId).orElse(null)?.takeIf { it.isValidating() }
-
-    /** 기간 안에 낸 작업 수가 한도에 닿았으면 더 받지 않는다. JSON 제출과 원본 파일 제출을 함께 센다. */
-    private fun verifyWithinDailyLimit(participantId: UUID, now: Instant) {
-        val userId = participantId.toString()
-        val windowStart = AnalysisJob.submissionWindowStart(now)
-        AnalysisJob.verifyWithinDailyLimit(
-            analysisJobRepository.countByUserIdAndCreatedAtAfter(userId, windowStart),
-            analysisJobRepository.findFirstByUserIdAndCreatedAtAfterOrderByCreatedAtAsc(userId, windowStart)?.createdAt,
-        )
-    }
 
     private fun season(): Season = Season(appProperties.seasonYear)
 

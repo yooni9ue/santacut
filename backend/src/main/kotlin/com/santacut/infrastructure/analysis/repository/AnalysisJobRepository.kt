@@ -15,10 +15,6 @@ interface AnalysisJobRepository : JpaRepository<AnalysisJob, String> {
 
     fun findFirstByUserIdOrderByCreatedAtDesc(userId: String): AnalysisJob?
 
-    fun countByUserIdAndCreatedAtAfter(userId: String, createdAt: Instant): Long
-
-    fun findFirstByUserIdAndCreatedAtAfterOrderByCreatedAtAsc(userId: String, createdAt: Instant): AnalysisJob?
-
     fun findFirstByStatusOrderByCreatedAtAsc(status: AnalysisJobStatus): AnalysisJob?
 
     fun findFirstByUserIdAndDigestHashAndFinishedAtIsNotNullOrderByFinishedAtDesc(
