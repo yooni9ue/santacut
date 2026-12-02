@@ -175,6 +175,7 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
         /**
          * [center] 앞([step] -1, [RADIUS]개)이나 뒤([step] 1, [FORWARD_RADIUS]개)로 자리표시·빈 메시지를 건너뛴 메시지 순번(가까운 것부터).
          * 날짜가 바뀌거나 이웃한 메시지 사이가 [MAX_GAP]보다 벌어지면 거기서 끊는다(작가 프롬프트 17판: 다음 날 다른 이야기를 같은 장면으로 엮었다).
+         * 건강·약·돈 사정이 드러나는 메시지([SensitiveText])는 본인 말이든 남의 말이든 창에 넣지 않고 건너뛴다(15차).
          */
         private fun neighbors(messages: List<ScoringMessage>, center: Int, step: Int): List<Int> {
             val picked = mutableListOf<Int>()
@@ -184,7 +185,7 @@ class LineContexts(private val values: Map<Int, List<ContextLine>>, private val 
             while (index in messages.indices && picked.size < radius) {
                 val message = messages[index]
                 if (breaksScene(previous, message)) break
-                if (!message.isPlaceholder() && message.normalizedText().isNotBlank()) picked += index
+                if (!message.isPlaceholder() && message.normalizedText().isNotBlank() && !SensitiveText.reveals(message.normalizedText())) picked += index
                 previous = message
                 index += step
             }
