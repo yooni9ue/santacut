@@ -12,6 +12,8 @@ import com.santacut.TestRoasts
 import com.santacut.domain.dossier.model.RoomBuckets
 import com.santacut.domain.dossier.model.RoomStats
 import org.junit.jupiter.api.Test
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -51,8 +53,14 @@ class RecapRound14Test {
         }
         assertNull(rules.punitiveIn("'깎아' 소리만 남기고 퇴장함."), "따옴표로 든 본인 말은 보지 않는다")
         val said = briefOf(GIFT, listOf(phrase("gaja", "가자", "27번")), listOf("오디션 또 탈락 ㅋㅋ 그래도 가자"), RoastSlots(1, 0, 0), quotes = listOf("가자"), transcript = true)
-        val own = TextProblems.of("오디션 소식을 올림. 탈락 소식에도 수영은 가자고 함.", RoastTextKind.EVIDENCE_LINE, said, rules).toList()
-        assertTrue(own.none { reason -> "벌주는 말" in reason }, "본인 대화에 있는 말을 짚는 것은 받는다 $own")
+        val card = EvidenceDraft(REASON, 1, GAJA, "오디션가자상", "오디션 소식을 올림. 탈락 소식에도 수영은 가자고 함.").problems(said, rules)
+        assertTrue(card.none { reason -> "벌주는 말" in reason }, "근거 카드가 고른 장면에 있는 말을 짚는 것은 받는다 $card")
+        val bare = TextProblems.of("오디션 소식을 올림. 탈락 소식에도 수영은 가자고 함.", RoastTextKind.EVIDENCE_LINE, said, rules).toList()
+        assertTrue(bare.any { reason -> "벌주는 말" in reason && RoastSeverity.isHard(reason) }, "장면 없이 재면 본인 대화에 있어도 떨어진다 $bare")
+        val verdict = RoastChecks.verdictProblemsOf("오디션 탈락도 '가자'로 넘긴 한 해.", said, rules)
+        assertTrue(verdict.any { reason -> "벌주는 말" in reason && RoastSeverity.isHard(reason) }, "줄 번호 없는 판정 한 줄은 예외가 없다 $verdict")
+        val persona = ConclusionDraft("가자왕", 1, GAJA, "{rank}도 결국 '가자'.", personaLine = "오디션 탈락도 '가자'로 넘기는 사람.").personaCheck(said, rules)
+        assertTrue(persona.reasons.any { reason -> "벌주는 말" in reason && RoastSeverity.isHard(reason) }, "캐릭터 한 줄도 예외가 없다 $persona")
         assertNull(rules.retiredFrameIn("여기서 난 수영 대신 헬스 감."), "물음표 없는 '여기서 난'은 틀이 아니다")
     }
 
@@ -225,7 +233,26 @@ class RecapRound14Test {
         assertTrue(head.detail.orEmpty().contains("갠톡"), "방 집계가 둘이면 갠톡이라 쓴다: $head")
     }
 
+    @Test
+    fun `기록 카드 글에 나오는 숫자 단위는 모두 견주는 단위이거나 보지 않는 단위다`() {
+        val known = StatCardHints.COUNTED_UNITS + StatCardHints.IGNORED_UNITS
+        val texts = listOf(TestRecapStats.heavy, TestRecapStats.average, TestRecapStats.quiet).flatMap { stats ->
+            listOf(true, false).flatMap { group ->
+                (0 until SEEDS).flatMap { seed -> TestRecapStats.builderOf(stats).cards(group, seed, Int.MAX_VALUE).toList() }
+                    .flatMap { stat -> listOfNotNull(stat.bigValue, stat.comparison, stat.secondaryLine, stat.trait, stat.value) }
+            }
+        } + Files.readString(Path.of(STATS_JSON))
+        val units = texts.flatMap { text -> UNIT_AFTER_NUMBER.findAll(text).map { match -> match.groupValues[1] }.toList() }.toSet()
+        assertTrue(units.isNotEmpty())
+        val unknown = units.filterNot { unit -> known.any(unit::startsWith) }
+        assertEquals(emptyList(), unknown, "새 단위는 StatCardHints.COUNTED_UNITS나 IGNORED_UNITS에 넣는다")
+    }
+
     companion object {
+        private const val STATS_JSON = "src/main/resources/recap/stats.json"
+
+        /** 수 바로 뒤(띄어쓰기 하나까지)의 단위 글자. 슬롯 자리 표시({count})는 수가 아니라 보지 않는다. */
+        private val UNIT_AFTER_NUMBER = Regex("[0-9][0-9,]*(?:\\.[0-9]+)?\\s?([가-힣%]+)")
         private const val GIFT = 8120
         private const val REASON = "reason"
         private const val GAJA = "phrase_gaja"
