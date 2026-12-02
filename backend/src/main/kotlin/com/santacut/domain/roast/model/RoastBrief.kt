@@ -575,7 +575,7 @@ class RoastBrief(
 
     /** [key] 칩이 적은 쪽이면 적은 쪽 조건([QuoteRule.acceptsLow], 16차), 아니면 [QuoteRule.accepts]로 [quote]를 본다. */
     private fun fitsRule(key: String, rule: QuoteRule, quote: LineQuote): Boolean =
-        if (facts.find(key)?.chip?.isLowSide() == true) rule.acceptsLow(quote, peakHour, kinds) else rule.accepts(quote, peakHour, kinds)
+        if (facts.find(key)?.low == true) rule.acceptsLow(quote, peakHour, kinds) else rule.accepts(quote, peakHour, kinds)
 
     /** [key] 칩의 말풍선 조건에 맞는 근거로 쓸 만한 본인 줄 번호(보낸 순서). 대표 말을 맞는 줄로 바꿔 끼울 때 쓴다. */
     fun fittingLines(key: String): List<Int> = candidateIdsFor(quoteRuleOf(key)).filter { lineId -> quoteFits(key, lineId) }
@@ -1321,7 +1321,7 @@ class RoastBrief(
                 hooks = hooks,
                 finalShapes = catalog.rules.finalShapesFor(seed),
                 statCards = statCards,
-                deckFacts = refreshed?.let { counted -> DeckFacts.of(counted, dossier.metrics.readings(counted)) } ?: DeckFacts.EMPTY,
+                deckFacts = refreshed?.let { counted -> DeckFacts.of(counted, dossier.metrics.readings(counted), isShortReplier(counted, dossier)) } ?: DeckFacts.EMPTY,
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()

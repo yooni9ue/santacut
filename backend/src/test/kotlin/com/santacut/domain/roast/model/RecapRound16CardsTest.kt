@@ -6,6 +6,8 @@ import com.santacut.TestRecapFacts.phrase
 import com.santacut.TestRecapStats
 import com.santacut.TestRoasts
 import com.santacut.domain.dossier.model.Slots
+import com.santacut.domain.share.model.RecapDeck
+import com.santacut.domain.share.model.RecapDeckCards
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -18,7 +20,7 @@ import kotlin.test.assertTrue
  * 리캡 16차: 덱 숫자와 거꾸로인 방향 말, 건강·잃은 돈, 꼴찌 순위 말, 지표 이름을 붙인 칭호를 떨어뜨리고, 서버 혼잣말은 덱 값을 짚는다.
  * 예문은 이 테스트를 위해 새로 지은 합성 문장이다(합성 대화와 심사 덱 문장을 옮기지 않는다).
  */
-class RecapRound16Test {
+class RecapRound16CardsTest {
     private val catalog = TestRoasts.catalog
 
     /** 말 많은 사람: 방 평균의 4배, 지분 43%, 출석 67일, 가장 바쁜 날이 평소의 5배, 짧은 말은 보통보다 적다. */
@@ -129,6 +131,36 @@ class RecapRound16Test {
         assertFalse(dry.quoteFits(low.key, 2))
         assertEquals(QuoteRule.LAUGH.hintFor(null, low = false), QuoteRule.LAUGH.hint)
         assertTrue("없이" in QuoteRule.LAUGH.hintFor(null, low = true))
+    }
+
+    @Test
+    fun `16차 리뷰 M8 - 줄 거르기는 넓게, 작가 문장은 웃음 섞인 몸 말·사돈·용돈·열나 웃김을 잡지 않는다`() {
+        listOf("머리 아파 ㅋㅋ", "감기 걸렸어", "열이 나서 쉼").forEach { text -> assertTrue(SensitiveText.reveals(text), text) }
+        listOf("배 아파 죽겠다며 ㅋㅋ만 침.", "열나 웃김 진짜.", "용돈 날렸다고 한탄함.", "사돈 날렸다는 농담.", "눈이 감기는 회의 시간.", "감기다 눈이.")
+            .forEach { text -> assertFalse(SensitiveText.revealsInSentence(text), text) }
+        listOf("감기 기운에 약부터 챙김.", "허리 아파서 조퇴함.", "용돈 아닌 돈 다 날렸음.").forEach { text -> assertTrue(SensitiveText.revealsInSentence(text), text) }
+    }
+
+    @Test
+    fun `16차 리뷰 M9 - 부정·방 꾸밈 말은 방향 말로 보지 않고 출석은 기간 대비로, 1등 자리는 꼴찌로 보지 않는다`() {
+        assertNull(DirectionWord.contradictionOf("조용한 한 해는 아님, 곱창 소집만 몇 번.", busy))
+        assertNull(DirectionWord.contradictionOf("방이 조용한 편일 때 혼자 판 깖.", busy))
+        assertNotNull(DirectionWord.contradictionOf("조용한 한 해 속에 곱창만 또렷함.", busy))
+        val spring = DeckFacts(activeDays = 80, periodDays = 91)
+        assertNull(DirectionWord.contradictionOf("하루도 안 빠지고 출석함.", spring), "석 달짜리 대화에서 80일이면 거의 날마다다")
+        assertNotNull(DirectionWord.contradictionOf("하루도 안 빠지고 출석함.", DeckFacts(activeDays = 80, periodDays = 365)))
+        assertNull(DirectionWord.contradictionOf("단답으로 방을 지킴.", DeckFacts(shortReplyHigh = true)), "짧은 답 근거가 있으면 단답은 맞는 말이다")
+        assertTrue(DeckWordProblems.of("1등 자리에 옴. 곱창은 산타가 삼.", RoastTextKind.FINAL_LINE, brief).none { reason -> DeckWordProblems.LAST_PLACE in reason })
+        assertTrue(DeckWordProblems.of("막차 탑승해도 선물은 확정.", RoastTextKind.FINAL_LINE, brief).none { reason -> DeckWordProblems.LAST_PLACE in reason })
+    }
+
+    @Test
+    fun `16차 리뷰 M1 - 카드 내용 판이 없거나 옛 판인 2판 공유 덱은 다시 만들 대상이고 1판 덱은 아니다`() {
+        val mapper = TestRoasts.mapper
+        assertTrue(RecapDeck.isStale(mapper.readTree("""{"version":2,"skin":"GIFT","cards":[]}""")))
+        assertFalse(RecapDeck.isStale(mapper.readTree("""{"version":2,"skin":"GIFT","cards":[],"revision":${RecapDeck.REVISION}}""")))
+        assertFalse(RecapDeck.isStale(mapper.readTree("""{"version":1,"skin":"GIFT"}""")))
+        assertEquals(RecapDeck.REVISION, RecapDeck.of("GIFT", RecapDeckCards(emptyList())).revision)
     }
 
     companion object {

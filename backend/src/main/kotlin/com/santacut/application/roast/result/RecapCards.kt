@@ -71,7 +71,7 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             replacements: RecapReplacements = RecapReplacements.NONE,
         ): RecapCards {
             val groupChat = numbers?.groupChatOf(content.groupChat) ?: content.groupChat
-            val allStats = stats?.cards(groupChat, seed, RecapStatKind.entries.size) ?: RecapStats.EMPTY
+            val allStats = stats?.cards(groupChat, seed, MAX_STAT_CARDS) ?: RecapStats.EMPTY
             val evidence = content.evidence.forRecap(gift.passed, content.conclusion?.heroChipKey).toList()
             val shown = allStats.limitedTo(statRoomOf(numbers, (if (numbers == null) 0 else 1) + evidence.size))
             val summary = RecapSummary(

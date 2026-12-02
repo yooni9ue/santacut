@@ -14,7 +14,11 @@ import kotlin.math.roundToInt
  * @property sharePercent 방 말풍선 가운데 본인 몫(%). 방 집계가 없으면 null이다.
  * @property activeDays 올해 출석 일수
  * @property busiestMultiple 가장 많이 보낸 날이 내 평소의 몇 배인지
- * @property shortReplyHigh 짧은 말 비율이 보통보다 많은 쪽인지(백분위 [SHORT_HIGH_PERCENTILE] 이상). 읽을 수 없으면 null이다.
+ * @property shortReplyHigh 짧은 말 비율이 보통보다 많은 쪽(백분위 [SHORT_HIGH_PERCENTILE] 이상)이거나 짧은 답 근거([RoastBrief.shortReplier])가 있는지. 읽을 수 없으면 null이다.
+ * @property periodDays 대화가 이어진 기간(말풍선이 있는 달 수 × 한 달 일수, 올해 안). 출석 비율의 분모다. 모르면 null이다.
+ *
+ * 말수 판단([isTalkative])은 방 집계가 있으면 방 평균 대비로만, 없으면 말풍선 [RecapNumbers.QUIET_MESSAGES]개 기준으로만 본다. 숫자 카드 혼잣말 구간([VolumeBucket])과
+ * 같은 쪽을 보게 하려는 것이다(방 평균보다 적게 보낸 569개 사용자는 '말을 아낀다'가 맞고, 방 집계가 없는 569개 사용자는 '조용한 한 해'가 틀리다).
  */
 data class DeckFacts(
     val messageCount: Int? = null,
@@ -23,7 +27,15 @@ data class DeckFacts(
     val activeDays: Int? = null,
     val busiestMultiple: Double? = null,
     val shortReplyHigh: Boolean? = null,
+    val periodDays: Int? = null,
 ) {
+    /** 대화 기간 대비 출석 비율. 출석이나 기간을 모르면 null이다. */
+    fun attendanceRatio(): Double? {
+        val days = activeDays ?: return null
+        val period = periodDays?.takeIf { value -> value > 0 } ?: return null
+        return days.toDouble() / period
+    }
+
     /** 말수가 많은 쪽인지. 방 평균 이상이거나, 방 집계가 없으면 말풍선이 [QUIET_MESSAGES]개 이상이다. */
     fun isTalkative(): Boolean = roomMultiple?.let { multiple -> multiple >= AT_AVERAGE } ?: ((messageCount ?: 0) >= QUIET_MESSAGES)
 
@@ -36,8 +48,11 @@ data class DeckFacts(
         private const val SHORT_HIGH_PERCENTILE = 60.0
         private const val SHORT_RATIO_KEY = "short_ratio"
 
-        /** 조서 집계 [stats]와 그 지표 읽기 [readings]로 만든다. */
-        fun of(stats: DossierStats, readings: MetricReadings): DeckFacts {
+        private const val DAYS_PER_MONTH = 30.4
+        private const val YEAR_DAYS = 365
+
+        /** 조서 집계 [stats]와 그 지표 읽기 [readings], 짧은 답 근거 [shortReplier]로 만든다. */
+        fun of(stats: DossierStats, readings: MetricReadings, shortReplier: Boolean = false): DeckFacts {
             val room = stats.room?.takeUnless { found -> found.isPair() }
             return DeckFacts(
                 stats.messageCount(),
@@ -45,7 +60,8 @@ data class DeckFacts(
                 stats.room?.shareOf(stats.messageCount())?.let { share -> (share * PERCENT).roundToInt() },
                 stats.volume.activeDays,
                 stats.volume.busiestDayMultiple(),
-                readings.find(SHORT_RATIO_KEY)?.let { reading -> reading.percentileRank() >= SHORT_HIGH_PERCENTILE },
+                readings.find(SHORT_RATIO_KEY)?.let { reading -> reading.percentileRank() >= SHORT_HIGH_PERCENTILE || shortReplier } ?: shortReplier.takeIf { it },
+                (stats.clock.monthly.count { count -> count > 0 } * DAYS_PER_MONTH).roundToInt().coerceAtMost(YEAR_DAYS).takeIf { days -> days > 0 },
             )
         }
     }

@@ -9,6 +9,8 @@ import kotlin.math.roundToInt
 /**
  * 숫자·기록 카드 아래에 붙는 보조 사실 후보(16차, 오너 요구 "고봉밥처럼 꽉꽉"). 조서 집계에서 셀 수 있는 값만 그대로 찍고 AI를 부르지 않는다.
  * 사실마다 어울리는 카드 종류([RecapDetail.kind])를 붙여 시간대 카드에는 시간 사실을, 날짜 카드에는 날짜 사실을 먼저 싣게 한다([RecapDetails]).
+ * 이름은 짧게 줄여(피크, 피크 달, 최다일, 최장 길이) 한 줄이 [MAX_LENGTH]자 안에 들게 한다(16차 리뷰 L1). 최다일·최애 이모지는 그 기록 카드와 같은 지표 key라
+ * 자기 카드의 큰 값을 되풀이하지 않는다(M3).
  * key는 기록 카드·요약 칸과 같은 지표 key를 써서 한 사실이 덱에서 두 장을 넘지 않게 센다. 값이 없거나 0이면 뺀다.
  */
 object RecapDetailFacts {
@@ -16,11 +18,9 @@ object RecapDetailFacts {
     const val MAX_LENGTH = 18
 
     const val BUSIEST_MONTH_KEY = "busiest_month"
-    const val BUSIEST_DAY_KEY = "busiest_day"
     const val ROOM_RANK_KEY = "room_rank"
     const val STREAK_KEY = "longest_streak_days"
     const val THANKS_KEY = "thanks_count"
-    const val EMOJI_TOP_KEY = "emoji_top"
 
     private const val PIECES = "개"
     private const val TIMES = "번"
@@ -30,6 +30,7 @@ object RecapDetailFacts {
     private const val SPACE = " "
     private const val DOT = " · "
     private const val QUOTE = "'"
+    private const val PHRASE_LABEL = "입버릇"
     private const val MIN_PHRASE_COUNT = 5
     private const val MAX_PHRASES = 4
     private const val MIN_BURST = 3
@@ -45,14 +46,14 @@ object RecapDetailFacts {
         val clock = stats.clock
         val peak = clock.peakHour?.let { hour ->
             clock.hourly.getOrNull(hour)?.takeIf { count -> count > 0 }?.let { count ->
-                detail(DossierMetric.PEAK_HOUR.key, "가장 바쁜 시각", RecapTimeRule.hourLabel(hour) + DOT + amount(count), RecapStatKind.TIME)
+                detail(DossierMetric.PEAK_HOUR.key, "피크", RecapTimeRule.hourLabel(hour) + DOT + amount(count), RecapStatKind.TIME)
             }
         }
         return listOfNotNull(
             peak,
-            ratio(DossierMetric.NIGHT_RATIO.key, "새벽 비율", clock.nightRatio, RecapStatKind.TIME),
-            clock.weekendRatio()?.let { value -> ratio(DossierMetric.WEEKEND_RATIO.key, "주말 비율", value, RecapStatKind.TIME) },
-            clock.topWeekday()?.let { day -> detail(RecapExtraFacts.TOP_WEEKDAY_KEY, "단골 요일", day + "요일", RecapStatKind.TIME) },
+            ratio(DossierMetric.NIGHT_RATIO.key, "새벽", clock.nightRatio, RecapStatKind.TIME),
+            clock.weekendRatio()?.let { value -> ratio(DossierMetric.WEEKEND_RATIO.key, "주말", value, RecapStatKind.TIME) },
+            clock.topWeekday()?.let { day -> detail(RecapExtraFacts.TOP_WEEKDAY_KEY, "단골", day + "요일", RecapStatKind.TIME) },
         )
     }
 
@@ -60,12 +61,12 @@ object RecapDetailFacts {
         val volume = stats.volume
         val month = stats.clock.busiestMonth?.let { found ->
             stats.clock.monthly.getOrNull(found - 1)?.takeIf { count -> count > 0 }?.let { count ->
-                detail(BUSIEST_MONTH_KEY, "제일 바쁜 달", DossierFormat.month(found) + DOT + amount(count), RecapStatKind.DAYS)
+                detail(BUSIEST_MONTH_KEY, "피크 달", DossierFormat.month(found) + DOT + amount(count), RecapStatKind.DAYS)
             }
         }
         return listOfNotNull(
             month,
-            volume.busiestDay?.let { day -> detail(BUSIEST_DAY_KEY, "최다일", DossierFormat.month(day.month) + DOT + amount(day.count), RecapStatKind.DAYS) },
+            volume.busiestDay?.let { day -> detail(DossierMetric.BUSIEST_DAY_MULTIPLE.key, "최다일", DossierFormat.month(day.month) + DOT + amount(day.count), RecapStatKind.DAYS) },
             volume.activeDays.takeIf { days -> days > 0 }?.let { days -> detail(DossierMetric.ACTIVE_DAYS.key, "출석", DossierFormat.amount(days.toDouble(), DAYS), RecapStatKind.DAYS) },
             volume.longestStreakDays?.takeIf { days -> days >= MIN_STREAK }?.let { days ->
                 detail(STREAK_KEY, "최장 연속", DossierFormat.amount(days.toDouble(), DAYS), RecapStatKind.DAYS)
@@ -77,16 +78,14 @@ object RecapDetailFacts {
         val phrases = stats.words.phrasesFrequent.byShownCount().toList()
             .filter { tally -> tally.key !in unheadlined && tally.shownCount() >= MIN_PHRASE_COUNT }
             .take(MAX_PHRASES)
-            .map { tally ->
-                detail(PhraseFactSpec.KEY_PREFIX + tally.key, "입버릇", QUOTE + tally.shownPhrase() + QUOTE + SPACE + DossierFormat.times(tally.shownCount()), RecapStatKind.HABIT)
-            }
+            .map { tally -> phraseDetail(PhraseFactSpec.KEY_PREFIX + tally.key, QUOTE + tally.shownPhrase() + QUOTE + SPACE + DossierFormat.times(tally.shownCount())) }
         val laugh = stats.laugh
         return phrases + listOfNotNull(
             laugh.laughCount.takeIf { count -> count > 0 }?.let { count -> detail(DossierMetric.LAUGH_DENSITY.key, "ㅋㅎ", amount(count), RecapStatKind.HABIT) },
             laugh.laughMaxRun?.takeIf { run -> run.length >= MIN_LAUGH_RUN }?.let { run ->
                 detail(DossierMetric.LAUGH_MAX_RUN.key, "최장 ㅋ", run.length.toString() + "연타", RecapStatKind.HABIT)
             },
-            stats.emoji.top.top()?.let { top -> detail(EMOJI_TOP_KEY, "최애 이모지", top.emoji + SPACE + DossierFormat.times(top.count), RecapStatKind.HABIT) },
+            stats.emoji.top.top()?.let { top -> detail(DossierMetric.EMOJI_DENSITY.key, "최애", top.emoji + SPACE + DossierFormat.times(top.count), RecapStatKind.HABIT) },
         )
     }
 
@@ -95,20 +94,20 @@ object RecapDetailFacts {
         val texts = stats.textCount()
         return listOfNotNull(
             style.longestMessageLength.takeIf { length -> length > 0 }?.let { length ->
-                detail(DossierMetric.LONGEST_MESSAGE_LENGTH.key, "최장 말풍선", DossierFormat.amount(length.toDouble(), LETTERS), RecapStatKind.STYLE)
+                detail(DossierMetric.LONGEST_MESSAGE_LENGTH.key, "최장 길이", DossierFormat.amount(length.toDouble(), LETTERS), RecapStatKind.STYLE)
             },
-            style.avgLength.takeIf { length -> length > 0 }?.let { length -> detail(DossierMetric.AVG_LENGTH.key, "평균 길이", DossierFormat.decimal(length, LETTERS), RecapStatKind.STYLE) },
-            style.burstMax.takeIf { count -> count >= MIN_BURST }?.let { count -> detail(DossierMetric.BURST_MAX.key, "최고 연타", count.toString() + "연타", RecapStatKind.STYLE) },
-            counted(DossierMetric.QUESTION_RATIO.key, "물음표 말풍선", style.questionRatio, texts),
-            counted(DossierMetric.EXCLAIM_RATIO.key, "느낌표 말풍선", style.exclaimRatio, texts),
+            style.avgLength.takeIf { length -> length > 0 }?.let { length -> detail(DossierMetric.AVG_LENGTH.key, "평균", DossierFormat.decimal(length, LETTERS), RecapStatKind.STYLE) },
+            style.burstMax.takeIf { count -> count >= MIN_BURST }?.let { count -> detail(DossierMetric.BURST_MAX.key, "최고", count.toString() + "연타", RecapStatKind.STYLE) },
+            counted(DossierMetric.QUESTION_RATIO.key, "물음표", style.questionRatio, texts),
+            counted(DossierMetric.EXCLAIM_RATIO.key, "느낌표", style.exclaimRatio, texts),
             (stats.messageCount() - texts).takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.MEDIA_RATIO.key, "사진·이모티콘", amount(count), RecapStatKind.STYLE)
             },
-            stats.words.thanksCount?.takeIf { count -> count > 0 }?.let { count -> detail(THANKS_KEY, "고맙다는 말", DossierFormat.times(count), RecapStatKind.STYLE) },
+            stats.words.thanksCount?.takeIf { count -> count > 0 }?.let { count -> detail(THANKS_KEY, "고마워", DossierFormat.times(count), RecapStatKind.STYLE) },
             stats.words.kindWords.total().takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.KIND_WORDS_DENSITY.key, "다정한 말", DossierFormat.times(count), RecapStatKind.STYLE)
             },
-            stats.reply.medianMinutes?.let { minutes -> detail(DossierMetric.REPLY_MEDIAN_MINUTES.key, "답장 중간값", DossierFormat.minutes(minutes), RecapStatKind.STYLE) },
+            stats.reply.medianMinutes?.let { minutes -> detail(DossierMetric.REPLY_MEDIAN_MINUTES.key, "답장 보통", DossierFormat.minutes(minutes), RecapStatKind.STYLE) },
         )
     }
 
@@ -129,4 +128,7 @@ object RecapDetailFacts {
 
     private fun detail(key: String, label: String, value: String, kind: RecapStatKind?): RecapDetail =
         RecapDetail(RecapFact(key, label, value, label + SPACE + value), kind)
+
+    /** 입버릇 사실은 이름 없이 입버릇과 횟수만 찍는다('ㄱㄱ' 23번). */
+    private fun phraseDetail(key: String, value: String): RecapDetail = RecapDetail(RecapFact(key, PHRASE_LABEL, value, value), RecapStatKind.HABIT)
 }

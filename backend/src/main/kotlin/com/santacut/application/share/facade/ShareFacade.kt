@@ -70,13 +70,18 @@ class ShareFacade(
     fun getPublicImage(command: PublicShareCommand): ShareImageResult =
         ShareImageResult(shareService.renderImage(ShareToken.from(command.token)))
 
+    /**
+     * 같은 결과로 만든 링크를 다시 쓴다. 한마디를 실을지는 이번 요청을 따르고, 카드 덱이 없으면 채우며,
+     * 카드 덱이 옛 카드 내용 판이면 지금 규칙으로 다시 만들어 바꿔 싣는다(16차 리뷰 M1). 링크(토큰)는 그대로다.
+     */
     private fun reuseShare(share: Share, snapshot: ResultSnapshot, includeQuote: Boolean): Share {
-        if (share.carriesQuote() == includeQuote && share.carriesRecap()) return share
+        val stale = shareService.isRecapStale(share)
+        if (share.carriesQuote() == includeQuote && share.carriesRecap() && !stale) return share
         val assessment = assessmentService.get(snapshot.assessmentId)
         val quoted = if (share.carriesQuote() == includeQuote) share else shareService.chooseQuote(share, assessment, includeQuote)
-        if (quoted.carriesRecap()) return quoted
+        if (quoted.carriesRecap() && !stale) return quoted
         val deck = recapDeckOf(assessment, snapshot) ?: return quoted
-        return shareService.attachRecap(quoted, deck)
+        return if (stale) shareService.replaceRecap(quoted, deck) else shareService.attachRecap(quoted, deck)
     }
 
     private fun issueShare(participantId: UUID, snapshot: ResultSnapshot, includeQuote: Boolean): Share {

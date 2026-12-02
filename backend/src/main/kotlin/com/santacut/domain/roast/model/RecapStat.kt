@@ -8,7 +8,7 @@ package com.santacut.domain.roast.model
  * @property metricKey 카드가 말하는 지표 key(metrics.json key, 입버릇이면 `phrase_<key>`). 분석과 중복 막기에 쓴다.
  * @property comparison 보통 사람이나 내 평소와의 비교. 정직하게 말할 거리가 없으면 null이다.
  * @property secondaryLine 숫자가 든 사실 한 줄. 없으면 null이다.
- * @property santaAside 숫자 없는 산타 혼잣말
+ * @property santaAside 산타 혼잣말. 16차부터 이 덱의 값(시각, 입버릇, 횟수, 달 등)을 슬롯으로 하나 이상 짚어 숫자가 들 수 있다(틀에는 숫자를 직접 쓰지 않는다).
  * @property chart 막대 그래프. 없는 종류면 null이다.
  * @property label 요약 칸 이름(예: 출몰, 입버릇). 결론 카드 요약(highlights)에서 [bigValue]와 짝을 이룬다.
  * @property trait 캐릭터 카드 특징 한 줄(12자 이하, 예: 밤 11시 출몰, '빨리' 141번)

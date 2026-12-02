@@ -58,7 +58,7 @@ data class RoastFactSpec(
         val chip = RoastChip(chipLabel, reading.chipValue(), ChipNote.ofPercentile(reading.percentileRank(), reading.medianMultiple()))
         return RoastFact(
             key, meaning, levels[index], group, chip, extremenessOf(reading.percentileRank()) * weight, quoteRuleAt(reading.percentileRank()),
-            directionAt(index, reading.rawValue()), dimension, topics,
+            directionAt(index, reading.rawValue()), dimension, topics, low = reading.percentileRank() < BLAND_LOW,
         )
     }
 

@@ -4,6 +4,7 @@ import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.ranking.model.ResultProfile
 import com.santacut.domain.ranking.model.ResultSnapshot
+import com.santacut.domain.roast.model.EvidenceKind
 import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RoastContent
@@ -40,7 +41,13 @@ data class RecapResult(
         private fun replacementsOf(gift: GiftVerdict, fallback: RoastFallback?): RecapReplacements {
             fallback ?: return RecapReplacements.NONE
             val band = fallback.bandOf(gift.grade())
-            return RecapReplacements(fallback.memoOf(null, null, 0, emptyList()), band.plainFinalLine, band.plainVerdictLine, band.title)
+            val evidence = EvidenceKind.entries.mapNotNull { kind ->
+                val copy = fallback.evidence[kind.key] ?: return@mapNotNull null
+                val label = copy.labels.plainTexts().firstOrNull() ?: return@mapNotNull null
+                val line = copy.lines.plainTexts().firstOrNull() ?: return@mapNotNull null
+                RecapEvidenceReplacement(RecapCardKind.valueOf(kind.name), label, line)
+            }
+            return RecapReplacements(fallback.memoOf(null, null, 0, emptyList()), band.plainFinalLine, band.plainVerdictLine, band.title, evidence)
         }
         private const val SEED_SEPARATOR = ":"
 

@@ -12,14 +12,27 @@ import com.santacut.domain.share.model.RecapDeckCard
 object RecapPartnerNotes {
     private const val JOIN = " · "
 
-    /** 공유 링크에 저장할 [card]. 상대 말에서 나온 조각을 뺀다. 남는 게 없으면 그 칸을 비운다. */
-    fun publicOf(card: RecapDeckCard): RecapDeckCard = card.copy(
-        comparison = card.comparison?.let(::stripped),
-        secondaryLine = card.secondaryLine?.let(::stripped),
-        chipNote = card.chipNote?.let(::stripped),
-        highlights = card.highlights?.filtered { highlight -> !isPartnerDerived(highlight.label + highlight.value) },
-        traits = card.traits?.filterNot(::isPartnerDerived),
-    )
+    /**
+     * 공유 링크에 저장할 [card]. 상대 말에서 나온 조각을 뺀다. 남는 게 없으면 그 칸을 비운다.
+     * 16차부터 칩 글자(덱 규칙이 칩 비교 문구를 칩 자리에 올린 경우의 방어), 보조 사실, 입버릇 순위 줄도 거르고,
+     * 캐릭터 한 줄이 상대 말에서 나온 비교를 품으면 남은 특징으로 엮은 서버 한 줄로 바꾼다.
+     */
+    fun publicOf(card: RecapDeckCard): RecapDeckCard {
+        val traits = card.traits?.filterNot(::isPartnerDerived)
+        return card.copy(
+            comparison = card.comparison?.let(::stripped),
+            secondaryLine = card.secondaryLine?.let(::stripped),
+            chipText = card.chipText?.let(::stripped),
+            chipNote = card.chipNote?.let(::stripped),
+            highlights = card.highlights?.filtered { highlight -> !isPartnerDerived(highlight.label + highlight.value) },
+            traits = traits,
+            details = card.details?.filterNot(::isPartnerDerived),
+            ranking = card.ranking?.filterNot(::isPartnerDerived),
+            personaLine = card.personaLine?.let { line ->
+                if (isPartnerDerived(line)) RecapPersonaCard.fallbackLineOf(traits.orEmpty(), card.archetypeName.orEmpty()) else line
+            },
+        )
+    }
 
     private fun stripped(line: String): String? = line.split(JOIN).filterNot(::isPartnerDerived).joinToString(JOIN).ifEmpty { null }
 

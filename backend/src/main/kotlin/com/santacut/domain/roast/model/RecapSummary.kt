@@ -53,10 +53,13 @@ class RecapSummary(
     }
 
     /**
-     * 요약 칸과 특징이 쓴 사실 key(칸마다 한 번). 보조 사실([RecapDetails])이 한 사실을 덱에서 두 장 넘게 싣지 않도록 센다.
-     * 요약 칸과 특징은 같은 사실을 함께 쓰지 않는다.
+     * 요약 칸·특징·대표 칩이 쓴 사실 key(카드마다 한 번). 보조 사실([RecapDetails])이 한 사실을 덱에서 두 장 넘게 싣지 않도록 센다(16차 리뷰 M4).
+     * 요약 칸과 특징은 같은 사실을 함께 쓰지 않는다. 대표 칩은 되풀이가 아니면 캐릭터·결론 두 장에 찍히고, 되풀이면 결론 카드에 대신 찍는 사실 하나다.
      */
-    fun usedKeys(): List<String> = (highlights() + traitFacts()).map(RecapFact::metricKey)
+    fun usedKeys(): List<String> {
+        val hero = if (repeatsHero()) listOfNotNull(reservedSpare()?.metricKey) else listOfNotNull(heroKey, heroKey)
+        return (highlights() + traitFacts()).map(RecapFact::metricKey) + hero
+    }
 
     /** 대표 칩([heroKey])이 덱의 기록 카드나 근거 카드가 이미 보여 준 사실인지. 그렇다면 캐릭터·결론 카드에 같은 숫자를 다시 찍지 않는다. */
     fun repeatsHero(): Boolean = heroKey != null && (heroKey in shown.coveredKeys() || heroKey in chipKeys)

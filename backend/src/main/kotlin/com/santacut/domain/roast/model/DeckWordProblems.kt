@@ -18,10 +18,13 @@ object DeckWordProblems {
     const val GLUED_TITLE = "지표 이름·자모 토막을 붙인 칭호"
     const val METRIC_NAME = "지표 이름을 문장에 그대로 썼다"
 
-    /** 꼴찌를 짚는 말. 순위 자리 뒤 '자리에 옴', '에 도달', '에서 살아남음', 꼴찌·꼴등·최하위·막차. */
+    /** 꼴찌를 짚는 말. 순위 자리 뒤 '자리에 옴', '에 도달', '에서 살아남음'과 꼴찌·꼴등·최하위. 1등·1위·첫 자리를 말한 것은 축하라 뺀다([isTopRank]). */
     private val LAST_PLACE_WORDS = Regex(
-        "꼴찌|꼴등|최하위|맨 꼴|막차 탑승|(등|위|등수)\\s?(자리에 (옴|왔|앉)|에 도달|에 안착|까지 (옴|왔)|에서 (살아남|버텨|버팀)|으로 (밀려|떨어))",
+        "꼴찌|꼴등|최하위|맨 꼴|(등|위|등수)\\s?(자리에 (옴|왔|앉)|에 도달|에 안착|까지 (옴|왔)|에서 (살아남|버텨|버팀)|으로 (밀려|떨어))",
     )
+
+    /** 순위 말 앞의 1등·1위·첫. 이 말에 붙은 '자리에 옴'은 꼴찌가 아니다. */
+    private val TOP_RANK = Regex("(1|일|첫)\\s?$")
 
     /** 자모 토막을 상·왕 앞이나 낱말 사이에 붙인 꼴('내년ㄱ상', '낮은ㅋ밀도왕'). */
     private val GLUED_JAMO = Regex("[가-힣][ㄱ-ㅎㅏ-ㅣ]+[?!~]*[가-힣]|[ㄱ-ㅎㅏ-ㅣ][?!~]*(상|왕)$")
@@ -29,10 +32,19 @@ object DeckWordProblems {
     /** 상·왕 앞에 붙으면 동사·형용사 줄기 토막이 되는 끝 글자('괜찮상', '싶왕'). */
     private val STEM_ENDINGS = setOf('찮', '않', '같', '싶', '겠', '었', '았', '했')
 
-    /** 칭호·라벨·문장에 그대로 쓰면 안 되는 지표 이름(칩 이름, 띄어쓰기 없이 비교). 마지막 '밀도'는 칭호·라벨에서만 본다. */
-    val METRIC_NAMES = listOf(
+    /** 칭호·라벨에 그대로 붙이면 안 되는 지표 이름(칩 이름, 띄어쓰기 없이 비교). */
+    private val METRIC_NAMES = listOf(
         "ㅋ밀도", "이모지밀도", "새벽출몰률", "달별기복", "평균길이", "짧은말풍선", "물음표살포율", "느낌표말풍선", "답장간격", "주말출몰률", "아침출몰률",
         "근무시간출몰률", "피크타임몰빵률", "하루폭주배수", "말풍선살포량", "협력점수", "밀도",
+    )
+
+    /**
+     * 맺음 문장에 쓰면 안 되는 지표 이름(띄어쓰기 없이 비교). 말로도 자연스러운 '답장 간격', '짧은 말풍선', '평균 길이'는 문장에서 받는다.
+     * '밀도'는 앞이 한글이 아닐 때만('ㅋ 밀도', 'ㅋ밀도') 지표 이름으로 본다('인구밀도'는 아니다).
+     */
+    private val SENTENCE_METRICS = listOf(
+        Regex("(?<![가-힣])밀도"), Regex("새벽출몰률"), Regex("달별기복"), Regex("물음표살포율"), Regex("느낌표말풍선"), Regex("주말출몰률"),
+        Regex("아침출몰률"), Regex("근무시간출몰률"), Regex("피크타임몰빵률"), Regex("하루폭주배수"), Regex("말풍선살포량"), Regex("협력점수"),
     )
 
     private val GLUED_KINDS = setOf(RoastTextKind.TITLE, RoastTextKind.LABEL)
@@ -45,21 +57,23 @@ object DeckWordProblems {
         val bare = TextProblems.QUOTE.replace(text, " ")
         return listOfNotNull(
             DirectionWord.contradictionOf(text, brief.deckFacts)?.let { found -> "$DIRECTION($found)" },
-            "$SENSITIVE(건강·돈)".takeIf { SensitiveText.reveals(bare) },
-            LAST_PLACE_WORDS.find(bare)?.let { found -> "$LAST_PLACE(${found.value}, 순위는 축하하는 말로만 쓴다)" },
+            "$SENSITIVE(건강·돈)".takeIf { SensitiveText.revealsInSentence(bare) },
+            LAST_PLACE_WORDS.findAll(bare).firstOrNull { match -> !isTopRank(bare, match) }?.let { found -> "$LAST_PLACE(${found.value}, 순위는 축하하는 말로만 쓴다)" },
             gluedTitleIn(text, brief.phraseTokens())?.takeIf { kind in GLUED_KINDS }?.let { found -> "$GLUED_TITLE($found, 사람을 부르는 자연스러운 말로 쓴다)" },
             metricNameIn(text)?.takeIf { kind in SENTENCE_KINDS }?.let { found -> "$METRIC_NAME($found, 숫자 이름은 칩에 맡기고 장면으로 쓴다)" },
         )
     }
 
-    /** 따옴표 인용 밖에서 [text]가 말하는 지표 이름(띄어쓰기 없이 견준다). 홀로 쓴 '밀도'는 문장에선 보지 않는다. 없으면 null이다. */
+    /** 따옴표 인용 밖에서 [text]가 말하는 지표 이름([SENTENCE_METRICS], 띄어쓰기 없이 견준다). 없으면 null이다. 조회 때 저장 문장을 바꾸는 데도 쓴다. */
     fun metricNameIn(text: String): String? {
         val compact = TextProblems.QUOTE.replace(text, " ").replace(" ", "")
-        return SENTENCE_METRIC_NAMES.firstOrNull(compact::contains)
+        return SENTENCE_METRICS.firstNotNullOfOrNull { pattern -> pattern.find(compact)?.value }
     }
 
-    private val SENTENCE_METRIC_NAMES by lazy { METRIC_NAMES.filter { name -> name != BARE_DENSITY } }
-    private const val BARE_DENSITY = "밀도"
+    /** [match]가 순위 말(등·위로 시작)이고 그 바로 앞이 1등·1위·첫인지. */
+    private fun isTopRank(text: String, match: MatchResult): Boolean = match.value.first() in RANK_HEADS && TOP_RANK.containsMatchIn(text.substring(0, match.range.first))
+
+    private const val RANK_HEADS = "등위"
 
     /**
      * 칭호·라벨 [text]가 지표 이름을 붙였거나, 자모 토막을 붙였거나, 입버릇 [phrases]를 상·왕 앞 줄기 토막으로 붙인 꼴이면 그 조각. 아니면 null이다.
