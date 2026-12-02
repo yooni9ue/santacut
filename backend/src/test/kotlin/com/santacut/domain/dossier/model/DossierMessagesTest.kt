@@ -62,7 +62,7 @@ class DossierMessagesTest {
     }
 
     @Test
-    fun `1대1 대화에서 상대 말 뒤 10분 넘게 조용했다가 온 본인 첫 답장 간격의 중앙값을 분으로 낸다`() {
+    fun `1대1 대화에서 상대 말 바로 뒤에 온 본인 답장 간격의 중앙값을 분으로 낸다`() {
         val reply = tally(conversation(samples = 10)).stats.reply
 
         assertEquals(ReplyStats(true, SLOW_REPLY_MINUTES.toInt()), reply)
@@ -70,10 +70,23 @@ class DossierMessagesTest {
 
     @Test
     fun `표본이 10개보다 적거나 단체방이면 답장 간격은 없다`() {
-        assertNull(tally(conversation(samples = 9)).stats.reply.medianMinutes)
+        assertNull(tally(conversation(samples = 8)).stats.reply.medianMinutes)
         val group = conversation(samples = 10) + partner(at(12, 1, 10), "다른 사람", "상대2")
         assertFalse(tally(group).stats.reply.oneOnOne)
         assertNull(tally(group).stats.reply.medianMinutes)
+    }
+
+    @Test
+    fun `밤을 넘긴 간격은 답장으로 보지 않아 몇 분 안에 답하는 대화의 답장 간격이 몇 분으로 나온다`() {
+        val quick = List(12) { index ->
+            val asked = at(5, 1 + index, 21)
+            listOf(partner(asked, "물어봄"), self(asked.plusMinutes(2), "답함"), partner(asked.plusMinutes(3), "자자"))
+        }.flatten()
+        val overnight = List(12) { index -> self(at(5, 2 + index, 9), "잘 잤어") }
+
+        val reply = tally((quick + overnight).sortedBy(ScoringMessage::localTime)).stats.reply
+
+        assertEquals(2, reply.medianMinutes)
     }
 
     @Test
@@ -281,7 +294,7 @@ class DossierMessagesTest {
         assertEquals(listOf(EmojiTally(family, 2)), emoji.top.toList())
     }
 
-    /** 상대 말 뒤 [SLOW_REPLY_MINUTES]분 만에 본인이 답한 표본 [samples]개와, 5분 만에 답해 표본이 아닌 대화 하나. */
+    /** 상대 말 뒤 [SLOW_REPLY_MINUTES]분 만에 본인이 답한 표본 [samples]개와, 5분 만에 답한 표본 하나. */
     private fun conversation(samples: Int): List<ScoringMessage> =
         List(samples) { index ->
             val asked = at(4, 1, 9).plusHours(index * 2L)
