@@ -82,7 +82,7 @@ class RecapStatBuilderTest {
         val habit = cardOf(stats, RecapStatKind.HABIT)
 
         assertEquals("'ㄱ?' 12번", habit.bigValue)
-        assertNull(habit.secondaryLine)
+        assertEquals("'진짜' 40번도 자주 침", habit.secondaryLine, "15차: 1위 줄을 비운 시그니처 카드는 내세울 수 있는 다른 입버릇을 적는다")
         textsOf(habit).forEach { text -> assertFalse("짜증" in text, text) }
     }
 
@@ -180,16 +180,17 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `말수 적은 사용자는 입버릇, 출석, 스타일 카드를 받고 말풍선 수에 끌려가는 짧은 최장 말풍선은 견주지 않는다`() {
+    fun `말수 적은 사용자는 시간대, 입버릇, 출석, 스타일 카드를 받고 말풍선 수에 끌려가는 짧은 최장 말풍선은 견주지 않는다`() {
         val stats = cardsOf(TestRecapStats.quiet)
 
-        assertEquals(listOf(RecapStatKind.HABIT, RecapStatKind.DAYS, RecapStatKind.STYLE), stats.map(RecapStat::kind))
-        val days = stats[1]
+        assertEquals(listOf(RecapStatKind.TIME, RecapStatKind.HABIT, RecapStatKind.DAYS, RecapStatKind.STYLE), stats.map(RecapStat::kind))
+        assertTrue(stats[0].secondaryLine.orEmpty().contains("전체의"), stats[0].secondaryLine)
+        val days = stats[2]
         assertEquals("41일", days.bigValue)
         assertEquals("active_days", days.metricKey)
         assertNull(days.comparison)
         assertEquals("주로 수요일에 나타남", days.secondaryLine)
-        val style = stats[2]
+        val style = stats[3]
         assertEquals("longest_message_length", style.metricKey)
         assertEquals("14자", style.bigValue)
         assertNull(style.comparison)
@@ -197,10 +198,12 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `요일 차이가 크지 않으면 주로 나타난 요일을 적지 않는다`() {
+    fun `요일 차이가 크지 않으면 주로 나타난 요일 대신 가장 많이 보낸 달을 적는다`() {
         val flat = TestRecapStats.quiet.copy(clock = TestRecapStats.quiet.clock.copy(weekday = listOf(15, 16, 20, 16, 17, 15, 15)))
+        val secondary = assertNotNull(cardOf(flat, RecapStatKind.DAYS).secondaryLine)
 
-        assertNull(cardOf(flat, RecapStatKind.DAYS).secondaryLine)
+        assertFalse("요일" in secondary, secondary)
+        assertTrue(secondary.endsWith("로 제일 자주 옴"), secondary)
     }
 
     @Test
@@ -218,12 +221,14 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `말풍선이 이백 개 아래거나 최다 시각이 없으면 시간대 카드를, 서른 개 아래면 날짜 카드를 만들지 않는다`() {
+    fun `말풍선이 백 개 아래거나 최다 시각이 없으면 시간대 카드를, 서른 개 아래면 날짜 카드를 만들지 않는다`() {
         val noPeak = TestRecapStats.heavy.copy(clock = TestRecapStats.heavy.clock.copy(peakHour = null))
         val tiny = TestRecapStats.quiet.copy(volume = TestRecapStats.quiet.volume.copy(messageCount = 20, textCount = 20))
+        val fewer = TestRecapStats.quiet.copy(volume = TestRecapStats.quiet.volume.copy(messageCount = 99, textCount = 99))
 
         assertTrue(cardsOf(noPeak).none { stat -> stat.kind == RecapStatKind.TIME })
-        assertTrue(cardsOf(TestRecapStats.quiet).none { stat -> stat.kind == RecapStatKind.TIME })
+        assertTrue(cardsOf(fewer).none { stat -> stat.kind == RecapStatKind.TIME })
+        assertTrue(cardsOf(TestRecapStats.quiet).any { stat -> stat.kind == RecapStatKind.TIME }, "15차: 말풍선 124개도 시간대 카드를 받는다")
         assertTrue(cardsOf(tiny).none { stat -> stat.kind == RecapStatKind.DAYS })
     }
 

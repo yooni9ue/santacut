@@ -8,7 +8,8 @@ import com.santacut.domain.dossier.model.Slots
 /**
  * 날짜 기록 카드(DAYS). 말풍선이 [MIN_BUSIEST_MESSAGES]개 이상이고 가장 많이 보낸 날이 있으면 그날의 개수(날짜는 저장하지 않아 달만)와 내 평소 대비 배수를,
  * 아니면 출석한 날 수를 쓴다. 가장 많이 보낸 날의 문구는 그날 개수 구간마다 따로 두어, 하루 열몇 개인 날을 '개인 방송'이라 부르지 않게 한다.
- * 출석 카드는 많은 쪽일 때만 보통 사람과 견주고 적은 쪽은 비교를 비운다. 말풍선이 [MIN_MESSAGES]개 아래면 카드를 만들지 않는다.
+ * 출석 카드는 많은 쪽일 때만 보통 사람과 견주고 적은 쪽은 비교를 비운다. 덧붙는 사실은 단골 요일이고, 단골 요일이 없으면 가장 많이 보낸 달과 그 달 개수다
+ * (15차: 출석 30일 카드가 비교도 덧붙는 사실도 없이 나갔다). 말풍선이 [MIN_MESSAGES]개 아래면 카드를 만들지 않는다.
  */
 object RecapDaysRule {
     /** 출석 일수 지표(active_days)의 최소 메시지 수와 같다. */
@@ -45,9 +46,13 @@ object RecapDaysRule {
 
     private fun attendanceDraft(context: RecapStatContext): RecapStatDraft? {
         val activeDays = context.stats.volume.activeDays.takeIf { days -> days > 0 } ?: return null
+        val busyMonth = context.stats.clock.busiestMonth
+        val busyMonthCount = busyMonth?.let { month -> context.stats.clock.monthly.getOrNull(month - 1) }?.takeIf { count -> count > 0 }
         val slots = Slots.of(
             RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.ACTIVE to DossierFormat.amount(activeDays.toDouble(), DAYS),
             RecapSlot.WEEKDAY to context.stats.clock.topWeekday(),
+            RecapSlot.BUSY_MONTH to busyMonthCount?.let { busyMonth?.let(DossierFormat::month) },
+            RecapSlot.BUSY_MONTH_COUNT to busyMonthCount?.let { count -> DossierFormat.amount(count.toDouble(), PIECES) },
         )
         val comparison = context.highComparisonOf(context.reading(DossierMetric.ACTIVE_DAYS))
         val chart = context.stats.clock.busiestMonth?.let { month -> monthChart(context, month) }

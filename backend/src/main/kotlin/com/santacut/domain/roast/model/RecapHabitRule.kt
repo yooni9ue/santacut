@@ -59,7 +59,9 @@ object RecapHabitRule {
         val signature = context.stats.words.phrasesDistinct.firstMatching { tally -> isSignature(context, tally, actualTop) }
             ?: frequent.firstMatching { tally -> tally.key != actualTop?.key && context.canHeadline(tally) }.takeIf { top == null }
         val topDraft = top?.let { found -> phraseDraftOf(context, found, topVariant(found, frequent.at(SECOND)), rankSlots(context, frequent)) }
-        val signatureDraft = signature?.let { found -> phraseDraftOf(context, found, RecapStatKeys.HABIT_SIGNATURE, topSlots(top)) }
+        val signatureDraft = signature?.let { found ->
+            phraseDraftOf(context, found, RecapStatKeys.HABIT_SIGNATURE, topSlots(top) + altSlots(context, frequent, found))
+        }
         val topStrong = (top?.let(context::phraseMultiple) ?: 0.0) >= SIGNATURE_MULTIPLE
         return if (topStrong) RecapStatDrafts.of(topDraft, signatureDraft) else RecapStatDrafts.of(signatureDraft, topDraft)
     }
@@ -97,6 +99,15 @@ object RecapHabitRule {
     /** 시그니처 카드에 적을 실제 1위. 1위가 내세우지 않는 말이면 비워 덧붙는 사실에도 쓰지 않는다. */
     private fun topSlots(top: PhraseTally?): Slots =
         Slots.of(RecapSlot.TOP_PHRASE to top?.shownPhrase(), RecapSlot.TOP_COUNT to top?.shownCount()?.let(DossierFormat::times))
+
+    /**
+     * 시그니처 카드의 실제 1위가 내세우지 않는 말이라 비었을 때 덧붙는 사실에 쓸 다른 입버릇: 시그니처 [signature]가 아니고 내세울 수 있는 가장 많이 친 말.
+     * 15차: 1위가 '내일'이라 비운 시그니처 카드가 비교도 덧붙는 사실도 없이 나갔다('아니' 7번이 있었다).
+     */
+    private fun altSlots(context: RecapStatContext, phrases: PhraseTallies, signature: PhraseTally): Slots {
+        val alt = phrases.firstMatching { tally -> tally.key != signature.key && context.canHeadline(tally) }
+        return Slots.of(RecapSlot.ALT_PHRASE to alt?.shownPhrase(), RecapSlot.ALT_COUNT to alt?.shownCount()?.let(DossierFormat::times))
+    }
 
     private fun prefersLaugh(context: RecapStatContext): Boolean {
         val laughStrong = (context.reading(DossierMetric.LAUGH_DENSITY)?.percentileRank() ?: 0.0) >= LAUGH_FIRST_PERCENTILE

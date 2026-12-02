@@ -9,6 +9,7 @@ object RecapSlot {
     const val CROWD = "crowd"
     const val HOUR = "hour"
     const val PEAK_COUNT = "peak_count"
+    const val PEAK_SHARE = "peak_share"
     const val RATIO_LABEL = "ratio_label"
     const val RATIO_VALUE = "ratio_value"
     const val RATIO_NOTE = "ratio_note"
@@ -20,6 +21,8 @@ object RecapSlot {
     const val COUNT3 = "count3"
     const val TOP_PHRASE = "top_phrase"
     const val TOP_COUNT = "top_count"
+    const val ALT_PHRASE = "alt_phrase"
+    const val ALT_COUNT = "alt_count"
     const val LAUGH = "laugh"
     const val RUN = "run"
     const val RUN_MONTH = "run_month"
@@ -32,6 +35,8 @@ object RecapSlot {
     const val MONTH = "month"
     const val ACTIVE = "active"
     const val WEEKDAY = "weekday"
+    const val BUSY_MONTH = "busy_month"
+    const val BUSY_MONTH_COUNT = "busy_month_count"
     const val VALUE = "value"
     const val CHIP = "chip"
     const val BURST = "burst"
@@ -43,8 +48,8 @@ object RecapSlot {
 
     /** 문구에 쓸 수 있는 슬롯 이름. 여기 없는 슬롯을 쓰면 앱을 띄우지 않는다. */
     val ALL = setOf(
-        ROOM, CROWD, HOUR, PEAK_COUNT, RATIO_LABEL, RATIO_VALUE, RATIO_NOTE, PHRASE, COUNT, PHRASE2, COUNT2, PHRASE3, COUNT3, TOP_PHRASE, TOP_COUNT,
-        LAUGH, RUN, RUN_MONTH, RUN_HOUR, EMOJI, EMOJI_COUNT, EMOJI2, EMOJI2_COUNT, BUSIEST, MONTH, ACTIVE, WEEKDAY, VALUE, CHIP, BURST, BURST_AVG,
-        AVG, LONGEST, KIND, THANKS,
+        ROOM, CROWD, HOUR, PEAK_COUNT, PEAK_SHARE, RATIO_LABEL, RATIO_VALUE, RATIO_NOTE, PHRASE, COUNT, PHRASE2, COUNT2, PHRASE3, COUNT3, TOP_PHRASE,
+        TOP_COUNT, ALT_PHRASE, ALT_COUNT, LAUGH, RUN, RUN_MONTH, RUN_HOUR, EMOJI, EMOJI_COUNT, EMOJI2, EMOJI2_COUNT, BUSIEST, MONTH, ACTIVE, WEEKDAY,
+        BUSY_MONTH, BUSY_MONTH_COUNT, VALUE, CHIP, BURST, BURST_AVG, AVG, LONGEST, KIND, THANKS,
     )
 }

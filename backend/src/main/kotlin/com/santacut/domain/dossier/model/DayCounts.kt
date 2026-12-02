@@ -1,6 +1,7 @@
 package com.santacut.domain.dossier.model
 
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * 날짜별 본인 메시지 수. 한 해라 366칸을 넘지 않는다.
@@ -29,9 +30,19 @@ class DayCounts(private val values: MutableMap<LocalDate, Int> = HashMap()) {
         return longest
     }
 
-    /** 메시지가 가장 많은 날의 개수와 그 달. 같으면 이른 날이다. 비었으면 null이다. */
-    fun busiest(): BusiestDay? = values.entries
-        .sortedWith(compareByDescending<Map.Entry<LocalDate, Int>> { entry -> entry.value }.thenBy { entry -> entry.key })
-        .firstOrNull()
-        ?.let { entry -> BusiestDay(entry.value, entry.key.monthValue) }
+    /**
+     * 메시지가 가장 많은 날의 개수와 그 달. 개수가 같은 날이 여럿이면 그날이 든 달의 메시지가 더 많은 날, 그것도 같으면 늦은 날이다. 비었으면 null이다.
+     * 15차: 15개인 날이 3월과 8월에 하나씩 있었는데 이른 날(3월)을 골라, 다시 센 판정관이 더 바빴던 8월을 찾고 틀렸다고 봤다.
+     */
+    fun busiest(): BusiestDay? {
+        val monthTotals = values.entries.groupBy { entry -> YearMonth.from(entry.key) }.mapValues { (_, days) -> days.sumOf { entry -> entry.value } }
+        return values.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<LocalDate, Int>> { entry -> entry.value }
+                    .thenByDescending { entry -> monthTotals.getValue(YearMonth.from(entry.key)) }
+                    .thenByDescending { entry -> entry.key },
+            )
+            .firstOrNull()
+            ?.let { entry -> BusiestDay(entry.value, entry.key.monthValue) }
+    }
 }
