@@ -40,6 +40,7 @@ import kotlin.math.ceil
  * @property finalShapes 이 덱에 정해 준 마지막 한 줄 꼴부터 돌린 꼴 전부([RoastRules.finalShapesFor], 13차). 작가 첫 후보는 첫 꼴을 쓰고, 서버 대체 마지막 한 줄은 첫 꼴부터 차례로 채워 본다.
  * @property statCards 숫자·기록 카드에 이미 찍힐 사실([StatCardHints], 19판). 작가 입력에 싣고, 근거 카드·결론이 그 숫자를 되풀이하는지 본다. 조서 집계가 없으면 비었다.
  * @property deckFacts 방향 말 검사([DirectionWord])가 기대는 덱 숫자(16차). 조서 집계가 없으면 비었고, 그때는 방향 말을 막지 않는다.
+ * @property avoidFrames 작가가 쓰지 말 틀(은퇴한 밈 틀과 덱마다 되풀이된 틀, 22판). 작가 입력 avoid_frames로 싣고, 이 틀을 품은 판정·펀치 틀 힌트는 싣지 않는다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -74,17 +75,21 @@ class RoastBrief(
     private val finalShapes: List<FinalShape> = emptyList(),
     private val statCards: StatCardHints = StatCardHints.EMPTY,
     val deckFacts: DeckFacts = DeckFacts.EMPTY,
+    private val avoidFrames: List<String> = emptyList(),
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
         RoastInput(
             verdict.key(), verdict.margin().word, verdict.grade().name, verdict.grade().temperature, facts, facts.chipHints(peakHour).withLines(::quoteLinesOf).withStatCards(statCards), slots,
-            quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null },
-            verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null }, nearMiss(),
+            quotes, topics, lines.toActs(), slang.hints(), rewrite, suggestedPunches.hints().filter { hint -> bandLabelIn(hint) == null && !avoids(hint) },
+            verdictPunch?.template?.takeUnless { template -> hidesVerdictTemplate || bandLabelIn(template) != null || avoids(template) }, nearMiss(),
             signatureKey(), foreignMarks.toList(), quoteCutKey(), heroKey(), chatType(), partners?.takeIf { count -> count >= 1 }?.plus(1),
-            contexts.toInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
-            quietFlag(), statCards, minQuotedCards(), flips(), contexts.glossesFor(contextLineIds()), mustFlips(),
+            contexts.sceneInput(contextLineIds()), verdictWords(), angles(), hookLines().toInput(hintedLineIds(), contextLineIds().toSet()), angles().frameMenu(), finalShapeTemplate(),
+            quietFlag(), statCards, minQuotedCards(), flips(), contexts.glossesFor(contextLineIds()), mustFlips(), mustUse(), avoidFrames,
         )
+
+    /** 판정·펀치 틀 힌트 [hint]가 쓰지 말 틀([avoidFrames])을 품었는지(22판). 16차 '산타가 라우럴.'은 이 힌트를 그대로 따라 썼다. */
+    private fun avoids(hint: String): Boolean = avoidFrames.any(hint::contains)
 
     /** 작가·편집 입력에 싣는 마지막 한 줄 꼴. 결론 대표 칩([heroKey], 없으면 대표 사실 칩)이 입버릇 칩이면 입버릇 꼴이다. 꼴이 없으면 null이다. */
     private fun finalShapeTemplate(): String? {
@@ -150,6 +155,34 @@ class RoastBrief(
             .filter { id -> id in placeable && flipOf(id) != null && hookLines().flagsOf(id).any(flips::contains) }
             .sortedByDescending { id -> hookLines().weightOf(id) }
             .take(MUST_FLIPS)
+    }
+
+    /**
+     * 이 덱에서 꼭 쓸 재료 줄(22판): 근거 카드 자리에 놓을 수 있고 앞뒤 창을 싣는 줄 가운데 뒤 창 다른 사람 답의 반응 점수([LineHooks.reactionOf]: 'ㅋ' 수, 미쳤·레전드 같은 반응 말)와
+     * 훅 무게를 더한 점수가 [MIN_MUST_USE_SCORE] 이상인 줄을 점수 순으로 [MUST_USE]줄까지. 16차 심사에서 덱이 방이 가장 크게 웃은 장면('25분 걸려서 두글자')을 두고 밋밋한 줄을 골랐다.
+     * 둘이 나눈 대화(1:1)에서는 상대 답장 반전(reply_flip) 무게를 빼고 센다([mustFlips]와 같은 오너 결정).
+     */
+    fun mustUse(): List<Int> {
+        val placeable = facts.keys().filter(::hasSlotFor).flatMap(::fittingLines).toSet()
+        return contextLineIds().filter(placeable::contains)
+            .map { id -> id to hookLines().reactionOf(id) + hookLines().flagsOf(id).filterNot { flag -> isOneOnOne() && flag == HookFlag.REPLY_FLIP }.sumOf(HookFlag::weight) }
+            .filter { (_, score) -> score >= MIN_MUST_USE_SCORE }
+            .sortedByDescending { (_, score) -> score }
+            .take(MUST_USE)
+            .map { (id, _) -> id }
+    }
+
+    /**
+     * 근거 한 줄 [text]의 박자 가운데 고른 줄 [lineId] 창의 다른 사람 말에만 나온 낱말을 받은 말 표지([RoastRules.receives]: 라는, 냐는, 답, 물음) 없이 쓴 낱말(22판).
+     * 16차 심사 '듣는 사람 출근 스케줄까지 새벽반으로 만듦'은 다른 사람이 '내일 출근 아니라서'라며 거절한 일을 이 사람이 한 일처럼 썼다.
+     * 말풍선·창의 본인 메시지·칩 글에 함께 나온 낱말은 이 사람의 일이기도 해 보지 않는다. 창이 없거나 그런 낱말이 없으면 null이다.
+     */
+    fun partnerActIn(text: String, rules: RoastRules, lineId: Int?, chipKey: String): String? {
+        val partner = contexts.partnerTextsOf(lineId).flatMap(TextProblems::contentStemsOf).toSet().ifEmpty { return null }
+        val own = (ownSceneOf(lineId) + chipTextsOf(chipKey)).flatMap(TextProblems::contentStemsOf).toSet()
+        return TextProblems.beatsOf(text, rules).filterNot(rules::receives).firstNotNullOfOrNull { beat ->
+            TextProblems.contentStemsOf(beat).firstOrNull { stem -> stem in partner && stem !in own && stem !in rules.sharedAdverbs }
+        }
     }
 
     /** [lineId]번 줄에서 반전을 낸 메시지의 가린 창 글(`[다른 사람] +1분|본문`, 20판). 반전 표시가 없거나 그 줄의 창이 없으면 null이다. */
@@ -652,7 +685,7 @@ class RoastBrief(
             options.takeIf { listed -> listed.isNotEmpty() || fill }?.let {
                 EditField(
                     field.field, field.chipKey?.let(::chipOf)?.label, field.lineId?.let(::quoteOf),
-                    field.lineId?.let { id -> contexts.toInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options, hooksOf(field.lineId),
+                    field.lineId?.let { id -> contexts.sceneInput(listOf(id))[id.toString()] }.orEmpty(), angles.frameOf(field.field), options, hooksOf(field.lineId),
                     flipOf(field.lineId), contexts.glossesOf(field.lineId), true.takeIf { fill },
                 )
             }
@@ -673,7 +706,7 @@ class RoastBrief(
         REPAIR_TASK, verdict.key(), verdict.grade().name, verdict.grade().temperature, foreignMarks.toList(), quotes, fields, chips,
         chips.flatMap(RepairChip::lineIds).distinct().mapNotNull { id -> quoteOf(id)?.let { text -> RepairLine(id, text) } }, kept,
         scenesFor(kept), facts.habitTexts().distinct(), chatType(), signatureKey(), heroKey(), slang.hints().keys.toList(),
-        contexts.toInput(chips.flatMap(RepairChip::lineIds).distinct().take(MAX_CONTEXT_LINES)), verdictWords(), angles(),
+        contexts.sceneInput(chips.flatMap(RepairChip::lineIds).distinct().take(MAX_CONTEXT_LINES)), verdictWords(), angles(),
     )
 
     /**
@@ -696,11 +729,11 @@ class RoastBrief(
     }
 
     /**
-     * [key] 칩 카드에 붙여도 되는 본인 줄 번호. 훅 표시 무게가 큰 줄을 앞세우고(13차), 같으면 보낸 순서다. 말풍선 없이 쓰는 칩이면 빈 목록이다.
-     * 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]).
+     * [key] 칩 카드에 붙여도 되는 본인 줄 번호. 훅 표시 무게(13차)와 다른 사람 반응 점수(22판, [LineHooks.reactionOf])를 더한 값이 큰 줄을 앞세우고, 같으면 보낸 순서다.
+     * 말풍선 없이 쓰는 칩이면 빈 목록이다. 작가 입력 칩 후보에 싣는다([RoastChipHints.withLines]).
      */
     fun quoteLinesOf(key: String): List<Int> =
-        if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key).sortedByDescending { id -> hookLines().weightOf(id) }
+        if (quoteRuleOf(key) == QuoteRule.NONE) emptyList() else fittingLines(key).sortedByDescending { id -> hookLines().weightOf(id) + hookLines().reactionOf(id) }
 
     /** 근거로 고를 수 있는(말풍선이 넉넉한) 본인 줄 수. */
     fun usableLineCount(): Int = lineQuotes.usableCount()
@@ -1044,7 +1077,7 @@ class RoastBrief(
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
         verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
-        finalShapes, statCards, deckFacts,
+        finalShapes, statCards, deckFacts, avoidFrames,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -1054,7 +1087,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate, hooks, finalShapes, statCards, deckFacts,
+            hidesVerdictTemplate, hooks, finalShapes, statCards, deckFacts, avoidFrames,
         )
     }
 
@@ -1091,6 +1124,12 @@ class RoastBrief(
 
         /** 작가 입력에 꼭 쓸 반전 줄로 싣는 수(21판). */
         private const val MUST_FLIPS = 2
+
+        /** 꼭 쓸 재료 줄 수(22판, [mustUse]). */
+        private const val MUST_USE = 3
+
+        /** 꼭 쓸 재료 줄로 치는 반응·훅 점수 하한(22판). 'ㅋ' 세 개나 반응 말 하나쯤이다. */
+        private const val MIN_MUST_USE_SCORE = 3
         private const val ONE_ON_ONE = "1:1"
         private const val GROUP = "group"
         private const val STEM = 2
@@ -1372,6 +1411,7 @@ class RoastBrief(
                 finalShapes = catalog.rules.finalShapesFor(seed),
                 statCards = statCards,
                 deckFacts = refreshed?.let { counted -> DeckFacts.of(counted, dossier.metrics.readings(counted), isShortReplier(counted, dossier)) } ?: DeckFacts.EMPTY,
+                avoidFrames = catalog.rules.retiredFrames + catalog.rules.staleFrames,
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()

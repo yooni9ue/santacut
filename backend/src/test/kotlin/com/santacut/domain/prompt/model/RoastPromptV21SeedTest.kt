@@ -35,7 +35,7 @@ class RoastPromptV21SeedTest {
             "must_flips", "glosses", "앞1", "뒤1", "장면을 거꾸로 읽지 않는다", "번역투", "음슴체", "참가자 99명 중 99등", "3~17자", "비워 두지 않는다", "편집이 장면과 어긋난다고 봤다",
         ).forEach { rule -> assertTrue(twentyFirst.contains(rule), rule) }
         val rules = TestRoasts.catalog.rules
-        (rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + rules.retiredFrames + rules.orderClaims.filter { claim -> claim.length > SHORT_CLAIM } + rules.fillerPunches.filter(SHOWN_FILLERS::contains) + SHOWN_TRANSLATIONESE)
+        (rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + (rules.retiredFrames - RETIRED_IN_TWENTY_SECOND) + rules.orderClaims.filter { claim -> claim.length > SHORT_CLAIM } + rules.fillerPunches.filter(SHOWN_FILLERS::contains) + SHOWN_TRANSLATIONESE)
             .forEach { word -> assertTrue(twentyFirst.contains(word), "금지 목록을 알린다: $word") }
         assertTrue(rules.fillerPunches.containsAll(SHOWN_FILLERS), "알리는 채움말은 서버 목록에 있다")
         assertTrue(rules.translationese.containsAll(SHOWN_TRANSLATIONESE), "알리는 번역투는 서버 목록에 있다")
@@ -95,6 +95,9 @@ class RoastPromptV21SeedTest {
             .distinct().toList()
 
     companion object {
+        /** 22판에서 은퇴시킨 틀 표지(라우럴을 문장 끝에 붙인 꼴). 이 판은 그 전에 나와 싣지 않았다. */
+        private val RETIRED_IN_TWENTY_SECOND = setOf("라우럴.", "산타가 라우럴")
+
         private const val MIN_EXAMPLES = 10
         private const val GRAM = 5
 

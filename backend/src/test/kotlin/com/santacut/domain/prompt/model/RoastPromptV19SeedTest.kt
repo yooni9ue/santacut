@@ -34,7 +34,7 @@ class RoastPromptV19SeedTest {
             "stat_cards", "on_stat_card", "min_quoted_cards", "persona_line_options", "올해 한 줄 평", "hooks", "reply_flip", "frame_menu", "final_shape",
             "{rank}를 꼭 한 번", "\"repair\"", "30자에서 50자", "6자 넘게", "[다른 사람]", "둘 중 누가 더", "내년 유망주",
         ).forEach { rule -> assertTrue(nineteenth.contains(rule), rule) }
-        (TestRoasts.catalog.rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + TestRoasts.catalog.rules.retiredFrames - RETIRED_IN_TWENTIETH)
+        (TestRoasts.catalog.rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + TestRoasts.catalog.rules.retiredFrames - RETIRED_IN_TWENTIETH - RETIRED_IN_TWENTY_SECOND)
             .forEach { word -> assertTrue(nineteenth.contains(word), "금지 목록을 알린다: $word") }
         assertFalse(nineteenth.contains("놀림 카드다"), "19판은 놀림 카드가 아니라 연말 리캡 틀이다")
         assertTrue(sql.indexOf(NINETEENTH_HEAD) > sql.indexOf(EIGHTEENTH_HEAD))
@@ -84,6 +84,9 @@ class RoastPromptV19SeedTest {
             .distinct().toList()
 
     companion object {
+        /** 22판에서 은퇴시킨 틀 표지(라우럴을 문장 끝에 붙인 꼴). 이 판은 그 전에 나와 싣지 않았다. */
+        private val RETIRED_IN_TWENTY_SECOND = setOf("라우럴.", "산타가 라우럴")
+
         private const val MIN_EXAMPLES = 14
 
         /** 19판을 쓸 때의 판정 한 줄 범위. 20판에서 상한을 28자로 늘렸다([RoastTextKind.VERDICT_LINE]). */

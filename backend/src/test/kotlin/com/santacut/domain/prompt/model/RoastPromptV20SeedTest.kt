@@ -34,7 +34,7 @@ class RoastPromptV20SeedTest {
             "30자에서 50자", "6자 넘게", "[다른 사람]", "둘 중 누가 더", "내년 유망주", "순서 단정", "채움말", "본인 시점", "축하 놀림",
         ).forEach { rule -> assertTrue(twentieth.contains(rule), rule) }
         val rules = TestRoasts.catalog.rules
-        (rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + rules.retiredFrames + rules.orderClaims.filter { claim -> claim.length > SHORT_CLAIM } + rules.fillerPunches.filter(SHOWN_FILLERS::contains))
+        (rules.punitiveWords.filterNot { word -> word == "나쁜아이" } + (rules.retiredFrames - RETIRED_IN_TWENTY_SECOND) + rules.orderClaims.filter { claim -> claim.length > SHORT_CLAIM } + rules.fillerPunches.filter(SHOWN_FILLERS::contains))
             .forEach { word -> assertTrue(twentieth.contains(word), "금지 목록을 알린다: $word") }
         assertTrue(rules.fillerPunches.containsAll(SHOWN_FILLERS), "알리는 채움말은 서버 목록에 있다")
         assertTrue(sql.indexOf(TWENTIETH_HEAD) > sql.indexOf(NINETEENTH_HEAD))
@@ -91,6 +91,9 @@ class RoastPromptV20SeedTest {
             .distinct().toList()
 
     companion object {
+        /** 22판에서 은퇴시킨 틀 표지(라우럴을 문장 끝에 붙인 꼴). 이 판은 그 전에 나와 싣지 않았다. */
+        private val RETIRED_IN_TWENTY_SECOND = setOf("라우럴.", "산타가 라우럴")
+
         private const val MIN_EXAMPLES = 10
         private const val GRAM = 5
 

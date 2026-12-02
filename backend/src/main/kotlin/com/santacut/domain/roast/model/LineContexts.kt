@@ -12,6 +12,7 @@ class LineContexts(
     private val values: Map<Int, List<ContextLine>>,
     private val hiddenNames: Set<String> = emptySet(),
     private val glosses: Map<Int, List<String>> = emptyMap(),
+    private val centers: Map<Int, ContextLine> = emptyMap(),
 ) {
     /**
      * [lineId]번 줄 말풍선과 앞뒤 창의 헷갈리는 짧은 말 풀이(21판, [RoastRules.glossesIn]). `말풍선: 풀이`, `뒤1: 풀이`처럼 어느 메시지의 말인지 붙인다. 없으면 빈 목록이다.
@@ -57,6 +58,14 @@ class LineContexts(
     /** 작가 입력에 싣는 앞뒤 창. 줄 [lineIds] 가운데 창이 있는 것을 `줄번호 → 줄 목록`으로 싣는다. */
     fun toInput(lineIds: Collection<Int>): Map<String, List<String>> = lineIds.distinct()
         .mapNotNull { id -> values[id]?.takeIf(List<ContextLine>::isNotEmpty)?.let { lines -> id.toString() to lines.map(ContextLine::toInputLine) } }
+        .toMap()
+
+    /**
+     * 작가·편집 입력에 싣는 장면(22판). [toInput]의 앞뒤 창 사이에 가운데 말풍선을 `지금 [본인]|본문`으로 끼워, 누가 어떤 순서로 무슨 말을 했는지 한 줄로 읽게 한다.
+     * 16차 심사에서 다른 사람이 거절한 일('출근 아니라서')을 본인이 한 일처럼 썼다. 가운데 말풍선은 검증 근거([textsOf])에는 넣지 않는다(말풍선 베낌 검사가 따로 본다).
+     */
+    fun sceneInput(lineIds: Collection<Int>): Map<String, List<String>> = lineIds.distinct()
+        .mapNotNull { id -> values[id]?.takeIf(List<ContextLine>::isNotEmpty)?.let { lines -> id.toString() to (lines + listOfNotNull(centers[id])).sortedBy(ContextLine::offset).map(ContextLine::toInputLine) } }
         .toMap()
 
     /** [text]가 어느 창 메시지에 띄어쓰기를 빼고 그대로 있는지. 로그 사유에서 상대 말을 가릴 때 쓴다. */
@@ -132,7 +141,10 @@ class LineContexts(
                 number to lines.sortedBy(ContextLine::offset)
             }.toMap()
             val glosses = numbers.mapNotNull { number -> selfIndices.getOrNull(number - 1)?.let { center -> glossesAt(messages, center, rules)?.let { notes -> number to notes } } }.toMap()
-            return LineContexts(values, hidden, glosses)
+            val centers = numbers.mapNotNull { number ->
+                selfIndices.getOrNull(number - 1)?.let { center -> number to lineOf(messages[center], messages[center], ContextLine.CENTER, rules, names, ownText, Collected(masked, learned, hidden)) }
+            }.toMap()
+            return LineContexts(values, hidden, glosses, centers)
         }
 
         /**
@@ -162,7 +174,13 @@ class LineContexts(
                 val flags = flagsAt(messages, previous, after, marks)
                 flags.takeIf { found -> found.isNotEmpty() }?.let { found -> HookedLine(order + 1, found, triggerOffsetOf(found, messages, after, marks)) }
             }
-            return LineHooks(flagged.associate { line -> line.number to line.flags }, flagged.mapNotNull { line -> line.trigger?.let { offset -> line.number to offset } }.toMap())
+            val reactions = selfIndices.mapIndexedNotNull { order, center ->
+                neighbors(messages, center, FORWARD).map(messages::get).filterNot(ScoringMessage::isSelf)
+                    .sumOf { reply -> marks.reactionOf(reply.normalizedText()) }.takeIf { score -> score > 0 }?.let { score -> order + 1 to score }
+            }.toMap()
+            return LineHooks(
+                flagged.associate { line -> line.number to line.flags }, flagged.mapNotNull { line -> line.trigger?.let { offset -> line.number to offset } }.toMap(), reactions,
+            )
         }
 
         /** 앞 메시지 [previous]와 뒤 메시지들 [after](가까운 것부터)로 본 표시. 뒤집는 답은 뒤 창의 첫 다른 사람 메시지에서 본다. */

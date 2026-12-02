@@ -23,8 +23,9 @@ object RoastResponseSchema {
     /**
      * 근거 카드마다 한 줄을 쓰기 전에 적는 웃음 각도(작가 프롬프트 16판). 서버는 읽지 않는다. 작가 생각 토큰이 0이던 10차 실측에서 카드 한 줄이 각도 없이 칭찬으로 흘러,
      * 한 줄 후보 앞에 짧은 각도를 먼저 쓰게 해 생각 수준을 올리는 것보다 싸게(카드마다 출력 토큰 열댓 개) 펀치 방향을 먼저 정하게 한다.
+     * 22판부터 기댈 창 자리와 말한 사람을 먼저 적게 한다(16차 심사: 다른 사람이 한 일을 본인 일로 썼다).
      */
-    private const val ANGLE = """{"type":"string","maxLength":30,"description":"이 카드에서 노릴 웃음 각도 한 마디(서버는 읽지 않는다)"}"""
+    private const val ANGLE = """{"type":"string","maxLength":30,"description":"기댈 창 자리·말한 사람과 노릴 반전 한 마디(예: 뒤1 다른 사람 거절 → 반전, 서버는 읽지 않는다)"}"""
 
     /** 스키마 JSON 문자열. */
     val JSON: String = schema()
