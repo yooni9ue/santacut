@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 /**
- * 프록시 비밀 없이 전환 플래그(`CLIENT_IP_TRANSITION`)만 켠 출시 전 전환 모드에서,
+ * IP 한도 비상 스위치를 켜고 프록시 비밀 없이 전환 플래그(`CLIENT_IP_TRANSITION`)만 켠 전환 모드에서,
  * 같은 프록시(Vercel)를 거친 요청도 방문자 주소(X-Real-IP)마다 따로 세는지 확인한다.
  * 등록 한도를 낮춘 설정이라 `build/client-ip-transition-test.db`와 따로 뜬 컨텍스트를 쓴다.
  */
@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         "app.season-year=2099",
         "santacut.ai.poll-delay-ms=3600000",
         "santacut.upload.poll-delay-ms=3600000",
+        "santacut.rate-limit.enabled=true",
         "santacut.rate-limit.registrations-per-client=1",
         "santacut.client-ip.proxy-secrets=",
         "santacut.client-ip.trust-without-secret=true",

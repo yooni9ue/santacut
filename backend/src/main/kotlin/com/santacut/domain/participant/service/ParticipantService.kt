@@ -29,12 +29,13 @@ class ParticipantService(
 
     private val registrationLimit = ClientRateLimit(
         clientRateLimitProperties.registrationsPerClient, clientRateLimitProperties.registrationWindow,
+        enabled = clientRateLimitProperties.enabled,
     )
 
     /**
      * 닉네임 키의 유일 제약으로 동시 등록 경쟁에서도 중복을 막는다.
      * 데이터 접근 예외 전체를 받아 닉네임 충돌인지는 [Participant.isNicknameConflict]에 맡긴다.
-     * 같은 IP([clientIp])의 등록 시도가 한도를 넘으면 CLIENT_RATE_LIMITED다. 참가자를 계속 새로 만들어 참가자별 한도를 피하지 못하게 한다.
+     * IP 한도를 켠 비상시에는 같은 IP([clientIp])의 등록 시도가 한도를 넘으면 CLIENT_RATE_LIMITED다. 기본으로는 꺼져 있다.
      */
     fun register(nickname: Nickname, regionCode: String, registeredAt: Instant, clientIp: String?): Participant {
         registrationLimit.acquire(clientIp, registeredAt)

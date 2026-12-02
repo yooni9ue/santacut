@@ -16,6 +16,9 @@ import java.time.Clock
  * 브라우저 요청은 Vercel 프록시 → Caddy → 앱으로 오므로 remoteAddr은 Vercel 서버 주소다.
  * Vercel은 방문자 주소를 `X-Real-IP`에 실어 보내고(`X-Forwarded-For`는 Caddy가 자기 바로 앞 주소로 바꾼다),
  * 그 헤더를 믿을지는 [ClientIpTrustMode]가 정한다. 믿지 않거나 헤더가 IP 하나가 아니면 remoteAddr로 센다.
+ *
+ * IP 한도가 꺼져 있으면(기본) 셀 일이 없으므로 헤더도 비밀도 보지 않고 remoteAddr를 그대로 둔다.
+ * 이때는 앱이 뜰 때 INFO로 한 번만 남기고 모드 경고나 비밀 확인 로그를 내지 않는다.
  */
 class ClientIpFilter(
     private val properties: ClientIpProperties,
@@ -25,13 +28,20 @@ class ClientIpFilter(
     private val mode = properties.mode()
     private val audit = ProxyKeyAudit(clock, enforcing = mode == ClientIpTrustMode.ENFORCE)
 
+    private val rateLimitEnabled = properties.rateLimitEnabled
+
     init {
         val message = STARTUP_MESSAGES.getValue(mode)
-        if (mode == ClientIpTrustMode.ENFORCE) log.info(message, mode) else log.warn(message, mode)
+        when {
+            !rateLimitEnabled -> log.info(RATE_LIMIT_OFF_MESSAGE)
+            mode == ClientIpTrustMode.ENFORCE -> log.info(message, mode)
+            else -> log.warn(message, mode)
+        }
     }
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        request.setAttribute(CLIENT_IP_ATTRIBUTE, resolve(request))
+        val client = if (rateLimitEnabled) resolve(request) else request.remoteAddr
+        request.setAttribute(CLIENT_IP_ATTRIBUTE, client)
         chain.doFilter(request, response)
     }
 
@@ -80,6 +90,8 @@ class ClientIpFilter(
         const val CLIENT_IP_HEADER = "X-Real-IP"
 
         private const val UNKNOWN_PEER = "unknown"
+        private const val RATE_LIMIT_OFF_MESSAGE =
+            "IP별 한도가 꺼져 있다(santacut.rate-limit.enabled=false). 방문자 주소로 막지 않으며 비용은 AI 비용 가드가 맡는다."
         private val STARTUP_MESSAGES = mapOf(
             ClientIpTrustMode.CONNECTION_ONLY to
                 "클라이언트 IP 모드 {}: 비밀도 CLIENT_IP_TRANSITION도 없어 X-Real-IP를 믿지 않는다. Vercel 뒤라면 모든 방문자가 Vercel 주소로 묶인다.",

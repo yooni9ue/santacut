@@ -36,6 +36,13 @@ class ClientRateLimitTest {
     }
 
     @Test
+    fun `한도를 끄면 같은 IP가 아무리 보내도 막지 않는다`() {
+        val disabled = ClientRateLimit(MAX_REQUESTS, WINDOW, enabled = false)
+
+        assertDoesNotThrow { repeat(MAX_REQUESTS * 10) { disabled.acquire(CLIENT, NOW) } }
+    }
+
+    @Test
     fun `IP를 모르는 호출(HTTP 밖)은 세지 않는다`() {
         assertDoesNotThrow { repeat(MAX_REQUESTS + 1) { limit.acquire(null, NOW) } }
     }

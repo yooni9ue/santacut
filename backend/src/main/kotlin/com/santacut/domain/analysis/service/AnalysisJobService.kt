@@ -44,6 +44,7 @@ class AnalysisJobService(
 ) {
     private val submissionLimit = ClientRateLimit(
         clientRateLimitProperties.submissionsPerClient, clientRateLimitProperties.submissionWindow,
+        enabled = clientRateLimitProperties.enabled,
     )
     private val streamLimit = AnalysisStreamLimit(analysisStreamProperties.maxOpenStreams, analysisStreamProperties.retryAfter)
     /** 작가 호출의 실제 HTTP 상한은 채점과 같은 클라이언트 설정이라, 작가 설정과 채점 설정 중 긴 값으로 리스를 잡는다. */
@@ -92,7 +93,7 @@ class AnalysisJobService(
 
     /**
      * 새 작업을 받을 수 있는지 확인한다. 참가자별 하루 제출 한도(JSON 제출과 원본 파일 합산)와
-     * 클라이언트 IP([clientIp])별 제출 한도를 함께 본다. IP 한도는 이 확인을 부를 때마다 하나씩 센다.
+     * 클라이언트 IP([clientIp])별 제출 한도를 함께 본다. IP 한도는 기본으로 꺼져 있고, 켜면 이 확인을 부를 때마다 하나씩 센다.
      */
     fun verifyAcceptingSubmission(participantId: UUID, clientIp: String?, now: Instant) {
         verifyWithinDailyLimit(participantId, now)

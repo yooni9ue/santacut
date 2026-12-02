@@ -36,6 +36,7 @@ import java.util.UUID
 
 /**
  * 같은 IP에서 참가자를 계속 만들어 참가자별 한도를 피하지 못하게 IP별 등록·제출 한도를 거는지 확인한다.
+ * IP 한도는 기본으로 꺼져 있어 비상 스위치(`santacut.rate-limit.enabled`)를 켜고 확인한다.
  * 한도를 낮춘 설정이라 `build/rate-limit-test.db`와 따로 뜬 컨텍스트를 쓴다.
  * 프록시 비밀을 설정한 강제 모드라, 비밀이 맞는 요청만 프론트엔드 프록시(Vercel)가 넘긴 방문자 주소(X-Real-IP)로 센다.
  */
@@ -45,6 +46,7 @@ import java.util.UUID
         "app.season-year=2099",
         "santacut.ai.poll-delay-ms=3600000",
         "santacut.upload.poll-delay-ms=3600000",
+        "santacut.rate-limit.enabled=true",
         "santacut.rate-limit.registrations-per-client=2",
         "santacut.rate-limit.submissions-per-client=1",
         "santacut.client-ip.proxy-secrets=test-proxy-shared-secret-0123456789abcdef",
