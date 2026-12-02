@@ -5,7 +5,8 @@ import com.santacut.domain.analysis.model.ScoringMessage
 import java.time.Duration
 
 /**
- * 상대 화자 수와 답장 간격을 쌓는다. 상대 메시지 뒤 [QUIET_MINUTES]분 넘게 조용했다가 온 본인 첫 메시지의 간격만 잰다.
+ * 상대 화자 수와 답장 간격을 쌓는다. 상대 메시지 바로 뒤에 온 본인 메시지(말이 오간 자리)의 간격을 재되,
+ * [SESSION_MINUTES]분을 넘긴 간격은 답장이 아니라 다음 날·다음 대화의 첫마디로 보고 뺀다(17차: 밤을 넘긴 간격만 모여 '답장 보통 53시간'이 나왔다).
  * 상대 화자가 둘 이상(단체방)이 되면 더 모으지 않는다.
  */
 class ReplyCounter {
@@ -17,7 +18,7 @@ class ReplyCounter {
         if (!current.isSelf()) partners.add(current.speaker)
         if (previous == null || previous.isSelf() || !current.isSelf() || partners.isGroup()) return
         val minutes = Duration.between(previous.localTime, current.localTime).toMinutes()
-        if (minutes >= QUIET_MINUTES) gaps.add(minutes)
+        if (minutes in 0..SESSION_MINUTES) gaps.add(minutes)
     }
 
     /**
@@ -29,7 +30,7 @@ class ReplyCounter {
     }
 
     companion object {
-        /** 상대 메시지 뒤 이만큼 조용했던 본인 첫 메시지만 답장 간격으로 잰다. */
-        const val QUIET_MINUTES = 10L
+        /** 상대 메시지 뒤 이만큼(3시간)까지 걸린 본인 메시지만 답장 간격으로 잰다. 더 길면 같은 대화의 답장으로 보지 않는다. */
+        const val SESSION_MINUTES = 180L
     }
 }

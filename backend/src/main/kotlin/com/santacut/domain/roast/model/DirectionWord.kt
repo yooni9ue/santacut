@@ -12,7 +12,7 @@ package com.santacut.domain.roast.model
 enum class DirectionWord(val pattern: Regex, private val contradicts: (DeckFacts) -> Boolean) {
     /** 말수가 적다는 말. 방 평균 이상(방 집계가 없으면 말풍선 300개 이상) 보냈으면 거짓이다. */
     QUIET(
-        Regex("조용한 (한 )?해|조용히 (지나|보낸|불탄)|조용한 편|과묵|말수 (적|없)|말은 아껴|말이 없는|말 없는 편|묵언|희귀템처럼"),
+        Regex("조용한 (한 )?해|조용히 (지나|보낸|불탄)|조용한 편|과묵|말수[는가]? ?(적|없)|말은 아껴|말이 없는|말 없는 편|묵언|희귀템처럼"),
         { facts -> facts.messageCount != null && facts.isTalkative() },
     ),
 
@@ -39,6 +39,21 @@ enum class DirectionWord(val pattern: Regex, private val contradicts: (DeckFacts
         Regex("단답|단타로 답|한 글자 답|짧게만 답"),
         { facts -> facts.shortReplyHigh == false },
     ),
+
+    /**
+     * 짧게 끊어 말한다는 말. 평균 말풍선 길이가 보통 이상([DeckFacts.longWriter])이고 짧은 말이 많은 쪽([DeckFacts.shortReplyHigh])도 아니면 거짓이다
+     * (17차: 평균 20.2자에 '짧고 굵게가 철칙', 짧은 말풍선 2%에 '할 말만 딱').
+     */
+    BRIEF(
+        Regex("짧고 굵|할 말만 딱|딱딱 끊|군더더기 없|한두 마디로"),
+        { facts -> facts.longWriter == true && facts.shortReplyHigh != true },
+    ),
+
+    /** 모임을 이끈다는 말. 단톡에서 방을 이끈 흔적([DeckFacts.organizer])이 없으면 거짓이다(17차: 지분 18%인 사람에게 '점심 회의 소집함'). */
+    ORGANIZER(
+        Regex("회의 소집|소집(함|했|하는)|총대|판을? 깔|모임을? (잡|주도)|약속을? 다 잡|진두지휘"),
+        { facts -> facts.organizer == false },
+    ),
     ;
 
     /** [text]가 이 낱말을 덱 숫자 [facts]와 거꾸로 쓰면 그 낱말. 아니면 null이다. 따옴표 인용, 바로 뒤 부정, 방을 꾸미는 말은 보지 않는다. */
@@ -57,7 +72,38 @@ enum class DirectionWord(val pattern: Regex, private val contradicts: (DeckFacts
 
     companion object {
         /** [text]에 덱 숫자 [facts]와 거꾸로인 방향 낱말이 하나라도 있으면 그 낱말. 없으면 null이다. */
-        fun contradictionOf(text: String, facts: DeckFacts): String? = entries.firstNotNullOfOrNull { word -> word.contradictionIn(text, facts) }
+        fun contradictionOf(text: String, facts: DeckFacts): String? =
+            entries.firstNotNullOfOrNull { word -> word.contradictionIn(text, facts) } ?: frequencyClaimIn(text, facts) ?: topClaimIn(text, facts)
+
+        /**
+         * '매번·늘·항상·말끝마다' 같은 잦음 말이 바로 뒤 입버릇(첫 두 글자 줄기로 찾는다, '고마워' → '고마움')을 꾸미는데 그 입버릇을 [FREQUENT_MIN]번도 안 쳤으면 그 말.
+         * 17차: '고마워' 4번인 사람에게 '매번 고마움을 먼저 챙기는 사람'. 덱에 그 입버릇 횟수가 없으면 막지 않는다.
+         */
+        private fun frequencyClaimIn(text: String, facts: DeckFacts): String? {
+            val match = FREQUENT.find(text) ?: return null
+            val window = text.substring(match.range.last + 1).take(FREQUENT_WINDOW)
+            val rare = facts.phraseCounts.entries.firstOrNull { (phrase, count) -> count < FREQUENT_MIN && stemOf(phrase)?.let(window::contains) == true }
+            return rare?.let { match.value + " " + it.key }
+        }
+
+        /** '최다 입버릇'·'제일 많이 친' 말에 따옴표로 든 입버릇이 가장 많이 친 입버릇(공동 1위 포함)이 아니면 그 입버릇(17차: 'ㅇㅋ' 4번이 1위인데 '괜찮' 2번을 최다 입버릇이라 함). */
+        private fun topClaimIn(text: String, facts: DeckFacts): String? {
+            if (!TOP_CLAIM.containsMatchIn(text)) return null
+            val top = facts.topPhraseCount() ?: return null
+            val quoted = TextProblems.QUOTE.findAll(text)
+                .mapNotNull { match -> match.groupValues.drop(1).firstOrNull(String::isNotEmpty) }
+                .filter(facts.phraseCounts::containsKey).toList()
+            if (quoted.isEmpty() || quoted.any { phrase -> facts.phraseCounts[phrase] == top }) return null
+            return quoted.first()
+        }
+
+        private fun stemOf(phrase: String): String? = HANGUL_STEM.find(phrase)?.value
+
+        private val FREQUENT = Regex("(?<![가-힣])(매번|늘|항상)(?![가-힣])|말끝마다|입에 달고|틈만 나면")
+        private val TOP_CLAIM = Regex("최다 입버릇|제일 많이 (친|쓴|한)|가장 많이 (친|쓴|한)|입버릇 1위")
+        private val HANGUL_STEM = Regex("[가-힣]{2}")
+        private const val FREQUENT_MIN = 10
+        private const val FREQUENT_WINDOW = 10
 
         /** 서버 문구 후보 고르기에 쓰는 판정. 덱 숫자 [facts]와 거꾸로인 방향 말이 없는 후보만 받는다. */
         fun acceptor(facts: DeckFacts): (String) -> Boolean = { text -> contradictionOf(text, facts) == null }

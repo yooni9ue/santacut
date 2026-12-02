@@ -41,8 +41,8 @@ class RecapChipDirectionTest {
     }
 
     @Test
-    fun `회귀 - ㅋ 밀도는 열 번에 한 번보다 드물고 훨씬 낮은 수준일 때만 깎인 말이다`() {
-        assertEquals(ChipDirection.BAD, metric("laugh_density", ONE_IN_ELEVEN, VERY_LOW).direction)
+    fun `17차 - ㅋ 밀도가 보통보다 적은 쪽은 아무리 드물어도 깎인 말이 아니다`() {
+        assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_ELEVEN, VERY_LOW).direction, "적게 한 것은 옥에 티가 아니다(심사 C)")
         assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_THREE, VERY_LOW).direction)
         assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_THREE, LOW).direction)
         assertEquals(ChipDirection.NEUTRAL, metric("laugh_density", ONE_IN_ELEVEN, LOW).direction)

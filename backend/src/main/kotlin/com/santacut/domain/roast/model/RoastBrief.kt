@@ -563,6 +563,7 @@ class RoastBrief(
         val display = phraseOf(key) ?: return true
         val shown = PHRASE_TAIL.replace(display, "").replace(SPACE, "")
         val visible = (shown.ifEmpty { display.replace(SPACE, "") }) in quote.replace(SPACE, "")
+        if (visible && isTrailingVerb(shown, quote)) return false
         val entry = phrases.find(key.removePrefix(PhraseFactSpec.KEY_PREFIX)) ?: return visible
         return visible && entry.countIn(quote) > 0
     }
@@ -1063,6 +1064,19 @@ class RoastBrief(
     companion object {
         /** 입버릇 칩 표기 끝에서 떼고 보는 문장 부호. '했어?'는 '했어'가 말풍선에 보이면 된다. */
         private val PHRASE_TAIL = Regex("[?~.!…]+$")
+        private val WORD_GAP = Regex("\\s+")
+        private val SYLLABLE = Regex("[가-힣]")
+
+        /**
+         * 한 음절 입버릇 [shown]이 말풍선 [quote]에서 다른 낱말 뒤 문장 끝에만 나오는지('만들어 와', '먹어 봐'). 그런 자리의 '와'·'봐'는 감탄사가 아니라
+         * 오라는·보라는 말(용언)이라 입버릇 칩의 장면이 아니다(17차: '와' 방 평균의 8배 칩이 '만들어 와'에 붙었다, rules.json glosses와 같은 자리).
+         */
+        fun isTrailingVerb(shown: String, quote: String): Boolean {
+            if (shown.length != 1 || !SYLLABLE.matches(shown)) return false
+            val words = quote.trim().split(WORD_GAP).map { word -> PHRASE_TAIL.replace(word, "") }
+            val hits = words.indices.filter { index -> words[index] == shown }
+            return hits.isNotEmpty() && hits.all { index -> index > 0 && index == words.lastIndex }
+        }
         private const val SPACE = " "
 
         /** 짧은 답 비율의 백분위가 이 이상이면 짧은 답이 남들보다 크게 잦다. */

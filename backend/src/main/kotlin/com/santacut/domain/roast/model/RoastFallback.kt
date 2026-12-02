@@ -127,6 +127,17 @@ data class RoastFallback(
     /** 모든 대체 문장. 배포 전에 검증 규칙을 통과하는지 테스트가 확인한다. */
     fun allBandTexts(): List<String> = bands.values.flatMap(RoastBandCopy::all)
 
+    /**
+     * 덱 값 없이 어느 덱에나 똑같이 찍히는 고정 문장(구간 문장, 고정 산타의 한마디, 근거 카드 고정 한 줄, '굳이 하나 꼽자면' 고정 한 줄). 17차 심사에서
+     * '썰매 짐칸 예약 마쳤음.'·'명장면은 산타가 수첩에 따로 적어 뒀음.'·'썰매 승객'이 여러 덱에 똑같이 찍혀 조회 때 덱 값을 품은 문장으로 바꾼다.
+     */
+    fun genericTexts(): List<String> =
+        allBandTexts() + memos.plainTexts() + evidence.values.flatMap { copy -> copy.lines.plainTexts() } + nitpick?.lines?.plainTexts().orEmpty()
+
+    /** 입버릇 자리만 채워 어느 덱에나 같은 둘째 박자가 찍히는 근거 한 줄 틀(17차: '… 변명 칸은 비어 있음.'). */
+    fun genericTemplates(): List<String> =
+        (quoted.values.flatMap(CopyTemplates::toList) + nitpick?.lines?.toList().orEmpty()).filter { template -> CopyTemplates.PHRASE in template }
+
     /** 구간 문장과 근거 카드 고정 문구 전부. 작가가 베끼면 안 되는 예시 문장([ExampleLines])에 넣는다. */
     fun allTexts(): List<String> = allBandTexts() + evidence.values.flatMap(EvidenceCopy::plainTexts) + chips.plainTexts() + memos.plainTexts()
 

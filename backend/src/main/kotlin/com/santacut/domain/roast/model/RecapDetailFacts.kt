@@ -37,6 +37,12 @@ object RecapDetailFacts {
     private const val MIN_STREAK = 2
     private const val MIN_LAUGH_RUN = 3
 
+    /**
+     * 답장 간격 사실을 싣는 상한(분). 옛 집계는 10분 넘게 조용했던 간격만 모아 밤을 넘긴 간격이 중앙값이 되었다('답장 보통 53시간 20분대', 17차).
+     * 지금 집계는 3시간 안의 간격만 재므로 이를 넘는 값은 옛 집계에서 온 믿을 수 없는 값이라 뺀다.
+     */
+    private const val MAX_REPLY_MINUTES = 180
+
     /** 집계 [stats]의 보조 사실 후보. 입버릇은 내세우지 않는 말 [unheadlined]을 빼고 많이 친 순으로 [MAX_PHRASES]개까지다. 순서가 곧 쓰는 순서다. */
     fun of(stats: DossierStats, unheadlined: Set<String> = emptySet()): List<RecapDetail> =
         (time(stats) + days(stats) + habit(stats, unheadlined) + style(stats) + room(stats.room, stats.messageCount()))
@@ -107,7 +113,7 @@ object RecapDetailFacts {
             stats.words.kindWords.total().takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.KIND_WORDS_DENSITY.key, "다정한 말", DossierFormat.times(count), RecapStatKind.STYLE)
             },
-            stats.reply.medianMinutes?.let { minutes -> detail(DossierMetric.REPLY_MEDIAN_MINUTES.key, "답장 보통", DossierFormat.minutes(minutes), RecapStatKind.STYLE) },
+            stats.reply.medianMinutes?.takeIf { minutes -> minutes <= MAX_REPLY_MINUTES }?.let { minutes -> detail(DossierMetric.REPLY_MEDIAN_MINUTES.key, "답장 보통", DossierFormat.minutes(minutes), RecapStatKind.STYLE) },
         )
     }
 

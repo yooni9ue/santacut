@@ -78,16 +78,20 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
                 shown, allStats.except(shown), numbers, stats?.extraFacts().orEmpty(), evidence.map(RoastEvidence::chipKey).toSet(), content.conclusion?.heroChipKey,
             )
             val conclusion = conclusionOf(gift, content, profile, Ending(groupChat, seed, rank, numbers?.organizerLike(groupChat) ?: (groupChat != false)), summary)
-            val persona = conclusion?.let { card ->
-                RecapPersonaCard.of(card, content.conclusion?.personaLine?.text, summary.traits(), groupChat, card.heroChipText.takeUnless { summary.repeatsHero() })
-            }
             val heroWords = heroWordsOf(shown, content)
+            val persona = conclusion?.let { card ->
+                RecapPersonaCard.of(
+                    card, content.conclusion?.personaLine?.text, summary.traits(), groupChat, card.heroChipText.takeUnless { summary.repeatsHero() },
+                    habitPhrasesOf(shown) - heroWords.toSet(),
+                )
+            }
             val details = RecapDetails(stats?.detailFacts().orEmpty(), usedKeysOf(shown, summary, evidence), heroWords.toSet())
             val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed, details.next(null, NUMBERS_KEYS)) })
             val statCards = shown.toList().map { stat -> RecapStatCard.of(stat, details.next(stat.kind, stat.coveredKeys())) }
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
                 listOfNotNull(persona, RecapVerdictCard.of(gift, content.verdictLine.text, eta), conclusion)
-            val cards = RecapRepeatBudget(heroWords, replacements).applyTo(head + statCards + tail)
+            val budgeted = RecapRepeatBudget(heroWords, replacements, groupChat == false, sceneWordsOf(evidence)).applyTo(head + statCards + tail)
+            val cards = RecapFactBudget.applyTo(RecapPlainLines(replacements, seed).applyTo(budgeted))
             return RecapCards(cards.mapIndexed { index, card -> card.at(index) }, groupChat == false)
         }
 
@@ -111,6 +115,31 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         }
 
         private val QUOTED = Regex("'([^']+)'")
+
+        /** 입버릇 기록 카드 순위 줄(없으면 큰 값)의 입버릇. 캐릭터 서버 한 줄에 엮는다. */
+        private fun habitPhrasesOf(shown: RecapStats): List<String> {
+            val habit = shown.toList().firstOrNull { stat -> stat.kind == RecapStatKind.HABIT && stat.metricKey.startsWith(PhraseFactSpec.KEY_PREFIX) } ?: return emptyList()
+            return (habit.ranking.ifEmpty { listOf(habit.bigValue) }).mapNotNull { text -> QUOTED.find(text)?.groupValues?.get(1) }
+        }
+
+        /**
+         * 근거 카드 말풍선의 장면 낱말(한글 두 글자 이상, 끝 조사 한 글자는 뗀다). 덱 되풀이 상한이 대표 말처럼 두 장까지만 둔다(17차).
+         * '진짜'·'그냥'처럼 어디에나 붙는 말은 [COMMON_WORDS]로 뺀다.
+         */
+        private fun sceneWordsOf(evidence: List<RoastEvidence>): List<String> =
+            evidence.mapNotNull(RoastEvidence::quote)
+                .flatMap { quote -> SCENE_WORD.findAll(quote).map { match -> stemOf(match.value) } }
+                .filter { word -> word.length >= MIN_SCENE_WORD && word !in COMMON_WORDS }
+                .distinct()
+
+        private fun stemOf(word: String): String = if (word.length > MIN_SCENE_WORD && word.last() in PARTICLE_ENDS) word.dropLast(1) else word
+
+        private val SCENE_WORD = Regex("[가-힣]{2,}")
+        private const val MIN_SCENE_WORD = 2
+        private const val PARTICLE_ENDS = "은는이가을를에도만로의와과랑"
+        private val COMMON_WORDS = setOf(
+            "진짜", "그냥", "근데", "나도", "너무", "완전", "오늘", "내일", "우리", "이거", "그거", "저거", "아니", "그래", "그럼", "다들", "산타", "올해", "정말", "약간",
+        )
 
         /** 대표 말로 세는 칩 이름의 최소 길이. 'ㅋ'처럼 짧은 이름은 다른 글에 흔히 섞인다. */
         private const val MIN_LABEL_WORD = 3

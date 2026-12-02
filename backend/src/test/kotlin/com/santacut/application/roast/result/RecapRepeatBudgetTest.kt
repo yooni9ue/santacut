@@ -100,15 +100,17 @@ class RecapRepeatBudgetTest {
     }
 
     @Test
-    fun `캐릭터 한 줄이 비면 특징을 엮은 30자 안의 서버 한 줄을 쓰고 특징이 다르면 다른 틀이 나올 수 있다`() {
-        val line = RecapPersonaCard.fallbackLineOf(listOf("ㅋㅎ 3개", "최고 4연타"), "선 안 넘는 애")
-        assertTrue("ㅋㅎ 3개" in line && "최고 4연타" in line, line)
+    fun `캐릭터 한 줄이 비면 입버릇 하나와 특징 하나만 엮은 30자 안의 서버 한 줄을 쓴다`() {
+        val line = RecapPersonaCard.fallbackLineOf(listOf("최고 8연타", "평균 20.2자"), "선 안 넘는 애", listOf("ㄱ?"))
+        assertTrue("'ㄱ?'" in line && "평균 20.2자" !in line, "17차: 특징 둘을 늘어놓지 않는다: $line")
         assertTrue(line.length <= RecapPersonaCard.MAX_LINE_LENGTH, line)
+        val single = RecapPersonaCard.fallbackLineOf(listOf("ㅋㅎ 3개", "최고 4연타"), "선 안 넘는 애")
+        assertTrue("ㅋㅎ 3개" in single && "최고 4연타" !in single, single)
         assertEquals("올해 '선 안 넘는 애' 쪽으로 산타 장부에 적힘.", RecapPersonaCard.fallbackLineOf(emptyList(), "선 안 넘는 애"))
-        val lines = listOf(listOf("밤 11시 출몰", "출석 187일"), listOf("ㅋㅎ 4,210개", "최고 17연타"), listOf("평균 11자", "단골 금요일"), listOf("'ㄱㄱ' 23번", "주말 41%"))
-            .map { traits -> RecapPersonaCard.fallbackLineOf(traits, "선 안 넘는 애") }
+        val lines = listOf(listOf("밤 11시 출몰"), listOf("ㅋㅎ 4,210개"), listOf("평균 11자"), listOf("주말 41%"))
+            .map { traits -> RecapPersonaCard.fallbackLineOf(traits, "선 안 넘는 애", listOf("ㄱㄱ")) }
         assertTrue(lines.all { found -> found.length <= RecapPersonaCard.MAX_LINE_LENGTH }, lines.toString())
-        assertTrue(lines.map { found -> found.substringAfter("·").takeLast(TAIL) }.distinct().size > 1, lines.toString())
+        assertTrue(lines.map { found -> found.take(TAIL) }.distinct().size > 1, lines.toString())
         assertTrue(RecapPersonaCard.fallbackLineOf(emptyList(), "아주아주아주아주아주아주 긴 유형 이름이라서 넘침").length <= RecapPersonaCard.MAX_LINE_LENGTH)
     }
 

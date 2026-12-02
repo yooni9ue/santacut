@@ -20,17 +20,36 @@ import com.santacut.domain.roast.model.SensitiveText
  *
  * @property heroWords 덱에서 되풀이를 세는 대표 말. 비었으면 다른 규칙만 건다.
  * @property replacements 바꿀 때 쓰는 대체 글
+ * @property pair 둘이 나눈 대화인지. 보통보다 적다는 칩 비교 문구를 뺄 때 쓴다.
+ * @property sceneWords 근거 카드 말풍선의 장면 낱말(17차: '한우' 장면이 깎인 말·판정 한 줄·산타의 한마디 세 장에 되풀이됐다). 말풍선 밖 글에서 두 장까지만 두고,
+ * 넘으면 맺음 글(한마디 → 마지막 한 줄 → 판정 한 줄 → 캐릭터 한 줄 → 칭호)만 대체 글로 바꾼다.
  */
-class RecapRepeatBudget(private val heroWords: List<String>, private val replacements: RecapReplacements) {
+class RecapRepeatBudget(
+    private val heroWords: List<String>,
+    private val replacements: RecapReplacements,
+    private val pair: Boolean = false,
+    private val sceneWords: List<String> = emptyList(),
+) {
     /** [cards]에 규칙을 적용한 덱. 카드 순서와 종류는 그대로다. */
     fun applyTo(cards: List<RecapCard>): List<RecapCard> {
-        val safe = withoutSensitive(withoutRepeatedChips(cards))
-        val budgeted = heroWords.fold(safe) { deck, word ->
-            val matcher = wordMatcher(word)
-            steps.fold(deck) { current, step -> if (cardsWith(current, matcher) <= MAX_CARDS) current else step(current, matcher) }
-        }
+        val safe = withoutSensitive(withoutRepeatedChips(withoutLowNotes(cards)))
+        val quotes = cards.filterIsInstance<RecapEvidenceCard>().mapNotNull(RecapEvidenceCard::quote).toSet()
+        val heroBudgeted = heroWords.map(::wordMatcher).fold(safe) { deck, matcher -> withinBudget(deck, matcher, steps) }
+        val budgeted = sceneWords.map { word -> sceneMatcher(word, quotes) }.fold(heroBudgeted) { deck, matcher -> withinBudget(deck, matcher, textSteps) }
         return textSteps.fold(budgeted) { current, step -> step(current, METRIC_MATCHER) }
     }
+
+    /**
+     * 보통보다 적다는 칩 비교 문구('보통 사람의 2분의 1', '하위 5%급')를 뺀 덱. 깎인 말 카드는 많이 한 버릇을 짚는 자리라 적다는 문구가 뜻이 맞지 않고,
+     * 둘이 나눈 대화([pair])에서는 읽는 사람이 상대와 견줘 읽어 거꾸로 읽힌다(17차: 상대보다 열 배 웃는 사람의 ㅋ 칩에 '보통 사람의 2분의 1').
+     */
+    private fun withoutLowNotes(cards: List<RecapCard>): List<RecapCard> = cards.map { card ->
+        val lowNote = card is RecapEvidenceCard && ChipNote.isLowSide(card.chipNote) && (pair || card.kind == RecapCardKind.CUT)
+        if (lowNote && card is RecapEvidenceCard) card.copy(chipNote = null) else card
+    }
+
+    private fun withinBudget(cards: List<RecapCard>, matcher: Matcher, order: List<Step>): List<RecapCard> =
+        order.fold(cards) { current, step -> if (cardsWith(current, matcher) <= MAX_CARDS) current else step(current, matcher) }
 
     private fun cardsWith(cards: List<RecapCard>, matcher: Matcher): Int = cards.count { card -> RecapCardTexts.of(card).any(matcher::matches) }
 
@@ -168,6 +187,15 @@ class RecapRepeatBudget(private val heroWords: List<String>, private val replace
         }
 
         private fun wordMatcher(word: String): Matcher = Matcher { text -> text != null && mentionsWord(text, word) }
+
+        /**
+         * 장면 낱말('한우')이 어절 첫머리에 나오는지. 조사가 붙은 꼴('한우를')도 센다. 말풍선 [quotes] 자체(근거·캐릭터·결론의 대표 말풍선)는 세지 않고
+         * 그 장면을 다시 말한 글만 센다. 대표 말풍선이 세 장에 찍히는 것은 덱 모양이라 장면 되풀이가 아니다.
+         */
+        private fun sceneMatcher(word: String, quotes: Set<String>): Matcher {
+            val pattern = Regex("(?<![가-힣])" + Regex.escape(word))
+            return Matcher { text -> text != null && text !in quotes && pattern.containsMatchIn(text) }
+        }
 
         private fun isPartnerDerived(text: String): Boolean = ChipNote.isPartnerNote(text) || RecapNumbers.isPairShare(text)
 

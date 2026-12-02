@@ -11,8 +11,33 @@ class Slots(private val values: Map<String, String>) {
      */
     fun canFill(template: String): Boolean = SLOT.findAll(template).all { match -> canFill(match) }
 
-    /** 슬롯을 값이나 조사로 바꾼 글. 값이 없는 슬롯이 있으면 [canFill]로 먼저 걸러야 한다. */
-    fun fill(template: String): String = SLOT.replace(template) { match -> replacementOf(match) }
+    /**
+     * 슬롯을 값이나 조사로 바꾼 글. 값이 없는 슬롯이 있으면 [canFill]로 먼저 걸러야 한다.
+     * 조사 슬롯 없이 값 슬롯 바로 뒤에 조사를 적은 꼴(`{kind}로`, `{longest}이면`)도 값의 끝소리에 맞춰 고친다(17차: '4번로', '37자이면').
+     * 끝소리를 알 수 없는 값(자모로 끝남)이면 적힌 조사를 그대로 둔다.
+     */
+    fun fill(template: String): String = filled(template, keepUnknown = false)
+
+    /** [fill]과 같되 값이 없는 슬롯은 그대로 둔다. 일부 슬롯만 채우고 나머지는 뒤에서 채우는 틀(마지막 한 줄 꼴의 {rank})에 쓴다. */
+    fun fillKnown(template: String): String = filled(template, keepUnknown = true)
+
+    private fun filled(template: String, keepUnknown: Boolean): String {
+        val builder = StringBuilder()
+        var cursor = 0
+        for (match in SLOT.findAll(template)) {
+            builder.append(template, cursor, match.range.first)
+            val replaced = if (keepUnknown && match.groupValues[NAME_GROUP] !in values) match.value else replacementOf(match)
+            builder.append(replaced)
+            cursor = match.range.last + 1
+            if (match.groupValues[JOSA_GROUP].isNotEmpty() || match.groupValues[NAME_GROUP] !in values) continue
+            val trailing = TRAILING_PARTICLE.find(template.substring(cursor)) ?: continue
+            val josa = Josa.of(trailing.groupValues[PARTICLE_GROUP]) ?: continue
+            if (FinalSound.of(replaced) == FinalSound.UNKNOWN) continue
+            builder.append(trailing.groupValues[QUOTE_GROUP]).append(josa.after(replaced))
+            cursor += trailing.value.length
+        }
+        return builder.append(template, cursor, template.length).toString()
+    }
 
     /** 모든 슬롯을 채울 수 있으면 채운 글, 아니면 null이다. */
     fun fillOrNull(template: String): String? = if (canFill(template)) fill(template) else null
@@ -33,8 +58,13 @@ class Slots(private val values: Map<String, String>) {
 
     companion object {
         val EMPTY = Slots(emptyMap())
+
+        /** 값 슬롯 바로 뒤(닫는 따옴표 하나는 건너뜀)에 적은 조사. 뒤가 띄어쓰기·문장 부호·끝이어야 조사로 본다('{kind}가득'처럼 낱말이 이어지면 조사가 아니다). */
+        private val TRAILING_PARTICLE = Regex("^(['’]?)(으로|이면|이야|이고|이랑|로|면|야|고|랑|을|를|이|가|은|는|과|와)(?=[\\s.,!?~…'\"’)]|$)")
         private const val NAME_GROUP = 1
         private const val JOSA_GROUP = 2
+        private const val QUOTE_GROUP = 1
+        private const val PARTICLE_GROUP = 2
 
         /** 슬롯 문법. 이름은 영소문자·숫자·밑줄, 조사는 을/를, 이/가, 은/는, 와/과, 으로/로 중 하나다. */
         val SLOT = Regex("\\{([a-z0-9_]+)(?::(을|를|이|가|은|는|와|과|으로|로))?\\}")

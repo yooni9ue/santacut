@@ -1,7 +1,7 @@
 package com.santacut.domain.dossier.model
 
 /**
- * 상대 메시지 뒤 오래 조용했다가 온 본인 첫 메시지까지의 간격(분) 목록.
+ * 상대 메시지 바로 뒤에 온 본인 메시지까지의 간격(분) 목록. 한 대화 안(3시간 이내)의 간격만 담는다.
  */
 class ReplyGaps(private val values: MutableList<Long> = ArrayList()) {
     fun add(minutes: Long) {

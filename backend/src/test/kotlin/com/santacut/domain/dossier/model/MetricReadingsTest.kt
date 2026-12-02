@@ -47,7 +47,7 @@ class MetricReadingsTest {
 
     @Test
     fun `느린 답장은 카드에 싣지 않고 빠른 답장은 싣는다`() {
-        val slow = readingOfReply(gapMinutes = 300)
+        val slow = readingOfReply(gapMinutes = 150)
         val fast = readingOfReply(gapMinutes = 11)
 
         assertTrue(slow.isHigh())
