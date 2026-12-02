@@ -246,7 +246,7 @@ function LiveResultScreen() {
   const [reload, setReload] = useState(0);
   useEffect(() => { const controller = new AbortController(); getMyResult(controller.signal).then(next => { setResult(next); setError(""); }).catch(failure => { if (!controller.signal.aborted) setError(resultError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoaded(true); }); return () => controller.abort(); }, [reload]);
   // Read the deck ResultExtras keeps polling (same query key, no fetch here); once its rank lands, refresh the result's rank too.
-  const recap = useQuery({ queryKey: ["me", "recap", ""], queryFn: ({ signal }) => getMyRecap(signal), enabled: false });
+  const recap = useQuery({ queryKey: ["me", "recap"], queryFn: ({ signal }) => getMyRecap(signal), enabled: false });
   const rankLanded = result?.ranking_pending === true && recap.data?.ranking_pending === false;
   useEffect(() => {
     if (!rankLanded) return;

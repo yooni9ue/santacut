@@ -245,7 +245,7 @@ test("a failed rank refresh stops polling and shows the error next to the last d
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ResultExtras recapAvailable /></QueryClientProvider>);
   expect(await screen.findByText("곧 나올 등수")).toBeInTheDocument();
-  const query = client.getQueryCache().find<RecapResponse | null>({ queryKey: ["me", "recap", ""] })!;
+  const query = client.getQueryCache().find<RecapResponse | null>({ queryKey: ["me", "recap"] })!;
   expect(recapRefetchInterval(query.state)).toBe(RECAP_POLL_MS);
   await act(() => client.refetchQueries({ queryKey: ["me", "recap"] }));
   expect(await screen.findByRole("alert")).toHaveTextContent("새 결과 카드를 불러오지 못했어요.");
