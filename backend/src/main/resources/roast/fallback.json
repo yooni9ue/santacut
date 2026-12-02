@@ -10,19 +10,19 @@
    "plain_verdict_template": "{habit} 보고 산타가 반했음."
   },
   "GIFT_DEPARTED": {
-   "verdict_line": "딸깍, 썰매 좌석 확정.",
-   "plain_verdict_line": "썰매 좌석 확정임.",
-   "title": "썰매 승객",
-   "final_line": "선물 싣고 썰매 짐칸 예약 완료.",
-   "plain_final_line": "썰매 짐칸 예약 마쳤음.",
-   "plain_verdict_template": "{habit} 싣고 썰매 좌석 확정."
+   "verdict_line": "딸깍, 올해 선물 확정임.",
+   "plain_verdict_line": "올해 선물 확정임.",
+   "title": "장부 우등생",
+   "final_line": "선물 포장 끝, 내년도 기대함.",
+   "plain_final_line": "올해 선물 포장 끝났음.",
+   "plain_verdict_template": "{habit} 덕에 선물 확정임."
   },
   "SCRAPED_THROUGH": {
-   "verdict_line": "바지 걸린 채 굴뚝 넘었음.",
+   "verdict_line": "아슬아슬하게 통과함.",
    "plain_verdict_line": "겨우 굴뚝을 넘었음.",
    "title": "굴뚝 끼임 주의",
-   "final_line": "바지 걸린 채 굴뚝에 와졌어.",
-   "plain_final_line": "올해 너는 바지 걸린 손님이야~",
+   "final_line": "걸쳐서 받은 선물도 선물임.",
+   "plain_final_line": "선물은 걸쳐서라도 받았음.",
    "plain_verdict_template": "{habit} 들고 겨우 굴뚝 넘었음."
   },
   "ONE_STEP_SHORT": {
@@ -72,7 +72,7 @@
    "lines": [
     "산타 장부에 빨간 줄 그어졌음. 지우개도 안 먹힘.",
     "이건 산타가 못 본 척 못 함. 눈 감아도 보임.",
-    "산타 수첩에 따로 적혔음. 형광펜까지 칠했음."
+    "이 장면은 산타 장부에 밑줄 그어짐. 지우개도 안 먹힘."
    ]
   },
   "keep": {
@@ -1703,8 +1703,8 @@
    "{phrase} 꺼낸 말풍선은 산타가 캡처함. 장부에 증거로 첨부됨.",
    "{phrase} 얘기에서 산타 펜이 멈췄음. 빨간 줄 바로 그어짐.",
    "{phrase} 말풍선으로 산타 서류가 완성됨. 변명 칸은 비어 있음.",
-   "{phrase} 얘기에서 산타 눈썹이 올라감. 수첩에 별표 쳐짐.",
-   "{phrase} 말풍선은 못 본 척이 안 됨. 굴뚝 앞에서 다시 읽힘."
+   "{phrase} 얘기에서 산타 눈썹이 올라감. 장부에 별표 쳐짐.",
+   "{phrase} 말풍선은 못 본 척이 안 됨. 장부에 바로 옮겨 적힘."
   ],
   "keep": [
    "{phrase} 꺼낸 말풍선만은 봐줌. 이건 장부에서 안 지움.",
@@ -1718,7 +1718,6 @@
   "내년에도 {phrase} 보이면 산타가 제일 먼저 알아봄.",
   "올해 {phrase} 명장면은 산타가 따로 저장해 뒀음.",
   "{phrase} 덕에 산타 수첩 한 페이지가 꽉 참.",
-  "올해 대화 명장면은 산타가 수첩에 따로 적어 뒀음.",
   "내년 장부는 새 페이지부터 깨끗하게 시작함."
  ],
  "nitpick": {

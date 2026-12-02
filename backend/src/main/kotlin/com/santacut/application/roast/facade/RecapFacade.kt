@@ -32,7 +32,7 @@ class RecapFacade(
         val snapshot = result.latestSnapshot()
         return RecapResult.of(
             result.latest, snapshot, rankingService.findProfile(result.latest, snapshot), content, roastService.numbersOf(stats),
-            recapStatService.builderOf(stats), roastService.fallback(),
+            recapStatService.builderOf(stats), roastService.fallback(), roastService.punchFallbacks(),
         )
     }
 }

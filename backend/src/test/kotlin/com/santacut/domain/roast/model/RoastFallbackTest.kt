@@ -24,6 +24,14 @@ class RoastFallbackTest {
     }
 
     @Test
+    fun `17차 - 여러 덱에 똑같이 찍히던 서버 틀은 펀치·대체 문장에 남지 않는다`() {
+        val texts = catalog.punch.fallbackTexts() + fallback.genericTexts() + fallback.genericTemplates()
+        val retired = listOf("라우럴", "바지 걸린", "짐칸", "좌석", "수첩에 따로", "굴뚝 앞에서", "썰매 승객")
+        retired.forEach { word -> assertTrue(texts.none { text -> word in text }, "$word: ${texts.filter { text -> word in text }}") }
+        assertTrue(catalog.punch.fallbackTexts().none { text -> text.endsWith("손님이야~") || text.endsWith("통과야~") }, "음슴체를 벗어난 끝말은 쓰지 않는다")
+    }
+
+    @Test
     fun `칩별 대체 라벨과 한 줄은 모든 순번과 펀치 시드에서 검증 규칙을 지키고 자기 칩과 낱말을 나눈다`() {
         chipFacts().forEach { fact ->
             EvidenceKind.entries.forEach { kind ->

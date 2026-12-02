@@ -32,7 +32,7 @@ class PunchTemplatesTest {
         }
         (punch.bands.pools() + punch.skins.pools() + punch.verdicts.pools()).forEach { pool -> assertEquals(pool.size(), pool.markerCount(), pool.markers().toString()) }
         val markers = (punch.bands.pools() + punch.skins.pools()).flatMap(PunchTemplates::markers).toSet()
-        listOf("체포하겠", "L을 가져가", "딸깍", "요이~", "아뇨아뇨아뇨", "줴줴이야", "엄…", "예?", "넌 나가", "넌 남아", "티~원", "퇴사할게여", "프리패스", "야~")
+        listOf("체포하겠", "L을 가져가", "딸깍", "요이~", "아뇨아뇨아뇨", "줴줴이야", "엄…", "예?", "넌 나가", "넌 남아", "티~원", "퇴사할게여", "프리패스", "걸쳐서", "포장 끝")
             .forEach { marker -> assertTrue(marker in markers, marker) }
     }
 
