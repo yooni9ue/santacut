@@ -53,7 +53,7 @@ data class CandidateText(val position: Int, val text: String, val reasons: List<
         /**
          * 편집이 문장만 고쳐 쓰면 풀리는 떨어뜨린 사유의 틀 머리 표지(21판). 칩·줄 자리, 안전(이름·외모·가린 낱말) 사유는 넣지 않는다.
          * 16차 덱 쪽 검사([DeckWordProblems])의 수치 방향 말, 문장 속 지표 이름, 지표 이름을 붙인 칭호도 문장만 고치면 풀려 넣는다.
-     * 22판의 다른 사람 일을 본인 일로 쓴 줄과 음슴체 밖 끝말도 문장만 고치면 풀려 넣는다.
+     * 22판의 다른 사람 일을 본인 일로 쓴 줄과 음슴체 밖 끝말, 23판의 부풀린 잦음(적은 버릇에 '언제나', '달고 살아')도 문장만 고치면 풀려 넣는다.
          * 건강·돈 사정과 꼴찌 순위 말은 안전·축하 규칙이라 편집에 고쳐 쓰기를 맡기지 않고 그대로 떨어뜨린다.
          */
         private val MECHANICAL = listOf(
@@ -61,6 +61,7 @@ data class CandidateText(val position: Int, val text: String, val reasons: List<
             EvidenceDraft.FILLER, TextProblems.COPIED_RUN, ConclusionDraft.CROSS_DAY, EvidenceDraft.JOINED, "1인칭 시점", "금지 말투",
             ConclusionDraft.SHARED_WITH_VERDICT, "금지어", "둘이 나눈 대화라", "칩이 말하지 않는 시간대",
             DeckWordProblems.DIRECTION, DeckWordProblems.METRIC_NAME, DeckWordProblems.GLUED_TITLE, EvidenceDraft.PARTNER_ACT, TextProblems.NON_EUMSEUM,
+            TextProblems.INFLATED_HABIT, "칩 횟수가 받쳐 주지 않는 잦음",
         )
 
         /** 낱말을 빼고 다듬을 수 있는 사유의 필드 머리. 라벨은 첫 낱말이 바뀌면 상 이름이 무너져 넘기지 않는다. */

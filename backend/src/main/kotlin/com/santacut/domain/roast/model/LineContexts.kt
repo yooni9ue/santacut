@@ -33,8 +33,32 @@ class LineContexts(
     /** [lineId]번 줄 창에서 자리 [offset](앞은 음수, 뒤는 양수)의 메시지를 작가 입력 꼴(`[다른 사람] +1분|본문`)로. 없으면 null이다(20판 훅 반전 글). */
     fun lineAt(lineId: Int?, offset: Int): String? = lineId?.let(values::get).orEmpty().firstOrNull { line -> line.offset == offset }?.toInputLine()
 
+    /**
+     * [lineId]번 줄 말풍선과 그 줄을 스스로 무른 창 자리 [offset]의 본인 말을 `지금 [본인]|본문 → 뒤2 [본인] +1분|본문`으로(23판 자기모순 짝). 창이나 그 자리가 없으면 null이다.
+     */
+    fun pairOf(lineId: Int?, offset: Int): String? {
+        val id = lineId ?: return null
+        val center = centers[id] ?: return null
+        val undone = values[id].orEmpty().firstOrNull { line -> line.offset == offset && line.self } ?: return null
+        return "${center.toInputLine()}$PAIR_ARROW${undone.toInputLine()}"
+    }
+
     /** [lineId]번 줄 뒤 창(다음 답, 본인 다음 말)의 메시지 본문(20판). 창이 없으면 빈 목록이다. */
     fun textsAfter(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filter { line -> line.offset > 0 }.map(ContextLine::text)
+
+    /**
+     * [lineId]번 줄 창에서 다른 사람이 본인보다 먼저 꺼낸 낱말 줄기(23판). 다른 사람 메시지에 처음 나온 자리가 본인(고른 말풍선과 창의 본인 메시지)에 처음 나온 자리보다 앞서면 든다.
+     * 17차 심사 '가평 제안을 바로 던져 버림'은 다른 사람이 '가평?'이라 먼저 묻고 본인은 'ㅇㅇ 가평이나 양평'으로 받은 장면이었다. 창이 없으면 빈 집합이다.
+     */
+    fun partnerFirstStems(lineId: Int?): Set<String> {
+        val id = lineId ?: return emptySet()
+        val scene = (values[id].orEmpty() + listOfNotNull(centers[id])).sortedBy(ContextLine::offset)
+        val firstOwn = scene.filter(ContextLine::self).flatMap { line -> TextProblems.contentStemsOf(line.text).map { stem -> stem to line.offset } }
+            .groupBy({ (stem, _) -> stem }, { (_, offset) -> offset }).mapValues { (_, offsets) -> offsets.min() }
+        return scene.filterNot(ContextLine::self).flatMap { line -> TextProblems.contentStemsOf(line.text).map { stem -> stem to line.offset } }
+            .filter { (stem, offset) -> firstOwn[stem]?.let { own -> offset < own } ?: true }
+            .map { (stem, _) -> stem }.toSet()
+    }
 
     /** [lineId]번 줄 창의 상대 메시지 본문. 고른 말풍선 카드는 상대 반응의 낱말을 근거로 써도 된다(이름 꼴은 창에서 이미 가렸다). */
     fun partnerTextsOf(lineId: Int?): List<String> = lineId?.let(values::get).orEmpty().filterNot(ContextLine::self).map(ContextLine::text)
@@ -95,6 +119,7 @@ class LineContexts(
     companion object {
         val EMPTY = LineContexts(emptyMap())
         private const val QUOTE_TAG = "말풍선: "
+        private const val PAIR_ARROW = " → "
         private val NOT_WORD = Regex("[^가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]")
 
         /** 작가 입력과 검증이 보는 앞 메시지 수. */
@@ -164,6 +189,7 @@ class LineContexts(
         /**
          * 메시지 [messages](시각순)의 본인 줄마다 훅 표시([HookFlag], 13차). 줄 번호는 [of]와 같다. 앞뒤 창과 같은 장면 끊기로 본 바로 다음·바로 앞 메시지가
          * 다른 사람의 뒤집는 답이면 [HookFlag.REPLY_FLIP], 본인의 어긋나는 말이면 [HookFlag.SELF_FLIP], 본인의 실행 말이면 [HookFlag.FOLLOW_THROUGH]이다.
+         * 뒤 창의 본인 말이 이 말을 스스로 무르면([HookMarks.contradicts]) [HookFlag.SELF_CONTRADICTION]이고(23판), 반전 글 자리는 그 무른 말이다.
          * 표시만 남기고 본문은 남기지 않는다(가리기 전 원문을 보지만 표지 낱말만 찾는다).
          */
         fun hooksOf(messages: List<ScoringMessage>, marks: HookMarks): LineHooks {
@@ -171,8 +197,9 @@ class LineContexts(
             val flagged = selfIndices.mapIndexedNotNull { order, center ->
                 val previous = neighbors(messages, center, BACKWARD).firstOrNull()
                 val after = neighbors(messages, center, FORWARD)
-                val flags = flagsAt(messages, previous, after, marks)
-                flags.takeIf { found -> found.isNotEmpty() }?.let { found -> HookedLine(order + 1, found, triggerOffsetOf(found, messages, after, marks)) }
+                val undoneAt = contradictionOffsetOf(messages, center, after, marks)
+                val flags = flagsAt(messages, previous, after, marks) + setOfNotNull(HookFlag.SELF_CONTRADICTION.takeIf { undoneAt != null })
+                flags.takeIf { found -> found.isNotEmpty() }?.let { found -> HookedLine(order + 1, found, undoneAt ?: triggerOffsetOf(found, messages, after, marks)) }
             }
             val reactions = selfIndices.mapIndexedNotNull { order, center ->
                 neighbors(messages, center, FORWARD).map(messages::get).filterNot(ScoringMessage::isSelf)
@@ -193,6 +220,15 @@ class LineContexts(
                 HookFlag.SELF_FLIP.takeIf { ownNeighbors.any { message -> marks.flipsSelf(message.normalizedText()) } },
                 HookFlag.FOLLOW_THROUGH.takeIf { next != null && next.isSelf() && marks.followsThrough(next.normalizedText()) },
             )
+        }
+
+        /**
+         * 뒤 창 [after]에서 가운데 본인 말 [center]를 스스로 무른 첫 본인 메시지의 창 자리(23판, [HookMarks.contradicts]). 없으면 null이다.
+         * 17차 심사에서 가장 웃긴 문장은 이런 자기모순('양심상 랭은 안 돌린다더니 펜타킬부터 올림')이었는데, 작가가 찾지 못한 덱은 범용 문장으로 채웠다.
+         */
+        private fun contradictionOffsetOf(messages: List<ScoringMessage>, center: Int, after: List<Int>, marks: HookMarks): Int? {
+            val said = messages[center].normalizedText()
+            return after.indexOfFirst { index -> messages[index].isSelf() && marks.contradicts(said, messages[index].normalizedText()) }.takeIf { at -> at >= 0 }?.plus(1)
         }
 
         /**

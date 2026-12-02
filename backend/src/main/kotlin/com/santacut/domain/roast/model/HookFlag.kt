@@ -11,6 +11,12 @@ import com.fasterxml.jackson.annotation.JsonValue
  * @property weight 줄을 앞세우는 무게. 다른 사람이 뒤집은 줄이 가장 앞이다.
  */
 enum class HookFlag(@get:JsonValue val key: String, val weight: Int) {
+    /**
+     * 본인이 한 말을 창 안의 본인 다음 말이 스스로 뒤집는다(23판). '랭은 양심상 못돌림' 뒤 '근데 일반겜에서 펜타킬함', '내가 또 해야됨?' 뒤 '예약 7시'.
+     * 17차 심사에서 점수를 가장 많이 받은 문장이 모두 이런 자기모순 장면이라 가장 앞세운다.
+     */
+    SELF_CONTRADICTION("self_contradiction", 5),
+
     /** 바로 다음 다른 사람 메시지가 이 말을 되묻거나 바로잡거나 뒤집는다. */
     REPLY_FLIP("reply_flip", 4),
 
