@@ -29,6 +29,7 @@ export function ResultShare({ ranked }: { ranked: boolean }) {
   if (card) return <ShareActions card={card} />;
   if (!ranked) return <p className="flow-share-note">순위가 나오면 결과 카드를 공유할 수 있어요.</p>;
   return <section className="flow-share-panel" aria-label="결과 공유">
+    <h2>결과 링크 보내기</h2>
     <p className="flow-share-note">카드를 만들면 링크를 가진 사람이 결과를 볼 수 있어요.</p>
     <button type="button" className="flow-secondary" onClick={prepare} disabled={pending}>
       {pending ? "공유 카드 만드는 중" : "공유 카드 링크 만들기"}<span aria-hidden="true">↗</span>
@@ -79,21 +80,7 @@ function ShareActions({ card }: { card: ShareResponse }) {
     }
   }
 
-  async function shareInstagram() {
-    if (!image) return;
-    const payload = { files: [image.file] };
-    if (navigator.share && navigator.canShare?.(payload)) {
-      try {
-        await navigator.share(payload);
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-    setMessage("이미지를 저장한 뒤 인스타그램에서 사진을 골라 올려주세요.");
-  }
-
-  async function shareKakao() {
+  async function shareResult() {
     if (navigator.share) {
       try {
         await navigator.share({ title: "나의 산타컷 결과", url: card.url });
@@ -108,12 +95,11 @@ function ShareActions({ card }: { card: ShareResponse }) {
   return <section className="flow-share-panel" aria-label="결과 공유">
     <div className="flow-share-heading"><h2>결과 카드 공유</h2><a href={card.url} target="_blank" rel="noreferrer">링크 열기 ↗</a></div>
     <div className="flow-share-actions">
-      <button type="button" onClick={shareInstagram} disabled={!image}>인스타 공유</button>
-      <button type="button" onClick={shareKakao}>카톡 링크 공유</button>
+      <button type="button" onClick={shareResult}>링크 공유</button>
       {image ? <a href={image.url} download={filename}>이미지 저장</a> :
         <a href={imagePath} target="_blank" rel="noreferrer">이미지 열기</a>}
     </div>
-    <p className="flow-share-note">공유 메뉴에서 Instagram 또는 카카오톡을 선택하세요.</p>
+    <p className="flow-share-note">원하는 앱으로 링크를 보내거나 이미지를 저장해 주세요.</p>
     {imageFailed && <p className="flow-error" role="alert">이미지 파일을 준비하지 못했어요. 이미지 열기에서 저장하거나 새로고침 후 다시 시도해 주세요.</p>}
     {!image && !imageFailed && <p className="flow-share-note" role="status">이미지를 준비하고 있어요.</p>}
     <div className="flow-share-copy">

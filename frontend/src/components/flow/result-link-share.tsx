@@ -46,6 +46,8 @@ export function ResultLinkShare({ ranked }: { ranked: boolean }) {
   }
 
   return <div className="flow-recap-link-share">
+    <h2>결과 링크 보내기</h2>
+    <p>친구에게 산타의 판정을 보여줘요.</p>
     <button type="button" className="flow-secondary" disabled={!ranked || pending} onClick={() => void shareLink()}>
       {pending ? "링크 만드는 중…" : "링크 공유하기"}<span aria-hidden="true">↗</span>
     </button>
