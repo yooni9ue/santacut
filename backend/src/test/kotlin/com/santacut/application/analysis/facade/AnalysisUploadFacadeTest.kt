@@ -31,7 +31,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 
 /**
- * 원본 파일 업로드가 시즌 마감(409), 하루 제출 한도(429, JSON 제출과 함께 셈), AI 미설정(503)에서 거절되는지 확인한다.
+ * 원본 파일 업로드가 시즌 마감(409), AI 미설정(503)에서 거절되고 JSON 제출과 함께 반복 접수되는지 확인한다.
  * 시각을 옮기고 AI 설정을 바꿔야 하므로 분석 작업자 테스트와 같은 설정(같은 컨텍스트, `build/worker-test.db`)을 쓴다.
  */
 @SpringBootTest(
@@ -72,15 +72,24 @@ class AnalysisUploadFacadeTest @Autowired constructor(
     }
 
     @Test
-    fun `JSON 제출과 원본 파일 제출을 합쳐 24시간에 세 번을 넘기면 DAILY_USER_LIMIT이다`() {
+    fun `JSON 제출과 원본 파일 제출을 합쳐도 반복해서 접수할 수 있다`() {
         val participantId = registerParticipant()
-        analysisFacade.submit(submitCommand(participantId))
-        analysisFacade.upload(uploadCommand(participantId))
-        analysisFacade.submit(submitCommand(participantId))
+        repeat(4) { analysisFacade.submit(submitCommand(participantId)) }
+        repeat(4) { analysisFacade.upload(uploadCommand(participantId)) }
+        assertEquals(4, analysisUploadRepository.count())
+        assertEquals(8, analysisJobRepository.count())
+    }
 
-        assertErrorCode(ErrorCode.DAILY_USER_LIMIT) { analysisFacade.upload(uploadCommand(participantId)) }
-        assertErrorCode(ErrorCode.DAILY_USER_LIMIT) { analysisFacade.submit(submitCommand(participantId)) }
-        assertEquals(1, analysisUploadRepository.count())
+    @Test
+    fun `같은 키로 같은 파일을 다시 보내면 처음 작업을 돌려주고, 다른 파일이면 충돌이다`() {
+        val participantId = registerParticipant()
+        val key = newKey()
+        val content = TestChatFiles.kakaoIos(clock.instant(), EVENT_COUNT)
+        val first = analysisFacade.upload(uploadCommand(participantId, key) { content })
+        assertEquals(first.id, analysisFacade.upload(uploadCommand(participantId, key) { content.copyOf() }).id)
+        assertErrorCode(ErrorCode.IDEMPOTENCY_CONFLICT) {
+            analysisFacade.upload(uploadCommand(participantId, key) { TestChatFiles.kakaoIos(clock.instant(), EVENT_COUNT + 1) })
+        }
     }
 
     @Test
@@ -95,13 +104,11 @@ class AnalysisUploadFacadeTest @Autowired constructor(
     private fun registerParticipant(): UUID =
         participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE)).id
 
-    private fun uploadCommand(participantId: UUID): UploadAnalysisCommand = UploadAnalysisCommand(
-        participantId,
-        newKey(),
-        DataSource.KAKAO.name,
-        SELF_SPEAKER,
-        TestChatFiles.kakaoIos(clock.instant(), EVENT_COUNT),
-    )
+    private fun uploadCommand(
+        participantId: UUID,
+        key: String = newKey(),
+        readContent: () -> ByteArray = { TestChatFiles.kakaoIos(clock.instant(), EVENT_COUNT) },
+    ): UploadAnalysisCommand = UploadAnalysisCommand(participantId, key, DataSource.KAKAO.name, SELF_SPEAKER, null, readContent)
 
     private fun submitCommand(participantId: UUID): SubmitAnalysisCommand {
         val occurredAt = clock.instant().minus(Duration.ofDays(1))

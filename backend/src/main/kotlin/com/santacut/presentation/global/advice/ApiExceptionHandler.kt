@@ -63,6 +63,11 @@ class ApiExceptionHandler(
     fun handleFileTooLarge(request: HttpServletRequest): ResponseEntity<ApiErrorResponse> =
         respond(ErrorCode.FILE_TOO_LARGE, request, null)
 
+    /** 파일 업로드가 아닌 요청 본문이 `santacut.request-body.max-size`(2MB)를 넘었다. */
+    @ExceptionHandler(RequestBodyTooLargeException::class)
+    fun handleRequestTooLarge(request: HttpServletRequest): ResponseEntity<ApiErrorResponse> =
+        respond(ErrorCode.REQUEST_TOO_LARGE, request, null)
+
     /** 보안 필터가 인증 실패를 이 처리기로 넘긴다. 세션이 없거나 만료된 요청이다. */
     @ExceptionHandler(AuthenticationException::class)
     fun handleAuthentication(request: HttpServletRequest): ResponseEntity<ApiErrorResponse> =
@@ -73,10 +78,16 @@ class ApiExceptionHandler(
             request.requestURI.startsWith(SHARE_PAGE_PATH_PREFIX) &&
             request.getHeader(HttpHeaders.ACCEPT)?.contains(MediaType.TEXT_HTML_VALUE) == true
 
-    private fun inactiveSharePage(): ResponseEntity<String> = ResponseEntity.status(HttpStatus.NOT_FOUND)
-        .contentType(HTML_UTF8)
-        .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
-        .body(shareFacade.getInactivePage().html)
+    /** 볼 수 없는 공유 결과 페이지. 공개 공유 페이지와 같은 보안 헤더를 붙인다. */
+    private fun inactiveSharePage(): ResponseEntity<String> {
+        val page = shareFacade.getInactivePage()
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .contentType(HTML_UTF8)
+            .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
+            .header(REFERRER_POLICY, NO_REFERRER)
+            .header(CONTENT_SECURITY_POLICY, page.contentSecurityPolicy)
+            .body(page.html)
+    }
 
     private fun respond(errorCode: ErrorCode, request: HttpServletRequest, retryAt: Instant?): ResponseEntity<ApiErrorResponse> {
         val now = clock.instant()
@@ -101,6 +112,9 @@ class ApiExceptionHandler(
         private const val MIN_RETRY_AFTER_SECONDS = 1L
         private const val SHARE_PAGE_PATH_PREFIX = "/s/"
         private const val NO_STORE = "no-store"
+        private const val REFERRER_POLICY = "Referrer-Policy"
+        private const val NO_REFERRER = "no-referrer"
+        private const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"
         private val HTML_UTF8 = MediaType(MediaType.TEXT_HTML, Charsets.UTF_8)
     }
 }

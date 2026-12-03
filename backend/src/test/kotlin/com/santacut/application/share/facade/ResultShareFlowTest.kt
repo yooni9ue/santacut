@@ -19,17 +19,25 @@ import com.santacut.domain.analysis.model.AnalysisEvents
 import com.santacut.domain.analysis.model.AnalysisJob
 import com.santacut.domain.analysis.model.AnalysisPayload
 import com.santacut.domain.analysis.model.AnalysisSubmission
+import com.santacut.domain.analysis.model.BadgeRule
 import com.santacut.domain.analysis.model.DataSource
+import com.santacut.domain.analysis.model.EarnedBadge
+import com.santacut.domain.analysis.model.EarnedBadges
 import com.santacut.domain.analysis.model.IdempotencyKey
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.Score
+import com.santacut.domain.analysis.model.ScoredAssessment
 import com.santacut.domain.analysis.service.AssessmentService
 import com.santacut.domain.global.exception.ErrorCode
+import com.santacut.domain.global.model.SeoulTime
+import com.santacut.domain.ranking.model.RankingCursor
 import com.santacut.domain.ranking.service.RankingService
-import com.santacut.domain.share.service.ShareService
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
+import org.springframework.jdbc.core.ConnectionCallback
+import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -50,9 +58,9 @@ class ResultShareFlowTest @Autowired constructor(
     private val shareFacade: ShareFacade,
     private val assessmentService: AssessmentService,
     private val rankingService: RankingService,
-    private val shareService: ShareService,
     private val transactionTemplate: TransactionTemplate,
     private val clock: Clock,
+    private val jdbcTemplate: JdbcTemplate,
 ) {
     @Test
     fun `평가가 순위에 반영되면 내 결과와 순위표를 보고 공유 링크를 만들고 취소할 수 있다`() {
@@ -68,20 +76,37 @@ class ResultShareFlowTest @Autowired constructor(
         val myResult = resultFacade.getMyResult(MyResultCommand(participantId))
         assertEquals(EXPECTED_SCORE, myResult.scoreHundredths)
         assertEquals("선물 배송 출발", myResult.verdict)
-        assertEquals(1, myResult.deliverySequence)
+        assertNotNull(myResult.deliverySequence)
         assertEquals(PREVIEW, myResult.stage)
         assertFalse(myResult.rankingPending)
+        assertEquals("TREE_TOP_STAR", myResult.archetypeCode)
+        assertEquals(listOf("공감", "응원", "존중", "협력"), myResult.dimensionBars.values.map { it.label })
+        assertEquals("cooperation_sharing", myResult.weakestDimension.key)
+        assertNull(myResult.topPercent)
+        assertEquals(listOf("고마워 12회 · 감사 자판기"), myResult.badges)
+        assertEquals(QUOTE, myResult.quote)
         return myResult
     }
 
+    /**
+     * 순위표에서 내 줄은 내 배송 순서 자리에 있다. 통합 테스트는 DB를 함께 쓰므로 다른 테스트가 만든 참가자가 앞에 있을 수 있어
+     * 첫 줄이나 한 페이지를 가정하지 않고 페이지를 넘겨 내 줄을 찾는다. 닉네임은 실행마다 새로 만든 값([uniqueNickname])이라 다른 테스트 줄과 겹치지 않는다.
+     */
     private fun assertRankingBoardShows(myResult: MyRankingResult, nickname: String) {
-        val board = resultFacade.getRankings(RankingPageCommand(null))
-        assertEquals(nickname, board.rows.map { it.nickname }.first())
-        assertEquals(myResult.eta, board.rows.map { it.eta }.first())
-        assertEquals(myResult.computedAt, board.computedAt)
-        assertEquals(board.rows.map { it.nickname }.size.toLong(), board.participantCount)
-        assertEquals(PREVIEW, board.stage)
-        assertNull(board.nextCursor)
+        val pages = generateSequence(resultFacade.getRankings(RankingPageCommand(null))) { page ->
+            page.nextCursor?.let { cursor -> resultFacade.getRankings(RankingPageCommand(cursor)) }
+        }.toList()
+        val rowsByNickname = pages.flatMap { page -> page.rows.map { row -> row.nickname to row } }
+        val position = rowsByNickname.indexOfFirst { (rowNickname, _) -> rowNickname == nickname } + 1
+        assertTrue(position > 0, "순위표에 $nickname 줄이 없다")
+        val mine = rowsByNickname[position - 1].second
+        assertEquals(myResult.deliverySequence, position)
+        assertEquals(myResult.eta?.atZone(SeoulTime.ZONE)?.toLocalDate(), mine.etaDate)
+        assertEquals(myResult.rank, mine.rank)
+        pages.forEach { page -> assertEquals(myResult.computedAt, page.computedAt) }
+        assertEquals(rowsByNickname.size.toLong(), pages.first().participantCount)
+        assertEquals(PREVIEW, pages.first().stage)
+        assertNull(pages.last().nextCursor)
     }
 
     private fun assertShareLifecycle(participantId: UUID, nickname: String) {
@@ -90,11 +115,52 @@ class ResultShareFlowTest @Autowired constructor(
         assertEquals(link.token, shareFacade.createShare(CreateShareCommand(participantId)).token)
         val page = shareFacade.getPublicPage(PublicShareCommand(link.token)).html
         assertTrue(page.contains(nickname) && page.contains("공유 당시 결과") && page.contains("미리보기"))
+        assertTrue(page.contains("하트 먼저 누르는 애") && page.contains("감사 자판기") && page.contains("공감 80"))
+        assertFalse(page.contains(QUOTE))
         assertTrue(shareFacade.getPublicImage(PublicShareCommand(link.token)).png.isNotEmpty())
 
         shareFacade.revokeShare(RevokeShareCommand(participantId, link.token))
         assertErrorCode(ErrorCode.SHARE_NOT_FOUND) { shareFacade.getPublicPage(PublicShareCommand(link.token)) }
+        val quoted = shareFacade.createShare(CreateShareCommand(participantId, includeQuote = true))
+        assertTrue(shareFacade.getPublicPage(PublicShareCommand(quoted.token)).html.contains(QUOTE))
+        assertQuoteChoiceFollowsLatestRequest(participantId, quoted.token)
+        shareFacade.revokeShare(RevokeShareCommand(participantId, quoted.token))
     }
+
+    /** 같은 결과로 다시 공유하면 링크는 그대로 두고, 한마디를 실을지는 마지막 요청을 따른다. 카드 이미지도 바뀐다. */
+    private fun assertQuoteChoiceFollowsLatestRequest(participantId: UUID, token: String) {
+        val quotedImage = shareFacade.getPublicImage(PublicShareCommand(token)).png
+        assertEquals(token, shareFacade.createShare(CreateShareCommand(participantId, includeQuote = false)).token)
+        assertFalse(shareFacade.getPublicPage(PublicShareCommand(token)).html.contains(QUOTE))
+        assertFalse(quotedImage.contentEquals(shareFacade.getPublicImage(PublicShareCommand(token)).png))
+        assertEquals(token, shareFacade.createShare(CreateShareCommand(participantId, includeQuote = true)).token)
+        assertTrue(shareFacade.getPublicPage(PublicShareCommand(token)).html.contains(QUOTE))
+    }
+
+    @Test
+    fun `공유 당시 유형 코드가 지금은 없는 이름이어도 공유 페이지와 이미지는 유형 없이 뜬다`() {
+        val nickname = uniqueNickname()
+        val participantId = participantFacade.register(RegisterParticipantCommand(nickname, REGION_CODE)).id
+        recordAssessmentAndRebuildRanking(participantId)
+        val link = shareFacade.createShare(CreateShareCommand(participantId))
+        storeRetiredArchetype(link.token)
+
+        val page = shareFacade.getPublicPage(PublicShareCommand(link.token)).html
+        assertTrue(page.contains(nickname) && !page.contains("하트 먼저 누르는 애"))
+        assertTrue(shareFacade.getPublicImage(PublicShareCommand(link.token)).png.isNotEmpty())
+        participantFacade.deleteMyData(DeleteParticipantCommand(participantId))
+    }
+
+    /** 예전 배포가 만든 enum CHECK 제약이 있어도 지금은 없는 유형 코드를 써 넣는다. 같은 연결에서만 제약을 잠시 끈다. */
+    private fun storeRetiredArchetype(token: String) = jdbcTemplate.execute(
+        ConnectionCallback { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("PRAGMA ignore_check_constraints = ON")
+                statement.executeUpdate("UPDATE shares SET archetype = 'RETIRED_ARCHETYPE' WHERE token = '$token'")
+                statement.execute("PRAGMA ignore_check_constraints = OFF")
+            }
+        },
+    )
 
     @Test
     fun `내 데이터를 지우면 참가 정보, 순위, 공유 링크가 함께 사라진다`() {
@@ -155,12 +221,27 @@ class ResultShareFlowTest @Autowired constructor(
         }
         val firstPage = resultFacade.getRankings(RankingPageCommand(null))
 
-        val secondPage = resultFacade.getRankings(RankingPageCommand(AFTER_FIRST_ROW_CURSOR))
+        val afterFirstRow = RankingCursor.after(1, requireNotNull(firstPage.computedAt)).value()
+        val secondPage = resultFacade.getRankings(RankingPageCommand(afterFirstRow))
 
         assertEquals(firstPage.rows.map { it.nickname }.drop(1), secondPage.rows.map { it.nickname })
         assertEquals(firstPage.participantCount, secondPage.participantCount)
         assertEquals(firstPage.computedAt, secondPage.computedAt)
         assertNull(secondPage.nextCursor)
+    }
+
+    @Test
+    fun `페이지 사이에 순위를 다시 계산하면 이전 cursor는 거절하고 첫 페이지는 새 순위를 보여 준다`() {
+        val participantId = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE)).id
+        recordAssessment(participantId, MID_SCORES, rebuild = true)
+        val firstPage = resultFacade.getRankings(RankingPageCommand(null))
+        val firstComputedAt = requireNotNull(firstPage.computedAt)
+        val staleCursor = RankingCursor.after(1, firstComputedAt).value()
+
+        transactionTemplate.executeWithoutResult { rankingService.rebuild(firstComputedAt.plusSeconds(1)) }
+
+        assertErrorCode(ErrorCode.RANKING_SNAPSHOT_CHANGED) { resultFacade.getRankings(RankingPageCommand(staleCursor)) }
+        assertEquals(firstComputedAt.plusSeconds(1), resultFacade.getRankings(RankingPageCommand(null)).computedAt)
     }
 
     @Test
@@ -181,10 +262,10 @@ class ResultShareFlowTest @Autowired constructor(
         rebuild: Boolean,
         assessedAt: Instant = clock.instant(),
     ) {
-        val score = Score.weighted(scores.map { BigDecimal(it) })
+        val score = Score.shrunk(scores.map { BigDecimal(it) }, LowConfidenceDimensions.NONE, null)
         transactionTemplate.executeWithoutResult {
-            assessmentService.record(emptyJob(participantId, assessedAt), score, PROMPT_VERSION, assessedAt)
-            if (rebuild) rankingService.rebuild(assessedAt, shareService.findAll())
+            assessmentService.record(emptyJob(participantId, assessedAt), ScoredAssessment(score, PROMPT_VERSION, QUOTE, BADGES), assessedAt)
+            if (rebuild) rankingService.rebuild(assessedAt)
         }
     }
 
@@ -200,6 +281,8 @@ class ResultShareFlowTest @Autowired constructor(
 
     companion object {
         private const val EXPECTED_SCORE = 7600
+        private const val QUOTE = "덕분에 살았다"
+        private val BADGES = EarnedBadges(listOf(EarnedBadge(BadgeRule.THANKS_MACHINE, 12)))
         private const val PROMPT_VERSION = 1
         private val HIGH_SCORES = listOf(80, 90, 70, 60)
 
@@ -211,8 +294,6 @@ class ResultShareFlowTest @Autowired constructor(
         private val MID_SCORES = listOf(50, 50, 50, 50)
         private const val MID_SCORE = 5000
 
-        /** 배송 순서 1번 줄 다음부터 읽는 cursor. 한 페이지가 한 줄이었다면 서버가 next_cursor로 줬을 값이다. */
-        private const val AFTER_FIRST_ROW_CURSOR = "1"
         private const val PREVIEW = "PREVIEW"
     }
 }

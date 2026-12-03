@@ -23,6 +23,7 @@ import kotlin.test.assertNull
 @IntegrationTest
 class AnalysisFacadeTest @Autowired constructor(
     private val analysisFacade: AnalysisFacade,
+    private val analysisStatusFacade: AnalysisStatusFacade,
     private val participantFacade: ParticipantFacade,
     clock: Clock,
 ) {
@@ -35,14 +36,14 @@ class AnalysisFacadeTest @Autowired constructor(
         val submitted = analysisFacade.submit(submitCommand(participantId, newKey(), "고마워"))
         assertEquals("QUEUED", submitted.status)
 
-        val status = analysisFacade.getStatus(AnalysisJobCommand(participantId, UUID.fromString(submitted.id)))
+        val status = analysisStatusFacade.getStatus(AnalysisJobCommand(participantId, UUID.fromString(submitted.id)))
         assertEquals("QUEUED", status.status)
         assertNull(status.errorCode)
         assertNull(status.finishedAt)
-        assertEquals(status, analysisFacade.getLatestStatus(LatestAnalysisCommand(participantId)))
+        assertEquals(status, analysisStatusFacade.getLatestStatus(LatestAnalysisCommand(participantId)))
 
         assertErrorCode(ErrorCode.NOT_FOUND) {
-            analysisFacade.getStatus(AnalysisJobCommand(registerParticipant(), UUID.fromString(submitted.id)))
+            analysisStatusFacade.getStatus(AnalysisJobCommand(registerParticipant(), UUID.fromString(submitted.id)))
         }
     }
 
@@ -59,12 +60,11 @@ class AnalysisFacadeTest @Autowired constructor(
     }
 
     @Test
-    fun `24시간 동안 세 번까지만 제출할 수 있다`() {
+    fun `참가자는 같은 24시간 안에 여러 분석을 제출할 수 있다`() {
         val participantId = registerParticipant()
-        repeat(MAX_DAILY_SUBMISSIONS) { analysisFacade.submit(submitCommand(participantId, newKey(), "고마워")) }
-        assertErrorCode(ErrorCode.DAILY_USER_LIMIT) {
-            analysisFacade.submit(submitCommand(participantId, newKey(), "고마워"))
-        }
+        val submissions = List(5) { analysisFacade.submit(submitCommand(participantId, newKey(), "고마워")) }
+        assertEquals(5, submissions.map { it.id }.distinct().size)
+        assertEquals(List(5) { "QUEUED" }, submissions.map { it.status })
     }
 
     @Test
@@ -95,6 +95,5 @@ class AnalysisFacadeTest @Autowired constructor(
     companion object {
         private const val SOURCE = "KAKAO"
         private const val EVENT_COUNT = 20
-        private const val MAX_DAILY_SUBMISSIONS = 3
     }
 }

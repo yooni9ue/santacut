@@ -1,0 +1,172 @@
+# 프론트엔드 할 일
+
+마지막 갱신 **2026-12-02**(심사 화면: 리캡 완성까지 춤 유지·`RECAP` 단계 문구·SSE 끊김 때 폴링·완성되면 `/result` 자동 이동, 프론트가 리캡 16차 `details`·TOP 5·요약 칸 6칸을 반영해 완료로 옮김, 프론트가 리캡 2판 덱·순위 상시 표시·동의 화면 문구를 반영해 완료로 옮김, 리캡 16차: 보조 사실 `details`·입버릇 TOP 5 `ranking`·요약 칸 6칸·덱 11장, 컷 아래 덱 석탄 문구 빼기, COAL 스킨 밤하늘 톤, 리캡 기록 카드 `STAT` 추가, 리캡 2판 덱 모양: `PERSONA`·판정 미니 표·요약 칸·키커, `CUTLINE` 은퇴, 캐릭터 한 줄 `persona_line` 채움, 판정 한 줄 28자)
+
+프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
+
+## 사용법
+
+- **항목 추가**: 백엔드·GTM PR이 프론트 작업을 만들면, 그 PR 안에서 이 문서에 항목을 추가하고 맨 위 「마지막 갱신」 날짜를 바꾼다.
+- **항목 형식**: 무엇을 / 왜(근거 PR·문서) / 어디(파일·경로·API 필드) / 기한·관련 관문 / 상태 체크박스.
+- **끝냈을 때**: 프론트가 끝내면 체크박스를 `[x]`로 바꾸고 날짜와 PR 번호를 붙인 뒤 「완료」 절로 옮긴다.
+- **상태를 바꾸는 곳은 이 문서 하나다.** API 가이드 체크리스트는 계약 요구사항 목록이고 이 문서를 링크한다. 두 곳에서 따로 체크해 어긋나지 않게, 진행 상태는 여기서만 바꾼다.
+- **관문**: D1~D5는 Day-0 관문(모든 채널 공통, [GTM 05](../gtm/05-december-calendar.md) 0절), G1~G5는 광고 관문([GTM 03](../gtm/03-meta-ads-plan.md) 0절)이다. 진행 현황은 [GTM STATUS](../gtm/STATUS.md)에 있다.
+- **"백엔드 PR 머지 후"** 표시는 백엔드 변경이 아직 `develop`에 들어오지 않았다는 뜻이다. 머지되면 표시를 지운다.
+
+## 출시 막힘(P0)
+
+이 절이 끝나기 전에는 어떤 채널에도 서비스 링크를 내보내지 않는다.
+
+- [ ] **동의 화면 문구 법률 검토**(2026-12-02 추가)
+  - 무엇을: 동의 화면 문구는 실제 처리에 맞춰 바꿨다(「완료」 참고). 문구는 API 가이드 6.1절 초안을 옮긴 것이라 출시 전 법률 검토를 받고, 고칠 곳이 나오면 `frontend/src/components/flow/screens.tsx`의 `/review` `flow-privacy` 목록만 바꾼다.
+  - 기한·관문: 12/3, **D2**
+- [ ] **개인정보 처리방침·이용약관 페이지와 쿠키·추적 고지**
+  - 왜: 프론트에 처리방침·약관 경로나 링크가 없는데 GA4는 이미 켜져 있다. 그래서 처리방침 게시가 Day-0 관문 D5가 됐다. Pixel(G3)과 AdSense 승인도 이 페이지가 있어야 한다. 근거: [GTM 06](../gtm/06-measurement.md) N8·N10, [AdSense 연동 가이드 1·5절](development/adsense-guide.md)
+  - 어디: 새 경로(예: `/privacy`, `/terms`), 모든 화면 푸터 링크. 고지 항목은 GA4, Meta Pixel(도입 시), Google AdSense(도입 시)의 수집 도구·사업자·항목·거부 방법이다.
+  - 기한·관문: 12/3, **D5**(미통과면 유료 광고도 집행하지 않는다)
+- [ ] **운영 API 주소와 도메인 연결**
+  - 왜: 운영 공개(D1)의 프론트 쪽 몫이다. 근거: [API 가이드 체크리스트 「API 주소」「도메인 연결」, 0절](api/frontend-api-guide.md#프론트-반영-체크리스트-백엔드-계약-요구사항), [Vercel 배포](../frontend/docs/deployment.md)
+  - 어디: Vercel Production `BACKEND_ORIGIN=https://api.santacut.me`(운영 서버를 켠 뒤), Settings → Domains에 `santacut.me`, `www.santacut.me`
+  - 기한·관문: 12/1, **D1**(백엔드 운영 서버 켜기에 달림). 운영 서버는 2026-12-03에 켰다(`https://api.santacut.me`). 이제 Vercel 값만 넣으면 된다
+
+## 출시 전 필요(P1)
+
+- [ ] **컷 아래 덱에서 석탄 문구 빼고 COAL 스킨을 밤하늘 톤으로**(백엔드 PR 머지 후)
+  - 무엇을: 화면에 손으로 넣은 석탄·나쁜 아이 문구를 지우고 서버 글자(`verdict`, `grade`, `stamp`, `band_detail`, `friend_call`, `share_text`)만 찍는다. 컷 아래 덱 큰 글자는 서버가 `"내년 유망주"`로 보낸다. `skin: "COAL"`은 스킨 코드로만 쓰고 석탄색(`#262523`, `#3a3835`) 대신 밤하늘 톤(남색 바탕, 별빛 포인트)으로 다시 칠한다. 화면에서 문구로 분기하지 않는다.
+  - 왜: 오너 지시(2026-12-02) "석탄 노잼. 못 받는 것에 중점 두지 마. 리캡 느낌." 서버 문구는 [API 가이드 7절 「컷 아래 덱 문구」](api/frontend-api-guide.md#컷-아래-덱-문구)에 있다. 점수·컷·등급 코드·순위는 그대로다. 결정 기록은 [GTM STATUS](../gtm/STATUS.md)에 있다.
+  - 지금 상태(2026-12-02, `feat/fe-recap-v2`): 판정 카드의 `GIFT`/`COAL` 배지 글자를 지웠고 서버 `stamp`·`delivery_note`만 찍는다. 단위·e2e 테스트 고정값의 구간 이름도 새 이름으로 바꿨고 컷 아래 덱 예시(`verdict: "내년 유망주"`, `skin: "COAL"`)를 더했다. **남은 일은 `.is-coal` 밤하늘 톤 색칠 하나다.**
+  - 어디:
+    - `frontend/src/app/(flow)/flow.css`의 `.is-coal` 석탄색을 밤하늘 톤으로 바꾼다.
+  - 지킬 것: 이미 저장한 공유 덱(`/s/{token}`)은 저장 당시 문구(`나쁜 아이`, `석탄 당첨`)를 그대로 보여 준다. 변환하지 않는다. 서버 공유 페이지(`share-deck.html`)의 `.skin-coal` 색은 이번에 바꾸지 않았다.
+  - 기한·관문: 공개 런칭 전(12/3). 리빌 릴스·샘플 카드 소재가 이 화면으로 찍힌다
+- [ ] **근거 문장 길이 대응(50자)**
+  - 무엇을: 근거 카드 `line`이 50자까지 오는 두 문장(관찰. 펀치.)이다(리캡 11차에서 45자에서 늘림). 폭 320px에서 세 줄까지 허용하거나 글자 크기를 줄여 말줄임 없이 넣는다.
+  - 왜: API 가이드 7절 근거 카드 `line` 설명(50자, 2026-11-30), 리캡 11차 PR
+  - 어디: `REASON`, `CUT`, `KEEP` 카드의 `line`
+  - 기한: 공개 런칭 전(12/3)
+- [ ] **선물 덱에 `CUT` 카드가 0장일 때**
+  - 무엇을: 선물 덱의 점수 깎인 말(`CUT`) 카드는 0~2장이다(API 가이드 7절, 리캡 11차). 17판부터 서버가 나쁜 버릇 칩이 없는 덱에도 '굳이 하나 꼽자면' 카드를 만들고, 13차(작가 프롬프트 18판)부터는 깎인 말이 한 장도 없는 덱에 놓을 수 있는 버릇이 셋 이상이면 중립 칩으로도 한 장을 더해 0장은 더 드물다. 붙일 칩·말풍선이 없으면 아직 나온다. 빈 자리나 깨진 넘김 없이 선물 받는 이유 다음 카드(캐릭터 또는 판정)로 이어지게 한다.
+  - 기한: 공개 런칭 전(12/3)
+- [ ] **숫자 카드에 방 순위·지분을 그릴지 정한다** (선택, 백엔드 13차 PR 머지 후, 2026-12-02 추가)
+  - 무엇을: `NUMBERS`에 nullable `room_member_count`, `room_rank`, `room_share_percent`가 새로 온다. `comparison` 글에 이미 담겨(`"방 평균의 2.4배 · 5명 중 1위"`, `"대화의 58%가 내 말"`) 지금 화면은 고칠 것이 없다. 숫자를 따로 연출하고 싶을 때만 쓴다. 옛 결과는 세 필드가 `null`이다.
+  - 왜·어디: 13차 판정에서 방과 견준 숫자가 가장 큰 개선으로 꼽혔다. 필드는 [API 가이드 7절 `NUMBERS` 숫자 카드](api/frontend-api-guide.md#numbers-숫자-카드), 타입은 `frontend/src/lib/results.ts`.
+  - 기한: 공개 런칭 뒤 언제든
+
+- [ ] **모든 카드와 저장 PNG에 브랜드·주소 꼬리표**
+  - 무엇을: 카드 아래쪽 한 줄 왼쪽에 "산타컷" 워드마크, 오른쪽에 `santacut.me`를 둔다. 화면 카드와 저장 PNG(현재 카드 저장, 전체 N장 저장) 모두에 넣는다. 캡처가 스토리로 돌아다녀도 어디서 왔는지 보이게 하려는 것이다. 주소는 운영 도메인 `santacut.me`로 고정하고 개발 서버 주소나 공유 토큰은 넣지 않는다.
+  - 지금 상태(코드 대조, 2026-12-02): `recap-cards.tsx`의 `RecapFace` 카드 위쪽 왼쪽에 "산타컷" 글자가 있고 아래쪽(`flow-recap-card-bottom`)에는 `SANTA CUT · CHRISTMAS 2026`만 있다. 주소는 어느 카드에도 없고 `result-share.tsx`의 공유 경로도 PNG에 주소를 넣지 않는다. 아래쪽 줄을 "산타컷 … santacut.me"로 바꾸는 일이 남았다.
+  - 어디: `frontend/src/components/flow/recap-cards.tsx`의 `RecapFace`(`flow-recap-card-bottom`), 저장 PNG를 그리는 `result-extras.tsx`의 `renderCard`
+  - 기한: 공개 런칭 전(12/3)
+- [ ] **짧은 말풍선 카드 그리기**
+  - 무엇을: 13차(작가 프롬프트 18판)부터 '짧은 말풍선' 칩 카드의 `quote`가 두세 글자(`"3번"`, `"가지마"`)일 수 있다. 짧게 끊은 답 자체가 그 사람 버릇이라서다. 말풍선 폭이 글자 수에 맞게 줄어도 깨지지 않게 최소 폭을 두고, 한 줄로 찍는다.
+  - 왜: API 가이드 7절 근거 카드 `quote` 설명(2026-11-30, 18판), 리캡 13차 PR
+  - 어디: `REASON`, `CUT`, `KEEP` 카드의 `quote`
+  - 기한: 공개 런칭 전(12/3)
+- [ ] **첫 유입 UTM을 브라우저에 보관**
+  - 무엇을: 첫 방문 URL의 UTM을 개인 식별 없이 브라우저에 남겨 `analysis_requested` 이벤트에 싣는다. 같은 값으로 유료 첫 유입(`utm_medium=paid_social`) 브라우저를 AdSense `ads_off`에 고정한다.
+  - 왜: [GTM 06](../gtm/06-measurement.md) N5. AdSense 코호트(N11)와 광고 관문 G5가 이 항목에 의존한다
+  - 기한·관문: 12/9, G5
+- [ ] **GA4 맞춤 이벤트**
+  - 무엇을: `start_clicked`, `source_selected`, `guide_opened`, `file_selected`, `file_validation_failed`, `participant_created`, `analysis_requested`, `analysis_succeeded`, `analysis_failed`, `result_viewed`, `share_opened`, `share_link_created`. 메시지 본문·파일 이름·닉네임·토큰은 싣지 않는다.
+  - 왜·어디: [GTM 06](../gtm/06-measurement.md) N1, [GA 수집](../frontend/docs/analytics.md), `frontend/src/app/analytics.tsx`
+  - 기한: 12/3(D5 고지 뒤 켠다)
+- [ ] **Meta Pixel**
+  - 무엇을: `analysis_requested`, `share_link_created`를 Pixel로 보낸다(CAPI는 백엔드). 요구사항 소유는 `marketing-meta-ads`.
+  - 왜: [GTM 03](../gtm/03-meta-ads-plan.md) 4절, GTM 06 N2
+  - 기한·관문: 12/6(광고 P1 전), **G3**. D5 고지 뒤 켠다
+- [ ] **이용 연령 고지 또는 연령 확인**
+  - 왜: 연령 확인 절차가 없다. 만 14세 미만 개인정보 처리에는 법정대리인 동의가 필요하다. 근거: [GTM 07 §4](../gtm/07-risk-and-compliance.md), GTM 06 B3
+  - 어디: 시작 화면(`/start`) 또는 참가 등록(`/join`)
+  - 기한: 12/4(법률 검토와 함께)
+- [ ] **API 가이드 체크리스트의 남은 화면 작업**: [API 가이드 체크리스트](api/frontend-api-guide.md#프론트-반영-체크리스트-백엔드-계약-요구사항)의 미체크 항목을 코드와 대조했다(2026-11-30). 세부 규칙은 가이드를 본다.
+  - 남은 작업
+    - [ ] 쿠키·CSRF: 쓰기 요청의 `X-XSRF-TOKEN`(가이드 2·3절). `lib/api.ts`에 CSRF 처리 코드가 있으니 모든 쓰기 경로에 붙는지 확인하고 닫는다
+    - [ ] 업로드 혼잡 `503 UPLOAD_BUSY`(`Retry-After` 10초) 때 같은 `Idempotency-Key`로 다시 보내기
+    - [ ] 랭킹 `409 RANKING_SNAPSHOT_CHANGED` 때 목록을 비우고 첫 페이지부터 다시 읽기
+    - [ ] 공유 링크 `include_quote` 켜기·끄기 토글(지금 `lib/results.ts`는 `include_quote: false`만 보낸다)
+    - [ ] 리캡 문구 v3(등급 이름·공유 문구, 유형 이름 2개) 반영 확인
+  - 코드 있음 — FE 확인 필요(동작을 확인하면 체크하고 「완료」로 옮긴다)
+    - [ ] 분석 제출 `Idempotency-Key` 헤더(`lib/analyses.ts`)
+    - [ ] 근거 칩 `chip_text`, 친구 소환 문구 `friend_call`(`result-extras.tsx`)
+    - [ ] 랭킹 행 `eta_date`(`lib/rankings.ts`)
+    - [ ] 리캡이 없는 사용자 재업로드 안내 `recap_available`(`screens.tsx`)
+    - [ ] 인스타 스토리 이미지 공유 `navigator.share`, 카카오톡 공유(`result-share.tsx`)
+
+## 개선(P2)
+
+- [ ] **API rewrite 요청에 프록시 비밀 헤더 붙이기**(선택, 지금은 하지 않는다)
+  - 왜 선택인가: IP별 한도는 기본으로 꺼져 있다(2026-12-02 오너 결정, `CLIENT_RATE_LIMIT_ENABLED=false`). 같은 와이파이·통신사 CGNAT·Vercel 프록시 뒤의 실제 사용자를 IP로 막지 않기 위해서고, 비용은 AI 비용 가드가 막는다. 그래서 이 헤더가 없어도 막히거나 느려지는 곳은 없다. 운영자가 비상시에 IP 한도를 켜고 오래 둬야 할 때만, 원본을 바로 불러 `X-Real-IP`를 속이지 못하게 이 헤더를 붙인다. 근거: [백엔드 README 「클라이언트 IP와 IP별 한도」](../backend/README.md#클라이언트-ip와-ip별-한도), [Vercel: Restricting your origin to Vercel traffic](https://vercel.com/docs/rewrites#restricting-your-origin-to-vercel-traffic)
+  - 어디: 새 파일 `frontend/src/proxy.ts`(Next.js 16에서 `middleware`가 `proxy`로 바뀌었다, [proxy.js 문서](https://nextjs.org/docs/app/api-reference/file-conventions/proxy)). Proxy는 `next.config.ts`의 rewrites보다 먼저 돌고, `NextResponse.next({ request: { headers } })`로 바꾼 요청 헤더는 rewrite 목적지까지 간다. Vercel 환경 변수 `PROXY_SHARED_SECRET`(Preview·Production 각각, 서버 전용, `NEXT_PUBLIC_`을 붙이지 않는다)
+  - 코드 초안:
+
+    ```ts
+    // frontend/src/proxy.ts
+    import { NextResponse, type NextRequest } from "next/server";
+
+    const PROXY_KEY_HEADER = "x-santacut-proxy-key";
+
+    export function proxy(request: NextRequest) {
+      const headers = new Headers(request.headers);
+      // 방문자가 보낸 같은 이름의 헤더는 늘 지운다. 비밀이 없으면(로컬 개발) 붙이지 않는다.
+      headers.delete(PROXY_KEY_HEADER);
+      const secret = process.env.PROXY_SHARED_SECRET;
+      if (secret) headers.set(PROXY_KEY_HEADER, secret);
+      return NextResponse.next({ request: { headers } });
+    }
+
+    export const config = {
+      matcher: ["/v1/:path*", "/s/:path*"],
+    };
+    ```
+
+  - 지킬 것: 비밀을 로그·응답 헤더·클라이언트 번들에 내보내지 않는다(`NextResponse.next({ headers })`가 아니라 `request.headers`에 넣는다). matcher는 `/v1/*`, `/s/*`만 둬서 정적 파일과 화면 요청에는 Proxy가 돌지 않게 한다. `X-Real-IP`는 Vercel이 넣으므로 프론트가 건드리지 않는다.
+  - 다른 방법: `vercel.json`의 `routes` transform(`request.headers` `set`)으로도 붙일 수 있다(위 Vercel 문서). 함수 호출이 없지만 지금 rewrites가 `next.config.ts`에 있어 rewrite를 옮겨야 한다.
+  - 배포 순서(할 때만, 어기면 다시 막힌다): ① 백엔드 `app.env`에 `CLIENT_RATE_LIMIT_ENABLED=true`(운영 프로필은 전환 모드라 이때부터 방문자 주소로 센다) → ② Vercel에 `PROXY_SHARED_SECRET` 설정 → ③ 이 프론트 작업 배포 → ④ 백엔드 `app.env`에 같은 값과 `CLIENT_IP_ENFORCE=false`(보고 전용)를 넣고 재시작 → ⑤ 백엔드 로그에서 `맞는 요청`만 나오는지 확인 → ⑥ `CLIENT_IP_ENFORCE=false`를 지워 강제 모드로 재시작 → ⑦ Vercel을 거쳐 위조한 `X-Real-IP`가 새 칸을 만들지 않는지 확인. 자세한 확인 방법은 [배포 운영서](../backend/docs/deployment.md#클라이언트-ip-프록시-비밀-적용-순서)에 있다.
+  - 확인: ④~⑤에서 백엔드 로그에 `X-SantaCut-Proxy-Key가 맞는 요청` INFO가 나오고, Vercel 주소에서 온 `없는 요청`·`틀린 요청` WARN이 없으면 된다.
+  - 기한·관문: 없음. 비상 스위치를 오래 켜 둘 때만 한다
+- [ ] **판정 카드 두 박자 공개**(선택)
+  - 무엇을: `VERDICT`도 숫자 카드처럼 첫 박자에 "산타의 판정은…"을 띄우고 약 1초 뒤 `verdict`(착한 아이·내년 유망주)와 `stamp` 도장을 찍는다. 누르면 건너뛰고 `prefers-reduced-motion`이면 연출 없이 그린다. 저장 PNG는 마지막 상태다. "산타의 판정은…"은 숫자가 없는 화면 고정문이라 프론트가 둬도 된다.
+  - 왜: 숫자 카드와 같은 리듬으로 판정을 연다. 필수는 아니다.
+  - 어디: `result-extras.tsx`의 `VERDICT` 카드
+- [ ] **AdSense 연동**(승인 뒤)
+  - 무엇을: `frontend/public/ads.txt`, 소유권 확인 메타 태그(루트 레이아웃 `metadata.other`의 `google-adsense-account`), `/ranking`·콘텐츠 페이지에만 수동 광고 단위, `ads_on`/`ads_off` 코호트와 GA4 `ads_cohort`. 유료 첫 유입 브라우저는 모든 경로에서 영구 `ads_off`(G5). 금지 경로 `/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`, 시즌 중(12/24까지) 랜딩 `/`도 금지.
+  - 왜·어디: [AdSense 연동 가이드](development/adsense-guide.md) 8절 체크리스트, [GTM 08](../gtm/08-adsense-monetization.md), GTM 06 N11
+  - 기한·관문: AdSense 승인 뒤, N5 완료 후. **G5**
+- [ ] **서버 렌더링 콘텐츠 페이지**(사용 안내·FAQ·소개)
+  - 왜: AdSense 승인에 필요한 원본 콘텐츠. 랜딩·랭킹은 클라이언트 렌더링이라 심사 크롤러가 읽을 글이 적다. 근거: [GTM 08](../gtm/08-adsense-monetization.md) 7절, [STATUS 승인 추적](../gtm/STATUS.md) P5
+  - 기한: 문안 초안 12/3, 배포 12/5
+- [ ] **내 데이터 삭제 화면**
+  - 왜: 서버에 `DELETE /v1/me`가 있지만 프론트 화면이 없다. 화면이 생기기 전에는 마케팅에서 "언제든 삭제 가능"이라고 말하지 않는다. 근거: [GTM 07 §1](../gtm/07-risk-and-compliance.md), [API 가이드 5절 「내 데이터 삭제」](api/frontend-api-guide.md)
+- [ ] **내 결과 화면 새 필드**(`GET /v1/me/result`): API 가이드 체크리스트 「내 결과 화면」. 산타 조서 화면은 2026-12-02에 뺐다(「완료」 참고)
+- [ ] **오류·한도 안내**: 지역 변경 한도(`429 REGION_CHANGE_LIMITED`, `REGION_CHANGE_SEASON_LIMIT`), 참가 등록 한도(`429 CLIENT_RATE_LIMITED`의 `retry_at`), `413 REQUEST_TOO_LARGE`. `/v1/admin/**`는 화면과 타입 생성에서 뺀다(API 가이드 체크리스트 해당 항목, 8·9절)
+
+## 완료
+
+API 가이드 체크리스트에서 이미 체크된 항목과 프론트가 끝낸 항목이다. 2026-12-02 항목은 `feat/fe-recap-v2` 브랜치에서 했고 PR 번호는 PR을 열 때 붙인다.
+
+- [x] **결과 화면의 「산타 조서 더 보기」를 뺀다**(2026-12-02, 오너 결정, `feat/min-dance-time`): 리캡 덱 아래 접어 두던 조서 장면 목록은 필요 없다는 결정이다. `result-extras.tsx`의 조서 블록·`DossierContent`·조서 조회, `lib/results.ts`의 `getMyDossier`·`DossierScene`·`DossierResponse`·`dossier_available` 타입, `flow.css`의 조서 전용 클래스를 지웠다. 리캡 덱은 그대로다. 서버의 `GET /v1/me/dossier`와 `dossier_available` 필드는 남아 있지만 프론트는 더 부르지 않는다. e2e `result.spec.ts`는 조서 대신 「산타 조서 더 보기」가 없는지 본다(이번에는 돌리지 않았다).
+- [x] **산타 춤 최소 노출 시간**(2026-12-02, 백엔드, `feat/min-dance-time`): 같은 대화를 다시 올리면 서버가 지난 결과를 다시 써서 1~2초 만에 끝나고, 춤 화면이 번쩍 지나갔다. 이제 서버는 작업을 만든 뒤 12초(`santacut.analysis.min-visible-seconds`) 동안 상태 조회와 SSE에 `RANKING_PENDING`·`SUCCEEDED` 대신 `VALIDATING` → `ANALYZING` → `RECAP`을 시간에 맞춰 보낸다. `FAILED`는 바로 온다. 프론트는 바꿀 것이 없고, 지금처럼 상태만 보고 `/result`로 넘어가면 된다([API 가이드 6절](api/frontend-api-guide.md)).
+
+- [x] **리캡 16차: 카드를 꽉 채운다**(2026-12-02, P0, `feat/fe-recap-r16`): `NUMBERS`·`STAT`의 `details`(0~3줄)를 `secondary_line`(숫자 카드는 연속 기록) 아래, `santa_aside` 위에 점 목록으로 그린다. `HABIT`의 `ranking`(0~5줄)은 번호 1~5를 붙인 세로 TOP 5로 크게 그리고 1위 줄을 노란색으로 칠한다(횟수는 오른쪽). 둘 다 빈 배열이거나 없으면 그리지 않는다. TOP 5나 사실이 두 줄 이상 오는 카드는 `is-dense`로 간격·큰 값·혼잣말을 줄이고, 굴뚝 산타가 남는 자리만큼 줄어든다. 결론 요약 칸은 5~6칸이면 3열 2줄 격자로 꽉 채운다. 덱 장수는 원래 고정값이 없어 11장도 그대로 된다. 키커(`명장면 부문`)·`이 방 N명 중 M위`·혼잣말 숫자·`persona_line`은 서버 문자열 그대로라 코드 변경이 없고, 방 순위는 비교 상자 안, 참가자 순위는 작은 상단 바에 있어 두 줄이 섞이지 않는다.
+  - 확인: 오너 지시(선 배포 후 테스트)대로 린트·타입 검사·단위 테스트·빌드만 돌렸다. e2e 고정값(`result.spec.ts`의 덱과 최악 길이 덱)에 `details`·`ranking`을 더했지만 이번에는 돌리지 않았다. 폭 320·360·375px 최악 길이 e2e와 실제 기기 화면은 배포 뒤 확인한다.
+- [x] **리캡 덱을 서버 2판에 맞춘다**(2026-12-02, P0): `NUMBERS`·`STAT`·`PERSONA`를 그리고(`results.ts`의 `recapKinds`에 더함), 덱 장수와 판정 카드 위치를 가정하지 않는다. 옛 응답 대비로 `CUTLINE` 분기는 남겼다. 카드는 `frontend/src/components/flow/recap-cards.tsx`로 옮겼다. 화면 기준은 [리캡 디자인 문서 「리캡 2판 카드 구성」](../frontend/docs/design/result-recap.md#리캡-2판-카드-구성)에 있다.
+  - `NUMBERS` 두 박자: `teaser` 상자 캡션 → 약 1.2초 뒤 별 터짐 안에서 `big_value`(숫자 올리기) → `comparison`·`streak_line`·`santa_aside`. 키커 「올해의 숫자」.
+  - `STAT`: 같은 두 박자에 `reveal`별 연출(`SLOT`·`FLIP`·`COUNT_UP`, 모르는 값은 연출 없음), `chart`(`bar24`·`bar12`, `highlight` 칸만 강조), `caption`·`comparison`·`secondary_line`·`santa_aside`. 모르는 `stat`도 같은 모양, 키커 「올해의 기록」.
+  - 리캡 2판 덱 모양: `PERSONA`(칭호, `persona_line`, 특징 칩, 유형, 대표 말풍선, `hero_chip_text`는 따로 칩), 판정 카드 `teaser`·미니 표(`bands`, `current`만 밝힘)·`delivery_note`, 결론 `highlights` 격자(0~6칸, 5칸부터 3열), 근거 카드 서버 `kicker`, `dim_tag` 미표시. `verdict_line` 28자는 말줄임 없이 폭 320px·360px e2e로 확인했다.
+  - 리뷰 반영(2026-12-02): 화면이 순위 글을 만들던 대체 경로를 지웠다(라벨이 없으면 덱의 라벨을 빌리고, 없으면 스켈레톤). 연출은 보이는 카드에서 처음 볼 때만 재생하고 Enter·Space로도 건너뛴다. 크기 규칙은 카드 폭 기준(container query, `cqi`)으로 바꿨고, 두 덱(선물·컷 아래)의 최악 길이를 폭 320·360·375px e2e로 확인한다. 그릴 카드가 0장이면 리캡이 없는 것으로 본다.
+  - 공통: 누르면 연출을 건너뛰고 `prefers-reduced-motion: reduce`면 연출 없이 그린다. 저장 PNG는 화면 밖에서 연출 없이 다시 그린 카드에서 떠서 늘 마지막 상태다. 파일 이름은 그린 순서대로 `santacut-recap-01.png`처럼 매긴다. `null`인 줄은 요소째 빼고 굴뚝 산타가 남는 자리를 채운다(글이 길면 줄어든다).
+- [x] **동의 화면 문구를 실제 처리와 맞춘다**(2026-12-02, P0): `/review` 목록에 Google Gemini 전송(상대 메시지 포함, 채점 뒤 삭제), 상대 이름 가림, 상대 배려 문구(굵게), "리캡 숫자 비교를 위해 상대방 메시지는 개수만 세어 보관해요(내용과 이름은 보관하지 않아요).", 상한 "본인 메시지 2,000개(상대 포함 6,000개)"를 넣었다. 분석 범위는 "올해 1월 1일부터"로 바꿨다(`/prepare` 안내, `analyses.ts`의 `INSUFFICIENT_EVENTS`). 법률 검토는 P0에 따로 남겼다.
+- [x] **순위를 항상 보여 준다(오너 규칙)**(2026-12-02, P1): 상단 바, 판정 카드 큰 순위, 결론 순위 칩이 모두 서버 `rank_label`을 그대로 찍는다. 결론의 손으로 만든 `상위 N%` 칩은 지웠다. 대기 모양은 `recap.ranking_pending`으로 고르고, `rank_label`이 없는 옛 응답의 대기 중에는 글 대신 스켈레톤을 둔다.
+- [x] **리캡 v11 새 필드 그리기**(2026-12-02, P1): 판정 카드에 `rank_label`을 크게, `{delivery_label} 굴뚝 도착`과 "산타 썰매 배차 완료", `stamp` 도장을 찍는다. 컷 아래 덱은 도착 줄 대신 `delivery_note`를 그대로 찍는다. 근거 `chip_note`, 결론 `santa_memo`는 전부터 그렸다.
+- [x] **티저·비교 문구를 상자 캡션으로**(2026-12-02, P1): `NUMBERS`·`STAT`의 `teaser`는 흰 바탕 먹색 글자, `comparison`은 먹색 또는 노란 바탕 상자다. 근거 `chip_note`에는 아직 쓰지 않았다.
+- [x] **결론 카드 `final_line`이 순위를 품는다**(2026-12-02, P1): 두 줄 말줄임을 지워 줄 수 제한 없이 찍고, 순위를 다시 불러올 때마다 새 응답의 `final_line`을 그린다(캐시하지 않는다).
+- [x] 순위 대기 다시 부르기(2026-12-02 확인, P1 「API 가이드 체크리스트의 남은 화면 작업」에서 옮김): `recapRefetchInterval`이 응답의 `ranking_pending`으로 약 3초마다 다시 부르고 `false`·오류·40번에서 멈춘다. 대기 모양도 `ranking_pending`으로 고른다.
+
+- [x] 심사 완료 뒤 결과 화면 이동(`내 결과 보기` 버튼)
+- [x] 리캡 완성까지 산타·루돌프 춤 화면 유지(2026-12-02, `feat/recap-ready-before-done`)
+  - 무엇을: 서버 새 진행 단계 `RECAP`(리캡 만드는 중)을 받아 "산타가 리캡 카드를 만드는 중." 문구를 띄우고 춤을 이어 간다. `RANKING_PENDING`·`SUCCEEDED`(덱 저장 완료)를 받으면 `/result`로 자동 이동한다. 심사 화면 안에 덱을 미리 그리던 동작은 뺐다. SSE가 끊기면(5분 종료, 스트림 상한, 연결 오류) 수동 재연결 버튼 대신 상태 GET을 폴링한다. 간격은 3초이고 오류가 이어지면 6·12·30초로 늘리며, 탭이 가려지면 건너뛴다. `401`·`403`이면 멈추고 오류를 띄우며, 낸 심사가 없으면(`404`) 업로드로 안내한다. 화면 쪽 시간 제한은 두지 않는다. 모르는 단계는 "아직 작업 중"으로 본다. 결과 화면의 뒤로 가기는 `/`, 오류 버튼은 결과 다시 불러오기이고, 리캡 순위가 나오면 결과(`GET /v1/me/result`)도 다시 불러 순위를 채운다.
+  - 왜: 오너 요구(2026-12-02) "AI 다 돌리고 리캡이 100% 완성될 때까지 응답 내려주지 마".
+  - 어디: `frontend/src/lib/analyses.ts`(`RECAP`, `isRecapReady`, `isDone`, `pollAnalysis`), `frontend/src/components/flow/screens.tsx`(`LiveAnalysisScreen`), API 가이드 6절·6.0절.
+- [x] 리캡 v9 덱 새 카드 그리기(`VERDICT`, `CUTLINE`, `REASON`, `CUT`, `KEEP`, `CONCLUSION`)
+- [x] "농담 빼고 보기" 토글 지우기
+- [x] "순위 집계 전" 문구 지우기

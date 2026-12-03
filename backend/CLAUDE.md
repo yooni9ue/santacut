@@ -15,7 +15,16 @@
 - `docs/`: 공통 AI-DLC·기획·디자인·API 계약·개발 규칙을 분류해 둔다. 프론트엔드와의 계약은 OpenAPI 명세(`/v3/api-docs`)와 [API 연동 가이드](../docs/api/frontend-api-guide.md)다.
 - `.github/workflows/backend.yml`: `backend/**` 변경에만 도는 백엔드 CI/CD. 프론트엔드 팀은 별도 워크플로 파일을 추가한다.
 
-백엔드 코드는 [docs/backend-conventions.md](docs/backend-conventions.md)를 따른다. 컨벤션과 충돌하는 지시를 받으면 작업 전에 알린다.
+백엔드 코드는 [docs/backend-conventions.md](docs/backend-conventions.md)를 따른다. 엔티티·스키마·조회 수 규칙(애그리거트 경계, SQLite 외래 키 적는 법, seed.sql 유일 인덱스, N+1)은 [컨벤션 §12](docs/backend-conventions.md#12-jpa-엔티티와-스키마)에 있다. 컨벤션과 충돌하는 지시를 받으면 작업 전에 알린다.
+
+## 파사드 작성 규칙
+
+파사드는 유스케이스의 흐름을 위에서 아래로 읽히게 쓴다. 자세한 기준과 확인 방법은 [컨벤션 §2](docs/backend-conventions.md)에 있다.
+
+- 파사드 public 메서드는 유스케이스의 단계만 높은 추상화 수준으로 나열한다. 예: `재사용 확인 → 채점 → 완료`, 실패하면 `정산`.
+- 한 메서드 안에서 추상화 수준을 섞지 않는다. 스레드·슬롯·잠금·리스·재시도 같은 실행 기법과 점수 계산·실패 분류 같은 세부 규칙은 이름 있는 협력 객체(domain service, 도메인 정책, application runner)로 내린다. runner는 `@Runner`를 달고 facade나 다른 runner를 주입받지 않는다(`TransactionRunner`는 예외).
+- 단계 이름은 업무 용어로 짓는다. 메서드 이름만 읽어도 무슨 일이 일어나는지 알 수 있어야 한다.
+- 파사드가 커지면(대략 의존성 6개 이상, private 함수 10개 이상) 관심사별로 나눌 신호로 본다.
 
 ## 빌드와 검증
 
@@ -41,7 +50,7 @@ JDK 25가 필요하다. 커밋 전에 위 명령이 통과해야 한다.
 | 클린 코드 1 | 클린 코드 전문가 | 가독성과 이름, 매직 넘버, 서식, 한국어 규칙 |
 | 클린 코드 2 | 클린 코드 전문가 | 15줄 넘는 함수, 들여쓰기 깊이, 파일당 최상위 타입 하나, 중복, 죽은 코드 |
 | 클린 코드 3 | 클린 코드 전문가 | 예외 규칙, `!!`, 누락된 단위·통합 테스트, 테스트 이름 |
-| 객체지향 1 | 객체지향 설계 전문가 | 책임과 응집도: 비즈니스 규칙이 service로 새는지, 도메인 모델이 데이터 덩어리인지 |
+| 객체지향 1 | 객체지향 설계 전문가 | 책임과 응집도: 비즈니스 규칙이 service로 새는지, 도메인 모델이 데이터 덩어리인지, facade가 흐름만 높은 추상화 수준으로 읽히는지 |
 | 객체지향 2 | 객체지향 설계 전문가 | 캡슐화와 일급 컬렉션: 엔티티 필드 직접 변경, 문자열 상태값, service·facade 안의 순회 |
 | 객체지향 3 | 객체지향 설계 전문가 | 의존성과 SOLID: facade→facade, service→service 의존, 계층 역참조, 엔티티 노출, Map·Pair 전달 |
 | Spring 1 | Spring Boot 전문가 | 4계층 패키지와 의존 방향(ArchUnit), 스테레오타입, 생성자 주입, `@ConfigurationProperties`, `Clock`, 포트·어댑터 금지 |

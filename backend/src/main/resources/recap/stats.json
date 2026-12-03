@@ -1,0 +1,1049 @@
+{
+ "version": 1,
+ "habit_unheadlined": [
+  "sileo",
+  "jjajeung",
+  "hwananda",
+  "yeolbatne",
+  "eoieopne",
+  "nodap",
+  "oneul",
+  "naeil",
+  "jigeum",
+  "tto",
+  "ije",
+  "dasi",
+  "ajik",
+  "akka",
+  "banggeum",
+  "gyesok",
+  "itta",
+  "najunge",
+  "daeume",
+  "yojeum",
+  "geurigo",
+  "geuraeseo",
+  "geureomyeon",
+  "ildan",
+  "jom",
+  "mak",
+  "mani",
+  "jogeum"
+ ],
+ "time_ratios": {
+  "night_ratio": "새벽 비율",
+  "morning_ratio": "아침 비율",
+  "office_hours_ratio": "낮 시간 비율",
+  "weekend_ratio": "주말 비율"
+ },
+ "templates": {
+  "TIME.dawn": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "{crowd}남들 잘 때 제일 말 많았음",
+    "해 뜨기 전이 내 황금 시간대",
+    "{room} 야간 근무는 늘 내 담당",
+    "새벽 감성은 늘 내가 먼저"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "{hour}엔 산타 야간조랑 근무 겹침",
+    "{hour}에도 루돌프보다 먼저 깨 있음",
+    "{hour} 알림은 거의 내 담당",
+    "{hour} 출석부엔 내 이름부터",
+    "{hour}에 {peak_count} 쌓아 둠",
+    "새벽 감성 납품 시각은 {hour}",
+    "{hour}에 친 말은 아침에야 읽힘",
+    "{ratio_label} {ratio_value}, 야행성 인증"
+   ]
+  },
+  "TIME.early": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "아침 첫 알림은 늘 내 거였음",
+    "{crowd}남들 출근길에 이미 수다 중",
+    "출근 전부터 이미 수다 중",
+    "해 뜨자마자 출석부터 찍음"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "{hour}부터 모닝콜 무료 운영",
+    "{hour} 첫 알림은 대체로 내 거",
+    "{hour}에 벌써 {peak_count} 보냄",
+    "알람보다 먼저 울리는 {hour}",
+    "{hour} 출근길이 곧 작업실",
+    "{hour} 답장은 대부분 저녁에 옴",
+    "아침형 인증 시각은 {hour}",
+    "{ratio_label} {ratio_value}로 아침 담당"
+   ]
+  },
+  "TIME.morning": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "하루 시작을 {room} 출근으로 찍음",
+    "오전 업무보다 {room}{room:이} 먼저였음",
+    "커피 내리면서 이미 몇 줄 보냄"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "{hour}엔 업무보다 {room}{room:이} 먼저",
+    "{hour} 커피 한 잔에 말풍선 몇 개",
+    "{hour} 한정 {peak_count} 출석",
+    "오전 회의보다 {hour} 수다가 김",
+    "{hour}만 되면 엄지가 출근함",
+    "{hour} 출석 도장은 늘 찍혀 있음",
+    "오전 지분은 {hour}에 몰빵",
+    "{hour}에 하루 텐션 미리 당겨 씀"
+   ]
+  },
+  "TIME.lunch": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "점심 메뉴보다 {room}{room:이} 먼저였음",
+    "점심시간이 제일 시끄러웠음",
+    "밥 먹는 시간이 곧 수다 시간"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "{hour}엔 숟가락보다 엄지가 바쁨",
+    "{hour} 메뉴 토론 단골 출석",
+    "{hour}에만 {peak_count} 쏟아짐",
+    "점심시간 {hour}가 본방 시간",
+    "{hour} 밥 사진보다 말풍선이 먼저",
+    "{hour}에 점심 회의 소집함",
+    "{hour}면 {room} 식당 오픈",
+    "{hour} 수다로 오후 버틸 힘 충전"
+   ]
+  },
+  "TIME.afternoon": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "해 떠 있을 때 제일 바빴음",
+    "오후 졸음은 {room}{room:으로} 쫓는 타입",
+    "오후 간식 대신 수다 챙김"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "{hour} 졸음은 {room}{room:으로} 깨움",
+    "{hour} 한 시간에 {peak_count}",
+    "{hour} 회의 사이사이 몰래 출석",
+    "{hour}가 내 골든타임",
+    "{hour}쯤 커피 대신 수다 한 잔",
+    "{hour} 업무 창 옆엔 늘 {room} 창",
+    "{hour} 알림 지분 꽤 챙김",
+    "{hour}만 되면 말이 많아짐"
+   ]
+  },
+  "TIME.evening": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "저녁 먹으면서 한 손은 {room}에",
+    "퇴근하자마자 {room} 출근",
+    "저녁 뉴스 대신 {room} 속보"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "{hour} 퇴근길이 수다 출근길",
+    "{hour}에만 {peak_count} 쏟음",
+    "{hour} 저녁 메뉴 토론 단골",
+    "{hour}부터 {room} 본방 시작",
+    "{hour} 지하철에서 엄지 풀가동",
+    "하루 얘기 정산은 {hour}에 시작",
+    "{hour} 알림이면 대충 누군지 앎",
+    "{hour} 저녁밥보다 말풍선이 먼저"
+   ]
+  },
+  "TIME.night": {
+   "label": "출몰",
+   "traits": ["{hour} 출몰"],
+   "teaser": [
+    "올해 가장 자주 출몰한 시간은…"
+   ],
+   "big": [
+    "{hour}"
+   ],
+   "captions": [
+    "하루 마감은 {room}{room:으로} 치는 타입",
+    "자기 전 수다가 하루 중 최고치",
+    "하루 마무리는 늘 늦게 시작함"
+   ],
+   "secondary": [
+    "{ratio_label} {ratio_value} · {ratio_note}",
+    "{ratio_label} {ratio_value}",
+    "이 시간에만 {peak_count}, 전체의 {peak_share}",
+    "이 시간에만 {peak_count} 보냄"
+   ],
+   "asides": [
+    "하루 정산은 늘 {hour}에 함",
+    "{hour}에 말이 제일 술술 나옴",
+    "{hour}에만 {peak_count} 쌓음",
+    "{hour}, 내일의 나한테 졸음 떠넘김",
+    "{hour} 마지막 알림 담당",
+    "{hour}에 누워서 치는 자세 장인",
+    "{hour} 수다로 하루 마침표",
+    "하루 마무리 인사는 {hour}에 함"
+   ]
+  },
+  "HABIT.top_gap": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
+   "teaser": [
+    "올해 제일 많이 친 입버릇은…"
+   ],
+   "big": [
+    "'{phrase}' {count}",
+    "'{phrase}'"
+   ],
+   "captions": [
+    "2위랑 격차가 꽤 남",
+    "다른 말들은 명함도 못 내밂",
+    "올해 입버릇 왕좌는 이 말"
+   ],
+   "secondary": [
+    "2위 '{phrase2}' {count2} · 3위 '{phrase3}' {count3}",
+    "2위 '{phrase2}' {count2}"
+   ],
+   "asides": [
+    "'{phrase}' 없으면 문장이 안 끝남",
+    "자판에서 '{phrase}' 자리만 닳았을 듯",
+    "산타도 읽다가 '{phrase}' 옮음",
+    "'{phrase}' 지분이 제일 큰 주주",
+    "자동완성이 '{phrase}'부터 띄움",
+    "'{phrase}' 상표 등록 고려해 볼 만함",
+    "'{phrase}' 하나로 올해 정리됨",
+    "'{phrase2}'{phrase2:은} 따라오긴 글렀음"
+   ],
+   "secondary_short": [
+    "올해 {count} 침"
+   ]
+  },
+  "HABIT.top_close": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
+   "teaser": [
+    "올해 제일 많이 친 입버릇은…"
+   ],
+   "big": [
+    "'{phrase}' {count}",
+    "'{phrase}'"
+   ],
+   "captions": [
+    "1위 자리가 치열했음",
+    "2위랑 박빙이었음",
+    "간발의 차로 1위 차지"
+   ],
+   "secondary": [
+    "2위 '{phrase2}' {count2} · 3위 '{phrase3}' {count3}",
+    "2위 '{phrase2}' {count2}"
+   ],
+   "asides": [
+    "'{phrase2}'{phrase2:와} 엎치락뒤치락함",
+    "내년엔 '{phrase2}'{phrase2:이} 왕좌 노림",
+    "입버릇 리그 결승 '{phrase}' 승",
+    "'{phrase2}'{phrase2:은} 아깝게 져서 서운할 듯",
+    "'{phrase}'{phrase:이} 간신히 이김",
+    "'{phrase}' 대 '{phrase2}' 사진 판독급",
+    "한 끗 차로 '{phrase}' 왕관 씀",
+    "'{phrase}' 우승 소감은 '{phrase}'"
+   ],
+   "secondary_short": [
+    "올해 {count} 침"
+   ]
+  },
+  "HABIT.top_solo": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
+   "teaser": [
+    "올해 제일 많이 친 입버릇은…"
+   ],
+   "big": [
+    "'{phrase}' {count}",
+    "'{phrase}'"
+   ],
+   "captions": [
+    "올해 내 문장의 단골손님",
+    "이 말로 올해를 버팀",
+    "말버릇 대표 선수 단독 출전"
+   ],
+   "secondary": [],
+   "asides": [
+    "'{phrase}'{phrase:은} 올해 내 시그니처",
+    "{crowd}'{phrase}' 나오면 누가 쳤는지 앎",
+    "'{phrase}'{phrase:은} 말투 지문 같은 말",
+    "'{phrase}' 빼면 할 말이 줄어듦",
+    "자동완성이 '{phrase}' 먼저 알고 있음",
+    "'{phrase}', 올해 단골 멘트 인증",
+    "'{phrase}' 없이는 대화 시동이 안 걸림",
+    "올해 입버릇은 '{phrase}'{phrase:으로} 결론"
+   ],
+   "secondary_short": [
+    "올해 {count} 침"
+   ]
+  },
+  "HABIT.signature": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
+   "teaser": [
+    "올해의 시그니처 멘트는…"
+   ],
+   "big": [
+    "'{phrase}' {count}",
+    "'{phrase}'"
+   ],
+   "captions": [
+    "제일 많이 친 말은 아닌데 제일 나다움",
+    "횟수보다 존재감으로 뽑힘",
+    "{crowd}이 말 들리면 다들 나인 줄 앎",
+    "이 말에 내 이름이 붙어 있음"
+   ],
+   "secondary": [
+    "입버릇 1위는 '{top_phrase}' {top_count}",
+    "'{alt_phrase}' {alt_count}도 자주 침"
+   ],
+   "asides": [
+    "'{phrase}'엔 내 목소리가 들림",
+    "'{phrase}' 하면 떠오르는 얼굴",
+    "'{phrase}' 말투만으로 신원 확인",
+    "'{phrase}' 저작권은 나한테 있음",
+    "산타 장부에 '{phrase}'{phrase:으로} 적힘",
+    "흔한 말 아닌데 '{phrase}'{phrase:이} 입에 붙음",
+    "'{phrase}' 들리면 산타가 고개 돌림",
+    "'{top_phrase}'보다 '{phrase}'{phrase:이} 더 나다움"
+   ],
+   "secondary_short": [
+    "올해 {count} 침"
+   ]
+  },
+  "HABIT.laugh": {
+   "label": "웃음",
+   "traits": ["ㅋㅎ {laugh}"],
+   "teaser": [
+    "올해 친 ㅋ·ㅎ를 다 모으면…"
+   ],
+   "big": [
+    "ㅋㅎ {laugh}",
+    "{laugh}"
+   ],
+   "captions": [
+    "웃음만큼은 아끼지 않았음",
+    "웃음소리가 글자로 남은 한 해",
+    "올해 웃음 할당량 초과 달성"
+   ],
+   "secondary": [
+    "최장 {run}연타, {run_month} {run_hour}"
+   ],
+   "asides": [
+    "{run_month} 그날 뭐가 그렇게 웃겼음",
+    "ㅋ {laugh}, 키보드 보험 필요",
+    "{laugh} 리액션 맛집 영업 중",
+    "{crowd}{laugh} 웃어 준 덕에 방이 돌아감",
+    "{run}연타 날은 산타도 같이 웃음",
+    "{run_hour}에 웃음 터진 기록 보관 중",
+    "웃음 장벽 거의 없음, 증거 {laugh}",
+    "{laugh}로 대화를 이어 붙임"
+   ]
+  },
+  "HABIT.laugh_low": {
+   "label": "웃음",
+   "traits": ["ㅋㅎ {laugh}"],
+   "teaser": [
+    "올해 친 ㅋ·ㅎ를 다 모으면…"
+   ],
+   "big": [
+    "ㅋㅎ {laugh}",
+    "{laugh}"
+   ],
+   "captions": [
+    "ㅋ 아껴 쓰는 타입",
+    "웃음은 진짜일 때만 꺼냄",
+    "ㅋ에도 무게가 실려 있음"
+   ],
+   "secondary": [
+    "최장 {run}연타, {run_month} {run_hour}"
+   ],
+   "asides": [
+    "{laugh}뿐이라 터지면 그건 진짜",
+    "{laugh} 받은 개그는 인정받은 거",
+    "웃음 커트라인 높음, 올해 {laugh}",
+    "{crowd}{laugh} 뽑아내려고 다들 애씀",
+    "{laugh} 중 하나 받으면 가보로 남김",
+    "{run}연타 나온 날은 진짜 웃긴 날",
+    "ㅋ {laugh}에 무게가 꽉 실림",
+    "{run_month}엔 드물게 웃음이 터짐"
+   ]
+  },
+  "HABIT.emoji": {
+   "label": "최애 이모지",
+   "traits": ["{emoji} {emoji_count}"],
+   "teaser": [
+    "올해의 최애 이모지는…"
+   ],
+   "big": [
+    "{emoji} {emoji_count}"
+   ],
+   "captions": [
+    "말보다 이 이모지가 먼저 나감",
+    "올해 내 감정 대표 이모지",
+    "감정 표현은 이걸로 통일"
+   ],
+   "secondary": [
+    "2위는 {emoji2} {emoji2_count}"
+   ],
+   "asides": [
+    "{emoji} 거의 프사로 씀",
+    "키보드 맨 앞자리는 {emoji}",
+    "말 대신 {emoji} 하나로 대답함",
+    "감정 기복은 {emoji} 하나가 다 말함",
+    "{emoji} 저작권료 받아야 함",
+    "한 해 기분 요약은 {emoji} 하나",
+    "다음 순위 {emoji2}, 명함도 못 내밂",
+    "{emoji} {emoji_count}, 손가락이 기억함"
+   ]
+  },
+  "DAYS.busiest_small": {
+   "label": "불탄 날",
+   "traits": ["하루 {busiest}"],
+   "teaser": [
+    "가장 불탔던 하루엔…"
+   ],
+   "big": [
+    "하루 {busiest}"
+   ],
+   "captions": [
+    "{month}의 어느 날이었음",
+    "{month}에 찍힌 올해 최고 기록",
+    "{month} 그날은 할 말이 많았음"
+   ],
+   "secondary": [
+    "올해 출석 {active}"
+   ],
+   "asides": [
+    "{month} 그날만큼은 수다 모드",
+    "{month} 그날 무슨 일 있었는지 산타만 앎",
+    "{month} 그날 할 말이 유난히 많았음",
+    "산타 달력 {month}에 동그라미 침",
+    "{month} 그날만큼은 말이 술술 나옴",
+    "{month}에 하루 {busiest} 찍은 날 있음",
+    "올해 {active} 중 제일 바빴던 {month}",
+    "{month} 그날 알림 소리 꽤 났음"
+   ]
+  },
+  "DAYS.busiest_mid": {
+   "label": "불탄 날",
+   "traits": ["하루 {busiest}"],
+   "teaser": [
+    "가장 불탔던 하루엔…"
+   ],
+   "big": [
+    "하루 {busiest}"
+   ],
+   "captions": [
+    "{month}의 어느 날이었음",
+    "{month} 어느 날, 엄지가 폭주함",
+    "{month} 그날은 할 말이 많았음"
+   ],
+   "secondary": [
+    "올해 출석 {active}"
+   ],
+   "asides": [
+    "{month} 그날은 알림이 쉴 틈 없었음",
+    "{month} 그날 답장이 줄줄이 이어짐",
+    "{month} 그날 {room}{room:은} 내 무대",
+    "{month} 그날 배터리도 같이 불탐",
+    "{month}에 쌓였던 말이 한꺼번에 터짐",
+    "{month} 그날 대화 주도권은 내 거",
+    "하루 {busiest}, {month} 그날 주인공",
+    "{month} 그날 대화 흐름은 내가 잡음"
+   ]
+  },
+  "DAYS.busiest_big": {
+   "label": "불탄 날",
+   "traits": ["하루 {busiest}"],
+   "teaser": [
+    "가장 불탔던 하루엔…"
+   ],
+   "big": [
+    "하루 {busiest}"
+   ],
+   "captions": [
+    "{month}의 어느 날이었음",
+    "{month} 어느 날, 엄지가 폭주함",
+    "{month} 그날 기록이 아직 안 깨짐"
+   ],
+   "secondary": [
+    "올해 출석 {active}"
+   ],
+   "asides": [
+    "{crowd}{month} 그날 {room}{room:은} 개인 방송",
+    "{month} 그날 충전기 꽂고 쳤을 듯",
+    "{crowd}{month} 그날 알림 끈 사람 나옴",
+    "{month}에 하루 치 수다 신기록",
+    "{month} 그날 말풍선이 눈처럼 쌓임",
+    "산타 장부 {month} 칸만 따로 적음",
+    "{month} 그날 엄지는 쉬는 시간 없음",
+    "{month} 그날 스크롤이 끝없었음"
+   ]
+  },
+  "DAYS.attend_high": {
+   "label": "출석",
+   "traits": ["출석 {active}"],
+   "teaser": [
+    "올해 {room}에 출석한 날은…"
+   ],
+   "big": [
+    "{active}"
+   ],
+   "captions": [
+    "{room}{room:이} 거의 생활권이었음",
+    "안 온 날 세는 게 더 빠름",
+    "출석부에 빈칸이 별로 없음"
+   ],
+   "secondary": [
+    "주로 {weekday}요일에 나타남",
+    "{busy_month}에 {busy_month_count}로 제일 자주 옴"
+   ],
+   "asides": [
+    "{crowd}출석 {active}, 주민등록 옮길 기세",
+    "{active} 출석이면 결석계가 귀함",
+    "{crowd}{active} 출석한 터줏대감",
+    "출석 도장 {active} 찍은 성실한 손",
+    "{active} 개근 표창은 산타가 직접",
+    "{crowd}{active} 오다 안 보이면 다들 안부 물음",
+    "{weekday}요일 출석부 맨 윗줄은 내 차지",
+    "{busy_month}엔 휴가 간 날도 출석한 듯"
+   ]
+  },
+  "DAYS.attend_mid": {
+   "label": "출석",
+   "traits": ["출석 {active}"],
+   "teaser": [
+    "올해 {room}에 출석한 날은…"
+   ],
+   "big": [
+    "{active}"
+   ],
+   "captions": [
+    "{active} 동안 들락날락함",
+    "올 때 되면 꼭 나타남",
+    "적당한 간격으로 출석함"
+   ],
+   "secondary": [
+    "주로 {weekday}요일에 나타남",
+    "{busy_month}에 {busy_month_count}로 제일 자주 옴"
+   ],
+   "asides": [
+    "출석 {active}, 밀당 잘하는 패턴",
+    "{active} 동안 잊힐 만하면 나타남",
+    "출석 {active}, 딱 기분 좋은 정도",
+    "{weekday}요일엔 꼭 있는 사람",
+    "{active} 동안 등장 타이밍이 적절함",
+    "{busy_month}엔 유독 자주 들름",
+    "{active} 오는 날마다 존재감 확실",
+    "{weekday}요일 출석 도장 간격 일정함"
+   ]
+  },
+  "DAYS.attend_low": {
+   "label": "출석",
+   "traits": ["출석 {active}"],
+   "teaser": [
+    "올해 {room}에 출석한 날은…"
+   ],
+   "big": [
+    "{active}"
+   ],
+   "captions": [
+    "가끔 와도 올 때마다 반가움",
+    "드물게 와서 확실히 남김",
+    "출석은 적어도 존재감은 확실"
+   ],
+   "secondary": [
+    "주로 {weekday}요일에 나타남",
+    "{busy_month}에 {busy_month_count}로 제일 자주 옴"
+   ],
+   "asides": [
+    "{crowd}{active}뿐이라 등판마다 다들 캡처",
+    "{crowd}{active} 뜰 때마다 방이 술렁임",
+    "{active}, 출석보단 등장이라 불러야 함",
+    "{active}짜리 레어 캐릭터 출현",
+    "나타난 {active}이 곧 이벤트",
+    "{busy_month}에 아껴 둔 말이 더 반가움",
+    "{weekday}요일에 오니까 더 기억에 남음",
+    "올 때마다 존재감 확실, 올해 {active}"
+   ]
+  },
+  "STYLE.burst_max": {
+   "label": "최고 연타",
+   "traits": ["최고 {burst}연타"],
+   "teaser": [
+    "입 열면 연속으로…"
+   ],
+   "big": [
+    "{burst}연타"
+   ],
+   "captions": [
+    "숨도 안 쉬고 보낸 최고 기록",
+    "생각나는 대로 바로바로 보냄",
+    "엔터 키가 쉬질 못했음"
+   ],
+   "secondary": [
+    "평소 묶음은 {burst_avg}"
+   ],
+   "asides": [
+    "{burst}연타면 엄지 워밍업 끝",
+    "{burst}연타 동안 아무도 못 끼어듦",
+    "{burst}연타, 한 번 열면 안 닫힘",
+    "평균 {burst_avg}씩 묶어서 보냄",
+    "{burst}연타 기록은 산타 장부 보관",
+    "{burst}연타 앞에선 읽씹도 불가",
+    "한 번에 {burst}개, 생각은 보내면서 함",
+    "{burst}연타 알림에 폰이 떨림"
+   ]
+  },
+  "STYLE.longest_message_length": {
+   "label": "최장 말풍선",
+   "traits": ["최장 말풍선 {longest}", "최장 {longest}"],
+   "teaser": [
+    "올해 가장 길었던 말풍선은…"
+   ],
+   "big": [
+    "{longest}"
+   ],
+   "captions": [
+    "쪼개지 않고 통째로 보냄",
+    "할 말은 끝까지 다 함",
+    "스크롤 내리게 만든 장본인"
+   ],
+   "secondary": [
+    "평소 평균은 {avg}"
+   ],
+   "asides": [
+    "{longest}짜리는 거의 편지",
+    "{longest} 말풍선은 스크롤 필수",
+    "{crowd}{longest} 쓰는 동안 다들 기다림",
+    "평균 {avg}인데 그날은 {longest}",
+    "{longest}에 할 말 다 담음",
+    "{longest}짜리 장문 산타가 정독함",
+    "{longest} 보낸 날 엄지 근육 인정",
+    "{longest}면 소설 도입부 수준"
+   ]
+  },
+  "STYLE.longest_message_length_low": {
+   "label": "최장 말풍선",
+   "traits": ["최장 말풍선 {longest}", "최장 {longest}"],
+   "teaser": [
+    "올해 가장 길었던 말풍선도…"
+   ],
+   "big": [
+    "{longest}"
+   ],
+   "captions": [
+    "길게 늘어진 적이 없음",
+    "할 말만 딱 하고 끝냄",
+    "짧고 굵게가 철칙"
+   ],
+   "secondary": [
+    "평소 평균은 {avg}"
+   ],
+   "asides": [
+    "제일 길어도 {longest}, 깔끔함",
+    "{longest}이면 충분하다는 주의",
+    "{longest} 안에 할 말 다 끝냄",
+    "평균 {avg}, 군더더기 없음",
+    "최장 {longest}, 요점만 보냄",
+    "{longest} 넘는 말은 안 함",
+    "{longest}짜리가 최장이라 읽기 편함",
+    "{avg} 안팎으로 딱딱 끊음"
+   ]
+  },
+  "STYLE.short_ratio": {
+   "label": "짧은 말풍선",
+   "traits": ["짧은 말풍선 {value}"],
+   "teaser": [
+    "짧은 말풍선 비율은…"
+   ],
+   "big": [
+    "{value}"
+   ],
+   "captions": [
+    "짧게 치고 뜻은 다 전함",
+    "단답이 주 무기였음",
+    "말은 짧게, 반응은 빠르게"
+   ],
+   "secondary": [
+    "평균 길이는 {avg}"
+   ],
+   "asides": [
+    "짧은 말풍선 {value}, 템포 빠름",
+    "{value}가 짧은 말, 핑퐁 장인",
+    "평균 {avg}로 리듬 탐",
+    "짧게 {value}, 대신 자주 옴",
+    "{value} 짧은 말로 대화 굴림",
+    "짧은 말 {value}, 반응 속도 우선",
+    "{avg} 안팎 짧은 말로 박자 맞춤",
+    "말풍선 {value}가 한 줄 컷"
+   ]
+  },
+  "STYLE.avg_length": {
+   "label": "평균 길이",
+   "traits": ["평균 {avg}"],
+   "teaser": [
+    "말풍선 평균 길이는…"
+   ],
+   "big": [
+    "{avg}"
+   ],
+   "captions": [
+    "보낼 때 제대로 보내는 타입",
+    "대충이라는 게 없음",
+    "말풍선마다 꽉꽉 채움"
+   ],
+   "secondary": [
+    "제일 긴 건 {longest}"
+   ],
+   "asides": [
+    "평균 {avg}, 할 말은 꽉 채움",
+    "{avg}씩 써서 설명이 친절함",
+    "평균 {avg}, 한 번에 다 말함",
+    "최장 {longest}까지 쓴 적 있음",
+    "{avg}짜리 말풍선이 기본값",
+    "{avg}면 읽는 맛이 있음",
+    "평균 {avg}, 대충 넘기는 법 없음",
+    "{avg}씩 정성 들여 보냄"
+   ]
+  },
+  "STYLE.avg_length_low": {
+   "label": "평균 길이",
+   "traits": ["평균 {avg}"],
+   "teaser": [
+    "말풍선 평균 길이는…"
+   ],
+   "big": [
+    "{avg}"
+   ],
+   "captions": [
+    "짧고 빠르게가 기본값",
+    "몇 글자면 충분했음",
+    "핵심만 보내는 스타일"
+   ],
+   "secondary": [
+    "제일 긴 건 {longest}"
+   ],
+   "asides": [
+    "평균 {avg}, 핵심만 보냄",
+    "{avg}면 충분하다는 주의",
+    "평균 {avg}, 답장 템포 빠름",
+    "{avg} 말풍선으로 리듬 탐",
+    "최장도 {longest}, 깔끔한 편",
+    "{avg}씩 짧게 자주 옴",
+    "평균 {avg}, 군더더기 삭제",
+    "{avg}짜리로 할 말 다 함"
+   ]
+  },
+  "STYLE.question_ratio": {
+   "label": "물음표",
+   "traits": ["물음표 {value}"],
+   "teaser": [
+    "물음표가 붙은 말풍선은…"
+   ],
+   "big": [
+    "{value}"
+   ],
+   "captions": [
+    "{room}의 질문 담당이었음",
+    "궁금한 건 못 참는 타입",
+    "대화의 시동은 늘 물음표"
+   ],
+   "secondary": [],
+   "asides": [
+    "물음표 {value}, 궁금한 게 많음",
+    "{value}가 질문, 대화 시동 담당",
+    "질문 {value}로 판 깖",
+    "물음표 {value}면 거의 인터뷰어",
+    "{value} 질문으로 대화 이어 붙임",
+    "{value}가 물음표로 끝남",
+    "질문 비율 {value}, 호기심 만렙",
+    "물음표 {value}, 답은 남이 함"
+   ]
+  },
+  "STYLE.exclaim_ratio": {
+   "label": "느낌표",
+   "traits": ["느낌표 {value}"],
+   "teaser": [
+    "느낌표가 붙은 말풍선은…"
+   ],
+   "big": [
+    "{value}"
+   ],
+   "captions": [
+    "목소리가 글자를 뚫고 나옴",
+    "텐션이 문장부호로 보임",
+    "말끝마다 에너지 충전됨"
+   ],
+   "secondary": [],
+   "asides": [
+    "느낌표 {value}, 텐션 높음",
+    "{value}가 느낌표, 목소리 큼",
+    "느낌표 {value}로 분위기 띄움",
+    "{value} 느낌표, 말에 힘 들어감",
+    "느낌표 {value}면 거의 응원단",
+    "{value}가 감탄으로 끝남",
+    "느낌표 비율 {value}, 리액션 확실",
+    "{value} 느낌표로 흥 돋움"
+   ]
+  },
+  "STYLE.media_ratio": {
+   "label": "짤 비율",
+   "traits": ["짤 비율 {value}"],
+   "teaser": [
+    "말 대신 사진·짤로 답한 비율…"
+   ],
+   "big": [
+    "{value}"
+   ],
+   "captions": [
+    "말보다 짤이 빠름",
+    "글보다 그림으로 말함",
+    "앨범이 대신 답장함"
+   ],
+   "secondary": [],
+   "asides": [
+    "사진·이모티콘 {value}, 말보다 그림",
+    "{value}가 짤, 보는 맛 있음",
+    "{value}는 사진으로 대답함",
+    "사진 {value}로 앨범급 {room}",
+    "{value}가 이모티콘, 표정 담당",
+    "짤 {value}, 저장각 많음",
+    "{value} 사진·이모티콘으로 말함",
+    "말 대신 짤 {value}"
+   ]
+  },
+  "STYLE.kind_words_density": {
+   "label": "따뜻한 말",
+   "traits": ["따뜻한 말 {kind}"],
+   "teaser": [
+    "올해 건넨 따뜻한 말은…"
+   ],
+   "big": [
+    "{kind}"
+   ],
+   "captions": [
+    "놀릴 게 없어서 산타가 당황함",
+    "다정함이 기본 옵션",
+    "말끝마다 온기가 묻어남"
+   ],
+   "secondary": [
+    "고맙다는 말풍선 {thanks}"
+   ],
+   "asides": [
+    "따뜻한 말 {kind}, 덕담 장인",
+    "{kind} 다정하게 말함",
+    "다정한 말 {kind}, 온도 높음",
+    "{kind} 챙겨 준 말 산타가 셈",
+    "따뜻한 말 {kind}로 방 데움",
+    "다정 {kind}, 산타도 녹음",
+    "{kind}짜리 덕담 적립 완료",
+    "{kind} 다정함, 착한 아이 근거"
+   ]
+  },
+  "STYLE.emoji_density": {
+   "label": "이모지",
+   "traits": ["이모지 {chip}", "{chip}"],
+   "teaser": [
+    "이모지가 붙는 빈도는…"
+   ],
+   "big": [
+    "{chip}"
+   ],
+   "captions": [
+    "글자보다 표정이 먼저 옴",
+    "이모지로 말투를 완성함",
+    "감정 표현은 아끼지 않음"
+   ],
+   "secondary": [
+    "최애는 {emoji}"
+   ],
+   "asides": [
+    "{emoji}부터 꺼내는 손",
+    "이모지 {chip}, 표정이 풍부함",
+    "감정 정리는 {emoji} 하나로",
+    "이모지 {chip}면 거의 화가",
+    "{emoji} 하나로 답장 끝냄",
+    "{chip} 이모지, 말보다 빠름",
+    "최애 {emoji}, 손이 먼저 앎",
+    "{chip} 이모지로 분위기 그림"
+   ]
+  },
+  "HABIT.top_lead": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
+   "teaser": [
+    "올해 제일 많이 친 입버릇은…"
+   ],
+   "big": [
+    "'{phrase}' {count}",
+    "'{phrase}'"
+   ],
+   "captions": [
+    "무난하게 1위 차지",
+    "꾸준히 쌓아 올린 1위",
+    "1위 자리는 안정권이었음"
+   ],
+   "secondary": [
+    "2위 '{phrase2}' {count2} · 3위 '{phrase3}' {count3}",
+    "2위 '{phrase2}' {count2}"
+   ],
+   "secondary_short": [
+    "올해 {count} 침"
+   ],
+   "asides": [
+    "'{phrase}'{phrase:이} 선두, '{phrase2}' 추격 중",
+    "'{phrase}' 리드는 아직 안 뺏김",
+    "'{phrase}' 앞, '{phrase2}' 뒤",
+    "'{phrase}' 왕좌 방어 성공",
+    "'{phrase2}'{phrase2:은} '{phrase}' 못 따라잡음",
+    "'{phrase}' 먼저 나오고 문장이 시작됨",
+    "올해 결승선은 '{phrase}'{phrase:이} 먼저",
+    "'{phrase}' 지분 제일 큰 말"
+   ]
+  },
+  "HABIT.top_tie": {
+   "label": "입버릇",
+   "traits": ["'{phrase}' {count}", "{count}"],
+   "highlights": ["'{phrase}' {count}", "{count}"],
+   "teaser": [
+    "올해 제일 많이 친 입버릇은…"
+   ],
+   "big": [
+    "'{phrase}' {count}",
+    "'{phrase}'"
+   ],
+   "captions": [
+    "공동 1위가 둘이었음",
+    "'{phrase2}'{phrase2:와} 사이좋게 공동 1위",
+    "둘 다 버리기 아까운 말"
+   ],
+   "secondary": [
+    "공동 1위 '{phrase2}' {count2}"
+   ],
+   "secondary_short": [
+    "올해 {count} 침"
+   ],
+   "asides": [
+    "'{phrase}'{phrase:와} '{phrase2}' 나란히 정상",
+    "'{phrase}' 공동 정상",
+    "'{phrase2}'{phrase2:은} '{phrase}'만큼 침",
+    "'{phrase}' 왕관은 반쪽짜리",
+    "공동 우승은 '{phrase}'",
+    "'{phrase}', 공동 우승",
+    "'{phrase}' {count}로 왕관 나눠 씀",
+    "{count}에서 멈춘 '{phrase}'"
+   ]
+  },
+  "HABIT.laugh_mid": {
+   "label": "웃음",
+   "traits": ["ㅋㅎ {laugh}"],
+   "teaser": [
+    "올해 친 ㅋ·ㅎ를 다 모으면…"
+   ],
+   "big": [
+    "ㅋㅎ {laugh}",
+    "{laugh}"
+   ],
+   "captions": [
+    "웃을 땐 확실히 웃는 편",
+    "적당히 웃고 적당히 진지함",
+    "리액션 온도 딱 적당함"
+   ],
+   "secondary": [
+    "최장 {run}연타, {run_month} {run_hour}"
+   ],
+   "asides": [
+    "{laugh}, 웃을 때 확실히 웃음",
+    "{run}연타 터진 {run_month} 기록 보관",
+    "{laugh} 리액션이 딱 적당함",
+    "{run_hour}에 제일 길게 웃음",
+    "{crowd}{laugh} 덕에 개그한 사람 살아남",
+    "ㅋ {laugh}로 분위기 간 맞춤",
+    "웃음 저울 눈금은 {laugh}에 멈춤",
+    "{run_month} 그날은 {run}연타까지 감"
+   ]
+  }
+ }
+}

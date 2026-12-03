@@ -1,0 +1,277 @@
+{
+ "version": 1,
+ "metrics": [
+  {
+   "key": "laugh_density",
+   "label": "ㅋ 밀도",
+   "unit": "per100",
+   "p10": 12,
+   "p50": 65,
+   "p90": 200,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "laugh_max_run",
+   "label": "최장 ㅋ 연타",
+   "unit": "count",
+   "p10": 8,
+   "p50": 22,
+   "p90": 60,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "cry_density",
+   "label": "ㅠ 밀도",
+   "unit": "per100",
+   "p10": 2,
+   "p50": 12,
+   "p90": 45,
+   "min_messages": 100,
+   "mockable": false
+  },
+  {
+   "key": "emoji_density",
+   "label": "이모지 밀도",
+   "unit": "per100",
+   "p10": 0.2,
+   "p50": 3,
+   "p90": 20,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "night_ratio",
+   "label": "심야 비율",
+   "unit": "ratio",
+   "p10": 0.01,
+   "p50": 0.06,
+   "p90": 0.2,
+   "min_messages": 200,
+   "mockable": true,
+   "low_remarkable": false,
+   "note": "아래쪽은 놀리지 않는다(low_remarkable false). 0~5시 비율은 0에 붙은 분포라 p10(0.01)이 보통 사람 값과 거의 같아, 심야 1%인 평범한 사람이 '훨씬 적음'으로 튀었다. 위쪽 p50·p90은 그대로 둔다(손 추정)."
+  },
+  {
+   "key": "peak_hour",
+   "label": "최다 시각",
+   "unit": "hour",
+   "p10": 10,
+   "p50": 20,
+   "p90": 23,
+   "min_messages": 200,
+   "mockable": true
+  },
+  {
+   "key": "month_ratio",
+   "label": "월별 기복",
+   "unit": "times",
+   "p10": 1.8,
+   "p50": 4,
+   "p90": 15,
+   "min_messages": 300,
+   "mockable": true
+  },
+  {
+   "key": "message_count",
+   "label": "말풍선 수",
+   "unit": "count",
+   "p10": 150,
+   "p50": 1500,
+   "p90": 12000,
+   "min_messages": 30,
+   "mockable": true
+  },
+  {
+   "key": "avg_length",
+   "label": "평균 길이",
+   "unit": "chars",
+   "p10": 7,
+   "p50": 12,
+   "p90": 22,
+   "min_messages": 50,
+   "mockable": true
+  },
+  {
+   "key": "short_ratio",
+   "label": "단타 비율",
+   "unit": "ratio",
+   "p10": 0.2,
+   "p50": 0.38,
+   "p90": 0.58,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "burst_avg",
+   "label": "연타 평균",
+   "unit": "count",
+   "p10": 1.3,
+   "p50": 1.9,
+   "p90": 3.0,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "burst_max",
+   "label": "연타 최고",
+   "unit": "count",
+   "p10": 5,
+   "p50": 12,
+   "p90": 30,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "question_ratio",
+   "label": "물음표 비율",
+   "unit": "ratio",
+   "p10": 0.05,
+   "p50": 0.12,
+   "p90": 0.22,
+   "min_messages": 100,
+   "mockable": true
+  },
+  {
+   "key": "exclaim_ratio",
+   "label": "느낌표 비율",
+   "unit": "ratio",
+   "p10": 0.01,
+   "p50": 0.05,
+   "p90": 0.18,
+   "min_messages": 100,
+   "mockable": true,
+   "low_remarkable": false,
+   "note": "아래쪽은 놀리지 않는다(low_remarkable false). 카톡에서 느낌표를 거의 안 쓰는 사람이 흔해 p10(0.01)이 보통 값에 붙어 있다. 위쪽 p50·p90은 그대로 둔다(손 추정)."
+  },
+  {
+   "key": "reply_median_minutes",
+   "label": "답장 중앙값",
+   "unit": "minutes",
+   "p10": 13,
+   "p50": 35,
+   "p90": 180,
+   "min_messages": 200,
+   "mockable": true
+  },
+  {
+   "key": "longest_message_length",
+   "label": "최장 말풍선",
+   "unit": "chars",
+   "p10": 60,
+   "p50": 180,
+   "p90": 600,
+   "min_messages": 50,
+   "mockable": true
+  },
+  {
+   "key": "active_days",
+   "label": "운행 일수",
+   "unit": "days",
+   "p10": 20,
+   "p50": 120,
+   "p90": 300,
+   "min_messages": 30,
+   "mockable": true
+  },
+  {
+   "key": "kind_words_density",
+   "label": "따뜻한 말 밀도",
+   "unit": "per100",
+   "p10": 0.5,
+   "p50": 2.5,
+   "p90": 7,
+   "min_messages": 200,
+   "mockable": true
+  },
+  {
+   "key": "bleep_density",
+   "label": "삐 밀도",
+   "unit": "per100",
+   "p10": 0,
+   "p50": 1.5,
+   "p90": 8,
+   "min_messages": 200,
+   "mockable": true
+  },
+  {
+   "key": "weekend_ratio",
+   "label": "주말 비율",
+   "unit": "ratio",
+   "p10": 0.16,
+   "p50": 0.27,
+   "p90": 0.4,
+   "min_messages": 200,
+   "mockable": true,
+   "note": "토·일 비율. 이레에 고르게 보내면 2/7(약 0.29)인데, 평일 단톡(직장·학교)이 많아 중앙값을 조금 낮춘 손 추정이다."
+  },
+  {
+   "key": "morning_ratio",
+   "label": "아침 비율",
+   "unit": "ratio",
+   "p10": 0.01,
+   "p50": 0.04,
+   "p90": 0.1,
+   "min_messages": 200,
+   "mockable": true,
+   "low_remarkable": false,
+   "note": "6~9시 비율. 심야처럼 0에 붙은 분포라 아래쪽은 놀리지 않는다(low_remarkable false). 출근길 단톡을 반영한 손 추정이다."
+  },
+  {
+   "key": "office_hours_ratio",
+   "label": "근무시간 비율",
+   "unit": "ratio",
+   "p10": 0.25,
+   "p50": 0.42,
+   "p90": 0.62,
+   "min_messages": 200,
+   "mockable": true,
+   "note": "9~18시 비율. 요일과 시간대를 함께 세지 않아 주말 낮도 들어간다. 하루 활동 시간의 절반쯤이라 중앙값 0.42로 둔 손 추정이다."
+  },
+  {
+   "key": "peak_hour_share",
+   "label": "시간 집중도",
+   "unit": "ratio",
+   "p10": 0.07,
+   "p50": 0.1,
+   "p90": 0.15,
+   "min_messages": 200,
+   "mockable": true,
+   "note": "가장 바쁜 한 시간대의 비율. 스물네 칸에 고르면 0.042이고, 저녁 한두 시간에 몰리는 보통 단톡을 반영한 손 추정이다."
+  },
+  {
+   "key": "busiest_day_multiple",
+   "label": "최다일 몰빵 배수",
+   "unit": "times",
+   "p10": 3,
+   "p50": 6,
+   "p90": 14,
+   "min_messages": 300,
+   "mockable": true,
+   "note": "최다일 개수 ÷ 활동일 하루 평균. 하루 평균의 대여섯 배가 보통인 손 추정이다."
+  },
+  {
+   "key": "media_ratio",
+   "label": "사진·이모티콘 비율",
+   "unit": "ratio",
+   "p10": 0.015,
+   "p50": 0.06,
+   "p90": 0.15,
+   "min_messages": 200,
+   "mockable": true,
+   "note": "(말풍선 수 - 글 메시지 수) ÷ 말풍선 수. 사진·이모티콘·빈 메시지 자리표시의 비율. 카톡 내보내기 기준 손 추정이다."
+  },
+  {
+   "key": "messages_per_day",
+   "label": "활동일당 말풍선",
+   "unit": "count",
+   "p10": 4,
+   "p50": 12,
+   "p90": 35,
+   "min_messages": 100,
+   "mockable": true,
+   "note": "말풍선 수 ÷ 활동일. 메시지 양에 따라 늘 튀는 지표라 facts.json 무게를 낮췄다(0.6). 손 추정이다."
+  }
+ ]
+}

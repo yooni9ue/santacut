@@ -1,1 +1,85 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{{title}}</title><meta property="og:type" content="website"><meta property="og:title" content="{{title}}"><meta property="og:description" content="{{description}}"><meta property="og:url" content="{{origin}}/s/{{token}}"><meta property="og:image" content="{{origin}}/s/{{token}}/image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><style>body{font-family:system-ui;background:#fff7ed;color:#432818;max-width:720px;margin:10vh auto;padding:24px}img{width:100%;border-radius:24px}a{color:#b91c1c}</style></head><body><h1>{{title}}</h1><p>{{description}}</p><p>{{comment}}</p><img src="/s/{{token}}/image.png" alt="{{description}}"><p>공유 당시 결과 · {{sharedAt}} 공유</p><p>계산 시각: {{computedAt}} (한국 시간) · {{stage}}</p><p>지금 순위와 도착 예정일은 이 결과와 다를 수 있어요.</p><a href="{{origin}}">나도 산타컷 받아보기</a></body></html>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{{title}}</title><meta property="og:type" content="website"><meta property="og:title" content="{{title}}"><meta property="og:description" content="{{description}}"><meta property="og:url" content="{{origin}}/s/{{token}}"><meta property="og:image" content="{{origin}}/s/{{token}}/image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><style>
+@font-face { font-family: SantaHeadline; src: url('{{origin}}/fonts/Gaegu-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+:root { color-scheme: light; --ink: #262521; --muted: #77766e; --line: #e7e4dc; --paper: #f6f4ee; --red: #cf382f; --gold: #a77a22; --card: #fffefa; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { width: min(100%, 720px); min-height: 100dvh; margin: 0 auto; padding: 0 24px calc(36px + env(safe-area-inset-bottom)); color: var(--ink); background: radial-gradient(ellipse at 50% -10%, #fff 0, transparent 55%), var(--paper); font-family: Arial, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; overflow-wrap: anywhere; }
+a { color: inherit; }
+a:focus-visible, summary:focus-visible, button:focus-visible, .card:focus-visible { outline: 3px solid #257ad0; outline-offset: 4px; }
+.brand { display: flex; align-items: center; min-height: 72px; margin: 0 -24px 34px; padding: 0 26px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 25px; font-weight: 900; letter-spacing: -1.8px; text-decoration: none; }
+.brand span { color: var(--red); }
+.eyebrow { margin: 0 0 8px; color: var(--red); font-size: 11px; font-weight: 800; letter-spacing: .13em; }
+.heading { margin: 0 0 26px; font-family: SantaHeadline, sans-serif; font-size: clamp(31px, 8vw, 42px); line-height: 1.2; letter-spacing: -.025em; }
+.deck { margin: 0 0 30px; }
+.deck-head { display: flex; align-items: center; gap: 16px; margin: 0 0 16px; padding: 0 2px; }
+.deck-head > div { min-width: 0; flex: 1; }
+.santa { flex: 0 0 96px; width: 96px; height: auto; }
+.deck-count { margin: 0; font-size: 16px; line-height: 1.5; font-weight: 800; }
+.deck-count strong { color: var(--red); }
+.deck-note { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.toc { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #ffffffa6; }
+.toc ol { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.toc a { display: block; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #55534c; font-size: 12px; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+.toc a:hover { border-color: #e2b5af; color: var(--red); }
+.deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 0 2px; }
+.deck-nav[hidden] { display: none; }
+.deck-nav button { min-width: 82px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.deck-nav button:disabled { opacity: .38; cursor: default; }
+.deck-nav span { min-width: 0; color: var(--muted); font-size: 13px; font-weight: 800; text-align: center; }
+.card { min-height: 360px; margin: 0 0 16px; padding: clamp(22px, 6vw, 38px); border: 1px solid #e5e1d8; border-radius: 24px; background: var(--card); box-shadow: 0 14px 38px #40351b0c; white-space: pre-line; touch-action: pan-y; }
+.card[hidden] { display: none; }
+.is-paged .card { min-height: 390px; }
+.skin-coal .card { background: #f1f0ed; }
+.card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; margin: 0 0 28px; color: var(--muted); font-size: 12px; white-space: normal; }
+.card-score { margin-left: auto; color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.card-rank { color: var(--red); font-weight: 800; }
+.card-kind { margin: 0 0 10px; color: var(--red); font-size: 12px; font-weight: 900; letter-spacing: .08em; }
+.card h3 { min-width: 0; margin: 0 0 18px; font-family: SantaHeadline, sans-serif; font-size: clamp(27px, 7.5vw, 36px); line-height: 1.35; overflow-wrap: anywhere; word-break: normal; }
+.card-text, .card-row { min-width: 0; margin: 12px 0; font-size: 15px; line-height: 1.85; overflow-wrap: anywhere; word-break: normal; }
+.card-row b { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; letter-spacing: .04em; }
+.seal { display: inline-block; margin: 0 0 16px; padding: 6px 12px; transform: rotate(-2deg); border: 2px solid var(--red); border-radius: 6px; color: var(--red); font-family: SantaHeadline, sans-serif; font-size: 18px; }
+.bars { margin: 20px 0 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: minmax(46px, 72px) minmax(40px, 1fr) 48px; align-items: center; gap: 10px; margin: 15px 0; font-size: 13px; }
+.bars li span:first-child { overflow-wrap: anywhere; }
+.bars li span:last-child { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bar { height: 10px; overflow: hidden; border-radius: 99px; background: #e9e6df; }
+.bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #e98b74, var(--red)); }
+.result { margin: 0 0 20px; padding: clamp(22px, 6vw, 34px); border: 1px solid var(--line); border-radius: 24px; background: #fff; box-shadow: 0 14px 38px #40351b0b; }
+.result h1 { min-width: 0; margin: 0 0 17px; font-family: SantaHeadline, sans-serif; font-size: clamp(27px, 7vw, 34px); line-height: 1.35; overflow-wrap: anywhere; word-break: normal; }
+.result p { min-width: 0; margin: 12px 0; font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; word-break: normal; }
+.result p:empty { display: none; }
+.result > p:first-of-type { padding: 15px 0; border-block: 1px dashed var(--line); font-weight: 800; }
+.details { margin-top: 20px; padding-top: 4px; border-top: 1px solid var(--line); }
+.details summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; font-size: 13px; font-weight: 800; list-style: none; }
+.details summary::-webkit-details-marker { display: none; }
+.details summary::after { content: '＋'; color: var(--red); font-size: 18px; }
+.details[open] summary::after { content: '−'; }
+.details img { display: block; width: 100%; height: auto; margin: 12px 0 8px; border: 1px solid var(--line); border-radius: 14px; }
+.details p { color: var(--muted); font-size: 13px; }
+.meta { display: grid; gap: 5px; margin: 0 0 22px; padding: 18px 20px; border-radius: 16px; background: #ece9e1; }
+.meta p { margin: 0; color: #66645d; font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
+.meta p:first-child { color: var(--ink); font-size: 12px; font-weight: 800; }
+.endnote { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.75; text-align: center; }
+.cta { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 14px 18px; border-radius: 14px; background: var(--red); box-shadow: 0 7px 16px #cf382f26; color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; }
+.cta:hover { background: #b92d26; }
+.inactive { margin: 60px 0 32px; padding: 30px; border: 1px solid var(--line); border-radius: 22px; background: #fff; }
+.inactive h1 { font-family: SantaHeadline, sans-serif; font-size: 34px; line-height: 1.35; }
+.inactive p { color: var(--muted); font-size: 15px; line-height: 1.8; }
+@media (max-width: 420px) {
+ body { padding-right: 18px; padding-left: 18px; }
+ .brand { margin-right: -18px; margin-left: -18px; padding-right: 20px; padding-left: 20px; }
+ .deck-head { gap: 11px; }
+ .santa { flex-basis: 78px; width: 78px; }
+ .deck-count { font-size: 14px; }
+ .deck-note { font-size: 11px; }
+ .toc { padding: 10px; }
+ .toc ol { gap: 6px; }
+ .toc a { padding: 6px 9px; font-size: 11px; }
+ .card { min-height: 330px; border-radius: 20px; }
+ .is-paged .card { min-height: 350px; }
+ .card-top { margin-bottom: 22px; }
+ .card-text, .card-row { font-size: 14px; }
+ .bars li { grid-template-columns: minmax(42px, 58px) minmax(30px, 1fr) 43px; gap: 7px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style></head><body><a class="brand" href="{{origin}}" aria-label="산타컷 홈">산타<span>컷</span></a><main><p class="eyebrow">친구가 보낸 산타의 판정</p><h2 class="heading">산타가 읽었어.</h2><section class="result" aria-label="공개 결과 요약"><span class="seal">산타 확인 완료</span><h1>{{title}}</h1><p>{{description}}</p><p>{{comment}}</p><details class="details"><summary>자세한 결과 보기</summary><p>{{summary}}</p><img src="/s/{{token}}/image.png" alt="{{description}}" width="1200" height="630"></details></section><div class="meta"><p>공유 당시 결과 · {{sharedAt}} 공유</p><p>계산 시각: {{computedAt}} (한국 시간) · {{stage}}</p><p>지금 순위와 도착 예정일은 이 결과와 다를 수 있어요.</p></div></main><p class="endnote">나는 선물 받을 수 있을까?<br>내 대화로 산타의 판정을 받아봐.</p><a class="cta" href="{{origin}}">나도 산타컷 받아보기 <span aria-hidden="true">↗</span></a></body></html>

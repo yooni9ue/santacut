@@ -1,0 +1,381 @@
+package com.santacut.presentation.roast.controller
+
+import com.santacut.IntegrationTest
+import com.santacut.TestDossiers
+import com.santacut.TestParticipants.REGION_CODE
+import com.santacut.TestParticipants.uniqueNickname
+import com.santacut.application.participant.command.RegisterParticipantCommand
+import com.santacut.application.participant.facade.ParticipantFacade
+import com.santacut.domain.analysis.model.AnalysisEvents
+import com.santacut.domain.analysis.model.AnalysisJob
+import com.santacut.domain.analysis.model.AnalysisPayload
+import com.santacut.domain.analysis.model.AnalysisSubmission
+import com.santacut.domain.analysis.model.DataSource
+import com.santacut.domain.analysis.model.EarnedBadges
+import com.santacut.domain.analysis.model.GiftVerdict
+import com.santacut.domain.analysis.model.IdempotencyKey
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
+import com.santacut.domain.analysis.model.Score
+import com.santacut.domain.analysis.model.ScoredAssessment
+import com.santacut.domain.analysis.service.AssessmentService
+import com.santacut.domain.dossier.model.DossierDraft
+import com.santacut.domain.dossier.model.VolumeStats
+import com.santacut.domain.dossier.service.DossierService
+import com.santacut.domain.ranking.service.RankingService
+import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.service.RoastService
+import jakarta.servlet.http.Cookie
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.anyOf
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.endsWith
+import org.hamcrest.Matchers.everyItem
+import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.hamcrest.Matchers.hasItems
+import org.hamcrest.Matchers.hasSize
+import org.hamcrest.Matchers.`in`
+import org.hamcrest.Matchers.`is`
+import org.hamcrest.Matchers.lessThanOrEqualTo
+import org.hamcrest.Matchers.not
+import org.hamcrest.Matchers.notNullValue
+import org.hamcrest.Matchers.nullValue
+import org.hamcrest.Matchers.startsWith
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
+import java.time.Clock
+import java.util.UUID
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+
+/** GET /v1/me/recap. 문장은 대체 문장으로 저장한 결과라 구조와 서버 숫자만 본다. */
+@IntegrationTest
+class RecapApiTest @Autowired constructor(
+    private val mockMvc: MockMvc,
+    private val participantFacade: ParticipantFacade,
+    private val assessmentService: AssessmentService,
+    private val roastService: RoastService,
+    private val dossierService: DossierService,
+    private val objectMapper: ObjectMapper,
+    private val rankingService: RankingService,
+    private val transactionTemplate: TransactionTemplate,
+    private val clock: Clock,
+) {
+    @Test
+    fun `선물 결과는 이유, 깎인 말, 판정, 결론 순서의 9대16 카드 덱과 서버 숫자를 돌려준다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.skin").value("GIFT"))
+            .andExpect(jsonPath("$.share_text").value(allOf(startsWith("산타가 내 단톡방 다 읽고도 "), endsWith("점 줌. 이게 인성이다. 너도 까봐. #산타컷 #굴뚝프리패스"))))
+            .andExpect(jsonPath("$.share_text_mild").doesNotExist())
+            .andExpect(jsonPath("$.cards[0].kind").value("REASON"))
+            .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
+            .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("CUTLINE")))))
+            .andExpect(jsonPath("$.cards.length()").value(allOf(greaterThanOrEqualTo(MIN_CARDS), lessThanOrEqualTo(MAX_CARDS))))
+            .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("KEEP")))))
+            .andExpect(jsonPath("$.cards[*].width", everyItem(`is`(1080))))
+            .andExpect(jsonPath("$.cards[*].height", everyItem(`is`(1920))))
+            .andExpect(jsonPath("$.cards[-2].verdict").value("착한 아이"))
+            .andExpect(jsonPath("$.cards[-2].cut").value(65))
+            .andExpect(jsonPath("$.cards[-2].grade").value("굴뚝 프리패스"))
+            .andExpect(jsonPath("$.cards[-2].cut_distance").value(startsWith("+")))
+            .andExpect(jsonPath("$.cards[-2].verdict_line").isString)
+            .andExpect(jsonPath("$.cards[-2].verdict_mild").doesNotExist())
+            .andExpect(jsonPath("$.cards[-2].stamp_mild").doesNotExist())
+            .andExpect(jsonPath("$.cards[-2].teaser").value("그래서 산타의 올해 판정은…"))
+            .andExpect(jsonPath("$.cards[-2].bands.length()").value(6))
+            .andExpect(jsonPath("$.cards[-2].band_position").value(0))
+            .andExpect(jsonPath("$.cards[-2].delivery_note").value(nullValue()))
+            .andExpect(jsonPath("$.cards[0].chip_text").isString)
+            .andExpect(jsonPath("$.cards[0].label").value(endsWith("상")))
+            .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 인정 부문"))
+            .andExpect(jsonPath("$.cards[0].dim_tag").value(nullValue()))
+            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(true, null)))))
+            .andExpect(jsonPath("$.cards[-1:].band_tag", contains("굴뚝프리패스")))
+    }
+
+    @Test
+    fun `회귀 - 참가자가 100명보다 적으면 모든 카드에 순위만 있고 상위 비율은 싣지 않는다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.ranking_pending").value(false))
+            .andExpect(jsonPath("$.rank").isNumber)
+            .andExpect(jsonPath("$.top_percent").doesNotExist())
+            .andExpect(jsonPath("$.cards[*].rank", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[0].top_percent").doesNotExist())
+            .andExpect(jsonPath("$.cards[-1:].top_percent", everyItem(nullValue())))
+    }
+
+    @Test
+    fun `모든 카드에 응답과 같은 점수 표시가 있다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true)
+
+        val body = mockMvc.perform(get(RECAP_PATH).cookie(session)).andReturn().response.contentAsString
+        val scoreText = Regex("\"score_text\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(jsonPath("$.cards[*].score_text", everyItem(`is`(scoreText))))
+    }
+
+    @Test
+    fun `컷 아래 결과는 깎인 말, 살아남은 말 하나, 판정, 결론 순서이고 도착 시각 대신 배송 한 줄이 있다`() {
+        val session = participantWithResult(COAL_SCORES, withRoast = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.skin").value("COAL"))
+            .andExpect(jsonPath("$.share_text").value("산타가 내 단톡방 다 읽더니 대기만성형이래. 크게 될 상이라는데 그게 언제냐. 너도 읽혀 봐. #산타컷 #대기만성형"))
+            .andExpect(jsonPath("$.cards[-2].verdict").value("내년 유망주"))
+            .andExpect(jsonPath("$.cards[-2].passed").value(false))
+            .andExpect(jsonPath("$.cards[-2].grade").value("대기만성형"))
+            .andExpect(jsonPath("$.cards[-2].delivery_eta").value(nullValue()))
+            .andExpect(jsonPath("$.cards[-2].delivery_note").value("선물은 내년 크리스마스로 예약됨"))
+            .andExpect(jsonPath("$.cards[0].kind").value("CUT"))
+            .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 명장면 부문"))
+            .andExpect(jsonPath("$.cards[-3:].kind", contains("KEEP", "VERDICT", "CONCLUSION")))
+            .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("REASON")))))
+            .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(false, null)))))
+    }
+
+    @Test
+    fun `작가 프롬프트 4판으로 저장한 옛 결과도 500 없이 통계 카드와 대체 결론으로 돌려준다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = false, legacyJson = LEGACY_V4_JSON)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards[-2].verdict_line").value("옛 판결 한 줄이다. 선물 명단에 올린다."))
+            .andExpect(jsonPath("$.cards[0].kind").value("REASON"))
+            .andExpect(jsonPath("$.cards[0].chip_text").value("ㅋ 한 번에 최대 12개"))
+            .andExpect(jsonPath("$.cards[0].quote").value(nullValue()))
+            .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
+            .andExpect(jsonPath("$.cards.length()").value(allOf(greaterThanOrEqualTo(MIN_CARDS), lessThanOrEqualTo(MAX_CARDS))))
+    }
+
+    @Test
+    fun `저장한 팩폭 결과를 읽을 수 없어도 500 없이 구간별 대체 내용으로 돌려준다`() {
+        val session = participantWithResult(COAL_SCORES, withRoast = false, legacyJson = "not json")
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards.length()").value(COAL_FALLBACK_CARDS))
+            .andExpect(jsonPath("$.cards[*].kind", contains("VERDICT", "CONCLUSION")))
+    }
+
+    @Test
+    fun `이 기능 전 결과라 팩폭 문장이 없으면 404 RECAP_NOT_FOUND다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = false)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("RECAP_NOT_FOUND"))
+    }
+
+    @Test
+    fun `결과 응답의 recap_available은 최신 결과에 팩폭 문장이 있을 때만 true다`() {
+        val withRoast = participantWithResult(GIFT_SCORES, withRoast = true)
+        val withoutRoast = participantWithResult(GIFT_SCORES, withRoast = false)
+
+        mockMvc.perform(get(RESULT_PATH).cookie(withRoast)).andExpect(status().isOk).andExpect(jsonPath("$.recap_available").value(true))
+        mockMvc.perform(get(RESULT_PATH).cookie(withoutRoast)).andExpect(status().isOk).andExpect(jsonPath("$.recap_available").value(false))
+    }
+
+    @Test
+    fun `점수가 나온 결과가 아직 없으면 404 RESULT_NOT_FOUND다`() {
+        val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
+
+        mockMvc.perform(get(RECAP_PATH).cookie(Cookie(SESSION_COOKIE, participant.sessionToken)))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("RESULT_NOT_FOUND"))
+    }
+
+    @Test
+    fun `세션 없이 부르면 401이다`() {
+        mockMvc.perform(get(RECAP_PATH)).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `조서 집계가 있으면 맨 앞에 숫자 카드를 두고 말풍선 수와 최장 연속 일수, 순위를 싣는다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[0].index").value(0))
+            .andExpect(jsonPath("$.cards[0].message_count").value(BUSY_MESSAGES))
+            .andExpect(jsonPath("$.cards[0].big_value").value("2,000개"))
+            .andExpect(jsonPath("$.cards[0].teaser").value(endsWith("에 보낸 말풍선은…")))
+            .andExpect(jsonPath("$.cards[0].comparison").value(startsWith("보통 사람의 ")))
+            .andExpect(jsonPath("$.cards[0].longest_streak_days").value(greaterThanOrEqualTo(MIN_BUSY_STREAK_DAYS)))
+            .andExpect(jsonPath("$.cards[0].streak_line").value(endsWith(" 개근상")))
+            .andExpect(jsonPath("$.cards[0].santa_aside").isString)
+            .andExpect(jsonPath("$.cards[0].rank").value(notNullValue()))
+            .andExpect(jsonPath("$.cards[0].rank_label").isString)
+            .andExpect(jsonPath("$.cards[1].kind").value("STAT"))
+            .andExpect(jsonPath("$.cards[1].index").value(1))
+    }
+
+    @Test
+    fun `조서 집계가 있으면 숫자 카드 뒤, 근거 카드 앞에 기록 카드를 서버 값으로 싣고 덱은 아홉 장을 넘지 않는다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards.length()").value(lessThanOrEqualTo(MAX_DECK_CARDS)))
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[1].kind").value("STAT"))
+            .andExpect(jsonPath("$.cards[1].stat").value(`in`(listOf("TIME", "HABIT", "DAYS", "STYLE"))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].teaser", everyItem(endsWith("…"))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].big_value", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].reveal", everyItem(`in`(listOf("COUNT_UP", "SLOT", "FLIP")))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].metric_key", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'VERDICT')].index", everyItem(greaterThanOrEqualTo(2))))
+    }
+
+    @Test
+    fun `리캡 2판 덱은 근거 다음 캐릭터 카드, 미니 컷 표를 실은 판정, 요약 칸을 실은 결론으로 끝나고 컷 표 카드는 없다`() {
+        listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
+            val session = participantWithResult(scores, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
+
+            mockMvc.perform(get(RECAP_PATH).cookie(session))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.cards.length()").value(lessThanOrEqualTo(MAX_DECK_CARDS)))
+                .andExpect(jsonPath("$.cards[-3:].kind", contains("PERSONA", "VERDICT", "CONCLUSION")))
+                .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("CUTLINE")))))
+                .andExpect(jsonPath("$.cards[-3].kicker").value("올해의 단톡 캐릭터"))
+                .andExpect(jsonPath("$.cards[-3].title").isString)
+                .andExpect(jsonPath("$.cards[-3].traits.length()").value(allOf(greaterThanOrEqualTo(1), lessThanOrEqualTo(3))))
+                .andExpect(jsonPath("$.cards[-3].archetype_name").isString)
+                .andExpect(jsonPath("$.cards[-2].teaser").value("그래서 산타의 올해 판정은…"))
+                .andExpect(jsonPath("$.cards[-2].bands.length()").value(6))
+                .andExpect(jsonPath("$.cards[-2].band_position").isNumber)
+                .andExpect(jsonPath("$.cards[-1].highlights[0].label").value("말풍선"))
+                .andExpect(jsonPath("$.cards[-1].highlights[0].value").value("2,000개"))
+                .andExpect(jsonPath("$.cards[-1].highlights.length()").value(allOf(greaterThanOrEqualTo(2), lessThanOrEqualTo(4))))
+                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kind", hasSize<String>(2)))
+                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kicker", everyItem(startsWith("산타 픽 · "))))
+                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].dim_tag", everyItem(nullValue())))
+                .andExpect(jsonPath("$.cards[*].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
+        }
+    }
+
+    @Test
+    fun `최장 연속 일수를 세기 전 집계 3판 조서도 그대로 읽고 숫자 카드는 연속 한 줄만 비운다`() {
+        assertNull(objectMapper.readValue(LEGACY_VOLUME_JSON, VolumeStats::class.java).longestStreakDays)
+        val current = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS))
+        val legacy = current.copy(statsJson = current.statsJson.replace(Regex(",\"longest_streak_days\":\\d+"), ""))
+        assertFalse(legacy.statsJson.contains("longest_streak_days"))
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = legacy)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[0].message_count").value(DOSSIER_TEXTS.size))
+            .andExpect(jsonPath("$.cards[0].longest_streak_days").value(nullValue()))
+            .andExpect(jsonPath("$.cards[0].streak_line").value(nullValue()))
+    }
+
+    @Test
+    fun `순위가 나온 덱은 숫자·근거·캐릭터·판정·결론 모든 카드에 같은 순위 표시를 싣는다`() {
+        listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
+            val session = participantWithResult(scores, withRoast = true, withDossier = true)
+
+            mockMvc.perform(get(RECAP_PATH).cookie(session))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.ranking_pending").value(false))
+                .andExpect(jsonPath("$.cards[?(@.rank_label == null)]").isEmpty)
+                .andExpect(jsonPath("$.cards[*].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
+        }
+    }
+
+    @Test
+    fun `순위 반영 전 덱도 모든 카드에 곧 나올 등수를 순위 표시로 싣는다`() {
+        listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
+            val session = participantWithResult(scores, withRoast = true, withDossier = true, ranked = false)
+
+            mockMvc.perform(get(RECAP_PATH).cookie(session))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.ranking_pending").value(true))
+                .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+                .andExpect(jsonPath("$.cards[*].rank_label", everyItem(`is`("곧 나올 등수"))))
+                .andExpect(jsonPath("$.cards[*].kind", hasItems("NUMBERS", "PERSONA", "VERDICT", "CONCLUSION")))
+        }
+    }
+
+    /**
+     * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
+     * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
+     * [withDossier]면 조서 [dossier]도 저장하고, [ranked]가 거짓이면 순위를 다시 계산하지 않아 순위 반영 전 상태로 둔다.
+     */
+    private fun participantWithResult(
+        scores: List<Int>,
+        withRoast: Boolean,
+        legacyJson: String? = null,
+        withDossier: Boolean = false,
+        ranked: Boolean = true,
+        dossier: DossierDraft = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS)),
+    ): Cookie {
+        val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
+        val now = clock.instant()
+        val job = AnalysisJob.enqueue(participant.id, IdempotencyKey.from("key-" + UUID.randomUUID()), EMPTY_SUBMISSION, AnalysisPayload("{}"), now)
+        val score = Score.shrunk(scores.map { BigDecimal(it) }, LowConfidenceDimensions.NONE, null)
+        transactionTemplate.executeWithoutResult {
+            val assessment = assessmentService.record(job, ScoredAssessment(score, 1, null, EarnedBadges(emptyList())), now)
+            if (withRoast) roastService.record(assessment, roastService.fallbackDraft(score.hundredths, score.components, dossier, 0), now)
+            if (withDossier) dossierService.record(assessment, dossier, now)
+            if (legacyJson != null) roastService.record(assessment, RoastDraft(legacyJson, LEGACY_PROMPT_VERSION, LEGACY_MODEL), now)
+            if (ranked) rankingService.rebuild(now)
+        }
+        return Cookie(SESSION_COOKIE, participant.sessionToken)
+    }
+
+    companion object {
+        private const val RECAP_PATH = "/v1/me/recap"
+        private const val RESULT_PATH = "/v1/me/result"
+        private const val SESSION_COOKIE = "sc_session"
+        private val GIFT_SCORES = listOf(99, 99, 99, 99)
+        private val COAL_SCORES = listOf(5, 5, 5, 5)
+        private val EMPTY_SUBMISSION = AnalysisSubmission(DataSource.KAKAO, AnalysisEvents(emptyList()))
+        private val DOSSIER_TEXTS = List(40) { "진짜 ㅋㅋㅋ 고마워" }
+        private const val BUSY_MESSAGES = 2_000
+        private const val MAX_DECK_CARDS = 9
+
+        /** 30분 간격 2,000개는 3월 2일부터 40일 넘게 하루도 빠짐없이 이어져 개근상 줄이 나온다. 기준 분포 중앙값(1,500개) 위라 비교 문구가 붙는다. */
+        private const val MIN_BUSY_STREAK_DAYS = 30
+        private const val BUSY_INTERVAL_MINUTES = 30L
+        private val BUSY_DOSSIER = TestDossiers.draft(TestDossiers.selves(List(BUSY_MESSAGES) { "진짜 ㅋㅋㅋ 고마워" }, BUSY_INTERVAL_MINUTES))
+
+        /** 최장 연속 일수를 세기 전(집계 3판, 2026-12-02 전)에 저장한 volume 꼴(합성 예시). */
+        private const val LEGACY_VOLUME_JSON =
+            "{\"message_count\":40,\"text_count\":40,\"char_count\":400,\"active_days\":2,\"busiest_day\":{\"count\":24,\"month\":3}}"
+        private const val MIN_CARDS = 3
+
+        /** 18차: 석탄 대체 덱의 깎인 말·살아남은 말 항목 점수 카드는 못 한 것을 짚는 카드라 싣지 않아 판정·결론 두 장이다. */
+        private const val COAL_FALLBACK_CARDS = 2
+        private const val MAX_CARDS = 9
+        private const val LEGACY_PROMPT_VERSION = 4
+        private const val LEGACY_MODEL = "legacy-model"
+
+        /** 작가 프롬프트 4판 결과 꼴(합성 예시). 칭호·담백 판결·짝·쪽지·줄거리가 있고 근거·결론은 없다. */
+        private val LEGACY_V4_JSON = """
+            {"verdict":"gift","title":{"text":"옛 칭호","source":"AI"},
+            "verdict_line":{"text":"옛 판결 한 줄이다. 선물 명단에 올린다.","source":"AI"},
+            "verdict_mild":{"text":"옛 담백 판결이다.","source":"AI"},
+            "pairs":[{"fact_key":"laugh_max_run","roast":"옛 놀림","flip":"근데 옛 뒤집기","source":"AI","chip":{"label":"ㅋ 한 번에 최대","value":"12개"}},
+            {"fact_key":"generic","roast":"일반 놀림","flip":"근데 일반 뒤집기","source":"FALLBACK"}],
+            "letter":{"text":"옛 쪽지","source":"AI"},
+            "story":[{"act":1,"line":"봄. 옛 줄거리.","source":"AI"}]}
+        """.trimIndent()
+    }
+}

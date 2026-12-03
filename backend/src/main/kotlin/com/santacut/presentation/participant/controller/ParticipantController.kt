@@ -5,6 +5,7 @@ import com.santacut.application.participant.command.DeleteParticipantCommand
 import com.santacut.application.participant.command.NicknameAvailabilityCommand
 import com.santacut.application.participant.facade.ParticipantFacade
 import com.santacut.presentation.global.config.SessionCookieProperties
+import com.santacut.presentation.global.security.ClientIpFilter
 import com.santacut.presentation.global.security.SessionCookie
 import com.santacut.presentation.participant.docs.ChangeRegionApi
 import com.santacut.presentation.participant.docs.CheckNicknameAvailabilityApi
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -68,12 +70,19 @@ class ParticipantController(
     fun nicknameAvailability(@RequestParam nickname: String): NicknameAvailabilityResponse =
         NicknameAvailabilityResponse.from(participantFacade.checkNicknameAvailability(NicknameAvailabilityCommand(nickname)))
 
-    /** 세션 토큰은 JSON 본문에 넣지 않고 HttpOnly 쿠키로만 내려보낸다. */
+    /**
+     * 세션 토큰은 JSON 본문에 넣지 않고 HttpOnly 쿠키로만 내려보낸다.
+     * IP별 등록 한도는 [ClientIpFilter]가 고른 클라이언트 주소로 센다.
+     */
     @PostMapping("/v1/participants")
     @RegisterParticipantApi
     @ResponseStatus(HttpStatus.CREATED)
-    fun register(@RequestBody request: RegisterParticipantRequest, response: HttpServletResponse): ParticipantResponse {
-        val result = participantFacade.register(request.toCommand())
+    fun register(
+        @RequestBody request: RegisterParticipantRequest,
+        @RequestAttribute(ClientIpFilter.CLIENT_IP_ATTRIBUTE) @Parameter(hidden = true) clientIp: String,
+        response: HttpServletResponse,
+    ): ParticipantResponse {
+        val result = participantFacade.register(request.toCommand(clientIp))
         response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(result.sessionToken, result.sessionLifetime).toString())
         return ParticipantResponse.from(result)
     }

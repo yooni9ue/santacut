@@ -13,7 +13,6 @@ import com.santacut.application.participant.facade.ParticipantFacade
 import jakarta.servlet.http.Cookie
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
@@ -102,16 +101,14 @@ class AnalysisApiTest @Autowired constructor(
     }
 
     @Test
-    fun `하루 제출 한도를 넘으면 429와 다시 낼 수 있는 시각을 본문과 Retry-After 헤더로 준다`() {
+    fun `같은 참가자가 24시간 안에 여러 번 제출해도 접수한다`() {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
-        repeat(MAX_DAILY_SUBMISSIONS) { submitAnalysis(participant.id) }
         val session = Cookie(SESSION_COOKIE, participant.sessionToken)
 
-        mockMvc.perform(submitRequest(session, events(EVENT_COUNT)).header(IDEMPOTENCY_KEY, newKey()))
-            .andExpect(status().isTooManyRequests)
-            .andExpect(jsonPath("$.code").value("DAILY_USER_LIMIT"))
-            .andExpect(jsonPath("$.retry_at").isString)
-            .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        repeat(5) {
+            mockMvc.perform(submitRequest(session, events(EVENT_COUNT)).header(IDEMPOTENCY_KEY, newKey()))
+                .andExpect(status().isAccepted)
+        }
     }
 
     private fun registerSession(): Cookie {
@@ -145,6 +142,5 @@ class AnalysisApiTest @Autowired constructor(
         private const val IDEMPOTENCY_KEY = "Idempotency-Key"
         private const val SOURCE = "KAKAO"
         private const val EVENT_COUNT = 20
-        private const val MAX_DAILY_SUBMISSIONS = 3
     }
 }

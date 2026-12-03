@@ -11,12 +11,15 @@ import com.santacut.application.analysis.facade.AnalysisWorkerFacade
 import com.santacut.application.analysis.facade.WorkerTestClockConfiguration
 import com.santacut.application.participant.command.RegisterParticipantCommand
 import com.santacut.application.participant.facade.ParticipantFacade
+import com.santacut.application.ranking.facade.RankingRebuildFacade
 import com.santacut.domain.analysis.model.AnalysisEvents
 import com.santacut.domain.analysis.model.AnalysisSubmission
 import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.ModelUsage
 import com.santacut.domain.analysis.model.ScoreAnswer
+import com.santacut.domain.analysis.model.ScoringChunk
 import com.santacut.domain.analysis.model.ScoringDigest
+import com.santacut.domain.analysis.model.TranscriptTurns
 import com.santacut.domain.analysis.service.AiBudgetService
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
@@ -76,6 +79,7 @@ class AnalysisStreamApiTest @Autowired constructor(
     private val participantFacade: ParticipantFacade,
     private val analysisFacade: AnalysisFacade,
     private val analysisWorkerFacade: AnalysisWorkerFacade,
+    private val rankingRebuildFacade: RankingRebuildFacade,
     private val scoreClient: ScoreClient,
     private val clock: MutableClock,
     private val analysisJobRepository: AnalysisJobRepository,
@@ -101,7 +105,8 @@ class AnalysisStreamApiTest @Autowired constructor(
         aiBudgetService.recordSuccess()
         given(scoreClient.isEnabled()).willReturn(true)
         given(scoreClient.cacheKey(anyDigest(), anyInt())).willReturn(CACHE_KEY)
-        given(scoreClient.requestAnswer(anyDigest(), anyString())).willReturn(fullAnswer())
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        given(scoreClient.estimateUsage(anyChunk(), anyString())).willReturn(USAGE)
     }
 
     @Test
@@ -115,9 +120,16 @@ class AnalysisStreamApiTest @Autowired constructor(
 
         analysisWorkerFacade.processNextJob()
 
+        val scored = stream.response.contentAsString
+        assertTrue(hasEvent(scored, ANALYZING_ID, "ANALYZING"), scored)
+        assertTrue(hasEvent(scored, RANKING_PENDING_ID, "RANKING_PENDING"), scored)
+        assertFalse(hasEvent(scored, SUCCEEDED_ID, "SUCCEEDED"), scored)
+
+        rankingRebuildFacade.rebuildIfRequested()
+
         val body = stream.response.contentAsString
-        assertTrue(hasEvent(body, ANALYZING_ID, "ANALYZING"), body)
         assertTrue(hasEvent(body, SUCCEEDED_ID, "SUCCEEDED"), body)
+        assertTrue(body.indexOf("id:$RANKING_PENDING_ID\n") < body.indexOf("id:$SUCCEEDED_ID\n"), body)
         assertTrue(body.contains("\"id\":\"$jobId\""), body)
         assertStreamCompleted(stream)
     }
@@ -127,6 +139,7 @@ class AnalysisStreamApiTest @Autowired constructor(
         val participant = register()
         val jobId = submit(participant.id)
         analysisWorkerFacade.processNextJob()
+        rankingRebuildFacade.rebuildIfRequested()
 
         val stream = mockMvc.perform(
             get(eventsPath(jobId)).cookie(participant.session).accept(MediaType.TEXT_EVENT_STREAM).header(LAST_EVENT_ID, "2"),
@@ -210,7 +223,7 @@ class AnalysisStreamApiTest @Autowired constructor(
 
     private fun submit(participantId: UUID): String {
         val occurredAt = clock.instant().minus(Duration.ofDays(1))
-        val events = AnalysisEventCommands(List(EVENT_COUNT) { index -> AnalysisEventCommand(occurredAt, "$SAMPLE_TEXT $index") })
+        val events = AnalysisEventCommands(List(EVENT_COUNT) { index -> AnalysisEventCommand(occurredAt.minus(Duration.ofHours(EVENT_SPACING_HOURS * index)), "$SAMPLE_TEXT $index") })
         return analysisFacade.submit(SubmitAnalysisCommand(participantId, "key-" + UUID.randomUUID(), SOURCE, events)).id
     }
 
@@ -218,6 +231,8 @@ class AnalysisStreamApiTest @Autowired constructor(
 
     private fun fullAnswer(): ScoreAnswer =
         ScoreAnswer.of(List(DIMENSION_COUNT) { BigDecimal(SCORE) }, List(DIMENSION_COUNT) { listOf(1) }, "test", USAGE)
+
+    private fun anyChunk(): ScoringChunk = any(ScoringChunk::class.java) ?: ScoringChunk(TranscriptTurns(emptyList()), 1, 0, 0)
 
     private fun anyDigest(): ScoringDigest =
         any(ScoringDigest::class.java) ?: AnalysisSubmission(DataSource.KAKAO, AnalysisEvents(emptyList())).toScoringDigest()
@@ -230,10 +245,14 @@ class AnalysisStreamApiTest @Autowired constructor(
         private const val EVENT_NAME = "status"
         private const val QUEUED_ID = 1
         private const val ANALYZING_ID = 2
+        private const val RANKING_PENDING_ID = 3
         private const val SUCCEEDED_ID = 4
         private const val ASYNC_WAIT_MS = 2_000L
         private const val SOURCE = "KAKAO"
         private const val EVENT_COUNT = 20
+
+        /** 대화문에서 한 줄로 이어지지 않게 이벤트 사이를 3시간보다 넓게 띄운다. */
+        private const val EVENT_SPACING_HOURS = 4L
         private const val SAMPLE_TEXT = "오늘 정말 고마웠어 덕분에 힘이 났어"
         private const val CACHE_KEY = "같은 채점 입력"
         private const val PROMPT = "채점 프롬프트"

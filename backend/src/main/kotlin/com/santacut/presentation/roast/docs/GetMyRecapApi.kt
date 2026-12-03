@@ -1,0 +1,46 @@
+package com.santacut.presentation.roast.docs
+
+import com.santacut.presentation.global.advice.ApiErrorResponse
+import com.santacut.presentation.global.docs.ApiDocs
+import com.santacut.presentation.roast.response.RecapResponse
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.security.SecurityRequirement
+
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+@Operation(
+    operationId = "getMyRecap",
+    summary = "내 팩폭 산타 리캡 카드 덱 조회",
+    description = "로그인한 참가자의 최신 결과(평가)로 만든 「팩폭 산타」 리캡 카드 덱(9:16 카드 4~11장)을 돌려줍니다. " +
+        "총점 65점 이상이면 착한 아이(skin GIFT), 아래면 내년 유망주(COAL)이고 재심은 없습니다. " +
+        "모든 카드에 상단 바 값(rank, top_percent, rank_label)과 score_text가 있습니다. rank_label은 순위를 숨기지 않고 늘 있으며, 순위 반영 전에는 '곧 나올 등수'입니다. rank는 순위 계산이 끝나면 참가자 수와 상관없이 늘 있고, " +
+        "재업로드 직후처럼 최신 결과가 아직 순위에 반영되지 않았을 때(ranking_pending true)만 null입니다. 그동안은 이 API를 다시 불러 순위를 기다립니다. " +
+        "top_percent는 순위 계산 참가자가 100명보다 적으면 null이고, 그때 상단 바는 '전국 N등'만 씁니다. " +
+        "cards는 순서가 고정인 올해의 단톡 리캡입니다. 선물 덱: (NUMBERS), (STAT…), REASON(1), CUT(1), (PERSONA), VERDICT, CONCLUSION. 컷 아래 덱: (NUMBERS), (STAT…), CUT(1), KEEP(1), (PERSONA), VERDICT, CONCLUSION. " +
+        "근거 카드는 늘 두 장입니다(선물 덱에 깎인 말이 없으면 이유 두 장). 덱은 11장(말풍선 300개 아래면 9장)을 넘지 않고, 넘치면 STAT을 입버릇, 시간대, 날짜, 스타일 순으로 남깁니다(2026-12-02 16차에 9장·8장에서 늘림). CUTLINE은 더 보내지 않으며 컷 표는 VERDICT의 bands·band_position으로 옮겼습니다. " +
+        "근거 카드는 kicker('산타 픽 · 인정 부문' 등)를 싣고 dim_tag는 늘 null입니다. PERSONA(올해의 단톡 캐릭터)는 칭호, persona_line(작가 문장이 없으면 특징으로 엮은 서버 한 줄), 특징 traits를 싣고, 특징도 한 줄도 없으면 빠집니다. " +
+        "VERDICT는 teaser와 미니 컷 표, 컷 아래면 delivery_note를 싣고, CONCLUSION은 요약 칸 highlights(최대 6)를 싣습니다. " +
+        "NUMBERS(숫자 카드)는 조서 집계가 있는 결과에만 맨 앞에 붙고, 말풍선 수·보통 사람과의 비교·최장 연속 일수를 서버가 AI 없이 만듭니다. " +
+        "STAT(기록 카드)은 NUMBERS 뒤에 최대 5장 붙고(덱이 11장을 넘지 않는 만큼만, STYLE은 두 장일 수 있음) stat 값(TIME, HABIT, DAYS, STYLE)마다 올해의 기록 하나를 같은 모양(teaser, big_value, caption, comparison, secondary_line, santa_aside, chart, reveal, details, ranking)으로 담습니다. NUMBERS·STAT의 details는 보조 사실 0~3줄, HABIT의 ranking은 TOP 5 입버릇 줄입니다. " +
+        "역시 서버가 조서 집계로 만들며, 모르는 stat 값이 와도 같은 모양으로 그리면 됩니다. " +
+        "근거 카드(REASON, CUT, KEEP)의 quote는 서버가 본인 말에서 이름을 가리고 20자에서 자른 말풍선이고, null이면 칩을 크게 찍는 통계 카드입니다. 상대 말은 싣지 않습니다. " +
+        "AI 문장(verdict_line, label, line, title, final_line, santa_memo, persona_line)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다(persona_line은 특징으로 엮은 서버 한 줄). 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. 다만 결론 final_line의 순위 자리는 서버가 rank_label과 같은 순위로 채웁니다. " +
+        "옛 작가 프롬프트로 만든 결과도 통계 카드와 구간별 대체 결론으로 바꿔 돌려줍니다. " +
+        "결과가 아직 없으면 RESULT_NOT_FOUND, 이 기능 전에 받은 결과라 카드 문장이 없으면 RECAP_NOT_FOUND입니다.",
+    tags = ["Results"],
+    security = [SecurityRequirement(name = ApiDocs.SESSION_SECURITY)],
+    responses = [
+        ApiResponse(responseCode = "200", description = "스킨, 점수, 공유 문구, 카드 목록", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = RecapResponse::class))]),
+        ApiResponse(responseCode = "401", description = ApiDocs.UNAUTHORIZED_DESCRIPTION, content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
+        ApiResponse(
+            responseCode = "404",
+            description = "아직 점수가 나온 심사가 없음(RESULT_NOT_FOUND), 또는 최신 결과에 카드 문장이 없음(RECAP_NOT_FOUND)",
+            content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))],
+        ),
+        ApiResponse(responseCode = "500", description = ApiDocs.SERVER_ERROR_DESCRIPTION, content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
+    ],
+)
+annotation class GetMyRecapApi

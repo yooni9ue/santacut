@@ -9,9 +9,10 @@ data class AnalysisStatusResponse(
     val id: String,
     @field:Schema(
         description = "현재 진행 단계. VALIDATING은 올린 원본 파일을 확인하는 중(원본 파일 제출만), " +
-            "RANKING_PENDING은 심사가 끝나고 순위를 계산하는 중, FAILED는 실패나 근거 부족(error_code로 구분)입니다.",
+            "RECAP은 채점을 마치고 리캡 카드 덱(팩폭 작가·편집 호출)을 만드는 중, " +
+            "RANKING_PENDING은 심사와 리캡 덱이 모두 저장됐고 순위를 계산하는 중, FAILED는 실패나 근거 부족(error_code로 구분)입니다.",
         example = "QUEUED",
-        allowableValues = ["VALIDATING", "QUEUED", "ANALYZING", "RANKING_PENDING", "SUCCEEDED", "FAILED"],
+        allowableValues = ["VALIDATING", "QUEUED", "ANALYZING", "RECAP", "RANKING_PENDING", "SUCCEEDED", "FAILED"],
     )
     val status: String,
     @field:JsonProperty("error_code")
@@ -24,7 +25,7 @@ data class AnalysisStatusResponse(
     )
     val errorCode: String?,
     @field:JsonProperty("assessment_id")
-    @field:Schema(description = "분석이 성공하면 만들어지는 평가 UUID")
+    @field:Schema(description = "분석이 성공하면 만들어지는 평가 UUID. RANKING_PENDING과 SUCCEEDED에서만 있고, 그 전 단계나 FAILED에서는 null입니다.", format = "uuid")
     val assessmentId: String?,
     @field:JsonProperty("created_at")
     @field:Schema(description = "작업 생성 시각(UTC)", format = "date-time")

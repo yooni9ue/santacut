@@ -1,5 +1,7 @@
 package com.santacut.domain.participant.model
 
+import com.santacut.domain.global.model.ForeignKeyColumns
+import com.santacut.domain.global.model.UtcDatabaseTime
 import com.santacut.domain.global.model.UtcInstantConverter
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
@@ -34,16 +36,19 @@ class Participant(
     var nicknameKey: String = nicknameKey
         protected set
 
-    @Column(name = "region_code", nullable = false)
+    @Column(name = "region_code", nullable = false, columnDefinition = ForeignKeyColumns.REGION)
     var regionCode: String = regionCode
         protected set
 
     @Convert(converter = UtcInstantConverter::class)
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, columnDefinition = UtcDatabaseTime.CREATED_AT_COLUMN_DEFINITION)
     var createdAt: Instant = createdAt
         protected set
 
     fun participantId(): UUID = UUID.fromString(id)
+
+    /** 지금 지역이 [regionCode]인지. */
+    fun isIn(regionCode: String): Boolean = this.regionCode == regionCode
 
     /** 참가 지역을 바꾼다. 지역이 고를 수 있는 지역인지는 호출하는 쪽이 먼저 확인한다. */
     fun changeRegion(regionCode: String) {
