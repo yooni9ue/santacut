@@ -27,7 +27,7 @@
 - [ ] **운영 API 주소와 도메인 연결**
   - 왜: 운영 공개(D1)의 프론트 쪽 몫이다. 근거: [API 가이드 체크리스트 「API 주소」「도메인 연결」, 0절](api/frontend-api-guide.md#프론트-반영-체크리스트-백엔드-계약-요구사항), [Vercel 배포](../frontend/docs/deployment.md)
   - 어디: Vercel Production `BACKEND_ORIGIN=https://api.santacut.me`(운영 서버를 켠 뒤), Settings → Domains에 `santacut.me`, `www.santacut.me`
-  - 기한·관문: 12/1, **D1**(백엔드 운영 서버 켜기에 달림)
+  - 기한·관문: 12/1, **D1**(백엔드 운영 서버 켜기에 달림). 운영 서버는 2026-12-03에 켰다(`https://api.santacut.me`). 이제 Vercel 값만 넣으면 된다
 
 ## 출시 전 필요(P1)
 

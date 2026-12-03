@@ -4,7 +4,7 @@
 
 서버와 AWS 자원은 [`santacut-infra`](https://github.com/yooni9ue/santacut-infra)가 만든다. 서버 쪽 약속(비밀값 파일, 백업 버킷, 사용자)은 그 레포 `docs/operations.md` 6·7절이 기준이다. 이 문서는 앱 레포가 그 약속에 맞춘 부분을 적는다.
 
-- dev 서버는 Lightsail `micro_3_0`(1GB, 2 vCPU, 40GB)이고 스왑 1GB가 있다. 2026-11-16에 `nano_3_0`(512MB)에서 올렸다(기동 212초 → 26초). 운영(`main`)은 아직 켜지 않았다.
+- dev 서버는 Lightsail `micro_3_0`(1GB, 2 vCPU, 40GB)이고 스왑 1GB가 있다. 2026-11-16에 `nano_3_0`(512MB)에서 올렸다(기동 212초 → 26초). 운영(`main`)은 2026-12-03에 Lightsail `small_3_0`(2GB, 2 vCPU, 60GB)으로 켰다. 고정 IP는 `3.37.39.102`다.
 - 주소는 dev `https://api-dev.santacut.me`, 운영 `https://api.santacut.me`다. DNS는 Route 53 호스팅 영역(`santacut.me`)이 맡고, 가비아에서 네임서버를 위임했다. 화면은 Vercel(`dev.santacut.me`, `santacut.me`, `www.santacut.me`)에 있다.
 - `backend/ci-cd/deploy/compose.yml`은 Caddy와 Spring Boot 앱 두 컨테이너다. SQLite 파일은 Docker named volume에 둔다.
 - AI는 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. API 키(`GEMINI_API_KEY`)로 부른다.
@@ -104,6 +104,24 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | 변수 | `DEV_OPERATOR_SSH_CIDR` | 운영자 SSH CIDR(`SSH_ALLOWED_CIDRS`와 같은 값) |
 | 시크릿 | `DEV_DEPLOY_SSH_KEY` | 배포용 SSH 개인 키 |
 | 시크릿 | `DEV_DEPLOY_KNOWN_HOSTS` | `ssh-keyscan 54.180.194.120` 결과 |
+
+### 운영 배포
+
+`main`에서 `workflow_dispatch`를 `deploy=true`로 돌리면 `deploy` 잡이 `test` → `publish` 다음에 운영 서버(`https://api.santacut.me`)로 배포한다. 동시에 하나만 돈다(`concurrency: production-deploy`). 흐름은 dev 자동 배포의 1~5단계와 같다. 다른 점은 다음과 같다.
+
+- GitHub Environment `main`(배포 브랜치는 `main`만)에서 OIDC로 `santacut-app-deploy-main` 역할을 맡는다. 운영 서버도 SSH(22)를 운영자 CIDR에만 열어 두므로, 러너 IP를 잠깐 열지 않으면 배포가 닿지 않는다.
+- 배포 순서 보호(develop 머리 비교, 서버 릴리스 비교)는 없다. 사람이 고른 커밋을 그대로 올린다.
+- 운영은 Swagger가 꺼져 있어(`/v3/api-docs`가 `404`) 확인은 `https://api.santacut.me/v1/regions`로 한다.
+
+`main` Environment 설정:
+
+| 종류 | 이름 | 값 |
+| --- | --- | --- |
+| 변수 | `AWS_DEPLOY_ROLE_ARN` | 인프라 출력 `app_deploy_role_arns.main` |
+| 변수 | `MAIN_DEPLOY_HOST`, `MAIN_DEPLOY_USER` | `3.37.39.102`, `ubuntu` |
+| 변수 | `MAIN_OPERATOR_SSH_CIDR` | 운영자 SSH CIDR(`SSH_ALLOWED_CIDRS`와 같은 값) |
+| 시크릿 | `MAIN_DEPLOY_SSH_KEY` | 배포용 SSH 개인 키. 인프라 레포 `SSH_PUBLIC_KEY` 하나를 두 환경이 함께 쓰므로 dev와 같은 키다 |
+| 시크릿 | `MAIN_DEPLOY_KNOWN_HOSTS` | `ssh-keyscan 3.37.39.102` 결과 |
 
 ### 운영 설정 키
 
@@ -261,6 +279,4 @@ dev DB가 이 확인에 걸리거나 스키마를 처음부터 다시 만들어�
 
 ## 아직 운영 전에 필요한 것
 
-- 운영(`main`) 인프라 켜기와 `api.santacut.me` 레코드, 운영용 `app.env`(인프라 레포 12절)
-- 운영 배포용 GitHub secrets와 production environment
 - 카카오톡·인스타그램 실제 내보내기 샘플로 원본 파서 검증(지금 파서는 공개 예시로 만들었다)
