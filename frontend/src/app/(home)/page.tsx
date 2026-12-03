@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { LogoStar } from "@/components/logo-star";
 import { StuckSanta } from "@/components/stuck-santa";
 
 
@@ -18,7 +19,7 @@ export default function Home() {
 
   return (
     <div className="toon-app">
-      <header className="toon-header"><a href="#" className="toon-logo" aria-label="산타컷 홈">산타<span>컷</span><i aria-hidden="true">✳</i></a><span className="toon-season">CHRISTMAS, 2026</span><Link href="#toon-guide-title" className="toon-version">이용 방법 ↗</Link></header>
+      <header className="toon-header"><a href="#" className="toon-logo" aria-label="산타컷 홈">산타<span>컷</span><i><LogoStar /></i></a><span className="toon-season">CHRISTMAS, 2026</span><Link href="#toon-guide-title" className="toon-version">이용 방법 ↗</Link></header>
       <main>
         <section className="toon-hero" aria-labelledby="toon-title">
           <div className="toon-pretitle"><span aria-hidden="true">●</span> 산타의 아주 주관적인 크리스마스</div>
