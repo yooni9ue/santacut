@@ -70,6 +70,7 @@
 
 @media (max-width: 360px) {
   .flow-app.is-holiday .flow-content { padding-inline: 12px; }
+  .flow-recap-stage { padding: 0; border: 0; background: transparent; box-shadow: none; }
   .flow-recap-heading > span { font-size: 11px; }
   .flow-recap-tools { padding-inline: 14px; }
   .flow-recap-tools .flow-extra-actions button { font-size: 11px; }
