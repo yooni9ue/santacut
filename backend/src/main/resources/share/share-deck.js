@@ -7,6 +7,7 @@
   var prev = deck.querySelector('[data-prev]');
   var next = deck.querySelector('[data-next]');
   if (!cards.length || !nav || !position || !prev || !next) return;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   var current = 0;
   function show(index, focus) {
     current = Math.max(0, Math.min(cards.length - 1, index));
@@ -46,4 +47,13 @@
   nav.hidden = false;
   deck.classList.add('is-paged');
   show(0, false);
+  window.addEventListener('pageshow', function () {
+    show(0, false);
+    window.requestAnimationFrame(function () {
+      var root = document.documentElement;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, 0);
+      root.style.removeProperty('scroll-behavior');
+    });
+  });
 })();
