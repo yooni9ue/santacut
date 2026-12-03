@@ -35,7 +35,7 @@ export default function Home() {
           <div className="toon-hero-foot"><p>카톡 대화로 받는<br /><strong>산타 점수 & 선물 도착 예정일</strong></p><span className="toon-tiny-note">산타 꺼내줘도<br />가산점 없음 ↗</span></div>
         </section>
 
-        <div className="toon-marquee" aria-hidden="true"><span>울면 안 돼</span><span>✳ 웃기면 됨</span><span>선물은 성적순</span></div>
+        <div className="toon-marquee" aria-hidden="true"><span>울면 안 돼</span><span><LogoStar /> 웃기면 됨</span><span>선물은 성적순</span></div>
 
         <section className="toon-results" aria-labelledby="toon-result-title">
           <div className="toon-section-kicker">나한테는 뭐라고 할까?</div>
@@ -52,11 +52,11 @@ export default function Home() {
           <p className="toon-example-disclaimer">예시입니다. 실제 점수와 판정은 기록 분석 후 정해져요.</p>
         </section>
 
-        <section className="toon-guide" aria-labelledby="toon-guide-title"><div className="toon-section-kicker">방법은 의외로 정상</div><h2 id="toon-guide-title">너는 파일만.<br />산타는 <span>판정만.</span></h2><ol><li><span>1</span><div><h3>올해의 기록 가져오기</h3><p>카카오톡 대화 내용을 TXT로 내보내 주세요.<br />입으로 착했다고 하는 건 안 쳐줌.</p></div><i aria-hidden="true">↗</i></li><li><span>2</span><div><h3>AI 산타의 한마디 듣기</h3><p>기록을 읽고 점수와 판정을 만들어요.<br />친구랑 웃자고 하는 거니까, 가볍게.</p></div><i aria-hidden="true">✳</i></li><li><span>3</span><div><h3>선물 언제 오나 보기</h3><p>점수 순서대로 계산되는 도착 예정일.<br />루돌프가 퇴근하면 다음 날 다시 감.</p></div><i aria-hidden="true">→</i></li></ol></section>
+        <section className="toon-guide" aria-labelledby="toon-guide-title"><div className="toon-section-kicker">방법은 의외로 정상</div><h2 id="toon-guide-title">너는 파일만.<br />산타는 <span>판정만.</span></h2><ol><li><span>1</span><div><h3>올해의 기록 가져오기</h3><p>카카오톡 대화 내용을 TXT로 내보내 주세요.<br />입으로 착했다고 하는 건 안 쳐줌.</p></div><i aria-hidden="true">↗</i></li><li><span>2</span><div><h3>AI 산타의 한마디 듣기</h3><p>기록을 읽고 점수와 판정을 만들어요.<br />친구랑 웃자고 하는 거니까, 가볍게.</p></div><i aria-hidden="true"><LogoStar /></i></li><li><span>3</span><div><h3>선물 언제 오나 보기</h3><p>점수 순서대로 계산되는 도착 예정일.<br />루돌프가 퇴근하면 다음 날 다시 감.</p></div><i aria-hidden="true">→</i></li></ol></section>
 
         <aside className="toon-rudolph"><span className="toon-rudolph-face" aria-hidden="true">( •̀ ᴥ •́ )</span><p>“하루 6시간 넘으면<br /><strong>안 뜁니다.”</strong></p><span>— 루돌프, 워라밸 지킴이</span><div>산타는 하루 6시간, 점수 순서대로 이동해요.<br />도착 예정일이 내년이어도 계산 오류는 아닙니다.</div></aside>
       </main>
-      <footer className="toon-footer"><strong>산타컷 ✳</strong><p>진지함은 내려놓고, 판정은 가볍게.<br />오락용 AI 해석과 배송 시뮬레이션입니다.<br />실제 선물은 안 옵니다. 이건 진짜임.</p><span>© 2026 SANTA CUT</span></footer>
+      <footer className="toon-footer"><strong>산타컷 <LogoStar /></strong><p>진지함은 내려놓고, 판정은 가볍게.<br />오락용 AI 해석과 배송 시뮬레이션입니다.<br />실제 선물은 안 옵니다. 이건 진짜임.</p><span>© 2026 SANTA CUT</span></footer>
       <div className="toon-dock"><Link className="toon-start" href="/start">내 기록으로 심사 시작하기<span aria-hidden="true">↗</span></Link><p>파일을 선택하고 참가 정보를 등록한 뒤 분석을 요청할 수 있어요.</p></div>
     </div>
   );
