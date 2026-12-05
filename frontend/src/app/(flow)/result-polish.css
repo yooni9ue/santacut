@@ -2,18 +2,18 @@
 .flow-app.is-holiday { background: #f7f3eb; }
 .flow-app.is-holiday .flow-header { background: #fffaf3; border-color: #e7dfd2; }
 .flow-app.is-holiday .flow-content { padding: 30px 20px 42px; }
-.flow-app.is-holiday .flow-content > h1 { margin-bottom: 30px; color: #26231f; font-size: clamp(34px, 9vw, 42px); line-height: 1.1; }
+.flow-app.is-holiday .flow-content > h1 { margin-bottom: 30px; color: #26231f; font-size: clamp(34px, 9vw, 42px); line-height: 1.22; letter-spacing: -.015em; }
 
 .flow-recap { margin: 0 0 28px; }
 .flow-recap-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
-.flow-recap-heading p, .flow-recap-tools-heading p { margin: 0 0 5px; color: #c93429; font-size: 10px; font-weight: 900; letter-spacing: .14em; }
-.flow-recap-heading h2 { margin: 0; font-family: 'Santa Headline', sans-serif; font-size: 27px; line-height: 1.2; }
-.flow-recap-heading > span { padding-bottom: 3px; color: #686158; font-size: 12px; white-space: nowrap; }
+.flow-recap-heading p, .flow-recap-tools-heading p { margin: 0 0 5px; color: #a72c23; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.flow-recap-heading h2 { margin: 0; font-family: 'Santa Headline', cursive; font-size: 29px; line-height: 1.25; letter-spacing: -.01em; }
+.flow-recap-heading > span { padding-bottom: 3px; color: #5e564d; font-size: 13px; white-space: nowrap; }
 .flow-recap-top { min-height: 49px; padding: 0 2px; color: #514b44; }
 .flow-recap-top strong { color: #25221e; font-size: 18px; letter-spacing: -.03em; }
-.flow-recap-top strong span { margin-right: 8px; color: #70675e; font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.flow-recap-top strong span { margin-right: 8px; color: #625a51; font-size: 12px; font-weight: 600; letter-spacing: 0; }
 .flow-recap-top strong i { margin: 0 3px; color: #b2a89c; font-size: 14px; font-style: normal; font-weight: 400; }
-.flow-recap-top button { padding: 0 14px; border-color: #dfd5c6; border-radius: 999px; background: #fffaf3; font-size: 12px; font-weight: 700; }
+.flow-recap-top button { padding: 0 14px; border-color: #dfd5c6; border-radius: 999px; background: #fffaf3; font-size: 13px; font-weight: 700; }
 .flow-recap-top button span { margin-left: 5px; font-size: 15px; }
 .flow-recap-progress { gap: 6px; margin: 0 0 13px; }
 .flow-recap-progress button::after { inset: 9px 0; height: 5px; background: #ded5c9; }
@@ -26,32 +26,32 @@
 .flow-recap-nav { margin: 13px 0 30px; }
 .flow-recap-nav button { min-width: 88px; border-color: #ddd1c1; border-radius: 12px; background: #fffaf3; }
 .flow-recap-nav button:not(:disabled):hover, .flow-recap-top button:hover { border-color: #c93429; }
-.flow-recap-nav > span { min-width: 0; color: #5f574e; font-size: 12px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.flow-recap-nav > span { min-width: 0; color: #514940; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
 
 .flow-recap-tools { padding: 22px 18px 18px; border: 1px solid #e5d9c7; border-radius: 19px; background: #fffaf3; box-shadow: 0 10px 25px #5e3d1b0b; }
 .flow-recap-tools-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 13px; }
-.flow-recap-tools-heading h2 { margin: 0; font-size: 18px; letter-spacing: -.04em; }
+.flow-recap-tools-heading h2 { margin: 0; font-size: 18px; line-height: 1.4; letter-spacing: -.02em; word-break: keep-all; }
 .flow-recap-tools-heading > span { color: #c93429; font-size: 24px; }
 .flow-recap-tools .flow-extra-actions { margin-top: 8px; }
-.flow-recap-tools .flow-extra-actions button { min-width: 0; min-height: 49px; padding: 10px; border-color: #e0d4c3; border-radius: 11px; font-size: 12px; }
+.flow-recap-tools .flow-extra-actions button { min-width: 0; min-height: 49px; padding: 10px; border-color: #e0d4c3; border-radius: 11px; font-size: 14px; line-height: 1.35; }
 .flow-recap-tools .flow-extra-actions button:first-child { background: #c93429; border-color: #c93429; }
 .flow-recap-tools .flow-recap-save-all button:first-child { justify-content: center; background: #fff; border-color: #e0d4c3; color: #302a25; }
 .flow-recap-tools .flow-recap-save-all button span { margin-left: 6px; font-size: 16px; }
 .flow-recap-link-share { margin-top: 14px; padding: 20px 18px; border: 1px solid #e5d9c7; border-radius: 19px; background: #fffaf3; }
-.flow-recap-link-share h2 { margin: 0 0 5px; font-size: 18px; letter-spacing: -.04em; }
-.flow-recap-link-share > p:first-of-type { color: #6c645a; font-size: 12px; line-height: 1.6; }
+.flow-recap-link-share h2 { margin: 0 0 5px; font-size: 18px; line-height: 1.4; letter-spacing: -.02em; }
+.flow-recap-link-share > p:first-of-type { color: #5d554c; font-size: 14px; line-height: 1.65; }
 .flow-recap-link-share .flow-secondary { min-height: 53px; margin: 16px 0 8px; border: 0; border-radius: 11px; background: #292522; color: #fff; }
 .flow-recap-link-share .flow-secondary:not(:disabled):hover { background: #4b342e; }
-.flow-recap-link-share .flow-share-note { margin-top: 8px; line-height: 1.6; }
+.flow-recap-link-share .flow-share-note { margin-top: 8px; font-size: 13px; line-height: 1.65; }
 .flow-recap-link-share input { margin-top: 12px; border-color: #e0d4c3; background: #fff; }
-.flow-recap .flow-extra-share-text { margin: 14px 4px 0 !important; color: #756d63; font-size: 12px; }
+.flow-recap .flow-extra-share-text { margin: 14px 4px 0 !important; color: #5f574e; font-size: 14px; line-height: 1.65; word-break: keep-all; }
 
 .flow-app.is-holiday .flow-legacy-result, .flow-app.is-holiday .flow-breakdown { margin: 18px 0; border: 1px solid #e5d9c7; border-radius: 16px; background: #fffaf3; overflow: hidden; }
-.flow-app.is-holiday .flow-legacy-result > summary { min-height: 56px; border: 0; border-radius: 0; background: transparent; font-size: 14px; font-weight: 800; }
+.flow-app.is-holiday .flow-legacy-result > summary { min-height: 56px; border: 0; border-radius: 0; background: transparent; font-size: 15px; line-height: 1.45; font-weight: 800; }
 .flow-app.is-holiday .flow-legacy-result[open] > summary { margin-bottom: 0; border-bottom: 1px solid #eee4d6; }
 .flow-app.is-holiday .flow-legacy-result .flow-result-card { margin: 14px; }
 .flow-app.is-holiday .flow-breakdown { padding: 0 16px; }
-.flow-app.is-holiday .flow-breakdown > summary { font-size: 14px; }
+.flow-app.is-holiday .flow-breakdown > summary { font-size: 15px; line-height: 1.45; }
 .flow-app.is-holiday .flow-breakdown dl > div { gap: 12px; }
 .flow-app.is-holiday .flow-breakdown dd { flex-shrink: 0; }
 
@@ -59,12 +59,14 @@
 .flow-result-card .flow-status-pill { border-color: #e6b6ac; background: #fff3ed; color: #a82b22; font-weight: 800; }
 .flow-result-card .flow-result-face { color: #c93429; }
 .flow-result-card .flow-score { color: #c93429; }
+.flow-result-card .flow-verdict { font-family: var(--font-reading); font-size: 18px; font-weight: 700; line-height: 1.55; letter-spacing: -.02em; word-break: keep-all; }
 .flow-result-card .flow-result-stats { border-top-color: #e2d5c3; }
 .flow-share-panel { border-color: #e2d5c3; border-radius: 19px; background: #fffaf3; box-shadow: 0 10px 25px #51391d0b; }
-.flow-share-panel > h2 { margin: 0; font-size: 18px; letter-spacing: -.04em; }
+.flow-share-panel > h2 { margin: 0; font-size: 18px; line-height: 1.4; letter-spacing: -.02em; }
+.flow-share-panel .flow-share-note { font-size: 13px; line-height: 1.65; }
 .flow-share-panel .flow-secondary { margin: 4px 0 0; border: 0; background: #292522; color: #fff; }
 .flow-share-panel .flow-share-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.flow-share-panel .flow-share-actions button, .flow-share-panel .flow-share-actions a { min-width: 0; border-color: #e0d4c3; border-radius: 10px; }
+.flow-share-panel .flow-share-actions button, .flow-share-panel .flow-share-actions a { min-width: 0; border-color: #e0d4c3; border-radius: 10px; font-size: 14px; }
 .flow-share-panel .flow-share-actions button { background: #c93429; border-color: #c93429; color: #fff; }
 .flow-share-panel .flow-share-copy input { border-color: #e0d4c3; }
 
@@ -73,5 +75,5 @@
   .flow-recap-stage { padding: 0; border: 0; background: transparent; box-shadow: none; }
   .flow-recap-heading > span { font-size: 11px; }
   .flow-recap-tools { padding-inline: 14px; }
-  .flow-recap-tools .flow-extra-actions button { font-size: 11px; }
+  .flow-recap-tools .flow-extra-actions button { font-size: 12px; }
 }
