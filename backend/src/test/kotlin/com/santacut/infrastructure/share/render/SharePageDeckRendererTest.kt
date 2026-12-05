@@ -56,7 +56,7 @@ class SharePageDeckRendererTest {
             longText,
             ".card h3 { min-width: 0;",
             ".card-text, .card-row { min-width: 0;",
-            "overflow-wrap: anywhere; word-break: normal;",
+            "overflow-wrap: anywhere; word-break: keep-all;",
             ".deck-head > div { min-width: 0; flex: 1; }",
         )
         assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
