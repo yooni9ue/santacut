@@ -1,0 +1,76 @@
+/* A single reading face for the home page, the flow and form controls. */
+:root {
+  --font-reading: system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+body, body .toon-app, body .flow-app {
+  font-family: var(--font-reading);
+}
+
+body .toon-app, body .flow-app {
+  letter-spacing: -.01em;
+}
+
+body .flow-app .flow-content > h1 {
+  font-family: var(--font-reading);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.27;
+}
+
+body .toon-app .toon-subtitle {
+  color: #5c5c56;
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: -.01em;
+}
+
+body .toon-app .toon-section-kicker,
+body .toon-app .toon-example-disclaimer {
+  color: #62625c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+body .toon-app .toon-guide li p {
+  color: #5b5b55;
+  font-size: 14px;
+  line-height: 1.7;
+  letter-spacing: -.01em;
+  word-break: keep-all;
+}
+
+body .toon-app .toon-rudolph > div,
+body .toon-app .toon-footer > p {
+  color: #5c5c56;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+body .toon-app .toon-example-bottom > span,
+body .toon-app .toon-dock > p {
+  color: #62625c;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+body .flow-app .flow-description,
+body .flow-app .flow-guide-list p,
+body .flow-app .flow-info p,
+body .flow-app .flow-privacy ul {
+  color: #5f5f59;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+body .flow-app .flow-field > p,
+body .flow-app .flow-checkbox > span {
+  color: #5f5f59;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+@media (max-width: 360px) {
+  body .toon-app .toon-guide li p { font-size: 13px; }
+  body .toon-app .toon-subtitle { font-size: 14px; }
+}
