@@ -37,7 +37,7 @@ const goTo = (name: string) => fireEvent.click(screen.getByRole("button", { name
 test("the v2 deck draws every kind in server order with the rank bar and every server line", async () => {
   renderDeck(recap);
   const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(deck).getByText("1 / 8")).toBeInTheDocument();
+  expect(within(deck).getByText("지금 카드").parentElement).toHaveTextContent("01 / 08");
   const expectations: Array<[string, string[]]> = [
     ["올해의 숫자", ["올해 단톡방에 보낸 말풍선은…", "3,412개", "방 평균의 2.4배 · 5명 중 1위", "최장 23일 연속 단톡 출근", "조용할 틈을 안 주는 타입"]],
     ["올해의 기록", ["밤 11시", "자기 전 수다가 하루 중 최고치", "새벽 비율 31%", "내일의 나한테 졸음 떠넘김"]],
@@ -56,7 +56,7 @@ test("the v2 deck draws every kind in server order with the rank bar and every s
     expect(face).not.toHaveTextContent(/GIFT|COAL/);
     if (index < expectations.length - 1) goTo("다음 →");
   }
-  expect(screen.getByText("8 / 8")).toBeInTheDocument();
+  expect(screen.getByText("지금 카드").parentElement).toHaveTextContent("08 / 08");
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
   expect(screen.queryByText("농담 빼고 보기")).not.toBeInTheDocument();
   expect(screen.getByText("서버 공유 문구")).toBeInTheDocument();

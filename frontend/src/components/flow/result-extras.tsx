@@ -129,21 +129,22 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
   }
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      <div className="flow-recap-top"><strong aria-live="polite">{activeIndex + 1} / {recap.cards.length}</strong><button type="button" disabled={busy} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 ⊞</button></div>
+      <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 카드</h2></div><span>{recap.cards.length}장의 판정</span></div>
+      <div className="flow-recap-top"><strong aria-live="polite"><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(recap.cards.length).padStart(2, "0")}</strong><button type="button" disabled={busy} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 보기 <span aria-hidden="true">⌄</span></button></div>
       <div className="flow-recap-progress" aria-label="카드 선택">{recap.cards.map((card, index) =>
         <button key={card.index} type="button" disabled={busy} className={index === activeIndex ? "is-active" : ""} aria-label={`${index + 1}번째 카드 ${recapListName(card)}`} aria-current={index === activeIndex ? "step" : undefined} onClick={() => setActiveIndex(index)} />
       )}</div>
       {showContents && <div className="flow-recap-contents" aria-label="전체 카드 목록">{recap.cards.map((card, index) => <button key={card.index} type="button" disabled={busy} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { setActiveIndex(index); setShowContents(false); }}><span>{String(index + 1).padStart(2, "0")}</span>{recapListName(card)}</button>)}</div>}
       {activeCard && <>
-        <LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
+        <div className="flow-recap-stage"><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
           active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
           onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
           nodeRef={node => { cardRefs.current.recap = node; }}
           onTouchStart={event => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
-          onTouchEnd={finishSwipe} />
+          onTouchEnd={finishSwipe} /></div>
         <div className="flow-recap-nav"><button type="button" disabled={busy || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
-        <div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유</button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
-        <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장</button></div>
+        <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>마음에 드는 장면을 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
+        <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>
       </>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>

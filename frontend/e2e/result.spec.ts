@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-test("결과를 PNG로 공유·저장하고 카톡용 링크를 공유한다", async ({ page }) => {
+test("결과 이미지를 저장하고 링크를 공유한다", async ({ page }) => {
   await page.addInitScript(() => {
     const calls: { url?: string; files?: string[] }[] = [];
     Object.defineProperty(window, "shareCalls", { value: calls });
@@ -30,10 +30,9 @@ test("결과를 PNG로 공유·저장하고 카톡용 링크를 공유한다", a
   await expect(page.getByRole("main").getByText("공동 3위", { exact: true })).toBeVisible();
   expect(shareRequests).toBe(0);
   await page.getByRole("button", { name: "공유 카드 링크 만들기" }).click();
-  await page.getByRole("button", { name: "인스타 공유" }).click();
-  await page.getByRole("button", { name: "카톡 링크 공유" }).click();
+  await expect(page.getByRole("button", { name: "인스타 공유" })).toHaveCount(0);
+  await page.getByRole("button", { name: "링크 공유", exact: true }).click();
   expect(await page.evaluate(() => Reflect.get(window, "shareCalls"))).toEqual([
-    { url: undefined, files: ["santacut-result.png:image/png"] },
     { url: shareUrl, files: undefined },
   ]);
   const [download] = await Promise.all([
@@ -47,9 +46,7 @@ test("결과를 PNG로 공유·저장하고 카톡용 링크를 공유한다", a
       Object.defineProperty(window, "copiedLink", { value: url });
     } } });
   });
-  await page.getByRole("button", { name: "인스타 공유" }).click();
-  await expect(page.getByRole("status")).toContainText("이미지를 저장한 뒤");
-  await page.getByRole("button", { name: "카톡 링크 공유" }).click();
+  await page.getByRole("button", { name: "링크 공유", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("링크를 복사했어요");
   expect(await page.evaluate(() => Reflect.get(window, "copiedLink"))).toBe(shareUrl);
   expect(shareRequests).toBe(1);
@@ -106,7 +103,7 @@ test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이�
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("test-assessment") }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.getByText("1 / 9")).toBeVisible();
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await expect(deck.locator(".flow-recap-kicker")).toHaveText("올해의 숫자");
   await expect(deck.getByText("3,412개")).toBeVisible();
   await expect(deck.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
@@ -239,15 +236,16 @@ test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이
   } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("nine-cards") }));
   await page.goto("/result");
-  await expect(page.getByText("1 / 9")).toBeVisible();
+  const cardPosition = page.locator(".flow-recap-top strong");
+  await expect(cardPosition).toContainText("01 / 09");
   await page.getByRole("button", { name: /^4번째 카드 올해의 기록/ }).click();
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("하루 214개")).toBeVisible();
   await page.getByRole("button", { name: "9번째 카드 결론" }).click();
-  await expect(page.getByText("9 / 9")).toBeVisible();
+  await expect(cardPosition).toContainText("09 / 09");
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("우리 방에서 나보다 착한 애 나와")).toBeVisible();
   await expect(page.getByRole("button", { name: "다음 →" })).toBeDisabled();
   await page.getByRole("button", { name: "← 이전" }).click();
-  await expect(page.getByText("8 / 9", { exact: true })).toBeVisible();
+  await expect(cardPosition).toContainText("08 / 09");
   await expect(page.getByRole("button", { name: "전체 9장 개별 저장", exact: true })).toBeEnabled();
 });
 
