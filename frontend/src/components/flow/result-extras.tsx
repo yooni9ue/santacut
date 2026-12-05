@@ -35,7 +35,12 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
   // Cards already shown in this visit; coming back to one skips its reveal.
   const [seenCards, setSeenCards] = useState<ReadonlySet<string>>(() => new Set());
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
+  const swipeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [swipe, setSwipe] = useState<{ x: number; neighbor: number | null; settling: boolean }>({ x: 0, neighbor: null, settling: false });
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  useEffect(() => () => { if (swipeTimer.current) clearTimeout(swipeTimer.current); }, []);
 
   // A new assessment starts from the first card; rank refreshes keep the current card.
   if (recap && recap.assessment_id !== assessmentId) {
@@ -120,32 +125,63 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     }
   }
 
+  function moveSwipe(event: React.TouchEvent<HTMLElement>) {
+    const start = touchStart.current;
+    if (!start || !recap || busy || swipe.settling || event.touches.length !== 1) return;
+    const dx = event.touches[0].clientX - start.x;
+    const dy = event.touches[0].clientY - start.y;
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+      touchStart.current = undefined;
+      if (swipe.x) setSwipe({ x: 0, neighbor: null, settling: false });
+      return;
+    }
+    if (Math.abs(dx) < 8) return;
+    const neighbor = activeIndex + (dx < 0 ? 1 : -1);
+    const canMove = neighbor >= 0 && neighbor < recap.cards.length;
+    const width = stageRef.current?.getBoundingClientRect().width || 340;
+    setSwipe({ x: Math.sign(dx) * Math.min(canMove ? Math.abs(dx) : Math.abs(dx) * .18, canMove ? width : 28), neighbor: canMove ? neighbor : null, settling: false });
+  }
+
   function finishSwipe(event: React.TouchEvent<HTMLElement>) {
     const start = touchStart.current;
     touchStart.current = undefined;
-    if (!start || !recap || busy) return;
+    if (!start || !recap || busy || swipe.settling) return;
     const dx = event.changedTouches[0].clientX - start.x;
     const dy = event.changedTouches[0].clientY - start.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-      setActiveIndex(index => Math.max(0, Math.min(recap.cards.length - 1, index + (dx < 0 ? 1 : -1))));
-    }
+    const neighbor = activeIndex + (dx < 0 ? 1 : -1);
+    const advance = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && neighbor >= 0 && neighbor < recap.cards.length;
+    if (!swipe.x && !advance) return;
+    const width = stageRef.current?.getBoundingClientRect().width || 340;
+    setSwipe({ x: advance ? Math.sign(dx) * (width + 12) : 0, neighbor: advance ? neighbor : swipe.neighbor, settling: true });
+    const duration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    swipeTimer.current = setTimeout(() => {
+      if (advance) setActiveIndex(neighbor);
+      setSwipe({ x: 0, neighbor: null, settling: false });
+      swipeTimer.current = undefined;
+    }, duration);
   }
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
       <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 카드</h2></div><span>{recap.cards.length}장의 판정</span></div>
-      <div className="flow-recap-top"><strong aria-live="polite"><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(recap.cards.length).padStart(2, "0")}</strong><button type="button" disabled={busy} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 보기 <span aria-hidden="true">⌄</span></button></div>
+      <div className="flow-recap-top"><strong aria-live="polite"><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(recap.cards.length).padStart(2, "0")}</strong><button type="button" disabled={busy || swipe.settling} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 보기 <span aria-hidden="true">⌄</span></button></div>
       <div className="flow-recap-progress" aria-label="카드 선택">{recap.cards.map((card, index) =>
-        <button key={card.index} type="button" disabled={busy} className={index === activeIndex ? "is-active" : ""} aria-label={`${index + 1}번째 카드 ${recapListName(card)}`} aria-current={index === activeIndex ? "step" : undefined} onClick={() => setActiveIndex(index)} />
+        <button key={card.index} type="button" disabled={busy || swipe.settling} className={index === activeIndex ? "is-active" : ""} aria-label={`${index + 1}번째 카드 ${recapListName(card)}`} aria-current={index === activeIndex ? "step" : undefined} onClick={() => setActiveIndex(index)} />
       )}</div>
-      {showContents && <div className="flow-recap-contents" aria-label="전체 카드 목록">{recap.cards.map((card, index) => <button key={card.index} type="button" disabled={busy} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { setActiveIndex(index); setShowContents(false); }}><span>{String(index + 1).padStart(2, "0")}</span>{recapListName(card)}</button>)}</div>}
+      {showContents && <div className="flow-recap-contents" aria-label="전체 카드 목록">{recap.cards.map((card, index) => <button key={card.index} type="button" disabled={busy || swipe.settling} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { setActiveIndex(index); setShowContents(false); }}><span>{String(index + 1).padStart(2, "0")}</span>{recapListName(card)}</button>)}</div>}
       {activeCard && <>
-        <div className="flow-recap-stage"><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
-          active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
-          onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
-          nodeRef={node => { cardRefs.current.recap = node; }}
-          onTouchStart={event => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
-          onTouchEnd={finishSwipe} /></div>
-        <div className="flow-recap-nav"><button type="button" disabled={busy || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
+        <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`}
+          onTouchStart={event => { touchStart.current = !busy && !swipe.settling && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
+          onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
+          onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}>
+          <div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
+            active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
+            onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
+            nodeRef={node => { cardRefs.current.recap = node; }} /></div>
+          {swipe.neighbor !== null && <div aria-hidden="true" className={`flow-recap-slide is-neighbor ${swipe.neighbor > activeIndex ? "is-next" : "is-previous"}`} style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
+            <article className={recapCardClass(recap.cards[swipe.neighbor], recap.skin)}><RecapFace card={recap.cards[swipe.neighbor]} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} /></article>
+          </div>}
+        </div>
+        <div className="flow-recap-nav"><button type="button" disabled={busy || swipe.settling || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || swipe.settling || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
         <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>마음에 드는 장면을 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>
       </>}
@@ -167,10 +203,9 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
  * On-screen card. A staged card plays its reveal only while it is the visible card and only on its first visit;
  * a tap, Enter or Space skips straight to the final state.
  */
-function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, nodeRef, onTouchStart, onTouchEnd }: {
+function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, nodeRef }: {
   card: RecapCard; skin: string; pending: boolean; deckRank: string | null; active: boolean; fresh: boolean; onSeen: () => void;
   nodeRef: (node: HTMLElement | null) => void;
-  onTouchStart: (event: React.TouchEvent<HTMLElement>) => void; onTouchEnd: (event: React.TouchEvent<HTMLElement>) => void;
 }) {
   // Remember the first-visit flag for this mount so marking the card as seen does not cut its reveal short.
   const [firstVisit] = useState(fresh);
@@ -180,8 +215,7 @@ function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, n
   return <article className={`${recapCardClass(card, skin)} ${staged ? "is-staged" : ""}`} ref={nodeRef}
     tabIndex={staged ? 0 : undefined} aria-label={staged ? "누르면 바로 다 보여요" : undefined}
     onClick={() => setSkipped(true)}
-    onKeyDown={event => { if (staged && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSkipped(true); } }}
-    onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    onKeyDown={event => { if (staged && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSkipped(true); } }}>
     <RecapFace card={card} deckRank={deckRank} skin={skin} pending={pending} live={staged} />
   </article>;
 }
