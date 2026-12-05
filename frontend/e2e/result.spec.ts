@@ -157,6 +157,16 @@ test("공개 중에 저장해도 PNG는 마지막 상태로 뜨고, 누르면 �
   expect(duringReveal.equals(await save())).toBe(true);
 });
 
+test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보여준다", async ({ page }) => {
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("missing-export-font") }));
+  await page.route("**/fonts/NotoSansKR-Variable.woff2", route => route.fulfill({ status: 404 }));
+  await page.goto("/result");
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
+  await page.getByRole("button", { name: "현재 카드 저장" }).click();
+  await expect(page.getByRole("status")).toContainText("공유 이미지 글꼴을 불러오지 못했어요");
+});
+
 test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위가 나오면 바꿔 찍는다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "판정", rank: null, tied: false, eta: null, ranking_pending: true, recap_available: true, dossier_available: false,

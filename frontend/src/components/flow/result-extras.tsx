@@ -9,6 +9,9 @@ import { getMyRecap, recapRefetchInterval, resultError, type RecapCard } from "@
 import { deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS } from "./recap-cards";
 import { ResultLinkShare } from "./result-link-share";
 
+const FONT_ERROR_MESSAGE = "공유 이미지 글꼴을 불러오지 못했어요. 다시 시도해 주세요.";
+const exportError = (failure: unknown) => failure instanceof Error && failure.message === FONT_ERROR_MESSAGE ? FONT_ERROR_MESSAGE : resultError(failure);
+
 export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailable?: boolean; ranked?: boolean }) {
   const recapQuery = useQuery({
     queryKey: ["me", "recap"],
@@ -66,7 +69,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
       downloadFile(file, name);
       if (share) setMessage("공유 메뉴를 사용할 수 없어 이미지를 저장했어요.");
     } catch (failure) {
-      setMessage(resultError(failure));
+      setMessage(exportError(failure));
     } finally {
       setExportPreview(undefined);
       exportLock.current = false;
@@ -108,7 +111,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
       });
       setMessage(`카드 ${snapshot.cards.length}장을 각각 PNG로 저장했어요. 브라우저에서 여러 파일 다운로드를 허용해 주세요.`);
     } catch (failure) {
-      setMessage(resultError(failure));
+      setMessage(exportError(failure));
     } finally {
       setExportPreview(undefined);
       setExportProgress("");
@@ -184,9 +187,20 @@ function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, n
 }
 
 async function renderCard(node: HTMLElement) {
+  const fontEmbedCSS = await getRecapFontEmbedCSS();
+  const loadedFonts = await Promise.all([
+    document.fonts.load('400 16px "Santa Export Sans"'),
+    document.fonts.load('700 16px "Santa Export Sans"'),
+    document.fonts.load('700 16px "Santa Headline"'),
+    document.fonts.load('400 16px "Santa Pen"'),
+  ]);
+  if (loadedFonts.some(faces => faces.length === 0 || faces.some(face => face.status !== "loaded"))) {
+    throw new Error(FONT_ERROR_MESSAGE);
+  }
   await document.fonts.ready;
   await Promise.all(Array.from(node.querySelectorAll("img")).map(image => image.decode()));
   const blob = await toBlob(node, {
+    fontEmbedCSS,
     backgroundColor: getComputedStyle(node).backgroundColor,
     canvasWidth: 1080,
     canvasHeight: 1920,
@@ -194,6 +208,30 @@ async function renderCard(node: HTMLElement) {
   });
   if (!blob) throw new Error("이미지를 만들지 못했어요.");
   return blob;
+}
+
+const recapFonts = [
+  { family: "Santa Export Sans", weight: "100 900", path: "/fonts/NotoSansKR-Variable.woff2" },
+  { family: "Santa Headline", weight: "700", path: "/fonts/Gaegu-Bold.woff2" },
+  { family: "Santa Pen", weight: "400", path: "/fonts/NanumPenScript-Regular.woff2" },
+] as const;
+
+let recapFontEmbedCSS: Promise<string> | undefined;
+
+function getRecapFontEmbedCSS() {
+  recapFontEmbedCSS ??= Promise.all(recapFonts.map(async font => {
+    const response = await fetch(font.path);
+    if (!response.ok) throw new Error(FONT_ERROR_MESSAGE);
+    const blob = await response.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(FONT_ERROR_MESSAGE));
+      reader.onerror = () => reject(new Error(FONT_ERROR_MESSAGE));
+      reader.readAsDataURL(blob);
+    });
+    return `@font-face{font-family:"${font.family}";src:url("${dataUrl}") format("woff2");font-style:normal;font-weight:${font.weight}}`;
+  })).then(rules => rules.join("\n")).catch(error => { recapFontEmbedCSS = undefined; throw error; });
+  return recapFontEmbedCSS;
 }
 
 function downloadFile(file: Blob, name: string) {

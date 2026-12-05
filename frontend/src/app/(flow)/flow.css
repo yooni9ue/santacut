@@ -289,3 +289,15 @@
  .flow-recap-card.is-conclusion .flow-recap-friend { font-size: 12px; line-height: 1.4; }
  .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-hashtags { font-size: 11px; line-height: 1.4; }
 }
+
+/* Export-only body font keeps the PNG independent of the phone's installed fonts. */
+@font-face {
+ font-family: "Santa Export Sans";
+ src: url("/fonts/NotoSansKR-Variable.woff2") format("woff2");
+ font-style: normal;
+ font-weight: 100 900;
+ font-display: block;
+}
+.flow-recap-export .flow-recap-card { font-family: "Santa Export Sans", sans-serif; }
+.flow-recap-export .flow-recap-card-top span:last-child { flex: none; white-space: nowrap; }
+.flow-recap-export .flow-recap-rank-chip { flex: none; width: max-content; max-width: 100%; white-space: nowrap; }
