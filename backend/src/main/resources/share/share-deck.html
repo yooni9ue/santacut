@@ -1,6 +1,6 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{{title}}</title><meta property="og:type" content="website"><meta property="og:title" content="{{title}}"><meta property="og:description" content="{{description}}"><meta property="og:url" content="{{origin}}/s/{{token}}"><meta property="og:image" content="{{origin}}/s/{{token}}/image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="preload" href="{{origin}}/fonts/NotoSansKR-Variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{{origin}}/fonts/Gaegu-Bold.woff2" as="font" type="font/woff2" crossorigin><style>
-@font-face { font-family: SantaHeadline; src: url('{{origin}}/fonts/Gaegu-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: SantaBody; src: url('{{origin}}/fonts/NotoSansKR-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{{title}}</title><meta property="og:type" content="website"><meta property="og:title" content="{{title}}"><meta property="og:description" content="{{description}}"><meta property="og:url" content="{{origin}}/s/{{token}}"><meta property="og:image" content="{{origin}}/s/{{token}}/image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="preload" href="/s/fonts/NotoSansKR-Variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/s/fonts/Gaegu-Bold.woff2" as="font" type="font/woff2" crossorigin><style>
+@font-face { font-family: SantaHeadline; src: url('/s/fonts/Gaegu-Bold.woff2') format('woff2'); font-weight: 700; font-display: block; }
+@font-face { font-family: SantaBody; src: url('/s/fonts/NotoSansKR-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 :root { color-scheme: light; --ink: #26231f; --muted: #70675e; --line: #e4d8c9; --paper: #f7f3eb; --red: #c93429; --gold: #a77a22; --card: #fffefa; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -106,33 +106,42 @@ body { width: min(100%, 480px); padding: 0 20px calc(28px + env(safe-area-inset-
 .deck-nav button { border-color: #deded9; border-radius: 9px; background: #fff; }
 .deck-nav span { color: #242424; font-variant-numeric: tabular-nums; }
 .card-stage { width: 100%; max-width: 340px; margin: 0 auto; }
-.card { width: 100%; min-height: 0; aspect-ratio: 9 / 16; margin: 0; padding: 16px 18px; border-color: #dcdcd5; border-radius: 16px 13px 17px 12px; background: #f8f8f5; box-shadow: none; overflow: auto; white-space: normal; }
+.card { display: flex; flex-direction: column; width: 100%; min-height: 360px; margin: 0; padding: 20px 20px 16px; border-color: #e1d6c8; border-radius: 20px 17px 22px 18px; background: #fffdfa; box-shadow: 0 14px 30px #40351b12; overflow: visible; white-space: normal; }
 .card + .card { margin-top: 14px; }
-.is-paged .card-stage { position: relative; aspect-ratio: 9 / 16; overflow: hidden; touch-action: pan-y; }
-.is-paged .card { position: absolute; inset: 0; height: 100%; margin: 0; will-change: transform; }
+.is-paged .card-stage { display: grid; overflow: hidden; touch-action: pan-y; }
+.is-paged .card { position: relative; grid-area: 1 / 1; align-self: start; height: auto; margin: 0; will-change: transform; }
+.is-paged.is-animating .card-stage { transition: height 260ms cubic-bezier(.22, .8, .22, 1); }
 .is-paged.is-animating .card { transition: transform 260ms cubic-bezier(.22, .8, .22, 1); }
-.card-top { justify-content: space-between; margin-bottom: 18px; font-size: 11px; }
-.card-index { font-weight: 900; }
-.card-score { margin-left: 0; }
-.card-kind { margin-bottom: 12px; color: #d9362b; font-size: 13px; letter-spacing: 0; }
-.card h3 { margin-bottom: 16px; font-size: clamp(30px, 9vw, 39px); line-height: 1.18; }
-.card-text, .card-row { margin: 10px 0; font-size: 15px; line-height: 1.55; }
-.card h3 + .card-row { font-size: 27px; font-weight: 900; line-height: 1.25; }
-.card-row b { color: inherit; opacity: .7; }
-.card-numbers { border-color: #c42e24; background: #d9362b; color: #fff; }
-.card-stat { border-color: #1f1f1d; background: #1f1f1d; color: #fff; }
-.card-numbers .card-kind, .card-stat .card-kind, .card-numbers .card-rank, .card-stat .card-rank { color: #ffd166; }
-.card-numbers .card-score, .card-stat .card-score, .card-numbers .card-top, .card-stat .card-top { color: #fff; }
-.card-persona { background: #fff4d6; }
+.card-top { justify-content: space-between; gap: 5px 10px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #e9dfd3; color: #6b6259; font-size: 11px; }
+.card-index { color: #bd382d; font-weight: 900; letter-spacing: .08em; }
+.card-rank { color: #7b6557; }
+.card-score { margin-left: 0; color: #37302a; }
+.card-kind { align-self: flex-start; margin-bottom: 10px; padding: 4px 9px; border-radius: 999px; background: #fbe9e2; color: #b72d24; font-size: 11px; font-weight: 900; letter-spacing: .02em; }
+.card h3 { margin-bottom: 13px; color: #29231f; font-size: clamp(32px, 9vw, 40px); line-height: 1.16; }
+.card-text { margin: 6px 0; color: #514b43; font-size: 15px; line-height: 1.55; }
+.card-row { display: grid; grid-template-columns: minmax(0, 80px) minmax(0, 1fr); gap: 8px; margin: 0; padding: 9px 0; border-bottom: 1px solid #eee7dc; color: #332e29; font-size: 14px; line-height: 1.45; }
+.card-row b { margin: 0; color: #756354; font-size: 11px; line-height: 1.55; }
+.card::after { content: 'SANTA CUT  /  RECAP'; display: block; margin-top: auto; padding-top: 18px; color: #817468; font-size: 9px; font-weight: 800; letter-spacing: .18em; }
+.card-numbers { border-color: #bf3a2e; background: linear-gradient(155deg, #dc4433, #aa271f); color: #fff; }
+.card-stat { border-color: #202640; background: linear-gradient(155deg, #27334e, #1c2031); color: #fff; }
+.card-numbers .card-top, .card-stat .card-top { border-bottom-color: #ffffff4d; color: #fff; }
+.card-numbers .card-index, .card-stat .card-index, .card-numbers .card-rank, .card-stat .card-rank, .card-numbers .card-score, .card-stat .card-score { color: #fff; }
+.card-numbers .card-kind, .card-stat .card-kind { background: #ffffff26; color: #ffe6a7; }
+.card-numbers h3, .card-stat h3, .card-numbers .card-text, .card-stat .card-text { color: #fff; }
+.card-numbers::after, .card-stat::after { color: #ffffffba; }
+.card-numbers h3 + .card-text, .card-stat h3 + .card-text { margin: 0 0 12px; color: #fff2c9; font-family: SantaHeadline, sans-serif; font-size: clamp(38px, 11vw, 48px); font-weight: 700; line-height: 1.15; }
+.card-persona { border-color: #e7cf94; background: #fff5dc; }
 .card-reason { background: #fbf7ef; }
 .card-cut { background: #f5f4f1; }
 .card-keep { background: #f4f7f2; }
-.card-conclusion, .card-verdict { background: #fff; }
-.card-verdict h3 { font-size: clamp(43px, 13vw, 56px); }
+.card-conclusion, .card-verdict { background: #fffdfa; }
+.card-verdict h3 { color: #b92d26; font-size: clamp(43px, 13vw, 56px); }
+.card-verdict h3 + .card-text { color: #6b6259; font-weight: 700; }
+.card-reason h3 + .card-row, .card-cut h3 + .card-row, .card-keep h3 + .card-row { margin: 1px 0 10px; padding: 12px; border: 1px solid #e7d5bd; border-radius: 11px; background: #fffaf2; }
 .seal { margin-bottom: 10px; }
 .result { border-color: #e5e5df; border-radius: 14px; background: #fafaf8; box-shadow: none; }
 .meta { border-color: #e5e5df; background: #f6f6f4; }
 .cta { border-radius: 10px; background: #d9362b; }
-@media (max-width: 420px) { body { padding-inline: 20px; } .brand { margin-inline: -20px; } .deck { padding: 0; } .card { min-height: 0; padding: 16px 18px; } .is-paged .card { min-height: 0; } }
-@media (prefers-reduced-motion: reduce) { .is-paged.is-animating .card { transition: none; } }
+@media (max-width: 420px) { body { padding-inline: 20px; } .brand { margin-inline: -20px; } .deck { padding: 0; } .card { min-height: 360px; padding: 18px 18px 15px; } .is-paged .card { min-height: 360px; } .card-row { grid-template-columns: minmax(0, 65px) minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .is-paged.is-animating .card-stage, .is-paged.is-animating .card { transition: none; } }
 </style></head><body><a class="brand" href="{{origin}}" aria-label="산타컷 홈">산타<span>컷</span></a><main><p class="eyebrow">친구가 보낸 산타의 판정</p><h2 class="heading">산타가 읽었어.</h2><section class="deck {{skin}}" data-deck aria-label="공유 당시 리캡 카드"><div class="deck-head">{{santa}}<div><p class="deck-count">공유 당시 리캡 카드 <strong>{{cardCount}}장</strong></p><p class="deck-note">링크를 가진 사람은 누구나 이 카드를 모두 볼 수 있어요.</p></div></div><nav class="toc" aria-label="카드 목차"><ol>{{toc}}</ol></nav><div class="deck-nav" data-nav hidden><button type="button" data-prev aria-label="이전 카드">이전</button><span data-position aria-live="polite">1 / {{cardCount}}</span><button type="button" data-next aria-label="다음 카드">다음</button></div><div class="card-stage" data-stage>{{cards}}</div></section><section class="result" aria-label="공개 결과 요약"><span class="seal">산타 확인 완료</span><h1>{{title}}</h1><p>{{description}}</p><p>{{comment}}</p><details class="details"><summary>미리보기 이미지와 요약 보기</summary><p>{{summary}}</p><p>메신저 미리보기에는 카드 덱 대신 아래 가로형 요약 이미지가 떠요.</p><img src="/s/{{token}}/image.png" alt="{{description}}" width="1200" height="630"></details></section><div class="meta"><p>공유 당시 결과 · {{sharedAt}} 공유</p><p>계산 시각: {{computedAt}} (한국 시간) · {{stage}}</p><p>지금 순위와 도착 예정일은 이 결과와 다를 수 있어요.</p></div></main><p class="endnote">나는 선물 받을 수 있을까?<br>내 대화로 산타의 판정을 받아봐.</p><a class="cta" href="{{origin}}">나도 산타컷 받아보기 <span aria-hidden="true">↗</span></a><script>{{script}}</script></body></html>

@@ -44,6 +44,7 @@ class SharePageRendererTest {
         val html = renderPage()
         assertTrue(html.startsWith("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">"))
         assertTrue(html.endsWith("<a class=\"cta\" href=\"https://santacut.example\">나도 산타컷 받아보기 <span aria-hidden=\"true\">↗</span></a></body></html>"))
+        assertTrue(html.contains("src: url('/s/fonts/Gaegu-Bold.woff2')"))
         assertFalse(html.contains("{{"))
     }
 
@@ -51,6 +52,7 @@ class SharePageRendererTest {
     fun `볼 수 없는 공유 결과 페이지는 안내 문구와 시작 링크만 그린다`() {
         val html = SharePageRenderer().renderInactive(PUBLIC_ORIGIN)
         assertContainsAll(html, "더 이상 볼 수 없는 결과", "<a href=\"https://santacut.example\">내 산타 점수 알아보기</a>")
+        assertTrue(html.contains("src:url('/s/fonts/Gaegu-Bold.woff2')"))
         assertFalse(html.contains("{{"))
     }
 

@@ -60,8 +60,8 @@ class SharePageDeckRendererTest {
             "overflow-wrap: anywhere; word-break: keep-all;",
             ".deck-head > div { min-width: 0; flex: 1; }",
         )
-        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.woff2')"))
-        assertTrue(html.contains("src: url('https://santacut.example/fonts/NotoSansKR-Variable.woff2')"))
+        assertTrue(html.contains("src: url('/s/fonts/Gaegu-Bold.woff2')"))
+        assertTrue(html.contains("src: url('/s/fonts/NotoSansKR-Variable.woff2')"))
     }
 
     @Test
@@ -88,7 +88,7 @@ class SharePageDeckRendererTest {
                 "font-src 'self' https://santacut.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
             renderer.contentSecurityPolicy(PUBLIC_ORIGIN),
         )
-        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.woff2')"))
+        assertTrue(html.contains("src: url('/s/fonts/Gaegu-Bold.woff2')"))
     }
 
     private fun deckOf(vararg slides: ShareSlide): ShareDeck = ShareDeck(true, ShareSlides(slides.toList()))

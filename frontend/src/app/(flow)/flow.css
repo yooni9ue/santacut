@@ -67,6 +67,7 @@
 .flow-recap-contents button[aria-current=step] { border-color: #d9362b; }
 .flow-recap-contents span { color: #d9362b; font-size: 11px; }
 .flow-recap-stage { position: relative; overflow: hidden; touch-action: pan-y; }
+.flow-recap-track { position: relative; }
 .flow-recap-slide { position: relative; width: 100%; will-change: transform; }
 .flow-recap-slide.is-neighbor { position: absolute; top: 0; }
 .flow-recap-slide.is-next { left: calc(100% + 12px); }

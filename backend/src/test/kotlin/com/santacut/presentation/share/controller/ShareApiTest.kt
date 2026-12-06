@@ -109,6 +109,16 @@ class ShareApiTest @Autowired constructor(
     }
 
     @Test
+    fun `공유 페이지 글꼴은 로그인 없이 같은 출처에서 제공된다`() {
+        listOf("Gaegu-Bold.woff2", "NotoSansKR-Variable.woff2").forEach { name ->
+            val response = mockMvc.perform(get("/s/fonts/$name"))
+                .andExpect(status().isOk)
+                .andReturn().response
+            assertTrue(response.contentAsByteArray.size > MIN_FONT_BYTES, "$name 글꼴 파일이 비어 있습니다.")
+        }
+    }
+
+    @Test
     fun `조서 문장과 상대 말은 저장한 카드 덱에도 공개 페이지에도 나오지 않는다`() {
         val token = createShare(participantWithResult(withRoast = true))
         val recapJson = assertNotNull(recapJsonOf(token))
@@ -178,6 +188,7 @@ class ShareApiTest @Autowired constructor(
     }
 
     companion object {
+        private const val MIN_FONT_BYTES = 10_000
         private const val SHARES_PATH = "/v1/shares"
         private const val RECAP_PATH = "/v1/me/recap"
         private const val SESSION_COOKIE = "sc_session"

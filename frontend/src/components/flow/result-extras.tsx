@@ -2,7 +2,6 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
-import { toBlob } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
 import { getMyRecap, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
@@ -138,7 +137,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     if (Math.abs(dx) < 8) return;
     const neighbor = activeIndex + (dx < 0 ? 1 : -1);
     const canMove = neighbor >= 0 && neighbor < recap.cards.length;
-    const width = stageRef.current?.getBoundingClientRect().width || 340;
+    const width = stageRef.current?.querySelector<HTMLElement>(".flow-recap-slide")?.getBoundingClientRect().width || 340;
     setSwipe({ x: Math.sign(dx) * Math.min(canMove ? Math.abs(dx) : Math.abs(dx) * .18, canMove ? width : 28), neighbor: canMove ? neighbor : null, settling: false });
   }
 
@@ -151,7 +150,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     const neighbor = activeIndex + (dx < 0 ? 1 : -1);
     const advance = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && neighbor >= 0 && neighbor < recap.cards.length;
     if (!swipe.x && !advance) return;
-    const width = stageRef.current?.getBoundingClientRect().width || 340;
+    const width = stageRef.current?.querySelector<HTMLElement>(".flow-recap-slide")?.getBoundingClientRect().width || 340;
     setSwipe({ x: advance ? Math.sign(dx) * (width + 12) : 0, neighbor: advance ? neighbor : swipe.neighbor, settling: true });
     const duration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     swipeTimer.current = setTimeout(() => {
@@ -173,13 +172,13 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
           onTouchStart={event => { touchStart.current = !busy && !swipe.settling && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
           onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
           onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}>
-          <div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
+          <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
             active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
             onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
             nodeRef={node => { cardRefs.current.recap = node; }} /></div>
           {swipe.neighbor !== null && <div aria-hidden="true" className={`flow-recap-slide is-neighbor ${swipe.neighbor > activeIndex ? "is-next" : "is-previous"}`} style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
             <article className={recapCardClass(recap.cards[swipe.neighbor], recap.skin)}><RecapFace card={recap.cards[swipe.neighbor]} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} /></article>
-          </div>}
+          </div>}</div>
         </div>
         <div className="flow-recap-nav"><button type="button" disabled={busy || swipe.settling || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || swipe.settling || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
         <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>마음에 드는 장면을 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
@@ -221,51 +220,38 @@ function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, n
 }
 
 async function renderCard(node: HTMLElement) {
-  const fontEmbedCSS = await getRecapFontEmbedCSS();
-  const loadedFonts = await Promise.all([
-    document.fonts.load('400 16px "Santa Export Sans"'),
-    document.fonts.load('700 16px "Santa Export Sans"'),
-    document.fonts.load('700 16px "Santa Headline"'),
-    document.fonts.load('400 16px "Santa Pen"'),
-  ]);
+  let loadedFonts: FontFace[][];
+  try {
+    loadedFonts = await Promise.all([
+      document.fonts.load('400 16px "Santa Export Sans"'),
+      document.fonts.load('700 16px "Santa Export Sans"'),
+      document.fonts.load('700 16px "Santa Headline"'),
+      document.fonts.load('400 16px "Santa Pen"'),
+    ]);
+  } catch {
+    throw new Error(FONT_ERROR_MESSAGE);
+  }
   if (loadedFonts.some(faces => faces.length === 0 || faces.some(face => face.status !== "loaded"))) {
     throw new Error(FONT_ERROR_MESSAGE);
   }
   await document.fonts.ready;
   await Promise.all(Array.from(node.querySelectorAll("img")).map(image => image.decode()));
-  const blob = await toBlob(node, {
-    fontEmbedCSS,
+  const { default: html2canvas } = await import("html2canvas-pro");
+  const canvas = await html2canvas(node, {
     backgroundColor: getComputedStyle(node).backgroundColor,
-    canvasWidth: 1080,
-    canvasHeight: 1920,
-    pixelRatio: 1,
+    scale: 1080 / node.getBoundingClientRect().width,
+    useCORS: true,
+    logging: false,
   });
+  const output = document.createElement("canvas");
+  output.width = 1080;
+  output.height = 1920;
+  const context = output.getContext("2d");
+  if (!context) throw new Error("이미지를 만들지 못했어요.");
+  context.drawImage(canvas, 0, 0, output.width, output.height);
+  const blob = await new Promise<Blob | null>(resolve => output.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("이미지를 만들지 못했어요.");
   return blob;
-}
-
-const recapFonts = [
-  { family: "Santa Export Sans", weight: "100 900", path: "/fonts/NotoSansKR-Variable.woff2" },
-  { family: "Santa Headline", weight: "700", path: "/fonts/Gaegu-Bold.woff2" },
-  { family: "Santa Pen", weight: "400", path: "/fonts/NanumPenScript-Regular.woff2" },
-] as const;
-
-let recapFontEmbedCSS: Promise<string> | undefined;
-
-function getRecapFontEmbedCSS() {
-  recapFontEmbedCSS ??= Promise.all(recapFonts.map(async font => {
-    const response = await fetch(font.path);
-    if (!response.ok) throw new Error(FONT_ERROR_MESSAGE);
-    const blob = await response.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(FONT_ERROR_MESSAGE));
-      reader.onerror = () => reject(new Error(FONT_ERROR_MESSAGE));
-      reader.readAsDataURL(blob);
-    });
-    return `@font-face{font-family:"${font.family}";src:url("${dataUrl}") format("woff2");font-style:normal;font-weight:${font.weight}}`;
-  })).then(rules => rules.join("\n")).catch(error => { recapFontEmbedCSS = undefined; throw error; });
-  return recapFontEmbedCSS;
 }
 
 function downloadFile(file: Blob, name: string) {
