@@ -2,7 +2,6 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
-import { toBlob } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
 import { getMyRecap, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
@@ -221,51 +220,38 @@ function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, n
 }
 
 async function renderCard(node: HTMLElement) {
-  const fontEmbedCSS = await getRecapFontEmbedCSS();
-  const loadedFonts = await Promise.all([
-    document.fonts.load('400 16px "Santa Export Sans"'),
-    document.fonts.load('700 16px "Santa Export Sans"'),
-    document.fonts.load('700 16px "Santa Headline"'),
-    document.fonts.load('400 16px "Santa Pen"'),
-  ]);
+  let loadedFonts: FontFace[][];
+  try {
+    loadedFonts = await Promise.all([
+      document.fonts.load('400 16px "Santa Export Sans"'),
+      document.fonts.load('700 16px "Santa Export Sans"'),
+      document.fonts.load('700 16px "Santa Headline"'),
+      document.fonts.load('400 16px "Santa Pen"'),
+    ]);
+  } catch {
+    throw new Error(FONT_ERROR_MESSAGE);
+  }
   if (loadedFonts.some(faces => faces.length === 0 || faces.some(face => face.status !== "loaded"))) {
     throw new Error(FONT_ERROR_MESSAGE);
   }
   await document.fonts.ready;
   await Promise.all(Array.from(node.querySelectorAll("img")).map(image => image.decode()));
-  const blob = await toBlob(node, {
-    fontEmbedCSS,
+  const { default: html2canvas } = await import("html2canvas-pro");
+  const canvas = await html2canvas(node, {
     backgroundColor: getComputedStyle(node).backgroundColor,
-    canvasWidth: 1080,
-    canvasHeight: 1920,
-    pixelRatio: 1,
+    scale: 1080 / node.getBoundingClientRect().width,
+    useCORS: true,
+    logging: false,
   });
+  const output = document.createElement("canvas");
+  output.width = 1080;
+  output.height = 1920;
+  const context = output.getContext("2d");
+  if (!context) throw new Error("이미지를 만들지 못했어요.");
+  context.drawImage(canvas, 0, 0, output.width, output.height);
+  const blob = await new Promise<Blob | null>(resolve => output.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("이미지를 만들지 못했어요.");
   return blob;
-}
-
-const recapFonts = [
-  { family: "Santa Export Sans", weight: "100 900", path: "/fonts/NotoSansKR-Variable.woff2" },
-  { family: "Santa Headline", weight: "700", path: "/fonts/Gaegu-Bold.woff2" },
-  { family: "Santa Pen", weight: "400", path: "/fonts/NanumPenScript-Regular.woff2" },
-] as const;
-
-let recapFontEmbedCSS: Promise<string> | undefined;
-
-function getRecapFontEmbedCSS() {
-  recapFontEmbedCSS ??= Promise.all(recapFonts.map(async font => {
-    const response = await fetch(font.path);
-    if (!response.ok) throw new Error(FONT_ERROR_MESSAGE);
-    const blob = await response.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(FONT_ERROR_MESSAGE));
-      reader.onerror = () => reject(new Error(FONT_ERROR_MESSAGE));
-      reader.readAsDataURL(blob);
-    });
-    return `@font-face{font-family:"${font.family}";src:url("${dataUrl}") format("woff2");font-style:normal;font-weight:${font.weight}}`;
-  })).then(rules => rules.join("\n")).catch(error => { recapFontEmbedCSS = undefined; throw error; });
-  return recapFontEmbedCSS;
 }
 
 function downloadFile(file: Blob, name: string) {

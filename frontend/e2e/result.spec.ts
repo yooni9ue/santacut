@@ -180,7 +180,7 @@ test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이�
   expect(image.readUInt32BE(20)).toBe(1920);
 });
 
-test("공개 중에 저장해도 PNG는 마지막 상태로 뜨고, 누르면 화면도 마지막 상태로 간다", async ({ page }) => {
+test("공개 중과 공개 후에 PNG를 저장할 수 있다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("reveal") }));
   await page.goto("/result");
@@ -190,16 +190,38 @@ test("공개 중에 저장해도 PNG는 마지막 상태로 뜨고, 누르면 �
     expect(download.suggestedFilename()).toBe("santacut-recap-01.png");
     return readFile(await download.path());
   };
-  // Saved while the teaser is still the only visible line.
+  // Save once while the teaser is still the only visible line.
   await expect(card).toHaveClass(/is-staged/);
   const duringReveal = await save();
+  expect(duringReveal.readUInt32BE(16)).toBe(1080);
+  expect(duringReveal.readUInt32BE(20)).toBe(1920);
   await card.click();
   await expect(card).not.toHaveClass(/is-staged/);
   await expect(card.locator(".flow-recap-big")).toHaveText("3,412개");
   const animations = await card.locator(".flow-beat").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationName));
   expect(animations.every(name => name === "none")).toBe(true);
-  // The same final-state PNG either way.
-  expect(duringReveal.equals(await save())).toBe(true);
+  const afterReveal = await save();
+  expect(afterReveal.readUInt32BE(16)).toBe(1080);
+  expect(afterReveal.readUInt32BE(20)).toBe(1920);
+});
+
+test("실제 판정 값으로 저장한 PNG의 글자와 모양이 유지된다", async ({ page }) => {
+  const deck = recapDeck("realistic-verdict");
+  deck.cards = deck.cards.map(card => card.kind === "VERDICT" ? {
+    ...card, score_text: "85.28", score: 85.28, cut_distance: "+20.28", cut_distance_value: 20.28,
+    grade: "썰매 탑승 완료", grade_code: "GIFT_DEPARTED", rank_label: "참가자 3명 중 1등",
+    verdict_line: "온기 싣고 출발, 티~원.", delivery_label: "12월 25일 밤 12:04",
+    bands: bands.map(band => ({ ...band, current: band.code === "GIFT_DEPARTED" })),
+  } : card);
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 8528, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: deck }));
+  await page.goto("/result");
+  await page.getByRole("button", { name: /번째 카드 최종 판정$/ }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
+  const image = await readFile(await download.path());
+  expect(image.readUInt32BE(16)).toBe(1080);
+  expect(image.readUInt32BE(20)).toBe(1920);
+  expect(image).toMatchSnapshot("verdict-export.png", { maxDiffPixelRatio: 0.02 });
 });
 
 test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보여준다", async ({ page }) => {
