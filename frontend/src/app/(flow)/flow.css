@@ -344,3 +344,20 @@
 }
 .flow-speaker-select[data-selected="true"] .flow-speaker-select-icon { background: #f9eae8; color: var(--flow-red); }
 .flow-speaker-select-icon svg { width: 20px; height: 20px; }
+
+.flow-source-icon.flow-kakao-icon {
+  display: block;
+  width: 43px;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+.flow-guide-top .flow-kakao-icon {
+  display: block;
+  width: 38px;
+  height: auto;
+  flex-shrink: 0;
+}
+@media (max-width: 360px) {
+  .flow-source-icon.flow-kakao-icon { width: 36px; }
+}
