@@ -6,6 +6,7 @@ import "./globals.css";
 import "./chaos.css";
 import "./sketch.css";
 import "./toon.css";
+import "./typography.css";
 
 export const viewport: Viewport = {
   width: "device-width",

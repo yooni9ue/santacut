@@ -22,6 +22,7 @@ class SharePageDeckRendererTest {
         assertContainsAll(
             html, "<li><a href=\"#card-1\" data-jump=\"0\">1. 판정</a></li>", "<span class=\"card-score\">73.73점</span>",
             "<span class=\"seal\">겨우 실었다</span>", "<b>ㅋ 최대</b> 12개", "근데 다정함", "<span style=\"width:72%\">",
+            "<div class=\"card-stage\" data-stage>", "touchmove", "is-animating",
         )
         assertFalse(html.contains("{{"))
     }
@@ -56,10 +57,11 @@ class SharePageDeckRendererTest {
             longText,
             ".card h3 { min-width: 0;",
             ".card-text, .card-row { min-width: 0;",
-            "overflow-wrap: anywhere; word-break: normal;",
+            "overflow-wrap: anywhere; word-break: keep-all;",
             ".deck-head > div { min-width: 0; flex: 1; }",
         )
-        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
+        assertTrue(html.contains("src: url('/s/fonts/Gaegu-Bold.woff2')"))
+        assertTrue(html.contains("src: url('/s/fonts/NotoSansKR-Variable.woff2')"))
     }
 
     @Test
@@ -86,7 +88,7 @@ class SharePageDeckRendererTest {
                 "font-src 'self' https://santacut.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
             renderer.contentSecurityPolicy(PUBLIC_ORIGIN),
         )
-        assertTrue(html.contains("src: url('https://santacut.example/fonts/Gaegu-Bold.ttf')"))
+        assertTrue(html.contains("src: url('/s/fonts/Gaegu-Bold.woff2')"))
     }
 
     private fun deckOf(vararg slides: ShareSlide): ShareDeck = ShareDeck(true, ShareSlides(slides.toList()))
