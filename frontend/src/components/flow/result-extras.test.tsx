@@ -169,6 +169,61 @@ test("a tap on a staged card skips its reveal to the final state", async () => {
   expect(card()).not.toHaveClass("is-staged");
 });
 
+test("a horizontal swipe follows the finger and settles on the next card", async () => {
+  renderDeck(recap);
+  const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const stage = deck.querySelector<HTMLElement>(".flow-recap-stage")!;
+  vi.useFakeTimers();
+  try {
+    fireEvent.touchStart(stage, { touches: [{ clientX: 280, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 180, clientY: 205 }] });
+    expect(stage.querySelector(".flow-recap-slide")).toHaveStyle({ transform: "translate3d(-100px, 0, 0)" });
+    expect(stage.querySelector(".flow-recap-slide.is-next")).toBeInTheDocument();
+    expect(deck.querySelector(".flow-recap-top strong")).toHaveTextContent("01 / 08");
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 180, clientY: 205 }] });
+    expect(stage).toHaveClass("is-settling");
+    act(() => vi.advanceTimersByTime(280));
+    expect(deck.querySelector(".flow-recap-top strong")).toHaveTextContent("02 / 08");
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 기록");
+    fireEvent.touchStart(stage, { touches: [{ clientX: 100, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 205 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-previous")).toBeInTheDocument();
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 210, clientY: 205 }] });
+    act(() => vi.advanceTimersByTime(280));
+    expect(deck.querySelector(".flow-recap-top strong")).toHaveTextContent("01 / 08");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("vertical and short swipes keep the current card", async () => {
+  renderDeck(recap);
+  const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const stage = deck.querySelector<HTMLElement>(".flow-recap-stage")!;
+  vi.useFakeTimers();
+  try {
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 220, clientY: 300 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 220, clientY: 300 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 218, clientY: 202 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 218, clientY: 202 }] });
+    act(() => vi.advanceTimersByTime(280));
+    expect(deck.querySelector(".flow-recap-top strong")).toHaveTextContent("01 / 08");
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 202 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-next")).toBeInTheDocument();
+    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 300 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    expect(stage.querySelector(".flow-recap-slide")).toHaveStyle({ transform: "translate3d(0px, 0, 0)" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a revisited card does not replay, and Enter or Space skips a reveal", async () => {
   renderDeck(recap);
   await screen.findByRole("region", { name: "팩폭 산타 카드" });

@@ -95,6 +95,38 @@ function recapDeck(assessment: string, top: Top = ranked) {
     ranking_pending: top.rank == null, cards };
 }
 
+test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", async ({ page }) => {
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("swipe-motion") }));
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const stage = deck.locator(".flow-recap-stage");
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
+  await stage.evaluate(element => {
+    const touch = (type: "touchstart" | "touchmove" | "touchend", x: number) => {
+      const point = { clientX: x, clientY: 200 };
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, { touches: { value: type === "touchend" ? [] : [point] }, changedTouches: { value: [point] } });
+      element.dispatchEvent(event);
+    };
+    touch("touchstart", 280);
+    touch("touchmove", 170);
+  });
+  await expect(stage.locator(".flow-recap-slide").first()).toHaveAttribute("style", /translate3d\(-110px/);
+  await expect(stage.locator(".flow-recap-slide.is-next")).toBeVisible();
+  const stageBox = (await stage.boundingBox())!;
+  const nextBox = (await stage.locator(".flow-recap-slide.is-next .flow-recap-card").boundingBox())!;
+  expect(nextBox.x).toBeGreaterThan(stageBox.x);
+  expect(nextBox.x).toBeLessThan(stageBox.x + stageBox.width);
+  await stage.evaluate(element => {
+    const event = new Event("touchend", { bubbles: true, cancelable: true });
+    Object.defineProperties(event, { touches: { value: [] }, changedTouches: { value: [{ clientX: 170, clientY: 200 }] } });
+    element.dispatchEvent(event);
+  });
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("02 / 09");
+  await expect(stage.locator(".flow-recap-slide.is-neighbor")).toHaveCount(0);
+});
+
 test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이름을 붙인다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "선물 실었다", comment: "올해도 수고했어.", rank: 48213, tied: false,
@@ -155,6 +187,16 @@ test("공개 중에 저장해도 PNG는 마지막 상태로 뜨고, 누르면 �
   expect(animations.every(name => name === "none")).toBe(true);
   // The same final-state PNG either way.
   expect(duringReveal.equals(await save())).toBe(true);
+});
+
+test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보여준다", async ({ page }) => {
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("missing-export-font") }));
+  await page.route("**/fonts/NotoSansKR-Variable.woff2", route => route.fulfill({ status: 404 }));
+  await page.goto("/result");
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
+  await page.getByRole("button", { name: "현재 카드 저장" }).click();
+  await expect(page.getByRole("status")).toContainText("공유 이미지 글꼴을 불러오지 못했어요");
 });
 
 test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위가 나오면 바꿔 찍는다", async ({ page }) => {
