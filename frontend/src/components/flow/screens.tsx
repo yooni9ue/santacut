@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { SantaDance } from "./santa-dance";
 import { UploadDraftScreen } from "./upload-draft-screen";
 import { RegistrationScreen } from "./registration-screen";
@@ -25,7 +26,7 @@ export function StartScreen() {
   }
   return <FlowFrame step={0} title={<>산타한테 뭘<br />보여줄 건데?</>} description="말로만 착했다고 하면 산타도 곤란해.">
     <div className="flow-source-list">
-      <button className="flow-source" onClick={choose}><span className="flow-source-icon">K</span><span><b>카카오톡 대화</b><small>내 말투와 대화 속 행동으로 심사받기</small><em>TXT</em></span><i>↗</i></button>
+      <button className="flow-source" onClick={choose}><Image className="flow-source-icon flow-kakao-icon" src="/kakaotalk-sharing.svg" alt="" width={68} height={69} /><span><b>카카오톡 대화</b><small>내 말투와 대화 속 행동으로 심사받기</small><em>TXT</em></span><i>↗</i></button>
     </div>
     <InfoNote>파일을 선택하고 참가 정보를 등록한 뒤, 마지막 확인 단계에서 분석을 요청할 수 있어요.</InfoNote>
     <Link className="flow-text-link" href="/join" onClick={() => update({ sample: false })}>참가 정보 먼저 등록·확인하기 ↗</Link>
@@ -40,7 +41,7 @@ export function PrepareScreen() {
     ["파일을 가져와요", "TXT 파일을 선택하면 대화 참여자 목록을 확인할 수 있어요."],
   ];
   return <FlowFrame back="/start" step={0} title={<>기록 좀<br />꺼내볼까요.</>} description="카카오톡 대화 TXT 파일을 준비해 주세요." action={<NextLink href="/upload">파일 준비됐어요</NextLink>}>
-    <div className="flow-guide-top"><span>K</span><div><b>카카오톡 대화</b><p>파일을 이미 갖고 있다면 바로 넘어가도 돼요.</p></div></div>
+    <div className="flow-guide-top"><Image className="flow-kakao-icon" src="/kakaotalk-sharing.svg" alt="" width={68} height={69} /><div><b>카카오톡 대화</b><p>파일을 이미 갖고 있다면 바로 넘어가도 돼요.</p></div></div>
     <ol className="flow-guide-list">{instructions.map(([title, detail], index) => <li key={title}><b>{String(index + 1).padStart(2, "0")}</b><div><h2>{title}</h2><p>{detail}</p></div></li>)}</ol>
     <InfoNote>올해 1월 1일부터의 대화를 분석해요(본인 메시지 2,000개, 상대 포함 6,000개까지). 파일은 최대 20MB까지 선택할 수 있어요. 서버 전송은 참가 정보와 동의 내용을 확인한 뒤 진행돼요.</InfoNote>
     <Link className="flow-text-link" href="/start">다른 기록으로 바꾸기 ↗</Link>
