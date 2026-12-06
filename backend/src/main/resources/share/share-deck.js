@@ -23,6 +23,7 @@
       cards[i].hidden = i !== current;
       cards[i].style.transform = '';
     }
+    stage.style.height = cards[current].offsetHeight + 'px';
     neighbor = -1;
     moving = false;
     timer = null;
@@ -48,8 +49,10 @@
     var direction = index > current ? 1 : -1;
     if (index !== current && neighbor !== index) prepare(index, direction);
     moving = true;
+    var targetHeight = cards[index].offsetHeight;
     stage.offsetWidth;
     deck.classList.add('is-animating');
+    stage.style.height = targetHeight + 'px';
     cards[current].style.transform = 'translate3d(' + (index === current ? 0 : -direction * (stage.clientWidth + 12)) + 'px,0,0)';
     if (neighbor >= 0) cards[neighbor].style.transform = 'translate3d(' + (index === current ? (neighbor > current ? 1 : -1) * (stage.clientWidth + 12) : 0) + 'px,0,0)';
     prev.disabled = true;
@@ -100,6 +103,11 @@
   nav.hidden = false;
   deck.classList.add('is-paged');
   show(0, false);
+  if ('ResizeObserver' in window) {
+    var observer = new ResizeObserver(function () { if (!moving) stage.style.height = cards[current].offsetHeight + 'px'; });
+    for (var k = 0; k < cards.length; k++) observer.observe(cards[k]);
+  }
+  window.addEventListener('resize', function () { if (!moving) stage.style.height = cards[current].offsetHeight + 'px'; });
   window.addEventListener('pageshow', function () {
     show(0, false);
     window.requestAnimationFrame(function () {
