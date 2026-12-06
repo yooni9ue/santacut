@@ -114,6 +114,13 @@ test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", a
   });
   await expect(stage.locator(".flow-recap-slide").first()).toHaveAttribute("style", /translate3d\(-110px/);
   await expect(stage.locator(".flow-recap-slide.is-next")).toBeVisible();
+  const dragFrames = await stage.locator(".flow-recap-card").evaluateAll(nodes => nodes.map(node => {
+    const style = getComputedStyle(node);
+    const bounds = node.getBoundingClientRect();
+    return { width: bounds.width, height: bounds.height, borderWidth: style.borderTopWidth, borderRadius: style.borderRadius };
+  }));
+  expect(dragFrames).toHaveLength(2);
+  expect(dragFrames[1]).toEqual(dragFrames[0]);
   const stageBox = (await stage.boundingBox())!;
   const nextBox = (await stage.locator(".flow-recap-slide.is-next .flow-recap-card").boundingBox())!;
   expect(nextBox.x).toBeGreaterThan(stageBox.x);
@@ -125,6 +132,12 @@ test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", a
   });
   await expect(deck.locator(".flow-recap-top strong")).toContainText("02 / 09");
   await expect(stage.locator(".flow-recap-slide.is-neighbor")).toHaveCount(0);
+  const settledFrame = await stage.locator(".flow-recap-card").evaluate(node => {
+    const style = getComputedStyle(node);
+    const bounds = node.getBoundingClientRect();
+    return { width: bounds.width, height: bounds.height, borderWidth: style.borderTopWidth, borderRadius: style.borderRadius };
+  });
+  expect(settledFrame).toEqual(dragFrames[1]);
 });
 
 test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이름을 붙인다", async ({ page }) => {

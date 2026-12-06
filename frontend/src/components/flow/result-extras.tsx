@@ -138,7 +138,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     if (Math.abs(dx) < 8) return;
     const neighbor = activeIndex + (dx < 0 ? 1 : -1);
     const canMove = neighbor >= 0 && neighbor < recap.cards.length;
-    const width = stageRef.current?.getBoundingClientRect().width || 340;
+    const width = stageRef.current?.querySelector<HTMLElement>(".flow-recap-slide")?.getBoundingClientRect().width || 340;
     setSwipe({ x: Math.sign(dx) * Math.min(canMove ? Math.abs(dx) : Math.abs(dx) * .18, canMove ? width : 28), neighbor: canMove ? neighbor : null, settling: false });
   }
 
@@ -151,7 +151,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     const neighbor = activeIndex + (dx < 0 ? 1 : -1);
     const advance = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && neighbor >= 0 && neighbor < recap.cards.length;
     if (!swipe.x && !advance) return;
-    const width = stageRef.current?.getBoundingClientRect().width || 340;
+    const width = stageRef.current?.querySelector<HTMLElement>(".flow-recap-slide")?.getBoundingClientRect().width || 340;
     setSwipe({ x: advance ? Math.sign(dx) * (width + 12) : 0, neighbor: advance ? neighbor : swipe.neighbor, settling: true });
     const duration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     swipeTimer.current = setTimeout(() => {
@@ -173,13 +173,13 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
           onTouchStart={event => { touchStart.current = !busy && !swipe.settling && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
           onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
           onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}>
-          <div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
+          <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
             active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
             onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
             nodeRef={node => { cardRefs.current.recap = node; }} /></div>
           {swipe.neighbor !== null && <div aria-hidden="true" className={`flow-recap-slide is-neighbor ${swipe.neighbor > activeIndex ? "is-next" : "is-previous"}`} style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
             <article className={recapCardClass(recap.cards[swipe.neighbor], recap.skin)}><RecapFace card={recap.cards[swipe.neighbor]} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} /></article>
-          </div>}
+          </div>}</div>
         </div>
         <div className="flow-recap-nav"><button type="button" disabled={busy || swipe.settling || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || swipe.settling || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
         <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>마음에 드는 장면을 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
