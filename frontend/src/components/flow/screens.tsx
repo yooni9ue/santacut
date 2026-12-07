@@ -13,6 +13,7 @@ import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnaly
 import { getParticipant } from "@/lib/participants";
 import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError } from "@/lib/results";
 import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
 import { ResultExtras } from "./result-extras";
 import { getRankings, rankingError, type RankingRow } from "@/lib/rankings";
@@ -101,11 +102,13 @@ function LiveReviewScreen() {
   const [agreed, setAgreed] = useState(false);
   const [consent, setConsent] = useState(false);
   const [participant, setParticipant] = useState<{ nickname: string; regionCode: string } | null>(null);
+  const [loadedParticipant, setLoadedParticipant] = useState(false);
+  const [participantCheckError, setParticipantCheckError] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
   const [sending, setSending] = useState(false);
   const router = useRouter();
-  useEffect(() => { let active = true; getParticipant().then(value => { if (active) setParticipant(value); }).catch(() => { if (active) setError("참가 정보를 확인하지 못했어요. 다시 시도해 주세요."); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; getParticipant().then(value => { if (active) { setParticipant(value); setLoadedParticipant(true); } }).catch(() => { if (active) setParticipantCheckError(true); }); return () => { active = false; }; }, []);
   const ready = Boolean(participant && data.file && data.speaker && data.uploadKey && agreed && consent && !sending);
   async function submit() {
     if (!ready || !data.file) return;
@@ -116,14 +119,16 @@ function LiveReviewScreen() {
       router.push("/analysis");
     } catch (failure) { setError(analysisError(failure)); setSending(false); }
   }
+  if (!participant && !participantCheckError && !loadedParticipant) return <FlowFrame back="/join" step={2} title={<>참가 정보를<br />확인하는 중.</>} description="등록된 참가 정보를 불러오고 있어요."><p role="status">잠시만 기다려 주세요.</p></FlowFrame>;
+  if (participantCheckError) return <FlowFrame back="/join" step={2} title={<>참가 정보를<br />확인하지 못했어요.</>} description="잠시 후 다시 시도해 주세요." action={<button className="flow-primary" onClick={() => { setParticipantCheckError(false); setLoadedParticipant(false); getParticipant().then(value => { setParticipant(value); setLoadedParticipant(true); }).catch(() => setParticipantCheckError(true)); }}>다시 확인하기 <span aria-hidden="true">↻</span></button>}><span /></FlowFrame>;
+  if (!participant) return <FlowFrame back="/join" step={2} title={<>참가 정보가<br />필요해요.</>} description="참가 정보를 등록한 뒤 파일을 확인해 주세요." action={<Link className="flow-primary" href="/join">참가 정보 등록하기 ↗</Link>}><span /></FlowFrame>;
+  if (!data.file) return <FlowFrame back="/upload" step={2} title={<>파일을 다시<br />선택해 주세요.</>} description="선택한 파일은 새로고침하면 보관되지 않아요." action={<Link className="flow-primary" href="/upload">파일 선택하기 ↗</Link>}><span /></FlowFrame>;
   return <FlowFrame back="/join" step={2} title={<>마지막 확인.<br />이번엔 진짜 전송해.</>} description="동의한 뒤에만 파일을 심사 서버로 보냅니다." action={<button className="flow-primary" disabled={!ready} onClick={submit}>{sending ? `전송 중 ${progress}%` : "파일 전송하고 심사 시작"}<span aria-hidden="true">↗</span></button>}>
-    {!participant && !error && <p role="status">참가 정보를 확인하고 있어요.</p>}
     <dl className="flow-summary"><div><dt>참가자</dt><dd>{participant?.nickname ?? (data.nickname || "확인 중")}</dd></div><div><dt>거주 지역</dt><dd>{data.province} {data.district}</dd></div><div><dt>기록 출처</dt><dd>{sourceName(data.source)}</dd></div><div><dt>파일</dt><dd className="flow-filename">{data.fileName || "파일이 없어요"}</dd></div><div><dt>본인 화자</dt><dd>{data.speaker || "선택하지 않음"}</dd></div></dl>
     <div className="flow-privacy"><h2>전송 전에 꼭 읽어줘요.</h2><ul><li>고른 대화방의 올해(1월 1일부터) 대화를 내 메시지와 상대방 메시지 모두 Google Gemini로 보내 채점해요. 점수는 내 말만 평가하고, 대화 내용은 채점이 끝나면 지워요.</li><li>상대방 이름은 보내지 않고 &apos;상대&apos;로 바꿔서 보내요.</li><li><strong>상대 메시지도 함께 AI에 전달돼요. 상대가 원하지 않을 만한 대화방은 올리지 말아 주세요.</strong></li><li>리캡 숫자 비교를 위해 상대방 메시지는 개수만 세어 보관해요(내용과 이름은 보관하지 않아요).</li><li>본인 메시지 2,000개(상대 포함 6,000개)까지 분석하고, 넘으면 달마다 고르게 골라 써요.</li><li>원본 파일은 검증이 끝나면 지우고, 늦어도 24시간 안에 삭제해요.</li><li>닉네임·점수·순위는 공개될 수 있어요.</li></ul></div>
     <label className="flow-checkbox"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /><span>이 파일에서 선택한 화자가 나라는 것을 확인했어요.</span></label>
     <label className="flow-checkbox"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>파일을 전송하고 AI 심사를 받는 데 동의해요.</span></label>
     {error && <p className="flow-error" role="alert">{error}</p>}
-    {!data.file && <Link className="flow-text-link" href="/upload">파일을 다시 선택하기 ↗</Link>}
   </FlowFrame>;
 }
 
@@ -237,8 +242,9 @@ function LiveResultScreen() {
   const [result, setResult] = useState<Awaited<ReturnType<typeof getMyResult>>>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [sessionMissing, setSessionMissing] = useState(false);
   const [reload, setReload] = useState(0);
-  useEffect(() => { const controller = new AbortController(); getMyResult(controller.signal).then(next => { setResult(next); setError(""); }).catch(failure => { if (!controller.signal.aborted) setError(resultError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoaded(true); }); return () => controller.abort(); }, [reload]);
+  useEffect(() => { const controller = new AbortController(); getMyResult(controller.signal).then(next => { setResult(next); setError(""); setSessionMissing(false); }).catch(failure => { if (!controller.signal.aborted) { setError(resultError(failure)); setSessionMissing(isAxiosError(failure) && failure.response?.status === 401); } }).finally(() => { if (!controller.signal.aborted) setLoaded(true); }); return () => controller.abort(); }, [reload]);
   // Read the deck ResultExtras keeps polling (same query key, no fetch here); once its rank lands, refresh the result's rank too.
   const recap = useQuery({ queryKey: ["me", "recap"], queryFn: ({ signal }) => getMyRecap(signal), enabled: false });
   const rankLanded = result?.ranking_pending === true && recap.data?.ranking_pending === false;
@@ -248,7 +254,7 @@ function LiveResultScreen() {
     getMyResult(controller.signal).then(next => { if (next) setResult(next); }).catch(() => {});
     return () => controller.abort();
   }, [rankLanded]);
-  if (error) return <FlowFrame back="/" step={2} title={<>결과를<br />불러오지 못했어요.</>} description={error} action={<button className="flow-primary" onClick={() => { setLoaded(false); setReload(value => value + 1); }}>결과 다시 불러오기 <span aria-hidden="true">↻</span></button>}><span /></FlowFrame>;
+  if (error) return <FlowFrame back="/" step={2} title={sessionMissing ? <>참가 정보가<br />필요해요.</> : <>결과를<br />불러오지 못했어요.</>} description={error} action={sessionMissing ? <Link className="flow-primary" href="/start">참가 시작하기 ↗</Link> : <button className="flow-primary" onClick={() => { setLoaded(false); setReload(value => value + 1); }}>결과 다시 불러오기 <span aria-hidden="true">↻</span></button>}><span /></FlowFrame>;
   if (!loaded) return <FlowFrame back="/" step={2} title={<>결과를<br />확인하는 중.</>} description="점수와 순위를 안전하게 불러오고 있어요."><span /></FlowFrame>;
   if (!result) return <FlowFrame back="/" step={2} title={<>아직 결과가<br />없어요.</>} description="분석이 끝나면 점수와 판정을 확인할 수 있어요." action={<Link className="flow-primary" href="/analysis">심사 상태 확인하기 ↗</Link>}><InfoNote>결과가 준비되기 전에는 새로운 파일을 자동으로 제출하지 않아요.</InfoNote></FlowFrame>;
   const rank = result.rank == null ? "계산 중" : `${result.tied ? "공동 " : ""}${result.rank}위`;
@@ -284,15 +290,16 @@ function SampleRankingScreen() {
 function LiveRankingScreen() {
   const { data } = usePreview();
   const [mine, setMine] = useState<Awaited<ReturnType<typeof getMyResult>>>(null);
+  const [mineStatus, setMineStatus] = useState<"loading" | "ready" | "none" | "session-missing" | "error">("loading");
   const [rows, setRows] = useState<RankingRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
-  useEffect(() => { const controller = new AbortController(); getRankings(undefined, controller.signal).then(page => { setRows(page.rows); setCursor(page.next_cursor); }).catch(failure => { if (!controller.signal.aborted) setError(rankingError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); getMyResult(controller.signal).then(setMine).catch(() => undefined); return () => controller.abort(); }, []);
+  useEffect(() => { const controller = new AbortController(); getRankings(undefined, controller.signal).then(page => { setRows(page.rows); setCursor(page.next_cursor); }).catch(failure => { if (!controller.signal.aborted) setError(rankingError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); getMyResult(controller.signal).then(value => { if (!controller.signal.aborted) { setMine(value); setMineStatus(value ? "ready" : "none"); } }).catch(failure => { if (!controller.signal.aborted) setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error"); }); return () => controller.abort(); }, []);
   async function loadMore() { if (!cursor) return; try { const page = await getRankings(cursor); setRows(previous => [...previous, ...page.rows]); setCursor(page.next_cursor); } catch (failure) { setError(rankingError(failure)); } }
-  return <FlowFrame back="/result" title={<>착한 사람들,<br />왜 이렇게 많아.</>} description="실제 참가자 기준 산타컷 통합 랭킹" action={<NextLink href="/result">내 결과 보기</NextLink>}>
-    <section className="flow-ranking-me" aria-label="나의 순위"><span>{mine?.rank == null ? "내 순위 계산 중" : "나의 순위"}</span><div><strong>{mine?.rank == null ? "—" : `${mine.tied ? "공동 " : ""}${mine.rank}`}<small>{mine?.rank == null ? "" : "위"}</small></strong><p>{data.nickname || "참가자"}{mine && <b>{formatScore(mine.score_hundredths)}점</b>}</p><i>↗</i></div></section>
+  return <FlowFrame back="/result" title={<>착한 사람들,<br />왜 이렇게 많아.</>} description="실제 참가자 기준 산타컷 통합 랭킹" action={mineStatus === "session-missing" ? <NextLink href="/start">참가 시작하기</NextLink> : <NextLink href="/result">내 결과 보기</NextLink>}>
+    {mineStatus === "session-missing" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>참가하면 내 순위를 확인할 수 있어요.</p><Link className="flow-ranking-join" href="/start">참가 시작하기 ↗</Link></section> : mineStatus === "none" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>분석이 끝나면 여기에 내 순위가 표시돼요.</p><Link className="flow-ranking-join" href="/analysis">심사 상태 확인하기 ↗</Link></section> : mineStatus === "error" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>내 순위를 불러오지 못했어요.</p><button className="flow-ranking-join" onClick={() => { setMineStatus("loading"); getMyResult().then(value => { setMine(value); setMineStatus(value ? "ready" : "none"); }).catch(failure => setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error")); }}>다시 확인하기 ↻</button></section> : <section className="flow-ranking-me" aria-label="나의 순위"><span>{mineStatus === "loading" || mine?.rank == null ? "내 순위 계산 중" : "나의 순위"}</span><div><strong>{mine?.rank == null ? "—" : `${mine.tied ? "공동 " : ""}${mine.rank}`}<small>{mine?.rank == null ? "" : "위"}</small></strong><p>{mineStatus === "loading" ? "확인 중" : data.nickname || "참가자"}{mine && <b>{formatScore(mine.score_hundredths)}점</b>}</p><i>↗</i></div></section>}
     {loading && <p role="status">랭킹을 불러오는 중이에요.</p>}
     {error && <p className="flow-error" role="alert">{error}</p>}
     {!loading && !error && rows.length === 0 && <InfoNote>아직 계산된 랭킹이 없어요. 첫 순위 계산을 기다려 주세요.</InfoNote>}

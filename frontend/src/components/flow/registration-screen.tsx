@@ -97,7 +97,7 @@ export function RegistrationScreen() {
           <select id="province" aria-label="시·도" value={provinceCode} onChange={event => { setProvinceCode(event.target.value); setDistrictCode(""); setError(""); }}><option value="">시·도 선택</option>{provinces.data?.map(region => <option key={region.code} value={region.code}>{region.name}</option>)}</select>
           {province && !province.selectable && <select aria-label="시·군·구" value={districtCode} disabled={districts.isPending || districts.isError} onChange={event => { setDistrictCode(event.target.value); setError(""); }}><option value="">{districts.isPending ? "불러오는 중…" : "시·군·구 선택"}</option>{districts.data?.filter(region => region.selectable).map(region => <option key={region.code} value={region.code}>{region.name}</option>)}</select>}
         </div>}{districts.isError && province && !province.selectable && <div role="alert"><p>하위 지역을 불러오지 못했어요.</p><button type="button" className="flow-text-link" onClick={() => void districts.refetch()}>하위 지역 다시 불러오기</button></div>}<p>상세 주소는 받지 않아요. 하위 지역이 없는 시·도는 바로 선택할 수 있어요.</p></div>
-        <InfoNote>닉네임은 결과·랭킹에 공개되고, 지역은 도착일 계산에 사용돼요. 아래 버튼을 누르면 실제 서버에 참가 정보가 등록됩니다. 파일 전송과 분석은 아직 예시예요.</InfoNote>
+        <InfoNote>닉네임은 결과·랭킹에 공개되고, 지역은 도착일 계산에 사용돼요. 참가 정보를 등록한 뒤 마지막 확인 화면에서 동의하면 파일을 전송하고 분석을 시작해요.</InfoNote>
         {error && <p className="flow-error" role="alert">{error}</p>}
         <div className="flow-action"><button className="flow-primary" type="submit" disabled={pending || provinces.isPending || provinces.isError || !provinces.data?.length}>{pending ? "참가 등록 중…" : "참가 등록하고 다음"}<span aria-hidden="true">↗</span></button></div>
       </fieldset>
