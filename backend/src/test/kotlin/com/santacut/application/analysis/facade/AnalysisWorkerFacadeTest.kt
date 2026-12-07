@@ -606,15 +606,15 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
         val inputs = mutableListOf<String>()
-        given(roastClient.request(anyString(), anyString())).willAnswer { invocation ->
-            inputs += invocation.getArgument<String>(1)
-            RoastAnswer(roastJson(invocation.getArgument(1), "물음표 세 번 요정"), ROAST_USAGE)
-        }
+        val answer = { text: String -> inputs += text; RoastAnswer(roastJson(text, "물음표 세 번 요정"), ROAST_USAGE) }
+        given(roastClient.request(anyString(), anyString())).willAnswer { invocation -> answer(invocation.getArgument(1)) }
+        given(roastClient.repair(anyString(), anyString())).willAnswer { invocation -> answer(invocation.getArgument(1)) }
         val job = submitAnalysis()
 
         analysisWorkerFacade.processNextJob()
 
         assertEquals(3, inputs.size)
+        verify(roastClient, times(2)).repair(anyString(), anyString())
         assertFalse(inputs[0].contains("\"rewrite\""))
         assertTrue(inputs[1].contains("\"task\":\"repair\"") && inputs[1].contains("conclusion.title title: 숫자 표현(세 번)"))
         assertFalse(inputs[1].contains("\"transcript\""))

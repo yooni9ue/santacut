@@ -218,6 +218,18 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 둘이 나눈 대화의 친구 소환 문구는 둘 사이 순위처럼 읽히는 말('둘 중 누가 더 착한지')을 쓰지 않는다. 순위는 산타컷 참가자 사이 순위다.
 - 1~4판으로 쓴 옛 결과도 리캡을 돌려준다. 옛 짝에 붙은 칩으로 통계 카드를 만들고 구간별 대체 결론을 붙인다. 저장한 JSON을 읽을 수 없어도 구간별 대체 내용으로 돌려줘 `500`이 나지 않는다.
 - 작업 임대 시간은 작가 호출 수만큼 늘어난다.
+- 리캡 지연(2026-12-07): 호출은 차례로 돈다(작가 → 편집 → 고쳐 쓰기). 운영(12-06)·dev(12-03) 실측에서 채점은 7~13초, 리캡 단계(`recap_started_at`부터 완료까지)는 84~90초였다. 그래서 호출별 생각 수준을 나눴다.
+
+  | 호출 | 생각 수준(기본) | 언제 부르나 |
+  | --- | --- | --- |
+  | 작가(writer) | `HIGH` | 늘. 오너 결정(모델 유지, 생각 올림)대로 둔다 |
+  | 편집(editor) | `MEDIUM` | 편집이 켜져 있고 첫 응답을 읽었을 때 |
+  | 고쳐 쓰기(repair) | `LOW` | 판정 한 줄·근거 카드·칭호·마지막 한 줄 가운데 빈 것이 남았을 때만. 대표나 산타의 한마디만 비었으면 부르지 않고 서버 대체로 채운다 |
+  | 전체 다시 쓰기(rewrite) | `HIGH` | 직전 응답을 JSON으로 읽지 못했을 때 |
+
+  - 호출마다 INFO 로그 한 줄에 작업 ID, 호출 종류, 생각 수준, 걸린 시간(ms), 입력·캐시·출력·생각 토큰을 남긴다. 작가 단계 전체(입력 조립 포함)와 리캡 단계 전체(`분석 작업 … 리캡 단계 …ms`) 시간도 남긴다.
+  - 바꾼 뒤 리캡 단계 실측: 아직 없음(dev 배포 뒤 채운다). 목표는 중앙값 30초 이하다.
+  - 필드마다 후보 수를 줄이는 설정은 넣지 않았다. 23판 프롬프트가 '후보 세 개'와 각도 A·B·C를 글로 못 박고 있어 새 판 없이는 줄일 수 없다.
 
 설정(`application.yml`의 `santacut.ai.roast.*`):
 
@@ -230,7 +242,8 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 | `santacut.ai.roast.call-timeout` | `ROAST_CALL_TIMEOUT` | `90s` | 호출 하나의 시간 상한. 생각 수준 HIGH에 맞춰 60초에서 늘렸다 |
 | `santacut.ai.roast.max-rewrites` | - | `2` | 첫 호출 뒤에 더 부르는 최대 횟수. 편집 호출과 좁은 고쳐 쓰기 호출이 함께 쓴다 |
 | `santacut.ai.roast.editor-enabled` | `ROAST_EDITOR_ENABLED` | `true` | 첫 호출 뒤 편집 호출(17판)을 부를지. 끄면 서버 벌점 순서로만 고른다 |
-| `santacut.ai.roast.editor-thinking-level` | `ROAST_EDITOR_THINKING_LEVEL` | `HIGH` | 편집 호출에만 쓰는 생각 수준(13차). 비우면 `thinking-level`을 쓴다. 생각 토큰은 출력 단가로 청구된다 |
+| `santacut.ai.roast.editor-thinking-level` | `ROAST_EDITOR_THINKING_LEVEL` | `MEDIUM` | 편집 호출에만 쓰는 생각 수준(13차). 비우면 `thinking-level`을 쓴다. 리캡 지연을 줄이려고 HIGH에서 MEDIUM으로 내렸다(2026-12-07). 생각 토큰은 출력 단가로 청구된다 |
+| `santacut.ai.roast.repair-thinking-level` | `ROAST_REPAIR_THINKING_LEVEL` | `LOW` | 좁은 고쳐 쓰기 호출(빈 필드만 맡김)에만 쓰는 생각 수준. 글자 수·베낌·낱말 고침이라 낮게 둔다. 비우면 `thinking-level`을 쓴다. 첫 응답을 읽지 못해 전체를 다시 쓰는 호출은 `thinking-level`이다 |
 | `santacut.ai.roast.input-usd-per-million-tokens` | - | `1.5` | 작가 입력 토큰 100만 개 단가(달러). Gemini 3.5 Flash 표준 등급 정가(2026-11-20 확인) |
 | `santacut.ai.roast.cached-input-usd-per-million-tokens` | - | `0.15` | 암묵적 캐시에서 읽은 작가 입력 토큰 단가 |
 | `santacut.ai.roast.output-usd-per-million-tokens` | - | `9` | 작가 출력 토큰 단가 |

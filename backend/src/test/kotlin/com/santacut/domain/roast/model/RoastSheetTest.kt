@@ -44,6 +44,19 @@ class RoastSheetTest {
     }
 
     @Test
+    fun `대표와 산타의 한마디만 비었으면 고쳐 쓰기를 부르지 않고 판정 한 줄이나 칭호나 마지막 한 줄이 비면 부른다`() {
+        val filled = ConclusionParts(title = "수다꾼", finalLine = "마지막 한 줄")
+        val onlyHeroAndMemo = RoastSheet(keptVerdict, EvidenceDrafts.EMPTY, true, filled, memoWanted = true)
+
+        assertEquals(listOf(ConclusionDraft.HERO_FIELD, ConclusionDraft.MEMO_FIELD), onlyHeroAndMemo.missingFields())
+        assertFalse(onlyHeroAndMemo.needsRepair())
+        assertTrue(RoastSheet(null, EvidenceDrafts.EMPTY, true, filled).needsRepair())
+        assertTrue(RoastSheet(keptVerdict, EvidenceDrafts.EMPTY, false, filled).needsRepair())
+        assertTrue(RoastSheet(keptVerdict, EvidenceDrafts.EMPTY, true, filled.copy(title = null)).needsRepair())
+        assertTrue(RoastSheet(keptVerdict, EvidenceDrafts.EMPTY, true, filled.copy(finalLine = null)).needsRepair())
+    }
+
+    @Test
     fun `통과한 근거 카드에는 서버가 본인 말풍선과 칩을 채운다`() {
         val content = RoastSheet.EMPTY.absorb(review(brief, validJson(brief)), brief, rules).toContent(brief, fallback, rules)
         val first = content.evidence.toList().first()

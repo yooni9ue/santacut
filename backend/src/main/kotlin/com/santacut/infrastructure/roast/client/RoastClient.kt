@@ -39,6 +39,9 @@ class RoastClient(
     /** [systemPrompt]를 시스템 메시지로, [userText]를 사용자 메시지로 보낸다. 실패하면 본문 없는 실패 답이다(사용량 0). */
     fun request(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastResponseSchema.JSON, properties.thinkingLevel)
 
+    /** 빈 필드만 맡기는 좁은 고쳐 쓰기 호출. 작가 응답 스키마로 보내고, 생각 수준은 고쳐 쓰기 전용 값([RoastModelProperties.fixThinkingLevel])이다. */
+    fun repair(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastResponseSchema.JSON, properties.fixThinkingLevel())
+
     /**
      * 편집 호출(작가 프롬프트 17판). 편집 프롬프트 [systemPrompt]와 편집 요청 [userText]를 편집 응답 스키마([RoastEditSchema])로 보낸다.
      * 실패하면 본문 없는 실패 답이고, 서버는 첫 응답을 편집 없이 쓴다. 생각 수준은 편집 전용 값([RoastModelProperties.editThinkingLevel], 13차)이다.

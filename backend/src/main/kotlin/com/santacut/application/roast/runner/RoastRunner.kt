@@ -13,13 +13,14 @@ import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
+import java.time.Duration
 
 /**
  * 채점과 독립된 「팩폭 산타」 작가 호출을 감싸는 실행기. 무슨 이유로 실패하든(작가 꺼짐, 프롬프트 없음, 예산 막힘, 제공자 오류, 예외)
  * 예외를 밖으로 내지 않고 서버 대체 문장으로 채운 결과를 돌려준다. 채점 결과 저장과 작업 성공을 막지 않으려는 것이다.
  *
  * AI 비용 예약은 호출하는 쪽이 넘긴 [write]의 spending(채점과 같은 비용 가드 실행기의 함수)으로 한다. 다른 실행기를 주입받지 않기 위해서다.
- * 로그에는 작업 ID와 실패 종류만 남긴다.
+ * 로그에는 작업 ID와 실패 종류, 작가 단계·입력 조립에 걸린 시간만 남긴다.
  */
 @Runner
 class RoastRunner(
@@ -44,9 +45,13 @@ class RoastRunner(
         return try {
             val prompt = promptService.latest(PromptName.ROAST)
             val editor = editorPrompt(job)
+            val started = System.nanoTime()
             val brief = roastService.brief(job, hundredths, dimensions, dossier, seed)
-            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, editor, record) }
-            roastService.draft(brief, sheet, prompt)
+            val briefMs = Duration.ofNanos(System.nanoTime() - started).toMillis()
+            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, editor, job.id, record) }
+            roastService.draft(brief, sheet, prompt).also {
+                logger.info("분석 작업 {} 팩폭 작가 단계 {}ms(입력 조립 {}ms)", job.id, Duration.ofNanos(System.nanoTime() - started).toMillis(), briefMs)
+            }
         } catch (exception: Exception) {
             val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
             logger.warn("분석 작업 {} 팩폭 작가 실패, 대체 문장으로 채운다: {}", job.id, reason)
