@@ -223,8 +223,8 @@ async function renderCard(node: HTMLElement) {
   let loadedFonts: FontFace[][];
   try {
     loadedFonts = await Promise.all([
-      document.fonts.load('400 16px "Santa Export Sans"'),
-      document.fonts.load('700 16px "Santa Export Sans"'),
+      document.fonts.load('400 16px "Santa Export Sans"', node.textContent ?? ""),
+      document.fonts.load('700 16px "Santa Export Sans"', node.textContent ?? ""),
       document.fonts.load('700 16px "Santa Headline"'),
       document.fonts.load('400 16px "Santa Pen"'),
     ]);
