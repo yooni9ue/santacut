@@ -167,6 +167,8 @@ test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이�
   await expect(deck.getByText("ㅋㅎ 4,210개")).toBeVisible();
   await deck.getByRole("button", { name: "9번째 카드 결론" }).click();
   await expect(deck.getByRole("heading", { name: "굴뚝에 걸쳐서 통과" })).toBeVisible();
+  await expect(deck.locator(".flow-arrival-time")).toHaveText("새벽 2:24");
+  await expect(deck.locator(".flow-arrival-gift")).toBeVisible();
   await expect(deck.getByRole("definition")).toHaveText(["3,412개", "41%", "23일", "4,210개"]);
   await expect(deck.getByText("#산타컷 #걸쳐서통과")).toBeVisible();
   const [download] = await Promise.all([
@@ -338,7 +340,7 @@ test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("하루 214개")).toBeVisible();
   await page.getByRole("button", { name: "9번째 카드 결론" }).click();
   await expect(cardPosition).toContainText("09 / 09");
-  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("우리 방에서 나보다 착한 애 나와")).toBeVisible();
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).locator(".flow-arrival-time")).toHaveText("새벽 2:24");
   await expect(page.getByRole("button", { name: "다음 →" })).toBeDisabled();
   await page.getByRole("button", { name: "← 이전" }).click();
   await expect(cardPosition).toContainText("08 / 09");
@@ -399,12 +401,17 @@ for (const skin of ["GIFT", "COAL"] as const) {
           const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();
           const box = node.getBoundingClientRect();
           const texts = Array.from(node.querySelectorAll(".flow-recap-copy *")).map(child => child.getBoundingClientRect());
+          const arrival = node.querySelector(".flow-arrival-panel")?.getBoundingClientRect();
+          const arrivalTexts = Array.from(node.querySelectorAll(".flow-arrival-answer *")).map(child => child.getBoundingClientRect());
           return { scroll: node.scrollHeight, height: node.clientHeight, lastText: Math.max(...texts.map(rect => rect.bottom)),
-            rightmost: Math.max(...texts.map(rect => rect.right)), right: box.right, limit: art?.top ?? footer.top };
+            rightmost: Math.max(...texts.map(rect => rect.right)), right: box.right, limit: art?.top ?? footer.top,
+            arrivalBottom: arrival ? Math.max(...arrivalTexts.map(rect => rect.bottom)) : null,
+            arrivalLimit: arrival?.bottom ?? null };
         });
         expect(fit.scroll, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.height + 1);
         expect(fit.lastText, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.limit + 1);
         expect(fit.rightmost, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.right + 1);
+        if (fit.arrivalBottom !== null && fit.arrivalLimit !== null) expect(fit.arrivalBottom, `${card.kind} arrival`).toBeLessThanOrEqual(fit.arrivalLimit + 1);
       }
     });
   }

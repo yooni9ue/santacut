@@ -46,7 +46,7 @@ test("the v2 deck draws every kind in server order with the rank bar and every s
     ["산타 픽 · 뻔뻔 부문", ["'고마워' 0번", "감사품절상"]],
     ["올해의 단톡 캐릭터", ["약속 발사대", "설명은 길게 하고 답장은 짧게 닫는 사람.", "최고 17연타", "평균 11자", "호들갑 원탑", "이 유형 12%"]],
     ["최종 판정", ["그래서 산타의 올해 판정은…", "착한 아이", "겨우 실었다", "물음표 들고 겨우 통과한 한 해", "12월 25일 새벽 2:24 굴뚝 도착"]],
-    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "ㅋㅎ 639개", "#산타컷 #걸쳐서통과"]],
+    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "새벽 2:24", "#산타컷 #걸쳐서통과"]],
   ];
   for (const [index, [kicker, texts]] of expectations.entries()) {
     const face = card();
@@ -144,6 +144,27 @@ test("the below-cut deck keeps the server words and never draws the delivery chi
   expect(card()).toHaveTextContent("내년 유망주");
   expect(card()).toHaveTextContent("선물은 내년 크리스마스로 예약됨");
   expect(card()).not.toHaveTextContent(/굴뚝 도착|석탄|COAL/);
+});
+
+test("the last card reveals the verdict delivery, while a below-cut deck keeps its note", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  goTo("8번째 카드 결론");
+  expect(card()).toHaveClass("is-staged");
+  expect(card().querySelector(".flow-arrival-date")).toHaveTextContent("12월 25일");
+  expect(card().querySelector(".flow-arrival-time")).toHaveTextContent("새벽 2:24");
+  expect(card().querySelector(".flow-arrival-gift")).toBeInTheDocument();
+  fireEvent.click(card());
+  expect(card()).not.toHaveClass("is-staged");
+});
+
+test("the last card shows the server note when there is no delivery time", async () => {
+  const verdict = { ...cards[6], delivery_eta: null, delivery_label: null, delivery_note: "선물은 내년 크리스마스로 예약됨" } as RecapCard;
+  renderDeck({ ...recap, skin: "COAL", cards: [verdict, cards[7]] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  goTo("2번째 카드 결론");
+  expect(card().querySelector(".flow-arrival-note")).toHaveTextContent("선물은 내년 크리스마스로 예약됨");
+  expect(card().querySelector(".flow-arrival-time")).toBeNull();
 });
 
 test("conclusion highlights draw 0 to 6 cells, switching to a denser grid past four", async () => {
