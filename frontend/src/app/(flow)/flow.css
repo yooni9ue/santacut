@@ -249,12 +249,35 @@
 /* The santa art takes whatever room the copy leaves, so dense cards shrink it instead of clipping text. */
 .flow-recap-art { flex-shrink: 1; min-height: 0; }
 
+/* The final card turns its illustration slot into a delivery reveal. Its frame never changes size. */
+.flow-recap-art.is-arrival { flex-basis: 132px; height: 132px; min-height: 110px; }
+.flow-arrival-panel { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; padding: 12px 12px 12px 16px; border: 2px solid #c93429; border-radius: 16px; background: radial-gradient(circle at 84% 18%, #fff5d7 0, #fff5d7 18%, transparent 19%), linear-gradient(135deg, #fff9e9, #ffe9bb); box-shadow: 4px 4px 0 #c93429; overflow: hidden; }
+.flow-arrival-panel.is-deferred { border-color: #443d36; background: linear-gradient(135deg, #faf5e8, #e9e1ce); box-shadow: 4px 4px 0 #443d36; }
+.flow-arrival-answer { position: relative; z-index: 2; display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; }
+.flow-arrival-label { color: #8b382e; font-size: 9px; font-weight: 900; letter-spacing: .03em; line-height: 1.3; }
+.flow-arrival-date { margin-top: 5px; color: #3b2e27; font-size: 15px; font-weight: 800; line-height: 1.15; }
+.flow-arrival-time { color: #bd2d23; font-family: 'Santa Headline', sans-serif; font-size: clamp(25px, 8cqi, 32px); font-weight: 800; line-height: 1.18; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.flow-arrival-caption { margin-top: 4px; color: #5d5148; font-size: 10px; font-weight: 700; line-height: 1.3; }
+.flow-arrival-note { margin-top: 9px; color: #302b26; font-family: 'Santa Headline', sans-serif; font-size: clamp(18px, 6cqi, 23px); line-height: 1.25; word-break: keep-all; }
+.flow-arrival-panel .flow-arrival-gift { position: relative; z-index: 1; flex: 0 0 92px; width: 92px; height: 92px; margin-left: -2px; }
+.flow-arrival-ta-da { position: absolute; z-index: 3; top: 9px; right: 12px; padding: 2px 6px; border: 1px solid #c93429; border-radius: 4px; background: #fff; color: #c93429; font-family: 'Santa Headline', sans-serif; font-size: 13px; font-weight: 800; transform: rotate(8deg); }
+.flow-arrival-panel.is-deferred .flow-arrival-label, .flow-arrival-panel.is-deferred .flow-arrival-ta-da { color: #443d36; border-color: #443d36; }
+.flow-arrival-panel.is-deferred .flow-arrival-gift { filter: grayscale(.65); }
+.flow-arrival-drumroll { display: none; position: absolute; z-index: 4; inset: 0; place-items: center; background: #c93429; color: #fff; font-family: 'Santa Headline', sans-serif; font-size: 29px; font-weight: 800; letter-spacing: .03em; pointer-events: none; }
+.flow-arrival-drumroll span { margin-left: 4px; letter-spacing: .15em; }
+.flow-arrival-panel.is-deferred .flow-arrival-drumroll { background: #443d36; }
+
 /* Reveal timeline: staged cards only. Tap, reduced motion and the export copy all show the final state. */
 .flow-recap-card.is-staged { cursor: pointer; }
 .flow-recap-card.is-staged .flow-beat { animation: flow-recap-in .5s cubic-bezier(.2, .8, .2, 1) var(--beat, 0s) both; }
 .flow-recap-card.is-staged .flow-beat.is-pop, .flow-recap-card.is-staged .flow-beat.is-count-up { animation-name: flow-recap-pop; animation-duration: .7s; }
 .flow-recap-card.is-staged .flow-beat.is-slot { animation-name: flow-recap-slot; animation-duration: .9s; }
 .flow-recap-card.is-staged .flow-beat.is-flip { animation-name: flow-recap-flip; animation-duration: .8s; }
+.flow-recap-card.is-staged.is-conclusion .flow-arrival-drumroll { display: grid; animation: flow-arrival-drum 1.45s ease-in-out both; }
+.flow-recap-card.is-staged.is-conclusion .flow-arrival-answer { animation: flow-arrival-pop .75s cubic-bezier(.2, .8, .2, 1) 1.25s both; }
+.flow-recap-card.is-staged.is-conclusion .flow-arrival-gift, .flow-recap-card.is-staged.is-conclusion .flow-arrival-ta-da { animation: flow-arrival-pop .7s cubic-bezier(.2, .8, .2, 1) 1.45s both; }
+@keyframes flow-arrival-drum { 0%, 68% { opacity: 1; } 15%, 45% { letter-spacing: .13em; } 30%, 60% { letter-spacing: .03em; } 100% { opacity: 0; } }
+@keyframes flow-arrival-pop { 0% { opacity: 0; transform: scale(.7) rotate(-5deg); } 65% { opacity: 1; transform: scale(1.08) rotate(2deg); } 100% { opacity: 1; transform: none; } }
 @keyframes flow-recap-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes flow-recap-pop { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.12) rotate(2deg); } 100% { opacity: 1; transform: none; } }
 @keyframes flow-recap-slot { 0% { opacity: 0; transform: translateY(-110%); filter: blur(6px); } 35% { opacity: 1; transform: translateY(35%); filter: blur(4px); } 65% { transform: translateY(-12%); filter: blur(1px); } 100% { opacity: 1; transform: none; filter: none; } }
@@ -263,6 +286,8 @@
 @keyframes flow-recap-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
  .flow-recap-card.is-staged .flow-beat, .flow-recap-card-top span.is-pending, .flow-recap-rank-skeleton { animation: none !important; }
+ .flow-recap-card.is-staged.is-conclusion .flow-arrival-answer, .flow-recap-card.is-staged.is-conclusion .flow-arrival-gift, .flow-recap-card.is-staged.is-conclusion .flow-arrival-ta-da { animation: none !important; }
+ .flow-recap-card.is-staged.is-conclusion .flow-arrival-drumroll { display: none; }
  .flow-recap-stage.is-settling .flow-recap-slide { transition: none; }
 }
 @container recap (max-width: 340px) {
@@ -296,6 +321,14 @@
  .flow-recap-card.is-conclusion .flow-recap-memo { font-size: 14px !important; }
  .flow-recap-card.is-conclusion .flow-recap-friend { font-size: 12px; line-height: 1.4; }
  .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-hashtags { font-size: 11px; line-height: 1.4; }
+ .flow-recap-art.is-arrival { flex-basis: 112px; height: 112px; min-height: 100px; }
+ .flow-arrival-panel { padding: 8px 7px 8px 10px; border-radius: 12px; }
+ .flow-arrival-date { font-size: 12px; }
+ .flow-arrival-time { font-size: 24px; }
+ .flow-arrival-label { font-size: 8px; }
+ .flow-arrival-caption { font-size: 9px; }
+ .flow-arrival-panel .flow-arrival-gift { flex-basis: 70px; width: 70px; height: 70px; }
+ .flow-arrival-ta-da { top: 6px; right: 7px; font-size: 11px; }
 }
 
 .flow-recap-export .flow-recap-card { font-family: "Santa Export Sans", sans-serif; }

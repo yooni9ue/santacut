@@ -44,6 +44,22 @@ const GIFT_CUT = 65;
 const BELOW_CUT_CODES = new Set(["ONE_STEP_SHORT", "OFF_LIST", "COAL"]);
 const formatKoreanDay = (value: string) => new Date(value).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 
+export type DeliveryReveal = { kind: "scheduled"; date: string; time: string } | { kind: "deferred"; note: string };
+
+/** The last card borrows the already-computed delivery answer from the verdict card. */
+export function deckDelivery(cards: RecapCard[]): DeliveryReveal | null {
+  const verdict = cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
+  if (!verdict) return null;
+  const label = verdict.delivery_label || (verdict.delivery_eta ? new Date(verdict.delivery_eta).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
+  }) : "");
+  if (label) {
+    const parts = /^(.*?일)\s+(.+)$/.exec(label.trim());
+    return { kind: "scheduled", date: parts?.[1] ?? "선물 도착 예정", time: parts?.[2] ?? label };
+  }
+  return verdict.delivery_note ? { kind: "deferred", note: verdict.delivery_note } : null;
+}
+
 // Big values are up to 10 characters (emoji count as one); longer ones step down so they stay on one or two lines.
 const bigSize = (value: string) => { const length = Array.from(value).length; return length > 8 ? "is-long" : length > 5 ? "is-medium" : ""; };
 
@@ -107,6 +123,30 @@ function Highlights({ items }: { items: RecapHighlight[] }) {
   return <dl className={`flow-recap-highlights ${items.length > 4 ? "is-dense" : ""}`} aria-label="올해 요약">{items.map((item, index) => <div key={`${item.label}-${index}`}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>;
 }
 
+function DeliveryArt() {
+  return <svg className="flow-arrival-gift" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+    <circle cx="56" cy="56" r="50" fill="#FFE5A7" />
+    <path d="M56 3v10M56 99v10M3 56h10M99 56h10M18 18l7 7M87 87l7 7M94 18l-7 7M25 87l-7 7" stroke="#C93429" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M22 52h68v40H22z" fill="#C93429" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M18 43h76v14H18z" fill="#E54B3E" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M51 43h10v49H51z" fill="#FFF3CD" stroke="#31231D" strokeWidth="2" />
+    <path d="M56 42c-15-2-24-7-24-15 0-5 4-8 8-8 10 0 16 15 16 23Zm0 0c15-2 24-7 24-15 0-5-4-8-8-8-10 0-16 15-16 23Z" fill="#FFF3CD" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
+  </svg>;
+}
+
+function ArrivalReveal({ delivery }: { delivery: DeliveryReveal }) {
+  return <div className={`flow-arrival-panel ${delivery.kind === "deferred" ? "is-deferred" : ""}`}>
+    <span className="flow-arrival-drumroll" aria-hidden="true">두구두구<span>•••</span></span>
+    <span className="flow-arrival-ta-da" aria-hidden="true">{delivery.kind === "scheduled" ? "짠!" : "내년에!"}</span>
+    <div className="flow-arrival-answer">
+      <span className="flow-arrival-label">{delivery.kind === "scheduled" ? "SANTA DELIVERY · 선물 도착 예정" : "SANTA DELIVERY · 산타의 안내"}</span>
+      {delivery.kind === "scheduled" ? <><span className="flow-arrival-date">{delivery.date}</span><strong className="flow-arrival-time">{delivery.time}</strong><span className="flow-arrival-caption">굴뚝 도착 · 산타 썰매 배차 완료</span></>
+        : <strong className="flow-arrival-note">{delivery.note}</strong>}
+    </div>
+    <DeliveryArt />
+  </div>;
+}
+
 /** Supporting facts under the big value: a dense dot list that fills the lower half of the card. */
 function Details({ items, step }: { items?: string[]; step: number }) {
   const facts = (items ?? []).filter(Boolean);
@@ -132,7 +172,7 @@ function RecapQuote({ quote, chip }: { quote: string | null; chip: string | null
 }
 
 /** Card body. `live` turns on the reveal timeline; exports and tests pass false and get the final state. */
-function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean }) {
+function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean; delivery?: DeliveryReveal | null }) {
   switch (card.kind) {
     case "NUMBERS": return <>
       <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
@@ -216,27 +256,28 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
       {card.hero_quote && <p className="flow-recap-bubble">{card.hero_quote}</p>}
       <Highlights items={card.highlights ?? []} />
       <p className="flow-recap-line">{card.final_line}</p>
-      <div className="flow-recap-chips"><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span>{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}{card.hero_chip_text && <span>{card.hero_chip_text}</span>}</div>
-      {card.santa_memo && <p className="flow-recap-memo">{card.santa_memo}</p>}<p className="flow-recap-friend">{card.friend_call}</p>
+      {!delivery && <div className="flow-recap-chips"><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span>{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}{card.hero_chip_text && <span>{card.hero_chip_text}</span>}</div>}
+      {card.santa_memo && <p className="flow-recap-memo">{card.santa_memo}</p>}{!delivery && <p className="flow-recap-friend">{card.friend_call}</p>}
       <p className="flow-recap-hashtags">#산타컷 #{card.band_tag}</p>
     </>;
     default: return null;
   }
 }
 
-export function RecapFace({ card, deckRank, skin, pending, live = false }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; live?: boolean }) {
+export function RecapFace({ card, deckRank, skin, pending, delivery, live = false }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; delivery?: DeliveryReveal | null; live?: boolean }) {
   const rank = card.rank_label || deckRank;
   return <>
     <div className="flow-recap-card-top"><span>산타컷</span><RankText label={rank} pending={pending} /></div>
     <p className="flow-recap-kicker">{recapCardName(card)}</p>
-    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} /></div>
-    {card.kind !== "CUTLINE" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
+    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} delivery={delivery} /></div>
+    {card.kind === "CONCLUSION" && delivery ? <div className="flow-recap-art is-arrival"><ArrivalReveal delivery={delivery} /></div>
+      : card.kind !== "CUTLINE" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
     <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
   </>;
 }
 
 /** Cards that play a reveal timeline; the rest render in their final state right away. */
-export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "VERDICT"]);
+export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "VERDICT", "CONCLUSION"]);
 
 /** Article classes shared by the live card and the export copy so both paint the same skin. */
 export function recapCardClass(card: RecapCard, skin: string) {
