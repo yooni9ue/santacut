@@ -238,7 +238,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 | `santacut.ai.roast.model` | `ROAST_MODEL` | `gemini-3.5-flash` | 작가 모델 ID. **비우면 작가를 부르지 않고 서버 대체 문장만 쓴다** |
 | `santacut.ai.roast.temperature` | - | `1.0` | 같은 사람에게도 매번 다른 문장이 나오게 높게 둔다 |
 | `santacut.ai.roast.max-output-tokens` | - | `16384` | 호출 한 번의 출력 상한. 생각 토큰도 이 한도를 함께 써서 넉넉히 둔다 |
-| `santacut.ai.roast.thinking-level` | `ROAST_THINKING_LEVEL` | `HIGH` | `MINIMAL`, `LOW`, `MEDIUM`, `HIGH` 중 하나. 비우면 모델 기본값. 18차 뒤 오너 결정으로 LOW에서 HIGH로 올렸다(모델은 그대로) |
+| `santacut.ai.roast.thinking-level` | `ROAST_THINKING_LEVEL` | `MEDIUM` | `MINIMAL`, `LOW`, `MEDIUM`, `HIGH` 중 하나. 비우면 모델 기본값. 18차 뒤 HIGH로 올렸다가, dev 실측에서 작가 호출이 HIGH로 26~40초 걸려 2026-12-08 MEDIUM으로 내렸다 |
 | `santacut.ai.roast.call-timeout` | `ROAST_CALL_TIMEOUT` | `90s` | 호출 하나의 시간 상한. 생각 수준 HIGH에 맞춰 60초에서 늘렸다 |
 | `santacut.ai.roast.max-rewrites` | - | `2` | 첫 호출 뒤에 더 부르는 최대 횟수. 편집 호출과 좁은 고쳐 쓰기 호출이 함께 쓴다 |
 | `santacut.ai.roast.editor-enabled` | `ROAST_EDITOR_ENABLED` | `true` | 첫 호출 뒤 편집 호출(17판)을 부를지. 끄면 서버 벌점 순서로만 고른다 |
