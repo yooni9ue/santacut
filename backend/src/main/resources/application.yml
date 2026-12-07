@@ -109,8 +109,8 @@ santacut:
     model: ${ROAST_MODEL:gemini-3.5-flash}
     temperature: 1.0
     max-output-tokens: 16384
-    # 생각 수준(18차 뒤 오너 결정: 모델은 그대로, 생각을 올림). 장면 읽기·반전 찾기 품질을 위해 HIGH. 생각 토큰은 출력 단가로 청구된다.
-    thinking-level: ${ROAST_THINKING_LEVEL:HIGH}
+    # 생각 수준. 18차 뒤 HIGH로 올렸다가 2026-12-08 오너 결정으로 MEDIUM(작가 호출이 HIGH에서 26~40초 걸려 리캡 대기를 줄인다). 생각 토큰은 출력 단가로 청구된다.
+    thinking-level: ${ROAST_THINKING_LEVEL:MEDIUM}
     call-timeout: ${ROAST_CALL_TIMEOUT:90s}
     max-rewrites: 2
     # 첫 호출 뒤 편집 호출(17판: 필드마다 각도가 다른 후보 셋 가운데 가장 웃긴 것을 고르고 한 번 다듬는다)을 부를지. max-rewrites 몫을 하나 쓴다(첫 호출 + 편집 + 고쳐 쓰기 한 번).

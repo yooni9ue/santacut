@@ -22,7 +22,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 표시가 없는 항목은 모두 지금 동작하는 API에 화면을 붙이는 프론트 작업이다.
 
-- [x] **리캡이 다 만들어질 때까지 춤 화면 유지, 그 뒤 자동 이동**(프론트 작업, 2026-12-02 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 리캡 덱이 이미 저장된 것이므로 `/result`로 자동 이동한다(`router.replace`). 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
+- [x] **리캡이 다 만들어질 때까지 춤 화면 유지, 그 뒤 자동 이동**(프론트 작업, 2026-12-02 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 `/result`로 자동 이동한다(`router.replace`). 2026-12-08부터는 채점이 끝나면 바로 `RANKING_PENDING`이 되고, 결과 화면이 리캡 나머지 카드를 다시 불러 붙인다(7절 리캡 카드 덱 전체 흐름 5번). 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
 - [ ] **API 주소**: Vercel Preview·Development에 `https://api-dev.santacut.me`, Production은 운영 서버를 켠 뒤 `https://api.santacut.me`(0절).
 - [ ] **도메인 연결**: Vercel Settings → Domains에 `santacut.me`, `www.santacut.me`(main), `dev.santacut.me`(develop)를 추가한다. DNS는 백엔드가 Route 53에 걸어 두었다.
 - [ ] **쿠키·CSRF**: 모든 `fetch`에 `credentials: 'include'`, SSE는 `{ withCredentials: true }`. 쓰기 요청 전 `GET /v1/csrf` 본문의 토큰을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키는 다른 출처라 읽을 수 없다(2·3절).
@@ -40,7 +40,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **카카오톡 공유 버튼**(프론트 작업): Kakao JS SDK로 붙인다. Kakao Developers에 앱을 등록하고 JavaScript 키와 사이트 도메인을 넣어야 한다. 공유할 링크는 `POST /v1/shares`가 돌려준 `url`이다(지금 동작함).
 - [ ] **랭킹 화면** `GET /v1/rankings`: 행의 도착 정보는 `eta_date`(서울 날짜)를 쓴다. `eta`는 항상 null이다. 페이지 사이에 순위가 다시 계산되면 `409 RANKING_SNAPSHOT_CHANGED`가 오니 목록을 비우고 첫 페이지부터 다시 읽는다. 예전 숫자 cursor는 `400`이다(7절).
 - [ ] **리캡 문구 v3**(2026-11-20 바뀜): 등급 이름·공유 문구가 등급별 6종으로 바뀌었다. 유형 이름 두 개(`WORKSHOP_ELF`, `RUDOLPH_DRIVER`)도 바뀌었다. 덱 구성은 2026-11-27 v9 덱 항목을 따른다.
-- [ ] **순위 반영 대기와 리캡 먼저 보여 주기**(2026-11-20 바뀜): 서버가 작업 성공 직후 순위를 다시 계산하므로 `RANKING_PENDING`은 보통 1~2초, 작업이 몰리면 최대 약 6초 만에 `SUCCEEDED`로 바뀐다. `RANKING_PENDING`을 받으면 덱은 이미 저장돼 있으니 대기 화면에 머물지 말고 `/result`로 넘어가 `GET /v1/me/recap`으로 덱을 그리고(2026-12-02부터 심사 화면 안에서 미리 그리지 않는다), 순위는 위 "순위 대기 중 리캡 다시 부르기" 항목대로 채운다(6.0절, 7절 리캡 카드 덱의 전체 흐름).
+- [ ] **순위 반영 대기와 리캡 먼저 보여 주기**(2026-11-20 바뀜): 서버가 작업 성공 직후 순위를 다시 계산하므로 `RANKING_PENDING`은 보통 1~2초, 작업이 몰리면 최대 약 6초 만에 `SUCCEEDED`로 바뀐다. `RANKING_PENDING`을 받으면 덱 앞부분(2026-12-08부터, 나머지는 `recap_pending` 동안 다시 불러 받는다)이 저장돼 있으니 대기 화면에 머물지 말고 `/result`로 넘어가 `GET /v1/me/recap`으로 덱을 그리고(2026-12-02부터 심사 화면 안에서 미리 그리지 않는다), 순위는 위 "순위 대기 중 리캡 다시 부르기" 항목대로 채운다(6.0절, 7절 리캡 카드 덱의 전체 흐름).
 - [ ] **근거 칩 글자**(2026-11-27 바뀜): 근거 카드 칩은 서버가 이름과 값을 이어 만든 `chip_text` 하나로 온다(예: `'고마워' 0번`). 그대로 찍는다. AI 글에 "티~원", "엄…" 같은 유행어가 덱 전체에서 세 개까지 들어올 수 있다.
 - [ ] **컷 아래 덱 문구에서 석탄 빼기**(2026-12-02 바뀜, 프론트 작업) `GET /v1/me/recap`: 컷 아래 덱의 큰 글자 `verdict`가 `"나쁜 아이"`에서 `"내년 유망주"`로 바뀌었다. 컷 아래 세 등급의 `grade`·`stamp`·`band_detail`·`band_tag`·`share_text`·`friend_call`도 석탄·반품·읽씹 없는 말로 바뀌었다(표는 [7절 컷 아래 덱 문구](#컷-아래-덱-문구)). `skin` 값 `COAL`, `grade_code`, 점수·컷·순위 필드는 그대로다. 화면에 손으로 넣은 석탄·나쁜 아이 문구(배지 `COAL` 글자, "석탄은 택배로 감" 같은 대체 문구)를 지우고 서버 글자만 찍는다. `COAL` 스킨은 석탄색 대신 밤하늘 톤으로 다시 칠한다. 이미 저장한 공유 덱은 저장 당시 문구 그대로다. 할 일은 [프론트엔드 할 일](../frontend-todo.md)에 있다.
 - [ ] **리캡 판정 카드 순위·도착 크게 보이기**(2026-11-29 추가, 프론트 작업) `GET /v1/me/recap`의 `VERDICT`: 새 필드 `rank_label`(예: `"전국 3등 · 상위 12%"`)을 큰 도장처럼 크게 찍고, 새 필드 `delivery_label`(예: `"12월 25일 새벽 2:24"`)로 날짜와 시각을 함께 `"12월 25일 새벽 2:24 굴뚝 도착"`처럼 찍는다. 지금 화면은 `formatKoreanDay`로 날짜만, 순위는 작은 상단 바에만 보여 준다. 운영자는 둘 다 크게 보이길 원한다. 컷 아래 덱은 `delivery_label`이 `null`이고 2026-12-02부터 서버 `delivery_note`를 그대로 찍는다(화면에서 대체 문구를 만들지 않는다). `stamp`(도장 문구)도 새로 온다(7절 [리캡 v11 새 필드 그리기](#리캡-v11-새-필드-그리기)).
@@ -355,7 +355,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 #### 전체 흐름
 
 1. **업로드**: `POST /v1/analyses/files`(6.1절)로 원본 파일을 올린다. 응답 `202 { id, status: "VALIDATING" }`의 `id`를 잡아 둔다.
-2. **작업 따라가기**: 처음 한 번 `GET /v1/analyses/{id}`로 상태를 읽고, 그다음은 SSE `GET /v1/analyses/{id}/events`(6.0절)로 받는다. `RECAP`(리캡 만드는 중) 동안은 기다리고, `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 덱이 저장된 것이니 4번(덱 받기)으로 간다. `FAILED`면 `error_code`로 실패 안내를 띄운다.
+2. **작업 따라가기**: 처음 한 번 `GET /v1/analyses/{id}`로 상태를 읽고, 그다음은 SSE `GET /v1/analyses/{id}/events`(6.0절)로 받는다. `RECAP`(리캡 만드는 중) 동안은 기다리고, `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 4번(덱 받기)으로 간다. 2026-12-08부터 작업은 채점이 끝나면 바로 `RANKING_PENDING`이 되고, 카드 문장은 그 뒤에 쓴다(5번). `FAILED`면 `error_code`로 실패 안내를 띄운다.
 3. **결과 확인**: `GET /v1/me/result`를 부르고 `recap_available`을 본다.
    - `true`면 리캡 덱으로 간다.
    - `false`면 이 결과는 리캡 기능(2026-11-20) 전에 받은 것이다. 덱 대신 기존 결과 화면을 보여 주고, 시즌 마감 전이면 재업로드 안내를 함께 둔다. 마감(12월 25일 0시 KST) 뒤에는 안내 없이 결과 화면만 둔다. 재업로드도 하루 3번 한도(9절)에 들어간다.
@@ -364,8 +364,9 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
    - `404 RESULT_NOT_FOUND`: 점수가 나온 심사가 없다. 업로드 화면으로 보낸다.
    - `404 RECAP_NOT_FOUND`: 최신 결과에 카드 문장이 없다(기능 전 결과). 3번의 `recap_available: false`와 똑같이 처리한다.
    - `401`: 세션이 없다. 참가 안내로 보낸다.
-5. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 새 `rank_label`로 바꿔 찍는다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안에도 모든 카드의 `rank_label`은 `"곧 나올 등수"`로 오니 그대로 찍는다(2026-12-02부터, 순위는 늘 보인다). 대기 중 모양(흐리게, 깜빡임 등)은 `rank_label` 글이 아니라 응답의 `ranking_pending`으로 고른다. "순위 집계 전" 같은 문구는 쓰지 않는다.
-6. **공유**: 결론 카드(`CONCLUSION`)를 공유 기본 이미지로 쓴다. 카드를 1080×1920 PNG로 그려 Web Share API(`navigator.share({ files, text })`)에 넘기고, `text`는 응답의 `share_text`를 그대로 쓴다. 파일 공유를 못 하면 이미지 내려받기와 `share_text` 복사로 대신한다.
+5. **카드 문장 기다리기**(2026-12-08): 채점 직후에는 `recap_pending: true`와 함께 서버 집계로 만든 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)만 온다. 이때 `ranking_pending`도 순위와 상관없이 `true`라서, 지금 프론트의 다시 부르기(3초마다 최대 40번)가 나머지 카드를 그대로 받아 온다. 문장이 저장되면(보통 45~90초) 같은 `assessment_id`로 완성 덱이 오고, 앞부분 카드는 같은 순서로 맨 앞에 있다. 문장이 늦거나 실패해도 채점 뒤 약 100초가 지나면 서버 대체 문장으로 채운 완성 덱이 오고 `recap_pending`은 `false`가 된다. 새 프론트는 `recap_pending`이 `true`인 동안 덱 끝에 "산타가 나머지 카드를 쓰는 중" 같은 자리 카드를 둘 수 있다.
+6. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 새 `rank_label`로 바꿔 찍는다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안에도 모든 카드의 `rank_label`은 `"곧 나올 등수"`로 오니 그대로 찍는다(2026-12-02부터, 순위는 늘 보인다). 대기 중 모양(흐리게, 깜빡임 등)은 `rank_label` 글이 아니라 응답의 `ranking_pending`으로 고른다. "순위 집계 전" 같은 문구는 쓰지 않는다.
+7. **공유**: 결론 카드(`CONCLUSION`)를 공유 기본 이미지로 쓴다. 카드를 1080×1920 PNG로 그려 Web Share API(`navigator.share({ files, text })`)에 넘기고, `text`는 응답의 `share_text`를 그대로 쓴다. 파일 공유를 못 하면 이미지 내려받기와 `share_text` 복사로 대신한다.
 
 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 온다(참가자가 셋이어도 온다). `rank`가 `null`인 것은 재업로드 직후처럼 최신 결과가 아직 순위에 반영되지 않았을 때(`ranking_pending: true`)뿐이다.
 
@@ -479,7 +480,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `share_text` | string | 아님 | 서버가 고정한 공유 문구. 등급마다 다르고 총점이 들어 있으며, 끝에 `#산타컷 #구간 태그` 해시태그가 붙는다. 둘이 나눈 대화(`group_chat` false)면 `단톡방` 대신 `갠톡`이라 쓴다(2026-11-30 9차) |
 | `rank` | number | 가능 | 전국 순위. `ranking_pending`일 때만 `null` |
 | `top_percent` | number | 가능 | 상위 비율(%, 1~100). 순위와 그 계산의 참가자 수로 낸다. 순위가 없거나 참가자가 100명보다 적으면 `null` |
-| `ranking_pending` | boolean | 아님 | 최신 결과가 아직 순위에 반영되지 않았으면 `true`. 이때 이 API를 다시 불러 기다린다 |
+| `ranking_pending` | boolean | 아님 | 다시 불러야 하면 `true`. 최신 결과가 아직 순위에 반영되지 않았거나 `recap_pending`이 `true`일 때다(리캡을 쓰는 중에는 `rank`가 있어도 `true`). 이때 이 API를 다시 불러 기다린다 |
+| `recap_pending` | boolean | 아님 | 카드 문장을 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `cards`는 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)뿐이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다 |
 | `cards` | array | 아님 | 카드 목록(위 순서) |
 
 #### 카드 공통 필드

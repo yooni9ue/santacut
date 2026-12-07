@@ -28,6 +28,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "역시 서버가 조서 집계로 만들며, 모르는 stat 값이 와도 같은 모양으로 그리면 됩니다. " +
         "근거 카드(REASON, CUT, KEEP)의 quote는 서버가 본인 말에서 이름을 가리고 20자에서 자른 말풍선이고, null이면 칩을 크게 찍는 통계 카드입니다. 상대 말은 싣지 않습니다. " +
         "AI 문장(verdict_line, label, line, title, final_line, santa_memo, persona_line)은 분석 때 쓰고 서버가 검증해 저장한 것이며, 검증을 통과하지 못하면 구간별 대체 문장입니다(persona_line은 특징으로 엮은 서버 한 줄). 문장 안에는 숫자가 없고 숫자는 칩, 칩 비교 문구(chip_note), 순위 표시(rank_label), 도착 표시(delivery_label)와 점수 필드로만 나갑니다. 다만 결론 final_line의 순위 자리는 서버가 rank_label과 같은 순위로 채웁니다. " +
+        "채점이 끝나면 작업은 바로 RANKING_PENDING이 되고 카드 문장은 그 뒤에 씁니다(보통 45~90초). 그동안 recap_pending과 ranking_pending이 true이고 cards는 서버 집계로 만든 앞부분(NUMBERS, STAT, 집계가 없으면 VERDICT 한 장)뿐입니다. " +
+        "문장이 저장되면 같은 assessment_id로 완성 덱이 오고, 문장이 늦거나 실패하면 채점 뒤 약 100초가 지나 서버 대체 문장으로 채운 완성 덱이 옵니다. ranking_pending이 true인 동안 다시 부르면 됩니다. " +
         "옛 작가 프롬프트로 만든 결과도 통계 카드와 구간별 대체 결론으로 바꿔 돌려줍니다. " +
         "결과가 아직 없으면 RESULT_NOT_FOUND, 이 기능 전에 받은 결과라 카드 문장이 없으면 RECAP_NOT_FOUND입니다.",
     tags = ["Results"],

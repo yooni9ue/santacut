@@ -541,31 +541,33 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
-    fun `작가를 부르는 동안 작업은 RECAP이고 팩폭 결과를 평가와 함께 저장한 뒤에야 끝난다`() {
+    fun `채점을 마치면 대체 문장 리캡을 대기 표시와 함께 저장하고 작업을 먼저 끝낸 뒤 작가 문장으로 바꾼다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
         val job = submitAnalysis()
-        val roastsBefore = roastRepository.count()
-        val seen = mutableListOf<Pair<String, Long>>()
+        val seen = mutableListOf<String>()
         given(roastClient.request(anyString(), anyString())).willAnswer { invocation ->
             val during = analysisStatusFacade.getStatus(job)
-            assertNull(during.assessmentId)
-            seen += during.status to roastRepository.count()
+            val waiting = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(during.assessmentId)))
+            assertNotNull(waiting.pendingSince)
+            assertTrue(waiting.contentJson.contains("\"source\":\"FALLBACK\""))
+            assertNull(storedJob(job).payload)
+            seen += during.status
             RoastAnswer(roastJson(invocation.getArgument(1), VALID_TITLE), ROAST_USAGE)
         }
 
         analysisWorkerFacade.processNextJob()
 
         assertTrue(seen.isNotEmpty())
-        assertTrue(seen.all { (status, roasts) -> status == "RECAP" && roasts == roastsBefore }, seen.toString())
-        val finished = analysisStatusFacade.getStatus(job)
-        assertTrue(finished.status in DONE_WITH_RECAP, finished.status)
-        assertNotNull(roastRepository.findByAssessmentId(assertNotNull(finished.assessmentId)))
+        assertTrue(seen.all { status -> status in DONE_WITH_RECAP }, seen.toString())
+        val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
+        assertNull(roast.pendingSince)
+        assertTrue(roast.contentJson.contains("\"text\":\"$VALID_TITLE\",\"source\":\"AI\""), roast.contentJson)
         assertEquals("SUCCEEDED", rankedStatus(job).status)
     }
 
     @Test
-    fun `작가가 실패해도 RECAP 단계를 거쳐 대체 문장 덱을 저장한 뒤 작업을 끝낸다`() {
+    fun `작가가 실패하면 먼저 끝낸 작업의 대체 문장 덱이 대기 표시 없이 완성본이 된다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
         val job = submitAnalysis()
@@ -577,10 +579,11 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
 
         analysisWorkerFacade.processNextJob()
 
-        assertEquals(listOf("RECAP"), seen)
+        assertTrue(seen.single() in DONE_WITH_RECAP, seen.toString())
         val finished = analysisStatusFacade.getStatus(job)
         assertTrue(finished.status in DONE_WITH_RECAP, finished.status)
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(finished.assessmentId)))
+        assertNull(roast.pendingSince)
         assertTrue(roast.contentJson.contains("\"source\":\"FALLBACK\""))
     }
 
