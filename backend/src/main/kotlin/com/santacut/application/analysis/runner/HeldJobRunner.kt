@@ -17,6 +17,7 @@ import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
@@ -99,6 +100,7 @@ class HeldJobRunner(
     /**
      * 평가와 미리 만든 조서([dossier]), 팩폭 결과([roast])를 저장하고 같은 트랜잭션에서 순위 다시 계산을 요청한다.
      * 계산은 순위 다시 계산 작업자가 모아서 한다. 시즌이 이미 마감됐으면 작업 쪽 규칙에 따라 실패로 끝내고 평가를 저장하지 않는다.
+     * 리캡 시작 표시가 있으면 리캡 단계 전체(시작 표시부터 저장까지) 걸린 시간을 작업 ID와 함께 남긴다.
      */
     fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, roast: RoastDraft) {
         transaction.run {
@@ -108,6 +110,7 @@ class HeldJobRunner(
             val assessment = assessmentService.record(job, scored, completedAt)
             dossierService.record(assessment, dossier, completedAt)
             roastService.record(assessment, roast, completedAt)
+            job.recapStartedAt?.let { started -> logger.info("분석 작업 {} 리캡 단계 {}ms", job.id, Duration.between(started, completedAt).toMillis()) }
             analysisJobService.succeed(job, assessment.id, completedAt, attempt.digestHash)
             rankingService.requestRebuild()
         }
