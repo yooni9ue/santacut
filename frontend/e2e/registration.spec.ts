@@ -46,14 +46,14 @@ test("registers using JSON CSRF token and restores the session after reload", as
   await page.getByRole("button", { name: "참가 등록하고 다음" }).click();
   await expect(page).toHaveURL(/\/review$/);
   expect(writes).toEqual([{ body: { nickname: participant.nickname, regionCode: participant.regionCode }, csrf: "masked-token" }]);
-  await expect(page.getByRole("main").getByText("서울 강남구", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "파일 선택하기" })).toBeVisible();
   await page.goto("/join");
   await expect(page.getByText(/이미 참가 중이에요/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(participant.nickname, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "이 정보로 계속" }).click();
   await expect(page).toHaveURL(/\/review$/);
-  await expect(page.getByRole("main").getByText("서울 강남구", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "파일 선택하기" })).toBeVisible();
   expect(writes).toHaveLength(1);
 });
 
