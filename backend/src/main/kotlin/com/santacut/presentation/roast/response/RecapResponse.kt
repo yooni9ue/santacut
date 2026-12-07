@@ -29,13 +29,23 @@ data class RecapResponse(
     @field:Schema(description = "상위 비율(%, 1~100). 순위와 그 순위 계산의 참가자 수로 냅니다. 순위가 없거나 참가자가 100명 아래면 null입니다.", nullable = true)
     val topPercent: Int?,
     @field:JsonProperty("ranking_pending")
-    @field:Schema(description = "최신 결과가 아직 순위에 반영되지 않았으면 true입니다. 이때는 이 API를 다시 불러 순위가 들어올 때까지 기다립니다.")
+    @field:Schema(
+        description = "다시 불러야 하면 true입니다. 최신 결과가 아직 순위에 반영되지 않았거나, 리캡 카드 문장을 아직 쓰는 중(recap_pending true)이면 true입니다. " +
+            "이때는 이 API를 다시 불러 순위와 나머지 카드가 들어올 때까지 기다립니다. 리캡을 쓰는 중에는 순위가 이미 있어도(rank가 있어도) true입니다.",
+    )
     val rankingPending: Boolean,
+    @field:JsonProperty("recap_pending")
+    @field:Schema(
+        description = "리캡 카드 문장을 아직 쓰는 중이면 true입니다. 이때 cards는 서버 집계로 만든 앞부분(NUMBERS, STAT)뿐이고(집계가 없으면 VERDICT 한 장), " +
+            "문장이 저장되면 같은 assessment_id로 나머지 카드가 붙은 완성 덱이 옵니다. 채점 뒤 길어야 약 100초 안에 false가 됩니다.",
+    )
+    val recapPending: Boolean,
     @field:ArraySchema(
         arraySchema = Schema(
             description = "카드 목록(순서 고정, 4~11장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 5)이 붙습니다. " +
                 "선물 덱: (NUMBERS), (STAT…), REASON(1), CUT(1), (PERSONA), VERDICT, CONCLUSION. 컷 아래 덱: (NUMBERS), (STAT…), CUT(1), KEEP(1), (PERSONA), VERDICT, CONCLUSION. " +
-                "근거 카드는 늘 두 장입니다. STAT은 덱이 11장(말풍선 300개 아래면 9장)을 넘지 않는 만큼만 붙습니다(입버릇, 시간대, 날짜, 스타일 순으로 남김). CUTLINE은 더 보내지 않고 표는 VERDICT의 bands로 옮겼습니다.",
+                "근거 카드는 늘 두 장입니다. STAT은 덱이 11장(말풍선 300개 아래면 9장)을 넘지 않는 만큼만 붙습니다(입버릇, 시간대, 날짜, 스타일 순으로 남김). CUTLINE은 더 보내지 않고 표는 VERDICT의 bands로 옮겼습니다. " +
+                "recap_pending이 true면 앞부분 NUMBERS·STAT만(집계가 없으면 VERDICT 한 장) 오고, 완성 덱도 이 앞부분과 같은 순서로 시작합니다.",
         ),
         schema = Schema(
             oneOf = [
@@ -49,7 +59,7 @@ data class RecapResponse(
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
             result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
-            result.top.rankingPending, RecapCardResponses.from(result),
+            result.refetchNeeded(), result.recapPending, RecapCardResponses.from(result),
         )
     }
 }

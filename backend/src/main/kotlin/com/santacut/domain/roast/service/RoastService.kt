@@ -150,6 +150,20 @@ class RoastService(
         roastRepository.save(Roast.record(assessment, draft, recordedAt))
     }
 
+    /** [assessment]의 작가 문장을 기다리며 서버 대체 문장 결과 [fallback]을 먼저 저장한다([Roast.pending]). 조회는 대기 동안 숫자·기록 카드만 보여 준다. */
+    fun recordPending(assessment: Assessment, fallback: RoastDraft, recordedAt: Instant) {
+        roastRepository.save(Roast.pending(assessment, fallback, recordedAt))
+    }
+
+    /**
+     * [assessmentId] 평가가 기다리던 작가 결과 [draft]를 반영한다([Roast.complete]). 반영했으면 참이고, 결과가 없거나(평가가 지워짐) 이미 반영했으면 거짓이다.
+     */
+    fun complete(assessmentId: String, draft: RoastDraft): Boolean =
+        roastRepository.findByAssessmentId(assessmentId)?.complete(draft) == true
+
+    /** [assessmentId] 평가가 지금 작가 문장을 기다리는 중인지([Roast.isPendingAt]). 결과가 없으면 거짓이다. */
+    fun isPending(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.isPendingAt(clock.instant()) == true
+
     /**
      * [assessmentId] 평가의 팩폭 결과를 같은 입력 재사용 때 그대로 옮겨도 되는지. 결과가 없거나, 작가를 부르지 않았거나(프롬프트 판 없음),
      * 모두 대체 문장이면 거짓이다. 이때는 작가를 한 번 새로 부른다. 대체 문장을 재사용마다 영원히 복사하지 않으려는 것이다.

@@ -40,7 +40,19 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
     fun toDeckCards(top: RecapTopResult, scoreText: String): RecapDeckCards =
         RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText).let { deck -> if (pair) RecapPartnerNotes.publicOf(deck) else deck } })
 
+    /**
+     * 작가 문장을 기다리는 동안 보여 줄 앞부분. 서버 집계로만 만든 숫자·기록 카드만 남겨, 대체 문장이 완성본처럼 보이지 않게 한다.
+     * 숫자·기록 카드가 하나도 없으면(조서 집계 없음) 빈 덱 대신 점수와 컷 표를 싣는 판정 카드 한 장을 남긴다. index는 0부터 다시 매긴다.
+     */
+    fun pendingPart(): RecapCards {
+        val head = values.filter { card -> card.kind in SERVER_KINDS }.ifEmpty { values.filter { card -> card.kind == RecapCardKind.VERDICT } }
+        return RecapCards(head.mapIndexed { index, card -> card.at(index) }, pair)
+    }
+
     companion object {
+        /** 작가 문장 없이 서버 집계로만 만드는 카드 종류. */
+        private val SERVER_KINDS = setOf(RecapCardKind.NUMBERS, RecapCardKind.STAT)
+
         /** 덱 장수 상한. 기록 카드는 이 안에 남는 자리만큼만 싣는다. */
         const val MAX_DECK_CARDS = 11
 

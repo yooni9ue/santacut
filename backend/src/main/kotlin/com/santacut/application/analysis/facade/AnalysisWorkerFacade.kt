@@ -19,9 +19,10 @@ import org.springframework.scheduling.annotation.Scheduled
 /**
  * 대기 중인 분석 작업을 꺼내 AI 점수를 매기고 순위 다시 계산을 요청하는 백그라운드 작업자.
  *
- * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 리캡 시작 표시(RECAP) → 팩폭 쓰기 → 결과 기록`, 실패하면 `정리`다.
- * 리캡(팩폭 작가·편집 호출, 검증, 실패 때 서버 대체 문장)은 평가·조서와 같은 트랜잭션에 저장한 뒤에야 작업을 성공으로 끝낸다.
- * 그래서 작업이 RANKING_PENDING·SUCCEEDED가 되면 `GET /v1/me/recap`이 완성된 덱을 바로 돌려준다.
+ * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 팩폭 준비 → 결과 기록(대체 문장 리캡) → 팩폭 쓰기 → 리캡 완성`, 실패하면 `정리`다.
+ * 채점이 끝나면 평가·조서와 서버 대체 문장으로 채운 리캡을 작가 대기 표시와 함께 한 트랜잭션에 저장하고 작업을 성공으로 끝낸다.
+ * 그래서 작업이 RANKING_PENDING이 되면 결과 화면으로 바로 넘어가고, `GET /v1/me/recap`은 작가 문장이 올 때까지 숫자·기록 카드만 `recap_pending: true`로 돌려준다.
+ * 같은 작업자가 이어서 팩폭 작가·편집 호출을 하고 그 결과로 리캡을 바꿔 저장한다. 작가가 실패하면 대체 문장 덱이, 작업자가 죽으면 대기 시간 뒤 같은 덱이 완성본이 된다.
  * 채점 스레드와 자리는 [AnalysisWorkerRunner], 리스와 트랜잭션은 [HeldJobRunner], 비용 가드와 잠금은 [AiBudgetRunner],
  * 채점과 독립된 팩폭 작가 호출(실패해도 대체 문장)은 [RoastRunner]가 맡는다.
  *
@@ -76,8 +77,9 @@ class AnalysisWorkerFacade(
     }
 
     /**
-     * 조서를 미리 만들어 두고, 채점 입력이 지난번과 같으면 지난 결과를 다시 쓰고, 아니면 AI 점수를 받아 팩폭 문장을 쓴 뒤 결과를 기록한다.
-     * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른다.
+     * 조서를 미리 만들어 두고, 채점 입력이 지난번과 같으면 지난 결과를 다시 쓰고, 아니면 AI 점수를 받아 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
+     * 팩폭 준비(작가 입력 조립)는 작업 성공이 제출 원문을 지우기 전에 한다.
+     * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른 뒤 재사용한다.
      * 팩폭 쓰기는 실패해도 대체 문장으로 채우므로 채점 결과 기록을 막지 않는다.
      */
     private fun reuseOrScore(job: AnalysisJob) {
@@ -89,10 +91,11 @@ class AnalysisWorkerFacade(
         }
         if (heldJobs.reuseIfSameDigest(attempt, dossier, freshRoast)) return
         val scored = score(attempt)
-        heldJobs.startRecap(job)
-        val roast = roasts.write(job, scored.score.hundredths, scored.score.components, dossier, budget::spendingOnRoast)
-        heldJobs.complete(attempt, scored, dossier, roast)
+        val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier)
+        val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback)
         budget.recordSuccess()
+        assessmentId ?: return
+        heldJobs.finishRecap(job, assessmentId, roasts.write(plan, budget::spendingOnRoast))
     }
 
     /**
