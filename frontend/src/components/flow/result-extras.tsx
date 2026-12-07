@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { getMyRecap, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
-import { deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS } from "./recap-cards";
+import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS, type DeliveryReveal } from "./recap-cards";
 import { ResultLinkShare } from "./result-link-share";
 
 const FONT_ERROR_MESSAGE = "공유 이미지 글꼴을 불러오지 못했어요. 다시 시도해 주세요.";
@@ -26,7 +26,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
   const [busy, setBusy] = useState(false);
   const exportLock = useRef(false);
   const exportRef = useRef<HTMLElement | null>(null);
-  const [exportPreview, setExportPreview] = useState<{ card: RecapCard; skin: string; width: number; deckRank: string | null }>();
+  const [exportPreview, setExportPreview] = useState<{ card: RecapCard; skin: string; width: number; deckRank: string | null; delivery: DeliveryReveal | null }>();
   const [exportProgress, setExportProgress] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [showContents, setShowContents] = useState(false);
@@ -51,6 +51,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
 
   const error = recapQuery.isError ? resultError(recapQuery.error) : "";
   const activeCard = recap?.cards[activeIndex];
+  const delivery = recap ? deckDelivery(recap.cards) : null;
 
   async function exportCard(resolveNode: () => HTMLElement | null | undefined, name: string, text: string, share: boolean) {
     if (exportLock.current) return;
@@ -87,7 +88,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     const card = activeCard;
     const width = cardRefs.current.recap?.getBoundingClientRect().width || 340;
     void exportCard(() => {
-      flushSync(() => setExportPreview({ card, skin: recap.skin, width, deckRank: deckRankLabel(recap.cards) }));
+      flushSync(() => setExportPreview({ card, skin: recap.skin, width, deckRank: deckRankLabel(recap.cards), delivery }));
       return exportRef.current;
     }, `santacut-recap-${String(activeIndex + 1).padStart(2, "0")}.png`, share ? recap.share_text : "", share);
   }
@@ -103,7 +104,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
       const images: Blob[] = [];
       for (const [index, card] of snapshot.cards.entries()) {
         flushSync(() => {
-          setExportPreview({ card, skin: snapshot.skin, width, deckRank: deckRankLabel(snapshot.cards) });
+          setExportPreview({ card, skin: snapshot.skin, width, deckRank: deckRankLabel(snapshot.cards), delivery: deckDelivery(snapshot.cards) });
           setExportProgress(`전체 카드 저장 준비 중 · ${index + 1} / ${snapshot.cards.length}`);
         });
         if (!exportRef.current) throw new Error("카드를 준비하지 못했어요. 다시 시도해 주세요.");
@@ -172,12 +173,12 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
           onTouchStart={event => { touchStart.current = !busy && !swipe.settling && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
           onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
           onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}>
-          <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)}
+          <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}><LiveRecapCard key={`${recap.assessment_id}-${activeIndex}`} card={activeCard} skin={recap.skin} pending={recap.ranking_pending} deckRank={deckRankLabel(recap.cards)} delivery={delivery}
             active fresh={!seenCards.has(`${recap.assessment_id}-${activeIndex}`)}
             onSeen={() => setSeenCards(seen => seen.has(`${recap.assessment_id}-${activeIndex}`) ? seen : new Set(seen).add(`${recap.assessment_id}-${activeIndex}`))}
             nodeRef={node => { cardRefs.current.recap = node; }} /></div>
           {swipe.neighbor !== null && <div aria-hidden="true" className={`flow-recap-slide is-neighbor ${swipe.neighbor > activeIndex ? "is-next" : "is-previous"}`} style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
-            <article className={recapCardClass(recap.cards[swipe.neighbor], recap.skin)}><RecapFace card={recap.cards[swipe.neighbor]} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} /></article>
+            <article className={recapCardClass(recap.cards[swipe.neighbor], recap.skin)}><RecapFace card={recap.cards[swipe.neighbor]} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} delivery={delivery} /></article>
           </div>}</div>
         </div>
         <div className="flow-recap-nav"><button type="button" disabled={busy || swipe.settling || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || swipe.settling || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
@@ -189,7 +190,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     </section>}
     {exportPreview && <div className="flow-recap-export" aria-hidden="true" style={{ width: exportPreview.width }}>
       <article ref={exportRef} className={recapCardClass(exportPreview.card, exportPreview.skin)}>
-        <RecapFace card={exportPreview.card} deckRank={exportPreview.deckRank} skin={exportPreview.skin} pending={false} />
+        <RecapFace card={exportPreview.card} deckRank={exportPreview.deckRank} skin={exportPreview.skin} pending={false} delivery={exportPreview.delivery} />
       </article>
     </div>}
     {error && <p className="flow-error" role="alert">새 결과 카드를 불러오지 못했어요. {error}</p>}
@@ -202,20 +203,20 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
  * On-screen card. A staged card plays its reveal only while it is the visible card and only on its first visit;
  * a tap, Enter or Space skips straight to the final state.
  */
-function LiveRecapCard({ card, skin, pending, deckRank, active, fresh, onSeen, nodeRef }: {
-  card: RecapCard; skin: string; pending: boolean; deckRank: string | null; active: boolean; fresh: boolean; onSeen: () => void;
+function LiveRecapCard({ card, skin, pending, deckRank, delivery, active, fresh, onSeen, nodeRef }: {
+  card: RecapCard; skin: string; pending: boolean; deckRank: string | null; delivery: DeliveryReveal | null; active: boolean; fresh: boolean; onSeen: () => void;
   nodeRef: (node: HTMLElement | null) => void;
 }) {
   // Remember the first-visit flag for this mount so marking the card as seen does not cut its reveal short.
   const [firstVisit] = useState(fresh);
   const [skipped, setSkipped] = useState(false);
   useEffect(() => { if (active) onSeen(); }, [active, onSeen]);
-  const staged = active && firstVisit && STAGED_KINDS.has(card.kind) && !skipped;
+  const staged = active && firstVisit && STAGED_KINDS.has(card.kind) && (card.kind !== "CONCLUSION" || !!delivery) && !skipped;
   return <article className={`${recapCardClass(card, skin)} ${staged ? "is-staged" : ""}`} ref={nodeRef}
     tabIndex={staged ? 0 : undefined} aria-label={staged ? "누르면 바로 다 보여요" : undefined}
     onClick={() => setSkipped(true)}
     onKeyDown={event => { if (staged && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSkipped(true); } }}>
-    <RecapFace card={card} deckRank={deckRank} skin={skin} pending={pending} live={staged} />
+    <RecapFace card={card} deckRank={deckRank} skin={skin} pending={pending} delivery={delivery} live={staged} />
   </article>;
 }
 
