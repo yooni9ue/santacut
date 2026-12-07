@@ -257,7 +257,7 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
       <Highlights items={card.highlights ?? []} />
       <p className="flow-recap-line">{card.final_line}</p>
       {!delivery && <div className="flow-recap-chips"><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span>{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}{card.hero_chip_text && <span>{card.hero_chip_text}</span>}</div>}
-      {card.santa_memo && <p className="flow-recap-memo">{card.santa_memo}</p>}{!delivery && <p className="flow-recap-friend">{card.friend_call}</p>}
+      {!delivery && card.santa_memo && <p className="flow-recap-memo">{card.santa_memo}</p>}{!delivery && <p className="flow-recap-friend">{card.friend_call}</p>}
       <p className="flow-recap-hashtags">#산타컷 #{card.band_tag}</p>
     </>;
     default: return null;

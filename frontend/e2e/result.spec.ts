@@ -340,7 +340,7 @@ test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("하루 214개")).toBeVisible();
   await page.getByRole("button", { name: "9번째 카드 결론" }).click();
   await expect(cardPosition).toContainText("09 / 09");
-  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("우리 방에서 나보다 착한 애 나와")).toBeVisible();
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).locator(".flow-arrival-time")).toHaveText("새벽 2:24");
   await expect(page.getByRole("button", { name: "다음 →" })).toBeDisabled();
   await page.getByRole("button", { name: "← 이전" }).click();
   await expect(cardPosition).toContainText("08 / 09");
