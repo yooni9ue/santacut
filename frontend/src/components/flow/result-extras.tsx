@@ -223,8 +223,8 @@ async function renderCard(node: HTMLElement) {
   let loadedFonts: FontFace[][];
   try {
     loadedFonts = await Promise.all([
-      document.fonts.load('400 16px "Santa Export Sans"'),
-      document.fonts.load('700 16px "Santa Export Sans"'),
+      document.fonts.load('400 16px "Santa Export Sans"', node.textContent ?? ""),
+      document.fonts.load('700 16px "Santa Export Sans"', node.textContent ?? ""),
       document.fonts.load('700 16px "Santa Headline"'),
       document.fonts.load('400 16px "Santa Pen"'),
     ]);
@@ -235,6 +235,8 @@ async function renderCard(node: HTMLElement) {
     throw new Error(FONT_ERROR_MESSAGE);
   }
   await document.fonts.ready;
+  // WebKit can report loaded fonts one frame before their metrics reach the export node.
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   await Promise.all(Array.from(node.querySelectorAll("img")).map(image => image.decode()));
   const { default: html2canvas } = await import("html2canvas-pro");
   const canvas = await html2canvas(node, {

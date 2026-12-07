@@ -206,6 +206,8 @@ test("공개 중과 공개 후에 PNG를 저장할 수 있다", async ({ page })
 });
 
 test("실제 판정 값으로 저장한 PNG의 글자와 모양이 유지된다", async ({ page }) => {
+  const exportFonts: string[] = [];
+  page.on("request", request => { if (request.url().includes("/fonts/NotoSansKR-")) exportFonts.push(request.url()); });
   const deck = recapDeck("realistic-verdict");
   deck.cards = deck.cards.map(card => card.kind === "VERDICT" ? {
     ...card, score_text: "85.28", score: 85.28, cut_distance: "+20.28", cut_distance_value: 20.28,
@@ -222,16 +224,33 @@ test("실제 판정 값으로 저장한 PNG의 글자와 모양이 유지된다"
   expect(image.readUInt32BE(16)).toBe(1080);
   expect(image.readUInt32BE(20)).toBe(1920);
   expect(image).toMatchSnapshot("verdict-export.png", { maxDiffPixelRatio: 0.02 });
+  expect(exportFonts.some(url => url.includes("NotoSansKR-ExportCommon.woff2"))).toBe(true);
+  expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(false);
 });
 
 test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보여준다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("missing-export-font") }));
-  await page.route("**/fonts/NotoSansKR-Variable.woff2", route => route.fulfill({ status: 404 }));
+  await page.route("**/fonts/NotoSansKR-ExportCommon.woff2", route => route.fulfill({ status: 404 }));
   await page.goto("/result");
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
   await page.getByRole("button", { name: "현재 카드 저장" }).click();
   await expect(page.getByRole("status")).toContainText("공유 이미지 글꼴을 불러오지 못했어요");
+});
+
+test("드문 한글이 든 카드에는 전체 글꼴을 불러온다", async ({ page }) => {
+  const deck = recapDeck("uncommon-hangul");
+  deck.cards = deck.cards.map(card => card.kind === "NUMBERS" ? { ...card, santa_aside: "뷁 테스트" } : card);
+  const exportFonts: string[] = [];
+  page.on("request", request => { if (request.url().includes("/fonts/NotoSansKR-")) exportFonts.push(request.url()); });
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: deck }));
+  await page.goto("/result");
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("뷁 테스트")).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
+  const image = await readFile(await download.path());
+  expect(image.readUInt32BE(16)).toBe(1080);
+  expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
 });
 
 test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위가 나오면 바꿔 찍는다", async ({ page }) => {
