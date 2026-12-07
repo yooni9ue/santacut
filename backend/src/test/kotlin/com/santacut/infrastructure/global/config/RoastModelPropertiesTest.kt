@@ -28,6 +28,13 @@ class RoastModelPropertiesTest {
     }
 
     @Test
+    fun `고쳐 쓰기 호출 생각 수준은 기본이 LOW이고 비우면 작가 호출 수준을 쓰며 모르는 값은 막는다`() {
+        assertEquals("LOW", RoastModelProperties(thinkingLevel = "HIGH").fixThinkingLevel())
+        assertEquals("HIGH", RoastModelProperties(thinkingLevel = "HIGH", repairThinkingLevel = "").fixThinkingLevel())
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(repairThinkingLevel = "LOWEST") }
+    }
+
+    @Test
     fun `어림 출력 토큰 수는 1부터 출력 상한까지만 받는다`() {
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(estimatedOutputTokens = 0) }
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxOutputTokens = 1000, estimatedOutputTokens = 1001) }

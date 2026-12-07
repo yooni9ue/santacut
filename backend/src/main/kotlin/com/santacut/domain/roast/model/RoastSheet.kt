@@ -49,6 +49,12 @@ class RoastSheet(
 
     fun isComplete(): Boolean = missingFields().isEmpty()
 
+    /**
+     * 고쳐 쓰기 호출을 부를 만큼 빈 필드가 남았는지. 판정 한 줄·근거 카드·칭호·마지막 한 줄([REPAIR_WORTHY]) 가운데 하나라도 비었을 때만 참이다.
+     * 대표와 산타의 한마디만 비었으면 서버 대체(본인 말풍선 대표, 구간 고정 문장)로 채워도 덱이 무너지지 않아 호출 하나(리캡 지연)를 아낀다.
+     */
+    fun needsRepair(): Boolean = missingFields().any { field -> field in REPAIR_WORTHY }
+
     /** 지금까지 받아 둔 근거 카드. 다시 쓰기 응답의 결론 검사가 대표 사실 칩을 이미 쓴 카드로 볼 때 쓴다. */
     fun keptEvidence(): EvidenceDrafts = evidence
 
@@ -251,5 +257,10 @@ class RoastSheet(
 
         /** 고쳐 쓰기 요청에서 필드마다 싣는 떨어진 사유 수 상한(입력 토큰 상한). */
         private const val MAX_REPAIR_REASONS = 4
+
+        /** 비면 고쳐 쓰기 호출을 부르는 필드. 이 밖의 빈 필드(대표, 산타의 한마디)는 서버 대체로 채운다. */
+        private val REPAIR_WORTHY = setOf(
+            RoastChecks.VERDICT_LINE_FIELD, EvidenceDrafts.FIELD, ConclusionDraft.TITLE_FIELD, ConclusionDraft.FINAL_LINE_FIELD,
+        )
     }
 }

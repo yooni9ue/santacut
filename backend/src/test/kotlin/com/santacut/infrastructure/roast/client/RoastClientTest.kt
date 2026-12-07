@@ -39,6 +39,16 @@ class RoastClientTest {
     }
 
     @Test
+    fun `고쳐 쓰기 호출은 작가 응답 스키마에 고쳐 쓰기 전용 생각 수준으로 보낸다`() {
+        val client = RoastClient(ChatClient.builder(chatModel), RoastModelProperties(thinkingLevel = "HIGH", editorThinkingLevel = "MEDIUM"))
+        client.repair(SYSTEM_PROMPT, USER_TEXT)
+
+        val options = chatModel.lastPrompt?.options as GoogleGenAiChatOptions
+        assertEquals(GoogleGenAiThinkingLevel.LOW, options.thinkingLevel)
+        assertEquals(RoastResponseSchema.JSON, options.responseSchema)
+    }
+
+    @Test
     fun `응답 사용량의 생각 토큰과 캐시 읽기 토큰을 그대로 옮긴다`() {
         chatModel.usage = GoogleGenAiUsage.from(
             GenerateContentResponseUsageMetadata.builder()
