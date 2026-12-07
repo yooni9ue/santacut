@@ -94,6 +94,10 @@
 
 ## 개선(P2)
 
+- [ ] **리캡 문장을 쓰는 동안 자리 카드 보여 주기**(선택, 2026-12-08 백엔드 바뀜)
+  - 무엇: 채점 직후 `GET /v1/me/recap`은 `recap_pending: true`와 함께 앞부분(`NUMBERS`, `STAT`)만 준다. 지금 화면도 `ranking_pending`(이때 함께 `true`)으로 다시 불러 나머지 카드를 붙이므로 고칠 것은 없다. 다듬는다면 `recap_pending`이 `true`인 동안 덱 끝에 "산타가 나머지 카드를 쓰는 중" 자리 카드를 두고, 공유·전체 저장 버튼은 `false`가 된 뒤에 켠다.
+  - 근거: [API 연동 가이드 7절 리캡 카드 덱](api/frontend-api-guide.md#리캡-카드-덱-get-v1merecap)의 전체 흐름 5번과 `recap_pending` 필드
+
 - [ ] **API rewrite 요청에 프록시 비밀 헤더 붙이기**(선택, 지금은 하지 않는다)
   - 왜 선택인가: IP별 한도는 기본으로 꺼져 있다(2026-12-02 오너 결정, `CLIENT_RATE_LIMIT_ENABLED=false`). 같은 와이파이·통신사 CGNAT·Vercel 프록시 뒤의 실제 사용자를 IP로 막지 않기 위해서고, 비용은 AI 비용 가드가 막는다. 그래서 이 헤더가 없어도 막히거나 느려지는 곳은 없다. 운영자가 비상시에 IP 한도를 켜고 오래 둬야 할 때만, 원본을 바로 불러 `X-Real-IP`를 속이지 못하게 이 헤더를 붙인다. 근거: [백엔드 README 「클라이언트 IP와 IP별 한도」](../backend/README.md#클라이언트-ip와-ip별-한도), [Vercel: Restricting your origin to Vercel traffic](https://vercel.com/docs/rewrites#restricting-your-origin-to-vercel-traffic)
   - 어디: 새 파일 `frontend/src/proxy.ts`(Next.js 16에서 `middleware`가 `proxy`로 바뀌었다, [proxy.js 문서](https://nextjs.org/docs/app/api-reference/file-conventions/proxy)). Proxy는 `next.config.ts`의 rewrites보다 먼저 돌고, `NextResponse.next({ request: { headers } })`로 바꾼 요청 헤더는 rewrite 목적지까지 간다. Vercel 환경 변수 `PROXY_SHARED_SECRET`(Preview·Production 각각, 서버 전용, `NEXT_PUBLIC_`을 붙이지 않는다)
