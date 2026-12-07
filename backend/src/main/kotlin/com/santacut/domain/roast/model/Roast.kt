@@ -10,6 +10,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.Table
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -17,9 +18,13 @@ import java.util.UUID
  * 평가 하나의 팩폭 결과(「팩폭 산타」 작가 문장). 채점을 끝낸 트랜잭션에서 함께 저장한다. 평가 하나에 하나다(seed.sql의 유일 인덱스).
  * 평가나 참가자를 지우면 외래 키 삭제 규칙으로 함께 지워진다.
  *
+ * 채점 직후에는 서버 대체 문장만으로 채운 결과를 작가 대기 표시([pendingSince])와 함께 먼저 저장하고([pending]), 작가가 끝나면 그 문장으로 바꾼다([complete]).
+ * 대기 표시가 [RECAP_WAIT]보다 오래됐으면(작가가 아직이거나 작업자가 죽었으면) 더 기다리지 않고 저장한 대체 문장 덱을 완성본으로 본다([isPendingAt]).
+ *
  * @property contentJson 검증을 통과한 문장과 대체 문장, 필드별 출처([RoastContent]) JSON. 말풍선 원문은 담지 않는다.
  * @property promptVersion 작가 프롬프트 판. 작가를 부르지 않았으면(꺼짐, 프롬프트 없음, 예산 막힘, 기능 전 평가 재사용) null이다.
  * @property model 작가 모델 ID. 작가를 부르지 않았으면 빈 문자열이다.
+ * @property pendingSince 작가 문장을 기다리기 시작한 시각. 대체 문장으로 먼저 저장했을 때만 있고, 작가 결과를 반영하면 지운다.
  */
 @Entity
 @Table(name = "roasts", indexes = [Index(name = "roasts_user", columnList = "user_id")])
@@ -31,6 +36,7 @@ class Roast(
     promptVersion: Int?,
     model: String,
     createdAt: Instant,
+    pendingSince: Instant? = null,
 ) {
     @Id
     @Column(name = "id")
@@ -62,11 +68,43 @@ class Roast(
     var createdAt: Instant = createdAt
         protected set
 
+    @Convert(converter = UtcInstantConverter::class)
+    @Column(name = "pending_since")
+    var pendingSince: Instant? = pendingSince
+        protected set
+
+    /** [now]에 아직 작가 문장을 기다리는 중인지. 대기 표시가 없거나 [RECAP_WAIT]가 지났으면 거짓이고, 저장한 덱이 완성본이다. */
+    fun isPendingAt(now: Instant): Boolean = pendingSince?.let { since -> now.isBefore(since.plus(RECAP_WAIT)) } == true
+
+    /**
+     * 작가가 쓴 결과 [draft]로 대체 문장을 바꾸고 대기 표시를 지운다. 대기 시간이 지난 뒤 도착한 결과도 반영한다(다음 조회부터 보인다).
+     * 이미 작가 결과를 반영했으면(대기 표시 없음) 바꾸지 않고 거짓이다.
+     */
+    fun complete(draft: RoastDraft): Boolean {
+        if (pendingSince == null) return false
+        contentJson = draft.contentJson
+        promptVersion = draft.promptVersion
+        model = draft.model
+        pendingSince = null
+        return true
+    }
+
     /** 같은 채점 입력으로 다시 낸 새 평가 [assessment]에 이 결과를 옮겨 적는다. */
     fun copyFor(assessment: Assessment, copiedAt: Instant): Roast =
         Roast(UUID.randomUUID().toString(), assessment.id, assessment.userId, contentJson, promptVersion, model, copiedAt)
 
     companion object {
+        /**
+         * 작가 문장을 기다리는 최대 시간. 프론트 결과 화면은 `ranking_pending`이 참인 동안 3초마다 40번(약 2분) 리캡을 다시 부르므로,
+         * 결과 화면이 뜬 뒤 그 안에 대기가 끝나 완성 덱(작가 문장 또는 대체 문장)을 받게 2분보다 짧게 둔다. 작가는 보통 45~90초 걸린다.
+         */
+        val RECAP_WAIT: Duration = Duration.ofSeconds(100)
+
+        /** [assessment]의 작가 문장을 기다리며 대체 문장 결과 [fallback]을 먼저 저장한다. 대기는 [recordedAt]부터다. */
+        fun pending(assessment: Assessment, fallback: RoastDraft, recordedAt: Instant): Roast = Roast(
+            UUID.randomUUID().toString(), assessment.id, assessment.userId, fallback.contentJson, fallback.promptVersion, fallback.model, recordedAt, recordedAt,
+        )
+
         /** [assessment]의 팩폭 결과. 문장과 JSON은 [draft]에 미리 만들어 둔 것이다. */
         fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant): Roast = Roast(
             UUID.randomUUID().toString(), assessment.id, assessment.userId, draft.contentJson, draft.promptVersion, draft.model, recordedAt,

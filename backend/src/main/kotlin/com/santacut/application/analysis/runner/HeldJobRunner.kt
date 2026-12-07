@@ -17,7 +17,6 @@ import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
@@ -85,8 +84,8 @@ class HeldJobRunner(
     }
 
     /**
-     * 채점을 마치고 리캡(팩폭 작가·편집 호출) 만들기를 시작한다고 짧은 트랜잭션으로 표시한다. 커밋 뒤 진행 상황 스트림이 RECAP 단계를 보낸다.
-     * 작업은 리캡을 평가와 함께 저장하는 [complete](또는 재사용)까지 실행 중으로 남는다.
+     * 같은 입력 재사용 전에 작가를 부를 때(지난 팩폭 결과를 옮길 수 없을 때) 리캡 만들기를 시작한다고 짧은 트랜잭션으로 표시한다. 커밋 뒤 진행 상황 스트림이 RECAP 단계를 보낸다.
+     * 작업은 재사용으로 끝날 때까지 실행 중으로 남는다. 새로 채점한 작업은 [complete]로 먼저 끝내고 작가를 그 뒤에 부르므로 이 표시를 쓰지 않는다.
      * 진행 단계 표시일 뿐이라 실패해도(DB 잠금 등) 작업을 실패시키지 않는다. 작업 ID와 예외 종류만 남기고 리캡 쓰기를 이어 간다.
      */
     fun startRecap(job: AnalysisJob) {
@@ -98,21 +97,33 @@ class HeldJobRunner(
     }
 
     /**
-     * 평가와 미리 만든 조서([dossier]), 팩폭 결과([roast])를 저장하고 같은 트랜잭션에서 순위 다시 계산을 요청한다.
+     * 평가와 미리 만든 조서([dossier]), 작가 문장을 기다리는 대체 문장 팩폭 결과([fallback])를 저장하고 작업을 성공으로 끝낸 뒤 같은 트랜잭션에서 순위 다시 계산을 요청한다.
+     * 커밋 뒤 진행 상황이 RANKING_PENDING이 되어 결과 화면으로 넘어가고, 리캡 조회는 작가 문장이 올 때까지 숫자·기록 카드만 보여 준다.
      * 계산은 순위 다시 계산 작업자가 모아서 한다. 시즌이 이미 마감됐으면 작업 쪽 규칙에 따라 실패로 끝내고 평가를 저장하지 않는다.
-     * 리캡 시작 표시가 있으면 리캡 단계 전체(시작 표시부터 저장까지) 걸린 시간을 작업 ID와 함께 남긴다.
+     * 저장한 평가의 ID를 돌려주고, 리스를 잃었거나 시즌이 마감돼 저장하지 않았으면 null이다(작가를 부를 필요가 없다).
      */
-    fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, roast: RoastDraft) {
-        transaction.run {
-            val job = analysisJobService.findHeld(attempt.job) ?: return@run
-            val completedAt = clock.instant()
-            if (analysisJobService.freezeIfSeasonClosed(job, completedAt)) return@run
-            val assessment = assessmentService.record(job, scored, completedAt)
-            dossierService.record(assessment, dossier, completedAt)
-            roastService.record(assessment, roast, completedAt)
-            job.recapStartedAt?.let { started -> logger.info("분석 작업 {} 리캡 단계 {}ms", job.id, Duration.between(started, completedAt).toMillis()) }
-            analysisJobService.succeed(job, assessment.id, completedAt, attempt.digestHash)
-            rankingService.requestRebuild()
+    fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, fallback: RoastDraft): String? = transaction.call {
+        val job = analysisJobService.findHeld(attempt.job) ?: return@call null
+        val completedAt = clock.instant()
+        if (analysisJobService.freezeIfSeasonClosed(job, completedAt)) return@call null
+        val assessment = assessmentService.record(job, scored, completedAt)
+        dossierService.record(assessment, dossier, completedAt)
+        roastService.recordPending(assessment, fallback, completedAt)
+        analysisJobService.succeed(job, assessment.id, completedAt, attempt.digestHash)
+        rankingService.requestRebuild()
+        assessment.id
+    }
+
+    /**
+     * 끝난 작업 [job]의 평가 [assessmentId]가 기다리던 작가 결과 [roast]를 짧은 트랜잭션으로 반영해 리캡 덱을 완성한다.
+     * 작업은 이미 성공으로 끝나 리스와 상관없다. 반영하지 못해도(평가가 지워짐, DB 잠금 등) 대체 문장 덱이 대기 시간 뒤 완성본이 되므로 예외를 내지 않는다.
+     */
+    fun finishRecap(job: AnalysisJob, assessmentId: String, roast: RoastDraft) {
+        try {
+            val applied = transaction.call { roastService.complete(assessmentId, roast) } == true
+            logger.info("분석 작업 {} 리캡 덱 완성 반영 {}", job.id, applied)
+        } catch (exception: RuntimeException) {
+            logger.warn("분석 작업 {} 리캡 덱 완성 반영 실패, 대체 문장 덱으로 남는다: {}", job.id, exception.javaClass.simpleName)
         }
     }
 

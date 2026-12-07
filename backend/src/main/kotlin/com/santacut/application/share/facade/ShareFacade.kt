@@ -97,6 +97,7 @@ class ShareFacade(
      * [assessment]의 리캡 카드 덱. 로그인 사용자 리캡 응답(`RecapFacade`)과 같은 입력으로 만들어 카드 수와 순서가 같다.
      * 이 기능 전 평가라 팩폭 문장이 없거나 읽을 수 없으면 null이고, 링크는 카드 없이 만든다.
      * 꾸밈 값 [profile]을 이미 읽었으면 넘기고, 없으면 팩폭 문장이 있을 때만 읽는다.
+     * 작가 문장을 기다리는 중이어도 공개 링크에는 반쪽 덱을 싣지 않고, 저장해 둔 서버 대체 문장으로 채운 완성 덱을 싣는다(나중에 작가 문장이 와도 링크 덱은 그대로다).
      */
     private fun recapDeckOf(assessment: Assessment, snapshot: ResultSnapshot, profile: ResultProfile? = null): RecapDeck? {
         if (!roastService.exists(assessment.id)) return null

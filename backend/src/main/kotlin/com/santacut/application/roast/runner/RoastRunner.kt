@@ -10,6 +10,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
 import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.RoastPlan
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
@@ -30,8 +31,7 @@ class RoastRunner(
     private val logger = LoggerFactory.getLogger(RoastRunner::class.java)
 
     /**
-     * 작업 [job]의 총점 [hundredths]와 항목 점수 [dimensions], 미리 만든 조서 [dossier]로 팩폭 문장을 쓴다. 작업 페이로드를 읽으므로 작업 성공 전에 부른다.
-     * [spending]은 어림 사용량을 예약한 채 작가 호출(호출마다 사용량을 기록하는 함수를 받는다)을 돌리고 예약을 푼다.
+     * 작업 [job]의 총점 [hundredths]와 항목 점수 [dimensions], 미리 만든 조서 [dossier]로 팩폭 문장을 쓴다([prepare] 뒤 [write]). 작업 페이로드를 읽으므로 작업 성공 전에 부른다.
      */
     fun write(
         job: AnalysisJob,
@@ -39,37 +39,59 @@ class RoastRunner(
         dimensions: ScoreComponents,
         dossier: DossierDraft?,
         spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastSheet) -> RoastSheet,
-    ): RoastDraft {
+    ): RoastDraft = write(prepare(job, hundredths, dimensions, dossier), spending)
+
+    /**
+     * 작가 호출 준비물([RoastPlan])을 만든다: 서버 대체 문장 결과와, 작가가 켜져 있으면 작업 페이로드로 조립한 작가 입력.
+     * 작업 성공이 페이로드를 지우므로 그 전에 부른다. 입력 조립에 실패하면 작가 입력 없이 대체 문장만 쓴다.
+     */
+    fun prepare(job: AnalysisJob, hundredths: Int, dimensions: ScoreComponents, dossier: DossierDraft?): RoastPlan {
         val seed = roastService.seedOf(job.userId, job.createdAt)
-        if (!roastService.isEnabled()) return fallback(job, hundredths, dimensions, dossier, seed)
+        val fallback = fallback(job, hundredths, dimensions, dossier, seed)
+        if (!roastService.isEnabled()) return RoastPlan(job.id, fallback, null)
         return try {
-            val prompt = promptService.latest(PromptName.ROAST)
-            val editor = editorPrompt(job)
             val started = System.nanoTime()
             val brief = roastService.brief(job, hundredths, dimensions, dossier, seed)
-            val briefMs = Duration.ofNanos(System.nanoTime() - started).toMillis()
-            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, editor, job.id, record) }
-            roastService.draft(brief, sheet, prompt).also {
-                logger.info("분석 작업 {} 팩폭 작가 단계 {}ms(입력 조립 {}ms)", job.id, Duration.ofNanos(System.nanoTime() - started).toMillis(), briefMs)
-            }
+            logger.info("분석 작업 {} 팩폭 입력 조립 {}ms", job.id, Duration.ofNanos(System.nanoTime() - started).toMillis())
+            RoastPlan(job.id, fallback, brief)
         } catch (exception: Exception) {
-            val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
-            logger.warn("분석 작업 {} 팩폭 작가 실패, 대체 문장으로 채운다: {}", job.id, reason)
-            fallback(job, hundredths, dimensions, dossier, seed)
+            logger.warn("분석 작업 {} 팩폭 입력을 조립하지 못해 대체 문장으로 채운다: {}", job.id, reasonOf(exception))
+            RoastPlan(job.id, fallback, null)
         }
     }
+
+    /**
+     * 준비물 [plan]으로 작가를 부른다. 작가 입력이 없거나 실패하면 대체 문장 결과다. 작업 페이로드를 읽지 않으므로 작업을 끝낸 뒤에도 부를 수 있다.
+     * [spending]은 어림 사용량을 예약한 채 작가 호출(호출마다 사용량을 기록하는 함수를 받는다)을 돌리고 예약을 푼다.
+     */
+    fun write(plan: RoastPlan, spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastSheet) -> RoastSheet): RoastDraft {
+        val brief = plan.brief ?: return plan.fallback
+        return try {
+            val prompt = promptService.latest(PromptName.ROAST)
+            val editor = editorPrompt(plan.jobId)
+            val started = System.nanoTime()
+            val sheet = spending(roastService.estimateUsage(brief, prompt)) { record -> roastService.ask(brief, prompt, editor, plan.jobId, record) }
+            roastService.draft(brief, sheet, prompt).also {
+                logger.info("분석 작업 {} 팩폭 작가 단계 {}ms", plan.jobId, Duration.ofNanos(System.nanoTime() - started).toMillis())
+            }
+        } catch (exception: Exception) {
+            logger.warn("분석 작업 {} 팩폭 작가 실패, 대체 문장으로 채운다: {}", plan.jobId, reasonOf(exception))
+            plan.fallback
+        }
+    }
+
+    private fun reasonOf(exception: Exception): String = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
 
     /**
      * 편집 프롬프트(작가 프롬프트 17판과 함께 쓰는 roast-editor). 편집이 꺼져 있으면 읽지 않고 null이다. 읽다 실패해도(프롬프트 없음, DB 오류) null이고,
      * 작가는 편집 없이 첫 응답 후보를 서버 규칙으로만 고른다. 편집 프롬프트 때문에 작가 전체가 대체 문장으로 넘어가지 않게 한다.
      */
-    private fun editorPrompt(job: AnalysisJob): Prompt? {
+    private fun editorPrompt(jobId: String): Prompt? {
         if (!roastService.isEditorEnabled()) return null
         return try {
             promptService.latest(PromptName.ROAST_EDITOR)
         } catch (exception: Exception) {
-            val reason = (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName
-            logger.warn("분석 작업 {} 편집 프롬프트를 읽지 못해 편집 없이 쓴다: {}", job.id, reason)
+            logger.warn("분석 작업 {} 편집 프롬프트를 읽지 못해 편집 없이 쓴다: {}", jobId, reasonOf(exception))
             null
         }
     }

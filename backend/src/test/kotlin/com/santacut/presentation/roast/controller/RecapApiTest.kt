@@ -109,6 +109,7 @@ class RecapApiTest @Autowired constructor(
         mockMvc.perform(get(RECAP_PATH).cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.ranking_pending").value(false))
+            .andExpect(jsonPath("$.recap_pending").value(false))
             .andExpect(jsonPath("$.rank").isNumber)
             .andExpect(jsonPath("$.top_percent").doesNotExist())
             .andExpect(jsonPath("$.cards[*].rank", everyItem(notNullValue())))
@@ -313,10 +314,36 @@ class RecapApiTest @Autowired constructor(
         }
     }
 
+    @Test
+    fun `작가 문장을 기다리는 동안은 순위가 나왔어도 숫자·기록 카드만 recap_pending과 ranking_pending을 참으로 돌려준다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.recap_pending").value(true))
+            .andExpect(jsonPath("$.ranking_pending").value(true))
+            .andExpect(jsonPath("$.rank").isNumber)
+            .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
+            .andExpect(jsonPath("$.cards[0].index").value(0))
+            .andExpect(jsonPath("$.cards[*].kind", everyItem(`in`(listOf("NUMBERS", "STAT")))))
+    }
+
+    @Test
+    fun `작가 문장을 기다리는 결과도 조서 집계가 없으면 빈 덱 대신 판정 카드 한 장을 돌려준다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = false, recapPending = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.recap_pending").value(true))
+            .andExpect(jsonPath("$.cards.length()").value(1))
+            .andExpect(jsonPath("$.cards[0].kind").value("VERDICT"))
+    }
+
     /**
      * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
      * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
      * [withDossier]면 조서 [dossier]도 저장하고, [ranked]가 거짓이면 순위를 다시 계산하지 않아 순위 반영 전 상태로 둔다.
+     * [recapPending]이면 팩폭 결과를 작가 문장을 기다리는 대체 문장 결과로 저장한다.
      */
     private fun participantWithResult(
         scores: List<Int>,
@@ -325,6 +352,7 @@ class RecapApiTest @Autowired constructor(
         withDossier: Boolean = false,
         ranked: Boolean = true,
         dossier: DossierDraft = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS)),
+        recapPending: Boolean = false,
     ): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
@@ -332,7 +360,9 @@ class RecapApiTest @Autowired constructor(
         val score = Score.shrunk(scores.map { BigDecimal(it) }, LowConfidenceDimensions.NONE, null)
         transactionTemplate.executeWithoutResult {
             val assessment = assessmentService.record(job, ScoredAssessment(score, 1, null, EarnedBadges(emptyList())), now)
-            if (withRoast) roastService.record(assessment, roastService.fallbackDraft(score.hundredths, score.components, dossier, 0), now)
+            val fallback = roastService.fallbackDraft(score.hundredths, score.components, dossier, 0)
+            if (withRoast) roastService.record(assessment, fallback, now)
+            if (recapPending) roastService.recordPending(assessment, fallback, now)
             if (withDossier) dossierService.record(assessment, dossier, now)
             if (legacyJson != null) roastService.record(assessment, RoastDraft(legacyJson, LEGACY_PROMPT_VERSION, LEGACY_MODEL), now)
             if (ranked) rankingService.rebuild(now)

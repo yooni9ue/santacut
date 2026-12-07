@@ -134,8 +134,8 @@ class AnalysisJob(
     }
 
     /**
-     * 채점을 마치고 리캡 만들기를 시작했다고 표시한다. 실행 중인 작업만 표시할 수 있다. 작업은 리캡을 저장할 때까지 실행 중으로 남고,
-     * 리캡을 평가와 같은 트랜잭션에 저장한 뒤에야 [succeed]로 끝난다.
+     * 리캡 만들기를 시작했다고 표시한다. 실행 중인 작업만 표시할 수 있다. 같은 입력 재사용 전에 작가를 부를 때만 쓰고, 작업은 재사용으로 [succeed]할 때까지 실행 중으로 남는다.
+     * 새로 채점한 작업은 대체 문장 리캡과 함께 먼저 [succeed]하고 작가 문장은 그 뒤에 채우므로 이 표시를 거치지 않는다.
      */
     fun startRecap(now: Instant) {
         verifyTransition(status == AnalysisJobStatus.RUNNING)
