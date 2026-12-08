@@ -17,18 +17,20 @@ function renderDeck(data: RecapResponse) {
 }
 
 const report: RecapReport = {
-  title: "밤 11시의 소집 담당자, 올해 단톡방 감사 보고서",
-  lead: "산타 감사팀은 말풍선 3,412개를 모두 검토했다.",
+  title: "밤 11시의 소집 담당자 분석 보고서",
+  lead: "총점 72.40점으로 선물 컷을 넘겼습니다. 밤 11시에 가장 많이 말합니다. 약속을 먼저 꺼내는 소집 담당입니다.",
+  summary_points: ["총점 72.40점으로 선물 컷을 넘겼습니다.", "밤 11시에 가장 많이 말합니다.", "약속을 먼저 꺼내는 소집 담당입니다."],
   sections: [
-    { key: "overview", heading: "1. 조사 개요", paragraphs: ["이번 감사는 한 해 전체를 본다.", "활동의 꾸준함도 살폈다."], quotes: [{ text: "오늘 뭐 먹지", note: null }] },
-    { key: "scenes", heading: "4. 주요 장면", paragraphs: ["첫 장면은 모임을 여는 말이다.", "두 번째 장면은 감사 인사다."], quotes: [
+    { key: "overview", heading: "1. 기본 현황", headline: "이분이 이 방의 대화량을 떠받칩니다", facts: ["말풍선 3,412개", "방 평균 2.4배"],
+      paragraphs: ["이번 분석은 한 해 전체를 봅니다.", "활동의 꾸준함도 살폈습니다."], quotes: [{ text: "오늘 뭐 먹지", note: null }] },
+    { key: "scenes", heading: "4. 결정적 장면", headline: null, facts: [], paragraphs: ["첫 장면은 모임을 여는 말입니다.", "두 번째 장면은 감사 인사입니다."], quotes: [
       { text: "이번 주 금요일 다 모여 ㄱㄱ", note: "3월, 모임 날짜를 정하던 중" },
       { text: "고마워 진짜 덕분에 살았다", note: "도움을 받은 뒤 바로 남긴 말" },
     ] },
   ],
 };
 
-test("a ready report is drawn as a long-form page on the card skin, keeping rank and card sharing", async () => {
+test("a ready report is drawn as a long-form page with a summary list and per-section headline, fact chips and paragraphs", async () => {
   renderDeck({ ...recap, skin: "COAL", report, report_pending: false, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const page = within(region).getByRole("article", { name: report.title });
@@ -37,15 +39,20 @@ test("a ready report is drawn as a long-form page on the card skin, keeping rank
   expect(screen.queryByText("지금 카드")).toBeNull();
   expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
   expect(within(page).getByRole("heading", { level: 3 })).toHaveTextContent(report.title);
-  expect(within(page).getByText(report.lead)).toBeInTheDocument();
+  expect(within(within(page).getByRole("list", { name: "분석 요약" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(report.summary_points);
+  expect(within(page).queryByText(report.lead)).toBeNull();
   expect(page.querySelector(".flow-recap-chips")).toHaveTextContent("굴뚝에 걸쳐서 통과72.40점컷 +7.40");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 조사 개요", "4. 주요 장면"]);
-  const overview = within(page).getByRole("region", { name: "1. 조사 개요" });
-  expect(Array.from(overview.querySelectorAll("p, blockquote")).map(node => node.textContent)).toEqual(["이번 감사는 한 해 전체를 본다.", "활동의 꾸준함도 살폈다.", "오늘 뭐 먹지"]);
-  const scenes = within(page).getByRole("region", { name: "4. 주요 장면" });
+  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 기본 현황", "4. 결정적 장면"]);
+  const overview = within(page).getByRole("region", { name: "1. 기본 현황" });
+  expect(overview.querySelector(".flow-recap-report-headline")).toHaveTextContent("이분이 이 방의 대화량을 떠받칩니다");
+  expect(Array.from(overview.querySelectorAll(".flow-recap-report-facts span")).map(node => node.textContent)).toEqual(["말풍선 3,412개", "방 평균 2.4배"]);
+  expect(Array.from(overview.querySelectorAll("p.flow-recap-line, blockquote")).map(node => node.textContent)).toEqual(["이번 분석은 한 해 전체를 봅니다.", "활동의 꾸준함도 살폈습니다.", "오늘 뭐 먹지"]);
+  const scenes = within(page).getByRole("region", { name: "4. 결정적 장면" });
+  expect(scenes.querySelector(".flow-recap-report-headline")).toBeNull();
+  expect(scenes.querySelector(".flow-recap-report-facts")).toBeNull();
   expect(Array.from(scenes.querySelectorAll("blockquote, figcaption, p")).map(node => node.textContent)).toEqual([
-    "이번 주 금요일 다 모여 ㄱㄱ", "3월, 모임 날짜를 정하던 중", "첫 장면은 모임을 여는 말이다.",
-    "고마워 진짜 덕분에 살았다", "도움을 받은 뒤 바로 남긴 말", "두 번째 장면은 감사 인사다.",
+    "이번 주 금요일 다 모여 ㄱㄱ", "3월, 모임 날짜를 정하던 중", "첫 장면은 모임을 여는 말입니다.",
+    "고마워 진짜 덕분에 살았다", "도움을 받은 뒤 바로 남긴 말", "두 번째 장면은 감사 인사입니다.",
   ]);
   expect(scenes.querySelectorAll(".flow-recap-bubble")).toHaveLength(2);
   expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
@@ -54,17 +61,27 @@ test("a ready report is drawn as a long-form page on the card skin, keeping rank
   expect(screen.queryByText(/보고서를 쓰는 중/)).toBeNull();
 });
 
+test("an older report without summary_points, headline or facts keeps its lead paragraph and plain sections", async () => {
+  const older: RecapReport = { title: "예전 보고서", lead: "예전 요약 단락입니다.", sections: [{ key: "overview", heading: "1. 조사 개요", paragraphs: ["예전 문단입니다.", "둘째 문단입니다."], quotes: [] }] };
+  renderDeck({ ...recap, report: older, report_pending: false });
+  const page = await screen.findByRole("article", { name: older.title });
+  expect(page.querySelector(".flow-recap-report-lead")).toHaveTextContent(older.lead);
+  expect(within(page).queryByRole("list", { name: "분석 요약" })).toBeNull();
+  expect(page.querySelector(".flow-recap-report-headline")).toBeNull();
+  expect(page.querySelector(".flow-recap-report-facts")).toBeNull();
+});
+
 test("while the report is being written the same report page shows a skeleton of its seven sections, never the carousel", async () => {
   renderDeck({ ...recap, ranking_pending: true, report: null, report_pending: true, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  const page = within(region).getByRole("article", { name: "산타 감사 보고서 작성 중" });
+  const page = within(region).getByRole("article", { name: "산타 분석 보고서 작성 중" });
   expect(page).toHaveClass("flow-recap-card", "flow-recap-report");
   expect(page).toHaveAttribute("aria-busy", "true");
   expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
-  expect(within(page).getByRole("status")).toHaveTextContent("산타 감사팀이 보고서를 쓰는 중이에요");
+  expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getByRole("status")).toHaveClass("flow-status-pill");
   expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
-    "1. 조사 개요", "2. 대화 습관 분석", "3. 대화 속 역할", "4. 주요 장면", "5. 항목별 평가", "6. 종합 판정", "7. 산타의 권고",
+    "1. 기본 현황", "2. 말버릇 분석", "3. 방 안의 포지션", "4. 결정적 장면", "5. 항목별 점수", "6. 최종 판정", "7. 분석관 권고",
   ]);
   expect(page.querySelectorAll(".flow-recap-report-placeholder").length).toBeGreaterThan(0);
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
@@ -76,12 +93,12 @@ test("while the report is being written the same report page shows a skeleton of
 test("while the cards are still being written the skeleton stays and the share tools wait", async () => {
   renderDeck({ ...recap, ranking_pending: true, cards: cards.slice(0, 3), report: null, report_pending: true, recap_pending: true });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(region).getByRole("article", { name: "산타 감사 보고서 작성 중" })).toBeInTheDocument();
+  expect(within(region).getByRole("article", { name: "산타 분석 보고서 작성 중" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
 });
 
-test("a finished wait without a report still reads as a report, built from the card text", async () => {
+test("a finished wait without a report still reads as a report, each card laid out as headline, fact chips and separate lines", async () => {
   renderDeck({ ...recap, report: null, report_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const page = within(region).getByRole("article", { name: "약속 발사대" });
@@ -90,18 +107,32 @@ test("a finished wait without a report still reads as a report, built from the c
   expect(screen.queryByText("지금 카드")).toBeNull();
   expect(screen.queryByText(/보고서를 쓰는 중/)).toBeNull();
   expect(page.querySelector(".flow-recap-report-lead")).toHaveTextContent("물음표 들고 겨우 통과한 한 해");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 올해의 숫자", "2. 산타 픽 장면", "3. 캐릭터", "4. 판정", "5. 결론"]);
-  const numbers = within(page).getByRole("region", { name: "1. 올해의 숫자" });
-  expect(numbers.querySelectorAll("p")).toHaveLength(3);
-  expect(numbers).toHaveTextContent("올해 단톡방에 보낸 말풍선은… 3,412개 · 방 평균의 2.4배 · 5명 중 1위 · 최장 23일 연속 단톡 출근 · 조용할 틈을 안 주는 타입");
-  const scenes = within(page).getByRole("region", { name: "2. 산타 픽 장면" });
-  expect(Array.from(scenes.querySelectorAll("blockquote, figcaption, p")).map(node => node.textContent)).toEqual([
-    "○○이는 언제 가능?", "내 최다 입버릇", "약속발사상 · 판은 늘 여기서 열렸다. 거절은 받아 본 적 없다.",
-    "감사품절상 · '고마워' 0번 · 고맙다는 말이 품절됐다.",
+  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
+    "1. 올해의 숫자", "2. 시간대", "3. 입버릇", "4. 산타 픽 장면", "5. 캐릭터", "6. 판정", "7. 결론",
   ]);
-  expect(within(page).getByRole("region", { name: "3. 캐릭터" })).toHaveTextContent("약속 발사대(호들갑 원탑) · 설명은 길게 하고 답장은 짧게 닫는 사람. · 최고 17연타, 평균 11자");
-  expect(within(page).getByRole("region", { name: "4. 판정" })).toHaveTextContent("착한 아이 · 굴뚝에 걸쳐서 통과 · 물음표 들고 겨우 통과한 한 해");
-  expect(within(page).getByRole("region", { name: "5. 결론" })).toHaveTextContent("약속은 네가 쏘고 선물은 산타가. · 내년에도 'ㄱ?' 보이면 산타가 먼저 알아본다.우리 방에서 나보다 착한 애 나와");
+  const section = (name: string) => within(page).getByRole("region", { name });
+  const parts = (name: string) => ({
+    headline: section(name).querySelector(".flow-recap-report-headline")?.textContent ?? null,
+    facts: Array.from(section(name).querySelectorAll(".flow-recap-report-facts span")).map(node => node.textContent),
+    lines: Array.from(section(name).querySelectorAll("p.flow-recap-line")).map(node => node.textContent),
+  });
+  expect(parts("1. 올해의 숫자")).toEqual({
+    headline: "올해 단톡방에 보낸 말풍선은… 3,412개", facts: ["방 평균의 2.4배 · 5명 중 1위", "최장 23일 연속 단톡 출근"], lines: ["조용할 틈을 안 주는 타입"],
+  });
+  expect(parts("2. 시간대")).toEqual({
+    headline: "올해 가장 자주 출몰한 시간은… 밤 11시", facts: ["새벽 비율 31%"], lines: ["자기 전 수다가 하루 중 최고치", "내일의 나한테 졸음 떠넘김"],
+  });
+  const scenes = section("4. 산타 픽 장면");
+  expect(parts("4. 산타 픽 장면").facts).toEqual(["'ㄱ?' 19번", "'고마워' 0번"]);
+  expect(Array.from(scenes.querySelectorAll("blockquote, figcaption, p.flow-recap-line")).map(node => node.textContent)).toEqual([
+    "○○이는 언제 가능?", "내 최다 입버릇", "약속발사상: 판은 늘 여기서 열렸다. 거절은 받아 본 적 없다.", "감사품절상: 고맙다는 말이 품절됐다.",
+  ]);
+  expect(parts("5. 캐릭터")).toEqual({ headline: "약속 발사대", facts: ["호들갑 원탑", "최고 17연타", "평균 11자"], lines: ["설명은 길게 하고 답장은 짧게 닫는 사람."] });
+  expect(parts("6. 판정")).toEqual({ headline: "굴뚝에 걸쳐서 통과", facts: ["착한 아이", "72.40점", "컷 +7.40"], lines: [] });
+  expect(parts("7. 결론")).toEqual({
+    headline: "약속은 네가 쏘고 선물은 산타가.", facts: ["말풍선 3,412개", "단톡 지분 41%", "최장 연속 23일", "올해 ㅋㅎ 4,210개"],
+    lines: ["내년에도 'ㄱ?' 보이면 산타가 먼저 알아본다.", "우리 방에서 나보다 착한 애 나와"],
+  });
   expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
 });
@@ -137,8 +168,8 @@ test("polling keeps going while the cards or the report are pending and the repo
     .mockImplementation(async request => ({ config: request, status: 200, statusText: "OK", headers: {}, data: { ...recap, report, report_pending: false } }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ResultExtras recapAvailable /></QueryClientProvider>);
-  expect(await screen.findByText("산타 감사팀이 보고서를 쓰는 중이에요")).toBeInTheDocument();
+  expect(await screen.findByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeInTheDocument();
   await act(() => client.refetchQueries({ queryKey: ["me", "recap"] }));
   expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();
-  expect(screen.queryByText("산타 감사팀이 보고서를 쓰는 중이에요")).toBeNull();
+  expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
 });

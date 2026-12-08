@@ -11,12 +11,17 @@ import com.santacut.domain.analysis.model.ScoredAssessment
 import com.santacut.domain.analysis.model.ScoringAttempt
 import com.santacut.domain.analysis.model.ScoringFailure
 import com.santacut.domain.analysis.service.AnalysisScoringService
+import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.global.exception.SantaCutException
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
+import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.RoastPlan
+import com.santacut.domain.roast.model.RoastReport
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Future
 
 /**
  * 대기 중인 분석 작업을 꺼내 AI 점수를 매기고 순위 다시 계산을 요청하는 백그라운드 작업자.
@@ -90,11 +95,7 @@ class AnalysisWorkerFacade(
     private fun reuseOrScore(job: AnalysisJob) {
         val attempt = scoring.prepare(job, promptService.latest(PromptName.SCORE))
         val dossier = heldJobs.draftDossier(job)
-        val freshRoast = heldJobs.assessmentNeedingRoast(attempt)?.let { previous ->
-            heldJobs.startRecap(job)
-            roasts.write(job, previous.scoreHundredths, previous.dimensionScores(), dossier, budget::spendingOnRoast)
-        }
-        if (heldJobs.reuseIfSameDigest(attempt, dossier, freshRoast)) return
+        if (reuseSameDigest(job, attempt, dossier)) return
         val scored = score(attempt)
         val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier)
         val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))
@@ -102,18 +103,53 @@ class AnalysisWorkerFacade(
         assessmentId ?: return
         val writerReserved = CompletableFuture<Unit>()
         val report = reports.start(plan, dossier, writerReserved, budget::spendingOnReport)
-        val draft = try {
-            roasts.write(plan) { estimate, calls ->
-                budget.spendingOnRoast(estimate) { record ->
-                    writerReserved.complete(Unit)
-                    calls(record)
-                }
-            }
-        } finally {
-            writerReserved.complete(Unit)
-        }
+        val draft = writeRoast(plan, writerReserved)
         heldJobs.finishRecap(job, assessmentId, draft)
         heldJobs.finishReport(job, assessmentId, reports.await(report, job.id))
+    }
+
+    /**
+     * 채점 입력이 지난번과 같으면 지난 결과를 다시 써 이 작업을 끝내고 참을 돌려준다. 지난 작업이 없으면 거짓이다(새로 채점한다).
+     * 지난 팩폭 결과를 그대로 옮길 수 없으면 작가를 한 번 새로 부르고, 지난 결과에 장문 보고서가 없으면(지난 보고서가 떨어졌거나 꺼져 있었으면)
+     * 보고서도 이번 작업에서 새로 쓴다. 보고서는 새로 채점할 때처럼 작가와 나란히 쓰고, 결과를 옮겨 적을 때 보고서 대기 표시를 남긴 뒤 반영한다.
+     */
+    private fun reuseSameDigest(job: AnalysisJob, attempt: ScoringAttempt, dossier: DossierDraft?): Boolean {
+        val needingRoast = heldJobs.assessmentNeedingRoast(attempt)
+        val needingReport = heldJobs.assessmentNeedingReport(attempt)
+        val previous = needingRoast ?: needingReport ?: return heldJobs.reuseIfSameDigest(attempt, dossier).handled
+        val plan = roasts.prepare(job, previous.scoreHundredths, previous.dimensionScores(), dossier)
+        val reportPlanned = needingReport != null && reports.isPlanned(plan)
+        val writerReserved = CompletableFuture<Unit>()
+        val report = if (reportPlanned) reports.start(plan, dossier, writerReserved, budget::spendingOnReport) else null
+        val freshRoast = needingRoast?.let {
+            heldJobs.startRecap(job)
+            writeRoast(plan, writerReserved)
+        }
+        writerReserved.complete(Unit)
+        val reuse = heldJobs.reuseIfSameDigest(attempt, dossier, freshRoast, reportPlanned)
+        if (report != null) finishReusedReport(job, reuse.assessmentId, report)
+        return reuse.handled
+    }
+
+    /** 재사용으로 옮겨 적은 평가 [assessmentId]에 새로 쓴 장문 보고서 [report]를 반영한다. 옮겨 적지 않았으면(리스 잃음, 시즌 마감) 보고서를 멈춘다. */
+    private fun finishReusedReport(job: AnalysisJob, assessmentId: String?, report: Future<RoastReport?>) {
+        if (assessmentId == null) {
+            report.cancel(true)
+            return
+        }
+        heldJobs.finishReport(job, assessmentId, reports.await(report, job.id))
+    }
+
+    /** 준비물 [plan]으로 팩폭 작가를 부른다. 작가가 비용을 예약하는 순간(또는 예약 없이 끝나면) [writerReserved]로 장문 보고서에 알린다. */
+    private fun writeRoast(plan: RoastPlan, writerReserved: CompletableFuture<Unit>): RoastDraft = try {
+        roasts.write(plan) { estimate, calls ->
+            budget.spendingOnRoast(estimate) { record ->
+                writerReserved.complete(Unit)
+                calls(record)
+            }
+        }
+    } finally {
+        writerReserved.complete(Unit)
     }
 
     /**

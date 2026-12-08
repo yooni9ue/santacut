@@ -63,7 +63,7 @@ data class RecapResponse(
     )
     val cards: RecapCardResponses,
     @field:Schema(
-        description = "장문 보고서(2026-12-08 추가). 산타 감사팀이 쓴 보고서 형태의 긴 글로, 카드가 다 담지 못한 숫자·장면·항목 점수를 풀어 설명합니다. " +
+        description = "장문 보고서(2026-12-08 추가). 산타 분석관이 브리핑하는 분석 보고서 형태의 긴 글로(요약 줄, 절마다 한 줄 판정·근거 칩·문단), 카드가 다 담지 못한 숫자·장면·항목 점수를 풀어 설명합니다. " +
             "채점 뒤 카드 문장과 나란히 쓰며, 쓰는 동안은 null이고 report_pending·ranking_pending이 true입니다. 보고서 호출이 꺼졌거나 실패·검증 탈락했거나 기능 전 결과면 " +
             "report_pending이 false여도 null이니 그때는 카드를 보여 줍니다. 공유 링크에는 싣지 않습니다(공유는 카드 그대로).",
         nullable = true,

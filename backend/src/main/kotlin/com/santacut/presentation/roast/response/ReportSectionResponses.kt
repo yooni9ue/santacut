@@ -7,7 +7,9 @@ import com.santacut.application.roast.result.RecapReportSection
 class ReportSectionResponses(@field:JsonValue private val values: List<ReportSectionResponse>) {
     companion object {
         fun from(sections: List<RecapReportSection>): ReportSectionResponses = ReportSectionResponses(
-            sections.map { section -> ReportSectionResponse(section.key, section.heading, section.paragraphs, ReportQuoteResponses.from(section.quotes)) },
+            sections.map { section ->
+                ReportSectionResponse(section.key, section.heading, section.headline, section.facts, section.paragraphs, ReportQuoteResponses.from(section.quotes))
+            },
         )
     }
 }

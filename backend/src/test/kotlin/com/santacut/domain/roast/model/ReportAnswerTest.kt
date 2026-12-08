@@ -27,14 +27,17 @@ class ReportAnswerTest {
         val scenes = report.sections.single { section -> section.key == ReportSectionKind.SCENES.key }
         assertEquals(listOf(LINES.getValue(1), LINES.getValue(3)), scenes.quotes.map(RoastReportQuote::text))
         assertEquals(scenes.paragraphs.size, scenes.quotes.size)
-        assertTrue(report.length() in 2000..6500, report.length().toString())
+        assertTrue(report.length() in 2000..7000, report.length().toString())
+        assertEquals(answer.summaryPoints, report.summaryPoints)
+        assertEquals(answer.sections.map { section -> section.headline }, report.sections.map(RoastReportSection::headline))
+        assertEquals(answer.sections.map { section -> section.facts }, report.sections.map(RoastReportSection::facts))
     }
 
     @Test
     fun `절이 빠지거나 문단이 하나뿐이거나 숫자도 인용도 없는 절은 떨어진다`() {
         val missing = answer.copy(sections = answer.sections.filterNot { section -> section.key == ReportSectionKind.ROLE.key })
         val single = answer.withSection(ReportSectionKind.ROLE) { section -> section.copy(paragraphs = section.paragraphs.take(1)) }
-        val empty = answer.withSection(ReportSectionKind.ROLE) { section -> section.copy(paragraphs = listOf("$FILLER 대상자는 방에서 늘 성실한 모습을 보였다.", "$FILLER 대상자는 다른 사람의 말을 끝까지 들어 주었다.")) }
+        val empty = answer.withSection(ReportSectionKind.ROLE) { section -> section.copy(facts = emptyList(), paragraphs = listOf("$FILLER 이분은 방에서 늘 성실한 모습을 보였습니다.", "$FILLER 이분은 다른 사람의 말을 끝까지 들어 주었습니다.")) }
 
         assertEquals("section_keys", missing.review(grounds).reason)
         assertEquals("role:paragraphs", single.review(grounds).reason)
@@ -58,7 +61,7 @@ class ReportAnswerTest {
         val invented = answer.withSection(ReportSectionKind.OVERVIEW) { section ->
             section.copy(paragraphs = listOf(section.paragraphs.first() + " $INVENTED_SENTENCE") + section.paragraphs.drop(1))
         }
-        val small = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = section.paragraphs + "감사팀은 2026년 한 해 동안 대상자의 습관 세 가지를 따로 골라 두 번씩 다시 읽었고, 그 결과가 앞의 판단과 같다는 점을 확인했다.") }
+        val small = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = section.paragraphs + "분석관은 2026년 한 해 동안 이분의 습관 세 가지를 따로 골라 두 번씩 다시 읽었고, 그 결과가 앞의 판단과 같다는 점을 다른 지표와 맞춰 보며 한 번 더 확인했습니다.") }
 
         val check = invented.review(grounds)
         val report = assertNotNull(check.report, check.reason)
@@ -95,13 +98,46 @@ class ReportAnswerTest {
     }
 
     @Test
-    fun `요약의 민감한 문장은 빼고, 빼서 요약이 짧아지면 떨어진다`() {
-        val sensitive = answer.copy(summary = answer.summary + " 대상자는 병원 진료 일정도 방에 자주 공유했다.")
-        val shortened = answer.copy(summary = "총점은 73.90점이다. 대상자는 병원 진료 일정도 방에 자주 공유했다.")
+    fun `요약 줄의 민감한 문장은 그 줄만 빼고, 빼서 두 줄보다 적어지면 떨어진다`() {
+        val sensitive = answer.copy(summaryPoints = answer.summaryPoints.take(2) + "이분은 병원 진료 일정도 방에 자주 공유했습니다.")
+        val shortened = answer.copy(summaryPoints = listOf("총점은 73.90점입니다.", "이분은 병원 진료 일정도 방에 자주 공유했습니다."))
 
         val report = assertNotNull(sensitive.review(grounds).report, sensitive.review(grounds).reason)
+        assertEquals(answer.summaryPoints.take(2), report.summaryPoints)
         assertFalse("병원" in report.summary)
-        assertEquals("summary_length", shortened.review(grounds).reason)
+        assertEquals("summary_points", shortened.review(grounds).reason)
+    }
+
+    @Test
+    fun `한 줄 판정이 길이 밖이거나 입력에 없는 숫자를 쓰면 판정만 빼고 통과한다`() {
+        val long = answer.withSection(ReportSectionKind.HABITS) { section -> section.copy(headline = "이분은 밤마다 방을 깨우고 아침에는 조용히 사라지는 야행성 소집 담당입니다") }
+        val invented = answer.withSection(ReportSectionKind.HABITS) { section -> section.copy(headline = "이분은 4,821번 방을 깨웁니다") }
+
+        listOf(long, invented).forEach { changed ->
+            val report = assertNotNull(changed.review(grounds).report, changed.review(grounds).reason)
+            assertNull(report.sections.single { section -> section.key == ReportSectionKind.HABITS.key }.headline)
+        }
+    }
+
+    @Test
+    fun `근거 칩은 입력에 없는 숫자를 쓰거나 길이 밖이거나 가림 표시가 있으면 그 칩만 뺀다`() {
+        val chips = answer.withSection(ReportSectionKind.HABITS) { section ->
+            section.copy(facts = listOf("밤 11시 말풍선 349개", "방 열기 4,821번", "밤 11시 말풍선 349개로 보통 사람의 5.2배에 달하는 수준", "${QuoteText.NAME_MASK}에게 '고마워' 53번"))
+        }
+
+        val check = chips.review(grounds)
+        val report = assertNotNull(check.report, check.reason)
+        assertEquals(listOf("밤 11시 말풍선 349개"), report.sections.single { section -> section.key == ReportSectionKind.HABITS.key }.facts)
+    }
+
+    @Test
+    fun `3판까지 저장한 보고서는 요약 줄·한 줄 판정·근거 칩 없이 읽힌다`() {
+        val report = assertNotNull(RoastReport.read(V3_STORED, TestRoasts.mapper))
+
+        assertEquals("예전 요약 단락입니다.", report.summary)
+        assertTrue(report.summaryPoints.isEmpty())
+        assertNull(report.sections.single().headline)
+        assertTrue(report.sections.single().facts.isEmpty())
     }
 
     @Test
@@ -135,7 +171,7 @@ class ReportAnswerTest {
     @Test
     fun `같은 문장을 되풀이하거나 가림 표시를 옮기면 떨어진다`() {
         val repeated = answer.withSection(ReportSectionKind.ADVICE) { section -> section.copy(paragraphs = section.paragraphs + answer.sections.first().paragraphs.first()) }
-        val marked = answer.withSection(ReportSectionKind.ADVICE) { section -> section.copy(paragraphs = section.paragraphs + "[다른 사람] 쪽 반응을 보면 대상자의 제안은 대체로 받아들여졌고, 모임은 대상자가 정한 날짜에 그대로 열린 경우가 많았던 것으로 보인다.") }
+        val marked = answer.withSection(ReportSectionKind.ADVICE) { section -> section.copy(paragraphs = section.paragraphs + "[다른 사람] 쪽 반응을 보면 이분의 제안은 대체로 받아들여졌고, 모임은 이분이 정한 날짜에 그대로 열린 경우가 많았던 것으로 보여서 소집 담당이라는 판단과 맞아떨어집니다.") }
 
         assertEquals("repeat", repeated.review(grounds).reason)
         assertEquals("marker", marked.review(grounds).reason)
@@ -166,7 +202,7 @@ class ReportAnswerTest {
 
     @Test
     fun `전체 길이가 범위보다 짧으면 떨어진다`() {
-        val short = answer.copy(sections = answer.sections.map { section -> section.copy(paragraphs = section.paragraphs.map { paragraph -> paragraph.take(SHORT_PARAGRAPH) }) })
+        val short = answer.copy(sections = answer.sections.map { section -> section.copy(paragraphs = section.paragraphs.mapIndexed { index, _ -> "${section.key} 절 ${index + 1}번째 문단입니다. $SHORT_FILLER" }) })
 
         assertEquals("total_length", short.review(grounds).reason)
     }
@@ -185,7 +221,12 @@ class ReportAnswerTest {
         /** 픽스처 보고서가 쓰는 숫자가 모두 든 입력 글(합성). */
         private const val INPUT_NUMBERS = "3,412개 23일 349개 73.90 65 +8.90 '고마워' 53번 '화이팅' 18번 82 76 70 64 30 25 20"
         private const val FILLER = "감사팀이 보기에 대상자의 역할은 분명했고 방의 흐름을 이끄는 쪽에 가까웠으며 다른 사람들도 그 흐름을 자연스럽게 따랐다고 판단한다"
-        private const val SHORT_PARAGRAPH = 70
+        /** 문단 하한(80자)은 넘지만 일곱 절을 다 더해도 전체 길이 하한에 못 미치게 짧은 문단 꼬리. */
+        private const val SHORT_FILLER = "숫자 없이 짧게 적은 문단이라 하한을 겨우 넘기고, 다른 지표와 맞춰 보는 분석도 해석도 거의 담지 못했다고 봐야 합니다."
+
+        /** 3판까지 저장한 꼴의 보고서 JSON(합성 예시). summaryPoints, headline, facts가 없다. */
+        private const val V3_STORED =
+            "{\"title\":\"예전 보고서\",\"summary\":\"예전 요약 단락입니다.\",\"sections\":[{\"key\":\"overview\",\"heading\":\"1. 조사 개요\",\"paragraphs\":[\"예전 문단입니다.\"],\"quotes\":[]}]}"
         private const val INVENTED_SENTENCE = "대상자는 올해 4,821번 방을 열어 대화를 확인한 것으로 보이며, 감사팀은 이 숫자를 대상자의 성실함을 보여 주는 가장 강한 근거로 본다."
         private const val PARTNER_LINE = "내일 늦으면 진짜 두고 간다"
     }
