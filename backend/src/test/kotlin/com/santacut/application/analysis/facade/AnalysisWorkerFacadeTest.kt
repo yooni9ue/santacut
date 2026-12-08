@@ -34,6 +34,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.QuoteRule
+import com.santacut.domain.roast.model.ReportSectionGroup
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastAnswer
 import com.santacut.domain.ranking.model.Season
@@ -48,6 +49,7 @@ import com.santacut.infrastructure.prompt.repository.PromptRepository
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyDouble
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
@@ -70,6 +72,7 @@ import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -573,13 +576,13 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         enableRoast()
         answerRoastWith(VALID_TITLE)
         promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
-        given(roastClient.report(anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
         val job = submitAnalysis(texts = REPORT_LINES)
 
         analysisWorkerFacade.processNextJob()
 
-        verify(roastClient, times(1)).report(anyString(), anyString())
+        verify(roastClient, times(REPORT_GROUPS)).report(anyString(), anyString(), anyString())
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertNull(roast.pendingSince)
         assertNull(roast.reportPendingSince)
@@ -593,12 +596,12 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
         answerRoastWith(VALID_TITLE)
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
         val job = submitAnalysis()
 
         analysisWorkerFacade.processNextJob()
 
-        verify(roastClient, never()).report(anyString(), anyString())
+        verify(roastClient, never()).report(anyString(), anyString(), anyString())
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertNull(roast.reportJson)
         assertNull(roast.reportPendingSince)
@@ -794,16 +797,17 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         enableRoast()
         answerRoastWith(VALID_TITLE)
         promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
-        val reportCalls = AtomicInteger()
-        given(roastClient.report(anyString(), anyString())).willAnswer { invocation ->
-            val text = if (reportCalls.incrementAndGet() <= REJECTED_REPORT_CALLS) REJECTED_REPORT else reportJson(invocation.getArgument(1))
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        val rejecting = AtomicBoolean(true)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation ->
+            val text = if (rejecting.get()) REJECTED_REPORT else reportJson(invocation.getArgument(1))
             RoastAnswer(text, ROAST_USAGE)
         }
         val first = submitAnalysis(texts = REPORT_LINES)
         analysisWorkerFacade.processNextJob()
         val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
         assertNull(previous.reportJson)
+        rejecting.set(false)
         val writerCalls = requestCount()
         val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
 
@@ -824,15 +828,15 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         enableRoast()
         answerRoastWith(VALID_TITLE)
         promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
-        given(roastClient.report(anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
         val first = submitAnalysis(texts = REPORT_LINES)
         analysisWorkerFacade.processNextJob()
         val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
 
         analysisWorkerFacade.processNextJob()
 
-        verify(roastClient, times(1)).report(anyString(), anyString())
+        verify(roastClient, times(REPORT_GROUPS)).report(anyString(), anyString(), anyString())
         val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
         val copied = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(second).assessmentId)))
         assertEquals(assertNotNull(previous.reportJson), copied.reportJson)
@@ -848,13 +852,15 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val score = root.path("verdict").path("score").asString()
         val lineIds = root.path("transcript").values().flatMap { act -> act.path("lines").values().map { line -> line.asString().substringBefore("|").toInt() } }
             .take(MAX_REPORT_SCENES)
-        val sections = ReportSectionKind.entries.map { kind ->
+        val writing = root.path("write_sections").values().map { key -> key.asString() }.ifEmpty { ReportSectionKind.keys() }
+        val sections = ReportSectionKind.entries.filter { kind -> kind.key in writing }.map { kind ->
             val count = if (kind == ReportSectionKind.SCENES) lineIds.size else 3
             val paragraphs = List(count) { index -> "${kind.key} 절 ${index + 1}번째 문단에서 분석관은 총점 ${score}점을 기준으로 $REPORT_FILLER" }
             val quotes = if (kind == ReportSectionKind.SCENES) lineIds.map { id -> mapOf("line_id" to id, "note" to "장면") } else emptyList()
             mapOf("key" to kind.key, "headline" to "${kind.key} 절의 한 줄 판정입니다", "facts" to listOf("총점 ${score}점"), "paragraphs" to paragraphs, "quotes" to quotes)
         }
         val points = listOf("첫째 줄, 총점 ${score}점입니다.", "둘째 줄, 가장 두드러진 습관입니다.", "셋째 줄, 방 안의 포지션입니다.")
+        if (ReportSectionKind.RULING.key !in writing) return objectMapper.writeValueAsString(mapOf("sections" to sections))
         return objectMapper.writeValueAsString(mapOf("title" to "산타 분석관 연말 보고서", "summary_points" to points, "sections" to sections))
     }
 
@@ -1038,8 +1044,8 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private const val REPORT_PROMPT = "보고서 프롬프트 1판"
         private const val MAX_REPORT_SCENES = 4
 
-        /** 첫 작업의 보고서가 떨어지게 하는 호출 수(첫 호출과 다시 부르는 호출). */
-        private const val REJECTED_REPORT_CALLS = 2
+        /** 보고서를 나눠 쓰는 묶음 수(묶음마다 한 번 부른다). */
+        private val REPORT_GROUPS = ReportSectionGroup.entries.size
         private const val REJECTED_REPORT = "{\"title\":\"짧음\",\"summary_points\":[],\"sections\":[]}"
 
         /** 보고서 장면으로 인용할 서로 다른 본인 말풍선(합성). 같은 본문은 작가 입력에 한 번만 실려 서로 다른 줄이 있어야 장면이 둘 이상이다. */

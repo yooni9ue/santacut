@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { RECAP_POLL_MS, recapRefetchInterval, type RecapReport, type RecapResponse } from "@/lib/results";
+import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, recapRefetchInterval, type RecapReport, type RecapResponse } from "@/lib/results";
 import { cards, recap } from "@/test/recap-deck";
 import { ResultExtras } from "./result-extras";
 
@@ -137,6 +137,26 @@ test("a finished wait without a report still reads as a report, each card laid o
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
 });
 
+test("once the lead part lands the report shows with skeleton sections in place of the ones still being written", async () => {
+  const lead: RecapReport = { ...report, sections: [report.sections[0], { ...report.sections[0], key: "scores", heading: "5. 항목별 채점", quotes: [] }] };
+  renderDeck({ ...recap, ranking_pending: true, report: lead, report_pending: true, recap_pending: false, report_sections_pending: ["nice", "naughty", "scenes", "advice"] });
+  const page = await screen.findByRole("article", { name: report.title });
+  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
+    "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법",
+  ]);
+  const pendingNice = within(page).getByRole("region", { name: "2. 착한 짓 장부" });
+  expect(pendingNice.querySelectorAll(".flow-recap-report-placeholder")).toHaveLength(2);
+  expect(within(page).getByRole("region", { name: "5. 항목별 채점" }).querySelector(".flow-recap-report-placeholder")).toBeNull();
+  expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
+});
+
+test("sections that never land are left out once the report is settled", async () => {
+  renderDeck({ ...recap, report, report_pending: false, recap_pending: false, report_sections_pending: [] });
+  const page = await screen.findByRole("article", { name: report.title });
+  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
+  expect(page.querySelector(".flow-recap-report-placeholder")).toBeNull();
+});
+
 test("a failed rank refresh stops polling and shows the error next to the last page", async () => {
   const pending = { ...recap, rank: null, top_percent: null, ranking_pending: true, cards: cards.map(item => ({ ...item, rank: null, rank_label: "곧 나올 등수", top_percent: null })) };
   const config = { headers: new AxiosHeaders() };
@@ -157,10 +177,10 @@ test("a failed rank refresh stops polling and shows the error next to the last p
 
 test("polling keeps going while the cards or the report are pending and the report replaces the skeleton when it lands", async () => {
   const base = { status: "success" as const, dataUpdateCount: 1 };
-  expect(recapRefetchInterval({ ...base, data: { ...recap, report_pending: true } })).toBe(RECAP_POLL_MS);
+  expect(recapRefetchInterval({ ...base, data: { ...recap, report_pending: true } })).toBe(RECAP_REPORT_POLL_MS);
   expect(recapRefetchInterval({ ...base, data: { ...recap, recap_pending: true } })).toBe(RECAP_POLL_MS);
   expect(recapRefetchInterval({ ...base, data: { ...recap, report } })).toBe(false);
-  expect(recapRefetchInterval({ ...base, dataUpdateCount: 40, data: { ...recap, report_pending: true } })).toBe(false);
+  expect(recapRefetchInterval({ ...base, dataUpdateCount: RECAP_POLL_LIMIT, data: { ...recap, report_pending: true } })).toBe(false);
 
   const waiting = { ...recap, ranking_pending: true, report: null, report_pending: true };
   api.defaults.adapter = vi.fn<AxiosAdapter>()

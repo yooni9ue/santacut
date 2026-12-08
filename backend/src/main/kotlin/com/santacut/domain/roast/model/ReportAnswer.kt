@@ -1,6 +1,7 @@
 package com.santacut.domain.roast.model
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 
 /**
@@ -15,26 +16,38 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 숫자도 인용도 없는 절(내년 선물 받는 법 절 빼고, 칩의 숫자도 센다), 전체 길이가 범위 밖, 같은 문장 되풀이, 가림 표시.
  * 인용은 작가가 고른 본인 줄 번호로 서버가 글을 채우고, 보여 줄 수 없는 줄이면 뺀다. 같은 줄은 한 번만, 주요 장면은 [MAX_SCENES]개까지 싣는다.
  * 장면 절이 아닌 절의 문단은 [MAX_PARAGRAPHS]개까지만 싣는다.
+ *
+ * 7판부터는 보고서를 묶음([ReportSectionGroup])으로 나눠 쓴다. 묶음 응답은 [review]에 묶음을 넘겨 그 묶음의 절만 같은 규칙으로 검사하고,
+ * 절 구성·길이·되풀이·가림 표시 검사도 묶음 안에서 한다(길이는 [ReportSectionGroup.length]). 제목과 요약 줄은 판결 묶음만 쓴다.
+ * 비어 있는 제목·요약 줄은 JSON에 싣지 않는다(판결 묶음이 아닌 묶음을 윤문에 넘길 때 빈 칸을 주지 않으려는 것이다).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class ReportAnswer(
-    val title: String = "",
-    @JsonProperty("summary_points") val summaryPoints: List<String> = emptyList(),
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val title: String = "",
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("summary_points") val summaryPoints: List<String> = emptyList(),
     val sections: List<ReportAnswerSection> = emptyList(),
 ) {
-    /** 근거 [grounds]로 검사한 결과. */
-    fun review(grounds: ReportGrounds): ReportCheck {
-        if (sections.map(ReportAnswerSection::key).sorted() != ReportSectionKind.keys().sorted()) return ReportCheck.rejected("section_keys")
+    /** 근거 [grounds]로 보고서 전체(여섯 절, 제목, 요약 줄)를 검사한 결과. */
+    fun review(grounds: ReportGrounds): ReportCheck = reviewOf(grounds, ReportSectionKind.entries, true, TOTAL_LENGTH)
+
+    /** 근거 [grounds]로 묶음 [group]의 응답을 검사한 결과. 그 묶음의 절만 싣고, 제목과 요약 줄은 판결 묶음일 때만 싣는다(아니면 빈 값). */
+    fun review(grounds: ReportGrounds, group: ReportSectionGroup): ReportCheck = reviewOf(grounds, group.sections, group.writesHead, group.length)
+
+    private fun reviewOf(grounds: ReportGrounds, kinds: List<ReportSectionKind>, withHead: Boolean, length: IntRange): ReportCheck {
+        if (sections.map(ReportAnswerSection::key).sorted() != kinds.map(ReportSectionKind::key).sorted()) return ReportCheck.rejected("section_keys")
         val sentences = Sentences(grounds)
-        val points = summaryPoints.map { point -> sentences.clean(point) }
-            .filter { point -> point.isNotEmpty() && point.length <= MAX_SUMMARY_POINT_LENGTH && MARKERS.none(point::contains) }
-            .distinct().take(MAX_SUMMARY_POINTS)
-        if (points.size < MIN_SUMMARY_POINTS) return ReportCheck.rejected("summary_points")
-        val built = ReportSectionKind.entries.map { kind -> sectionOf(kind, grounds, sentences) }
+        val points = if (withHead) pointsOf(sentences) else emptyList()
+        if (withHead && points.size < MIN_SUMMARY_POINTS) return ReportCheck.rejected("summary_points")
+        val built = kinds.map { kind -> sectionOf(kind, grounds, sentences) }
         built.firstNotNullOfOrNull(SectionResult::problem)?.let { problem -> return ReportCheck.rejected(problem) }
-        val report = RoastReport(titleOf(grounds, sentences), points.joinToString(" "), built.map(SectionResult::section), points)
-        return bodyProblem(report)?.let(ReportCheck::rejected) ?: ReportCheck.passed(report, sentences.dropped)
+        val title = if (withHead) titleOf(grounds, sentences) else ""
+        val report = RoastReport(title, points.joinToString(" "), built.map(SectionResult::section), points)
+        return bodyProblem(report, length)?.let(ReportCheck::rejected) ?: ReportCheck.passed(report, sentences.dropped)
     }
+
+    private fun pointsOf(sentences: Sentences): List<String> = summaryPoints.map { point -> sentences.clean(point) }
+        .filter { point -> point.isNotEmpty() && point.length <= MAX_SUMMARY_POINT_LENGTH && MARKERS.none(point::contains) }
+        .distinct().take(MAX_SUMMARY_POINTS)
 
     /**
      * 윤문본이 원본 [original]의 짜임(절 순서와 key, 절마다 문단 수·근거 칩 수·인용 줄 번호)을 그대로 지켰는지.
@@ -95,12 +108,12 @@ data class ReportAnswer(
         else -> null
     }
 
-    private fun bodyProblem(report: RoastReport): String? {
-        val texts = listOf(report.title) + report.summaryPoints +
+    private fun bodyProblem(report: RoastReport, length: IntRange): String? {
+        val texts = listOf(report.title).filter(String::isNotEmpty) + report.summaryPoints +
             report.sections.flatMap { section -> listOfNotNull(section.headline) + section.paragraphs + section.quotes.mapNotNull(RoastReportQuote::note) }
         val sentences = texts.flatMap { text -> SENTENCE_END.split(text) }.map(String::trim).filter { sentence -> sentence.length >= MIN_REPEAT_LENGTH }
         return when {
-            report.length() !in TOTAL_LENGTH -> "total_length"
+            report.length() !in length -> "total_length"
             sentences.size != sentences.toSet().size -> "repeat"
             texts.any { text -> MARKERS.any(text::contains) } -> "marker"
             else -> null
@@ -161,9 +174,12 @@ data class ReportAnswer(
         private const val MAX_PARAGRAPHS = 4
         private const val MIN_PARAGRAPH_LENGTH = 80
         private const val MAX_NOTE_LENGTH = 40
-        private const val MIN_REPEAT_LENGTH = 10
+        /** 되풀이로 보는 문장 길이 하한. 묶음을 합칠 때([RoastReport.mergedWith])도 같은 기준으로 겹친 문장을 뺀다. */
+        internal const val MIN_REPEAT_LENGTH = 10
         private val DIGIT = Regex("\\d")
-        private val SENTENCE_END = Regex("(?<=[.!?])\\s+")
+
+        /** 문장 경계. 묶음을 합칠 때([RoastReport.mergedWith])도 쓴다. */
+        internal val SENTENCE_END = Regex("(?<=[.!?])\\s+")
 
         /** 작가 입력의 가림·화자 표시. 보고서에 옮기면 떨어진다. */
         private val MARKERS = listOf("[다른 사람]", "[본인]", QuoteText.NAME_MASK)

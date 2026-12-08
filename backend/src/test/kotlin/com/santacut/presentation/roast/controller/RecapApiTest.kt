@@ -23,6 +23,8 @@ import com.santacut.domain.dossier.model.VolumeStats
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.ReportPart
+import com.santacut.domain.roast.model.ReportSectionGroup
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.roast.model.RoastReportQuote
@@ -402,12 +404,47 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.report").doesNotExist())
     }
 
+    @Test
+    fun `판결 묶음만 끝났으면 report_pending이 참인 채로 끝난 절만 report로 싣고 남은 절 key를 report_sections_pending으로 준다`() {
+        val lead = REPORT.copy(sections = REPORT.sections.filter { section -> section.key in ReportSectionGroup.LEAD.keys() })
+        val session = participantWithResult(
+            GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true, part = ReportPart(ReportSectionGroup.LEAD, lead),
+        )
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.report_pending").value(true))
+            .andExpect(jsonPath("$.ranking_pending").value(true))
+            .andExpect(jsonPath("$.report.title").value(REPORT.title))
+            .andExpect(jsonPath("$.report.sections[*].key", contains("ruling", "scores")))
+            .andExpect(jsonPath("$.report_sections_pending", contains("nice", "naughty", "scenes", "advice")))
+    }
+
+    @Test
+    fun `판결 묶음 전에 끝난 묶음은 보이지 않고 모든 절이 쓰는 중이며, 보고서를 다 쓰면 report_sections_pending이 빈 배열이다`() {
+        val deeds = REPORT.copy(title = "", summary = "", summaryPoints = emptyList(), sections = REPORT.sections.filter { section -> section.key in ReportSectionGroup.DEEDS.keys() })
+        val early = participantWithResult(
+            GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true, part = ReportPart(ReportSectionGroup.DEEDS, deeds),
+        )
+        val done = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true, report = REPORT)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(early))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.report_pending").value(true))
+            .andExpect(jsonPath("$.report").doesNotExist())
+            .andExpect(jsonPath("$.report_sections_pending", contains("ruling", "scenes", "scores", "advice")))
+        mockMvc.perform(get(RECAP_PATH).cookie(done))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.report_pending").value(false))
+            .andExpect(jsonPath("$.report_sections_pending.length()").value(0))
+    }
+
     /**
      * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
      * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
      * [withDossier]면 조서 [dossier]도 저장하고, [ranked]가 거짓이면 순위를 다시 계산하지 않아 순위 반영 전 상태로 둔다.
      * [recapPending]이면 팩폭 결과를 작가 문장을 기다리는 대체 문장 결과로 저장한다. [reportPlanned]면 장문 보고서도 기다리게 저장하고,
-     * 그때 작가 문장은 반영해 둔다(보고서만 남은 상태). [report]가 있으면 그 보고서를 반영한다.
+     * 그때 작가 문장은 반영해 둔다(보고서만 남은 상태). [report]가 있으면 그 보고서를 반영하고, [part]가 있으면 그 묶음만 반영한다.
      */
     private fun participantWithResult(
         scores: List<Int>,
@@ -419,6 +456,7 @@ class RecapApiTest @Autowired constructor(
         recapPending: Boolean = false,
         reportPlanned: Boolean = false,
         report: RoastReport? = null,
+        part: ReportPart? = null,
     ): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
@@ -431,6 +469,7 @@ class RecapApiTest @Autowired constructor(
             if (recapPending) roastService.recordPending(assessment, fallback, now, reportPlanned)
             if (reportPlanned) roastService.complete(assessment.id, fallback)
             if (report != null) recapReportService.complete(assessment.id, report)
+            if (part != null) recapReportService.applyPart(assessment.id, part)
             if (withDossier) dossierService.record(assessment, dossier, now)
             if (legacyJson != null) roastService.record(assessment, RoastDraft(legacyJson, LEGACY_PROMPT_VERSION, LEGACY_MODEL), now)
             if (ranked) rankingService.rebuild(now)

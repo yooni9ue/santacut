@@ -12,6 +12,7 @@ import org.springframework.ai.google.genai.GoogleGenAiChatOptions
 import org.springframework.ai.google.genai.common.GoogleGenAiThinkingLevel
 import org.springframework.ai.google.genai.metadata.GoogleGenAiUsage
 import org.springframework.stereotype.Component
+import kotlin.math.ceil
 
 /**
  * 「팩폭 산타」 작가 모델(Gemini)에 시스템 프롬프트와 서버가 조립한 입력 JSON을 보내고 응답 본문을 그대로 돌려준다.
@@ -49,20 +50,22 @@ class RoastClient(
     fun edit(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastEditSchema.JSON, properties.editThinkingLevel())
 
     /**
-     * 장문 보고서 호출(recap-report 프롬프트). 보고서 프롬프트 [systemPrompt]와 보고서 입력 [userText]를 보고서 응답 스키마([RecapReportSchema])로 보낸다.
-     * 생각 수준은 보고서 전용 값([RoastModelProperties.reportLevel])이다. 실패하면 본문 없는 실패 답이고 보고서 없이 카드만 보여 준다.
+     * 장문 보고서 호출(recap-report 프롬프트). 보고서 프롬프트 [systemPrompt]와 보고서 입력 [userText]를 보고서 응답 스키마 [schema]([RecapReportSchema]의 전체나 묶음 스키마)로 보낸다.
+     * 생각 수준은 보고서 전용 값([RoastModelProperties.reportLevel])이다. 실패하면 본문 없는 실패 답이고 보고서(나 그 묶음) 없이 둔다.
      */
-    fun report(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RecapReportSchema.JSON, properties.reportLevel())
+    fun report(systemPrompt: String, userText: String, schema: String): RoastAnswer = call(systemPrompt, userText, schema, properties.reportLevel())
 
     /**
-     * 장문 보고서 윤문 호출(recap-report-polish 프롬프트). 검증을 통과한 보고서 JSON [userText]를 보고서와 같은 응답 스키마([RecapReportSchema])로 다시 받는다.
+     * 장문 보고서 윤문 호출(recap-report-polish 프롬프트). 검증을 통과한 보고서(나 묶음) JSON [userText]를 보고서와 같은 응답 스키마 [schema]로 다시 받는다.
      * 생각 수준은 윤문 전용 값([RoastModelProperties.reportPolishLevel])이다. 실패하면 본문 없는 실패 답이고 원본 보고서를 쓴다.
      */
-    fun polish(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RecapReportSchema.JSON, properties.reportPolishLevel())
+    fun polish(systemPrompt: String, userText: String, schema: String): RoastAnswer = call(systemPrompt, userText, schema, properties.reportPolishLevel())
 
-    /** 장문 보고서 호출 한 번의 어림 사용량. 출력은 [RoastModelProperties.reportEstimatedOutputTokens]로 잡는다. */
-    fun estimateReportUsage(systemPrompt: String, userText: String): ModelUsage = ModelUsage(
-        ScoreClient.estimatedTokens(systemPrompt.length + userText.length), properties.reportEstimatedOutputTokens.toLong(), ESTIMATED_FINISH_REASON,
+    /**
+     * 장문 보고서 호출 한 번의 어림 사용량. 출력은 [RoastModelProperties.reportEstimatedOutputTokens]에 [outputShare](묶음으로 나눠 부르면 그 묶음 몫, 전체면 1)를 곱해 잡는다.
+     */
+    fun estimateReportUsage(systemPrompt: String, userText: String, outputShare: Double): ModelUsage = ModelUsage(
+        ScoreClient.estimatedTokens(systemPrompt.length + userText.length), ceil(properties.reportEstimatedOutputTokens * outputShare).toLong(), ESTIMATED_FINISH_REASON,
     )
 
     private fun call(systemPrompt: String, userText: String, schema: String, thinkingLevel: String): RoastAnswer =

@@ -57,8 +57,10 @@ export interface RecapResponse {
   recap_pending?: boolean;
   /** The long-form report is still being written (2026-12-08). ranking_pending stays true meanwhile. */
   report_pending?: boolean;
-  /** Long-form report; null while pending, when it failed checks, or for older results. */
+  /** Long-form report; null until its lead part (ruling, scores, title) lands, when it failed checks, or for older results. */
   report?: RecapReport | null;
+  /** Report section keys still being written (2026-12-09), in report order; empty once the report is done. Older servers omit it. */
+  report_sections_pending?: string[];
   cards: RecapCard[];
 }
 export interface RecapReportQuote { text: string; note: string | null }
@@ -84,21 +86,32 @@ export async function getMyRecap(signal?: AbortSignal) {
   }
 }
 export const RECAP_POLL_MS = 3_000;
-/** Polls while the rank, the card text or the report is pending; stops after about two minutes (40 × 3s). */
-export const RECAP_POLL_LIMIT = 40;
+/** While report sections are still being written, poll faster so each finished section shows up soon after it lands. */
+export const RECAP_REPORT_POLL_MS = 1_500;
+/** Polls while the rank, the card text or the report is pending; stops after 80 polls (about two minutes at the report pace). */
+export const RECAP_POLL_LIMIT = 80;
 export function recapRefetchInterval(state: { status: "pending" | "error" | "success"; data?: RecapResponse | null; dataUpdateCount: number }) {
   if (state.status === "error" || state.dataUpdateCount >= RECAP_POLL_LIMIT) return false;
   const data = state.data;
-  return data?.ranking_pending || data?.recap_pending || data?.report_pending ? RECAP_POLL_MS : false;
+  if (data?.report_pending) return RECAP_REPORT_POLL_MS;
+  return data?.ranking_pending || data?.recap_pending ? RECAP_POLL_MS : false;
+}
+/** Report section keys still being written and not yet in the report; empty when nothing is pending. */
+export function pendingReportSections(recap: Pick<RecapResponse, "report" | "report_pending" | "report_sections_pending">) {
+  if (!recap.report_pending) return [];
+  const written = new Set((recap.report?.sections ?? []).map(section => section.key));
+  return (recap.report_sections_pending ?? []).filter(key => !written.has(key));
 }
 /** The deck text and the report are final: written, or definitively absent (no recap at all counts as final). */
 export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
+/** The result page can open: the deck text is written and the report is visible (its lead part landed) or will not come. Later sections keep arriving on the result page. */
+export const isRecapShowable = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && (recap.report != null || !recap.report_pending));
 export const RECAP_WAIT_POLL_MS = 2_500;
 /** The server gives the report up to 100s; past this the result page's own skeleton and polling take over. */
 export const RECAP_WAIT_CAP_MS = 110_000;
 /**
- * Polls the recap right away and then every RECAP_WAIT_POLL_MS until it settles or RECAP_WAIT_CAP_MS passes.
- * Fetch errors keep waiting. onDone gets the settled recap, or the last good one (undefined if none) at the cap.
+ * Polls the recap right away and then every RECAP_WAIT_POLL_MS until it can be shown (isRecapShowable) or RECAP_WAIT_CAP_MS passes.
+ * Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
  * Returns a cleanup that stops polling.
  */
 export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
@@ -111,7 +124,7 @@ export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undef
     try {
       last = await getMyRecap(controller.signal);
       if (controller.signal.aborted) return;
-      if (isRecapSettled(last)) { clearTimeout(cap); finish(); return; }
+      if (isRecapShowable(last)) { clearTimeout(cap); finish(); return; }
     } catch {
       if (controller.signal.aborted) return;
     }

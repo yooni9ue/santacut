@@ -35,6 +35,9 @@ import java.time.Duration
  * @property reportPolishEnabled 검증을 통과한 장문 보고서를 윤문 호출(recap-report-polish 프롬프트)로 한 번 더 다듬는지. 윤문본도 같은 검증을 통과해야 쓰고,
  *   실패하거나 떨어지거나 리캡 대기 안에 끝나지 않으면 원본을 쓴다.
  * @property reportPolishThinkingLevel 윤문 호출의 생각 수준(MINIMAL, LOW, MEDIUM, HIGH). 문장만 고치는 일이라 낮게 둔다. 비면 [thinkingLevel]을 쓴다.
+ * @property reportParallelEnabled 장문 보고서를 세 묶음(판결, 착한 짓·나쁜 짓, 증거·제언)으로 나눠 동시에 부르고 끝난 묶음부터 저장하는지(recap-report 7판).
+ *   묶음마다 다시 부르기와 윤문을 따로 하고, 비용 예약의 어림 출력은 [reportEstimatedOutputTokens]를 묶음 몫으로 나눈다. 끄면 예전처럼 보고서 전체를 한 번에 부른다
+ *   (7판 프롬프트에 여섯 절을 모두 쓰라고 넘긴다).
  * @property thinkingUsdPerMillionTokens 작가 모델 생각 토큰 100만 개 단가(달러). Gemini는 생각 토큰을 출력 단가로 청구한다.
  */
 @ConfigurationProperties(prefix = "santacut.ai.roast")
@@ -60,6 +63,7 @@ data class RoastModelProperties(
     val reportMaxAttempts: Int = DEFAULT_REPORT_MAX_ATTEMPTS,
     val reportPolishEnabled: Boolean = DEFAULT_REPORT_POLISH_ENABLED,
     val reportPolishThinkingLevel: String = DEFAULT_REPORT_POLISH_THINKING_LEVEL,
+    val reportParallelEnabled: Boolean = DEFAULT_REPORT_PARALLEL_ENABLED,
 ) {
     init {
         require(maxRewrites in 0..MAX_REWRITES) { "santacut.ai.roast.max-rewrites는 0부터 ${MAX_REWRITES}까지여야 한다(호출은 많아야 세 번): $maxRewrites" }
@@ -120,6 +124,7 @@ data class RoastModelProperties(
         private const val DEFAULT_REPORT_MAX_ATTEMPTS = 2
         private const val DEFAULT_REPORT_POLISH_ENABLED = true
         private const val DEFAULT_REPORT_POLISH_THINKING_LEVEL = "LOW"
+        private const val DEFAULT_REPORT_PARALLEL_ENABLED = true
 
         /** 장문 보고서 호출 수 상한. 보고서 대기 상한(100초) 안에 호출 세 번이 들어가기 어려워 셋까지만 받는다. */
         const val MAX_REPORT_ATTEMPTS = 3

@@ -27,6 +27,8 @@ import java.util.UUID
  * @property pendingSince 작가 문장을 기다리기 시작한 시각. 대체 문장으로 먼저 저장했을 때만 있고, 작가 결과를 반영하면 지운다.
  * @property reportJson 장문 보고서([RoastReport]) JSON. 보고서 호출이 꺼졌거나 실패했거나 아직이면 null이다.
  * @property reportPendingSince 장문 보고서를 기다리기 시작한 시각. 보고서를 부를 때만 있고, 결과(실패 포함)를 반영하면 지운다.
+ * @property reportSectionsPending 보고서를 묶음([ReportSectionGroup])으로 나눠 쓸 때 아직 끝나지 않은 절 key(쉼표로 잇는다). 보고서를 기다리는데 null이면
+ *   아직 아무 묶음도 끝나지 않은 것(모든 절을 쓰는 중)이고, 기다리지 않으면 늘 null이다. [reportJson]은 그때까지 끝난 묶음을 합친 보고서다.
  */
 @Entity
 @Table(name = "roasts", indexes = [Index(name = "roasts_user", columnList = "user_id")])
@@ -41,6 +43,7 @@ class Roast(
     pendingSince: Instant? = null,
     reportJson: String? = null,
     reportPendingSince: Instant? = null,
+    reportSectionsPending: String? = null,
 ) {
     @Id
     @Column(name = "id")
@@ -86,6 +89,10 @@ class Roast(
     var reportPendingSince: Instant? = reportPendingSince
         protected set
 
+    @Column(name = "report_sections_pending")
+    var reportSectionsPending: String? = reportSectionsPending
+        protected set
+
     /**
      * [now]에 아직 작가 문장(카드)을 기다리는 중인지. 대기 표시가 없거나 [RECAP_WAIT]가 지났으면 거짓이고, 저장한 덱이 완성본이다.
      * 장문 보고서 대기([isReportPendingAt])와는 따로 본다. 보고서만 남았을 때 다 쓴 카드를 숨기지 않으려는 것이다.
@@ -103,8 +110,43 @@ class Roast(
         if (reportPendingSince == null) return false
         reportJson = json
         reportPendingSince = null
+        reportSectionsPending = null
         return true
     }
+
+    /**
+     * [now]에 아직 쓰는 중인 보고서 절 key(보고서 순서). 보고서를 기다리지 않으면 비었다. 아직 아무 묶음도 끝나지 않았으면(한 번에 다 쓰는 흐름 포함) 모든 절이다.
+     */
+    fun pendingReportSectionsAt(now: Instant): List<String> = if (isReportPendingAt(now)) pendingKeys() else emptyList()
+
+    /**
+     * 끝난 묶음 [keys]의 결과를 반영한다. [json]은 그 묶음을 지금까지 끝난 묶음과 합친 보고서다(묶음이 실패했으면 합치지 않은 그대로다).
+     * 남은 묶음이 없으면 보고서 대기를 끝낸다. 보고서를 기다리지 않거나 그 묶음이 이미 끝났으면 바꾸지 않고 거짓이다.
+     */
+    fun applyReportPart(keys: List<String>, json: String?): Boolean {
+        if (reportPendingSince == null) return false
+        val pending = pendingKeys()
+        if (keys.none(pending::contains)) return false
+        reportJson = json
+        val left = pending - keys.toSet()
+        reportSectionsPending = left.joinToString(KEY_SEPARATOR).ifEmpty { null }
+        if (left.isEmpty()) reportPendingSince = null
+        return true
+    }
+
+    /**
+     * 남은 묶음을 기다리지 않고 보고서 대기를 끝낸다(묶음이 시간 안에 끝나지 않았거나 실행기가 멈췄을 때). 판결 묶음이 끝났으면 그때까지 합친 보고서를 남기고,
+     * 아니면 보고서 없이 끝낸다. 기다리지 않았으면 바꾸지 않고 거짓이다.
+     */
+    fun finishReport(): Boolean = completeReport(visibleReportJson())
+
+    /** 보여 줄 수 있는 보고서 JSON. 판결 묶음이 아직 끝나지 않았으면(대기 시간이 지났어도) 다른 묶음만 있는 보고서라 보여 주지 않는다. */
+    fun visibleReportJson(): String? = reportJson.takeUnless { reportPendingSince != null && ReportSectionGroup.LEAD.keys().any(pendingKeys()::contains) }
+
+    /** [now]에 다 쓴(더 기다리지 않는) 보고서가 있는지. 같은 입력 재사용이 지난 보고서를 옮길지 새로 쓸지 가른다. */
+    fun hasReportAt(now: Instant): Boolean = !isReportPendingAt(now) && visibleReportJson() != null
+
+    private fun pendingKeys(): List<String> = reportSectionsPending?.split(KEY_SEPARATOR)?.filter(String::isNotEmpty) ?: ReportSectionKind.keys()
 
     /**
      * 작가가 쓴 결과 [draft]로 대체 문장을 바꾸고 대기 표시를 지운다. 대기 시간이 지난 뒤 도착한 결과도 반영한다(다음 조회부터 보인다).
@@ -125,10 +167,12 @@ class Roast(
      */
     fun copyFor(assessment: Assessment, copiedAt: Instant, reportPlanned: Boolean = false): Roast = Roast(
         UUID.randomUUID().toString(), assessment.id, assessment.userId, contentJson, promptVersion, model, copiedAt,
-        reportJson = reportJson, reportPendingSince = copiedAt.takeIf { reportPlanned },
+        reportJson = visibleReportJson().takeUnless { reportPlanned }, reportPendingSince = copiedAt.takeIf { reportPlanned },
     )
 
     companion object {
+        private const val KEY_SEPARATOR = ","
+
         /**
          * 작가 문장을 기다리는 최대 시간. 프론트 결과 화면은 `ranking_pending`이 참인 동안 3초마다 40번(약 2분) 리캡을 다시 부르므로,
          * 결과 화면이 뜬 뒤 그 안에 대기가 끝나 완성 덱(작가 문장 또는 대체 문장)을 받게 2분보다 짧게 둔다. 작가는 보통 45~90초 걸린다.
