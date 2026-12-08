@@ -60,6 +60,9 @@
 .flow-recap-report .flow-recap-chip-note { margin: 0 0 0 4px !important; font-size: 14px !important; }
 .flow-recap-report + .flow-recap-tools { margin-top: 24px; }
 .flow-recap-report-pending { display: inline-block; margin: 0 0 12px !important; font-size: 13px !important; }
+.flow-recap-report-placeholder { display: block; width: 100%; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #0000001a, #0000000d, #0000001a); background-size: 200% 100%; animation: flow-recap-shimmer 1.4s linear infinite; }
+.flow-recap-report-placeholder.is-short { width: 62%; }
+@media (prefers-reduced-motion: reduce) { .flow-recap-report-placeholder { animation: none; } }
 
 .flow-app.is-holiday .flow-legacy-result, .flow-app.is-holiday .flow-breakdown { margin: 18px 0; border: 1px solid #e5d9c7; border-radius: 16px; background: #fffaf3; overflow: hidden; }
 .flow-app.is-holiday .flow-legacy-result > summary { min-height: 56px; border: 0; border-radius: 0; background: transparent; font-size: 15px; line-height: 1.45; font-weight: 800; }

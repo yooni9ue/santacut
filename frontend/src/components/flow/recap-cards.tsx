@@ -19,13 +19,6 @@ export function recapCardName(card: RecapCard) {
   }
 }
 
-/** Name for the progress buttons and the contents list; record cards add their teaser so they read apart. */
-export function recapListName(card: RecapCard) {
-  const name = recapCardName(card);
-  const teaser = card.kind === "STAT" ? card.teaser?.replace(/[….]+$/, "").trim() : "";
-  return teaser ? `${name} · ${teaser}` : name;
-}
-
 /**
  * Rank text is always the server's rank_label. A card without one borrows the deck's label;
  * with none anywhere (an older deck still pending) a skeleton holds the slot. The screen never composes rank text.
@@ -276,10 +269,7 @@ export function RecapFace({ card, deckRank, skin, pending, delivery, live = fals
   </>;
 }
 
-/** Cards that play a reveal timeline; the rest render in their final state right away. */
-export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "VERDICT", "CONCLUSION"]);
-
-/** Article classes shared by the live card and the export copy so both paint the same skin. */
+/** Article classes for the export copy so it paints the card skin. */
 export function recapCardClass(card: RecapCard, skin: string) {
   const stat = card.kind === "STAT" ? ` is-stat-${String(card.stat ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
   const dense = (card.kind === "STAT" && ((card.ranking?.length ?? 0) > 0 || (card.details?.length ?? 0) > 1)) || (card.kind === "NUMBERS" && (card.details?.length ?? 0) > 1) ? " is-dense" : "";
