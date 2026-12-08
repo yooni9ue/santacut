@@ -133,15 +133,25 @@ class ReportAnswerTest {
     }
 
     @Test
-    fun `같은 문장을 되풀이하거나 가림 표시를 옮기거나 상대 이름 꼴 낱말을 쓰면 떨어진다`() {
+    fun `같은 문장을 되풀이하거나 가림 표시를 옮기면 떨어진다`() {
         val repeated = answer.withSection(ReportSectionKind.ADVICE) { section -> section.copy(paragraphs = section.paragraphs + answer.sections.first().paragraphs.first()) }
         val marked = answer.withSection(ReportSectionKind.ADVICE) { section -> section.copy(paragraphs = section.paragraphs + "[다른 사람] 쪽 반응을 보면 대상자의 제안은 대체로 받아들여졌고, 모임은 대상자가 정한 날짜에 그대로 열린 경우가 많았던 것으로 보인다.") }
-        val named = ReportGrounds(LINES::get, { text -> "김민수".takeIf { it in text } }, grounds.numbers)
-        val withName = answer.withSection(ReportSectionKind.ADVICE) { section -> section.copy(paragraphs = section.paragraphs + "김민수 같은 다른 사람에게 일을 한 가지씩 맡겨 보면 대상자의 짐이 한결 가벼워지고, 모임 준비도 더 빨리 끝날 것으로 보인다.") }
 
         assertEquals("repeat", repeated.review(grounds).reason)
         assertEquals("marker", marked.review(grounds).reason)
-        assertEquals("partner_name", withName.review(named).reason)
+    }
+
+    @Test
+    fun `상대 이름 꼴 낱말이 든 문장은 보고서를 떨어뜨리지 않고 그 문장만 뺀다`() {
+        val named = ReportGrounds(LINES::get, { text -> "김민수".takeIf { it in text } }, grounds.numbers)
+        val withName = answer.withSection(ReportSectionKind.ADVICE) { section ->
+            section.copy(paragraphs = listOf(section.paragraphs.first() + " 김민수 같은 다른 사람에게 일을 한 가지씩 맡겨 보면 짐이 한결 가벼워질 것으로 보인다.") + section.paragraphs.drop(1))
+        }
+
+        val check = withName.review(named)
+        val report = assertNotNull(check.report, check.reason)
+        assertEquals(1, check.dropped)
+        assertTrue(report.sections.flatMap(RoastReportSection::paragraphs).none { paragraph -> "김민수" in paragraph })
     }
 
     @Test
