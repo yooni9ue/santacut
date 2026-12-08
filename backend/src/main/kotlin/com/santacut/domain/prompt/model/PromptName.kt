@@ -25,6 +25,9 @@ class PromptName private constructor(val value: String) {
         /** 채점 뒤 작가와 나란히 리캡 장문 보고서를 쓸 때 쓰는 보고서 프롬프트 이름. 1판은 prompts.sql이 넣는다. */
         val RECAP_REPORT: PromptName = from("recap-report")
 
+        /** 검증을 통과한 장문 보고서를 문장만 다듬는 윤문 프롬프트 이름(보고서 프롬프트 5판과 함께). 1판은 prompts.sql이 넣는다. */
+        val RECAP_REPORT_POLISH: PromptName = from("recap-report-polish")
+
         fun from(raw: String): PromptName {
             if (!PATTERN.matches(raw)) throw SantaCutException(ErrorCode.INVALID_REQUEST)
             return PromptName(raw)

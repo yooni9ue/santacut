@@ -7,7 +7,11 @@ import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.exception.SantaCutException
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
+import com.santacut.domain.roast.model.RecapReportInput
+import com.santacut.domain.roast.model.ReportDraft
+import com.santacut.domain.roast.model.ReportPolishWindow
 import com.santacut.domain.roast.model.Roast
+import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastPlan
 import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.roast.service.RecapReportService
@@ -26,6 +30,8 @@ import java.util.concurrent.TimeoutException
  * 리캡 장문 보고서 호출을 팩폭 작가와 나란히 돌리는 실행기. [start]가 가상 스레드에서 보고서를 쓰기 시작하고, 작가를 기다린 채점 스레드가 [await]로 결과를 받는다.
  * 첫 호출이 실패하거나(제공자 오류, 응답 읽지 못함) 검증에 떨어지면 같은 입력으로 전체를 한 번 더 부른다(많아야 [RecapReportService.maxAttempts]번).
  * 다시 부를 때도 비용을 따로 예약하고, 시작부터 걸린 시간에 앞 시도 시간을 더해도 리캡 대기([Roast.RECAP_WAIT]) 안일 때만 부른다. 예산 막힘은 다시 부르지 않는다.
+ * 통과한 보고서는 윤문 호출로 한 번 더 다듬는다([polishOrKeep]). 남은 시간([ReportPolishWindow])이 방금 성공한 호출 시간보다 적으면 건너뛰고,
+ * 윤문이 실패하거나 떨어지거나 남은 시간 안에 끝나지 않으면 원본을 쓴다.
  * 무슨 이유로 실패하든(꺼짐, 재료 부족, 프롬프트 없음, 예산 막힘, 제공자 오류, 검증 탈락, 시간 초과, 끊김) 예외를 내지 않고 보고서 없음(null)을 돌려준다.
  * AI 비용 예약은 호출하는 쪽이 넘긴 spending(보고서 여유 예산을 따지는 비용 가드 함수)으로 하고, 카드 작가가 먼저 예약할 때까지([start]의 writerReserved) 기다린 뒤 한다.
  * 보고서가 채점·카드 작가 몫의 예산을 먼저 차지하지 않게 하려는 것이다. 로그에는 작업 ID, 시도 번호, 걸린 시간, 실패 종류만 남긴다.
@@ -52,7 +58,7 @@ class RecapReportRunner(
         plan: RoastPlan,
         dossier: DossierDraft?,
         writerReserved: Future<*>,
-        spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastReport?) -> RoastReport?,
+        spending: (ModelUsage, ((ModelUsage) -> Unit) -> ReportDraft?) -> ReportDraft?,
     ): Future<RoastReport?> {
         if (!isPlanned(plan)) return CompletableFuture.completedFuture(null)
         val submitted = System.nanoTime()
@@ -83,7 +89,7 @@ class RecapReportRunner(
         plan: RoastPlan,
         dossier: DossierDraft?,
         writerReserved: Future<*>,
-        spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastReport?) -> RoastReport?,
+        spending: (ModelUsage, ((ModelUsage) -> Unit) -> ReportDraft?) -> ReportDraft?,
         submitted: Long,
     ): RoastReport? {
         val brief = plan.brief ?: return null
@@ -95,13 +101,13 @@ class RecapReportRunner(
             val maxAttempts = recapReportService.maxAttempts()
             for (attempt in 1..maxAttempts) {
                 val attemptStarted = System.nanoTime()
-                val report = attemptOnce(plan.jobId, attempt) {
+                val draft = attemptOnce(plan.jobId, attempt) {
                     spending(estimate) { record -> recapReportService.ask(input, brief, prompt, plan.jobId, attempt, record) }
                 }
                 val attemptTook = Duration.ofNanos(System.nanoTime() - attemptStarted)
                 val elapsed = Duration.ofNanos(System.nanoTime() - submitted)
                 logger.info("분석 작업 {} 장문 보고서 시도 {} 단계 {}ms(누적 {}ms)", plan.jobId, attempt, attemptTook.toMillis(), elapsed.toMillis())
-                if (report != null) return report
+                if (draft != null) return polishOrKeep(Polishing(plan.jobId, brief, input, draft), attemptTook, submitted, spending)
                 if (Thread.currentThread().isInterrupted) break
                 if (attempt < maxAttempts && elapsed.plus(attemptTook) > RETRY_DEADLINE) {
                     logger.warn("분석 작업 {} 장문 보고서 다시 부를 시간이 모자라 보고서 없이 둔다(누적 {}ms)", plan.jobId, elapsed.toMillis())
@@ -123,7 +129,7 @@ class RecapReportRunner(
      * 보고서 호출 한 번. 제공자 오류 같은 예외는 시도 번호와 실패 종류만 남기고 null로 돌려 다시 부를 수 있게 한다.
      * 예산 막힘([ErrorCode.AI_BUDGET_EXCEEDED])은 다시 불러도 막히므로 그대로 던져 멈춘다.
      */
-    private fun attemptOnce(jobId: String, attempt: Int, call: () -> RoastReport?): RoastReport? = try {
+    private fun attemptOnce(jobId: String, attempt: Int, call: () -> ReportDraft?): ReportDraft? = try {
         call()
     } catch (exception: SantaCutException) {
         if (exception.errorCode == ErrorCode.AI_BUDGET_EXCEEDED) throw exception
@@ -132,6 +138,52 @@ class RecapReportRunner(
     } catch (exception: RuntimeException) {
         logger.warn("분석 작업 {} 장문 보고서 시도 {} 실패: {}", jobId, attempt, exception.javaClass.simpleName)
         null
+    }
+
+    /**
+     * 검증을 통과한 보고서를 윤문 호출로 한 번 다듬는다. 윤문이 꺼졌거나, 리캡 대기 안에 남은 시간이 방금 성공한 보고서 호출 시간 [reportTook]보다 적으면 건너뛴다.
+     * 비용 예약은 보고서 호출과 같은 [spending]으로 한다. 윤문은 남은 시간 안에서만 기다리고, 무슨 이유로든 윤문본이 없으면 원본을 쓴다.
+     */
+    private fun polishOrKeep(
+        polishing: Polishing,
+        reportTook: Duration,
+        submitted: Long,
+        spending: (ModelUsage, ((ModelUsage) -> Unit) -> ReportDraft?) -> ReportDraft?,
+    ): RoastReport {
+        val original = polishing.draft.report
+        if (!recapReportService.isPolishEnabled()) return original
+        val window = ReportPolishWindow.of(Duration.ofNanos(System.nanoTime() - submitted), reportTook)
+            ?: return original.also { logger.info("분석 작업 {} 장문 보고서 윤문을 시간이 모자라 건너뛴다(보고서 호출 {}ms)", polishing.jobId, reportTook.toMillis()) }
+        val started = System.nanoTime()
+        val polished = awaitPolish(polishing.jobId, window) {
+            val prompt = promptService.latest(PromptName.RECAP_REPORT_POLISH)
+            spending(recapReportService.estimatePolishUsage(polishing.draft, prompt)) { record ->
+                recapReportService.polish(polishing.draft, polishing.input, polishing.brief, prompt, polishing.jobId, record)
+            }
+        }
+        val outcome = if (polished == null) "원본 유지" else "반영"
+        logger.info("분석 작업 {} 장문 보고서 윤문 {}: {}ms(기다릴 수 있던 시간 {}ms)", polishing.jobId, outcome, Duration.ofNanos(System.nanoTime() - started).toMillis(), window.toMillis())
+        return polished?.report ?: original
+    }
+
+    /** 윤문 호출 [polish]를 따로 돌려 [window]까지 기다린다. 시간이 지나면 멈추고, 실패하거나 끊기면 null이다(끊긴 스레드의 인터럽트 표시는 되살린다). */
+    private fun awaitPolish(jobId: String, window: Duration, polish: () -> ReportDraft?): ReportDraft? {
+        val call = executor.submit<ReportDraft?>(polish)
+        return try {
+            call.get(window.toMillis(), TimeUnit.MILLISECONDS)
+        } catch (exception: TimeoutException) {
+            call.cancel(true)
+            null.also { logger.warn("분석 작업 {} 장문 보고서 윤문이 {}ms 안에 끝나지 않아 원본을 쓴다", jobId, window.toMillis()) }
+        } catch (exception: ExecutionException) {
+            val reason = (exception.cause as? SantaCutException)?.logReason() ?: exception.cause?.javaClass?.simpleName
+            null.also { logger.warn("분석 작업 {} 장문 보고서 윤문 실패, 원본을 쓴다: {}", jobId, reason) }
+        } catch (exception: CancellationException) {
+            null
+        } catch (exception: InterruptedException) {
+            Thread.currentThread().interrupt()
+            call.cancel(true)
+            null
+        }
     }
 
     /** 카드 작가가 먼저 예약할 때까지 기다린다. 신호가 [MAX_WAIT] 안에 오지 않거나 작가 쪽이 실패해도 보고서는 이어 간다(예약 순서만 늦출 뿐이다). */
@@ -146,6 +198,9 @@ class RecapReportRunner(
             return
         }
     }
+
+    /** 윤문 호출 한 번에 필요한 재료: 작업 ID, 작가 입력, 보고서 입력, 검증을 통과한 보고서. */
+    private class Polishing(val jobId: String, val brief: RoastBrief, val input: RecapReportInput, val draft: ReportDraft)
 
     override fun destroy() = executor.shutdownNow().let { }
 

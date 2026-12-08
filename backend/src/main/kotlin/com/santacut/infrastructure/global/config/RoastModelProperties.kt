@@ -32,6 +32,9 @@ import java.time.Duration
  *   채점과 카드 작가 몫을 먹지 않는다. 기본 1달러는 보고서(호출 한 번 약 0.1달러) 열 번쯤, 한 달 한도 기본값(9달러)의 약 11%다.
  * @property reportMaxAttempts 장문 보고서 호출을 많아야 몇 번 하는지(1~[MAX_REPORT_ATTEMPTS]). 첫 호출이 실패하거나 응답을 읽지 못하거나 검증에 떨어지면 같은 입력으로
  *   전체를 한 번 더 부른다. 두 번째 호출도 첫 호출처럼 비용을 예약하고, 보고서 대기 상한(리캡 대기 100초) 안에 끝날 것 같을 때만 부른다. 1이면 다시 부르지 않는다.
+ * @property reportPolishEnabled 검증을 통과한 장문 보고서를 윤문 호출(recap-report-polish 프롬프트)로 한 번 더 다듬는지. 윤문본도 같은 검증을 통과해야 쓰고,
+ *   실패하거나 떨어지거나 리캡 대기 안에 끝나지 않으면 원본을 쓴다.
+ * @property reportPolishThinkingLevel 윤문 호출의 생각 수준(MINIMAL, LOW, MEDIUM, HIGH). 문장만 고치는 일이라 낮게 둔다. 비면 [thinkingLevel]을 쓴다.
  * @property thinkingUsdPerMillionTokens 작가 모델 생각 토큰 100만 개 단가(달러). Gemini는 생각 토큰을 출력 단가로 청구한다.
  */
 @ConfigurationProperties(prefix = "santacut.ai.roast")
@@ -55,6 +58,8 @@ data class RoastModelProperties(
     val reportEstimatedOutputTokens: Int = DEFAULT_REPORT_ESTIMATED_OUTPUT_TOKENS,
     val reportMinRemainingUsd: BigDecimal = DEFAULT_REPORT_MIN_REMAINING_USD,
     val reportMaxAttempts: Int = DEFAULT_REPORT_MAX_ATTEMPTS,
+    val reportPolishEnabled: Boolean = DEFAULT_REPORT_POLISH_ENABLED,
+    val reportPolishThinkingLevel: String = DEFAULT_REPORT_POLISH_THINKING_LEVEL,
 ) {
     init {
         require(maxRewrites in 0..MAX_REWRITES) { "santacut.ai.roast.max-rewrites는 0부터 ${MAX_REWRITES}까지여야 한다(호출은 많아야 세 번): $maxRewrites" }
@@ -69,6 +74,9 @@ data class RoastModelProperties(
         }
         require(reportThinkingLevel.isBlank() || reportThinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.report-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $reportThinkingLevel"
+        }
+        require(reportPolishThinkingLevel.isBlank() || reportPolishThinkingLevel in THINKING_LEVELS) {
+            "santacut.ai.roast.report-polish-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $reportPolishThinkingLevel"
         }
         require(reportEstimatedOutputTokens in 1..maxOutputTokens) {
             "santacut.ai.roast.report-estimated-output-tokens는 1부터 max-output-tokens까지여야 한다: $reportEstimatedOutputTokens"
@@ -91,6 +99,9 @@ data class RoastModelProperties(
     /** 장문 보고서 호출의 생각 수준. [reportThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
     fun reportLevel(): String = reportThinkingLevel.ifBlank { thinkingLevel }
 
+    /** 장문 보고서 윤문 호출의 생각 수준. [reportPolishThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
+    fun reportPolishLevel(): String = reportPolishThinkingLevel.ifBlank { thinkingLevel }
+
     /** 작업 하나가 작가를 부르는 최대 횟수. */
     fun maxCalls(): Int = 1 + maxRewrites
 
@@ -107,6 +118,8 @@ data class RoastModelProperties(
         private const val DEFAULT_REPORT_THINKING_LEVEL = "MEDIUM"
         private const val DEFAULT_REPORT_ESTIMATED_OUTPUT_TOKENS = 8000
         private const val DEFAULT_REPORT_MAX_ATTEMPTS = 2
+        private const val DEFAULT_REPORT_POLISH_ENABLED = true
+        private const val DEFAULT_REPORT_POLISH_THINKING_LEVEL = "LOW"
 
         /** 장문 보고서 호출 수 상한. 보고서 대기 상한(100초) 안에 호출 세 번이 들어가기 어려워 셋까지만 받는다. */
         const val MAX_REPORT_ATTEMPTS = 3

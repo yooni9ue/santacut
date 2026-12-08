@@ -54,6 +54,12 @@ class RoastClient(
      */
     fun report(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RecapReportSchema.JSON, properties.reportLevel())
 
+    /**
+     * 장문 보고서 윤문 호출(recap-report-polish 프롬프트). 검증을 통과한 보고서 JSON [userText]를 보고서와 같은 응답 스키마([RecapReportSchema])로 다시 받는다.
+     * 생각 수준은 윤문 전용 값([RoastModelProperties.reportPolishLevel])이다. 실패하면 본문 없는 실패 답이고 원본 보고서를 쓴다.
+     */
+    fun polish(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RecapReportSchema.JSON, properties.reportPolishLevel())
+
     /** 장문 보고서 호출 한 번의 어림 사용량. 출력은 [RoastModelProperties.reportEstimatedOutputTokens]로 잡는다. */
     fun estimateReportUsage(systemPrompt: String, userText: String): ModelUsage = ModelUsage(
         ScoreClient.estimatedTokens(systemPrompt.length + userText.length), properties.reportEstimatedOutputTokens.toLong(), ESTIMATED_FINISH_REASON,
