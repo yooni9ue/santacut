@@ -63,8 +63,10 @@ export interface RecapResponse {
 }
 export interface RecapReportQuote { text: string; note: string | null }
 /** Section keys: overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
-export interface RecapReportSection { key: string; heading: string; paragraphs: string[]; quotes: RecapReportQuote[] }
-export interface RecapReport { title: string; lead: string; sections: RecapReportSection[] }
+/** headline and facts arrived with report prompt v4 (2026-12-08); older reports omit them or send null and []. */
+export interface RecapReportSection { key: string; heading: string; headline?: string | null; facts?: string[]; paragraphs: string[]; quotes: RecapReportQuote[] }
+/** summary_points (v4, usually three lines) replaces lead on screen when present; lead stays for older reports. */
+export interface RecapReport { title: string; lead: string; summary_points?: string[]; sections: RecapReportSection[] }
 // CUTLINE stays for decks saved before 2026-12-02; the v2 deck no longer sends it.
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
 export async function getMyRecap(signal?: AbortSignal) {
