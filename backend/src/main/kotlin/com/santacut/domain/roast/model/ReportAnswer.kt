@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
 
 /**
- * 장문 보고서 작가(recap-report 프롬프트 4판) 응답. [review]가 서버 규칙으로 검사해 저장할 보고서([RoastReport])를 만든다.
+ * 장문 보고서 작가(recap-report 프롬프트 4판부터, 6판은 착한 짓·나쁜 짓 장부 절) 응답. [review]가 서버 규칙으로 검사해 저장할 보고서([RoastReport])를 만든다.
  * 검사에 떨어지면 보고서 없이 두고(프론트는 카드로 보여 준다) 떨어진 사유만 로그에 남긴다. 고쳐 쓰기 호출은 하지 않는다.
  * 보고서는 얇은 카드 내용을 채우려는 것이라 되도록 살린다. 문장 하나의 문제는 그 문장만 빼고, 빼고 나서 절이 하한을 못 채울 때만 떨어뜨린다.
  *
@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 그런 문장을 빼서 짧아진 문단은 하한보다 짧으면 문단째 뺀다. 제목이 비었거나 길이 밖이거나 그런 문장이면 서버 제목([FALLBACK_TITLE])으로 바꾼다.
  * 한 줄 판정이 길이 밖이거나 그런 문장이면 판정 없이 두고, 근거 칩은 길이 밖이거나 그런 칩만 하나씩 뺀다(칩도 숫자 검사를 문단처럼 한다).
  * 떨어지는 경우: 절이 빠지거나 겹침, 쓸 수 있는 요약 줄이 [MIN_SUMMARY_POINTS]개보다 적음, 절 문단이 두 개보다 적거나 짧음, 주요 장면 인용이 두 개보다 적음,
- * 숫자도 인용도 없는 절(권고 절 빼고, 칩의 숫자도 센다), 전체 길이가 범위 밖, 같은 문장 되풀이, 가림 표시.
+ * 숫자도 인용도 없는 절(내년 선물 받는 법 절 빼고, 칩의 숫자도 센다), 전체 길이가 범위 밖, 같은 문장 되풀이, 가림 표시.
  * 인용은 작가가 고른 본인 줄 번호로 서버가 글을 채우고, 보여 줄 수 없는 줄이면 뺀다. 같은 줄은 한 번만, 주요 장면은 [MAX_SCENES]개까지 싣는다.
  * 장면 절이 아닌 절의 문단은 [MAX_PARAGRAPHS]개까지만 싣는다.
  */
@@ -136,7 +136,7 @@ data class ReportAnswer(
 
     companion object {
         /** 작가 제목을 쓸 수 없을 때 붙이는 서버 제목. */
-        const val FALLBACK_TITLE = "산타 분석관의 연말 대화 분석 보고서"
+        const val FALLBACK_TITLE = "산타 분석관의 착한 짓·나쁜 짓 판결문"
 
         /** 주요 장면 인용 하한. 보고서를 부르기 전 재료 확인([RoastBrief.hasReportMaterial])도 이 수를 쓴다. */
         const val MIN_SCENES = 2
