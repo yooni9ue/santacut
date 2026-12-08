@@ -31,6 +31,9 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "채점이 끝나면 작업은 바로 RANKING_PENDING이 되고 카드 문장은 그 뒤에 씁니다(보통 45~90초). 그동안 recap_pending과 ranking_pending이 true이고 cards는 서버 집계로 만든 앞부분(NUMBERS, STAT, 집계가 없으면 VERDICT 한 장)뿐입니다. " +
         "문장이 저장되면 같은 assessment_id로 완성 덱이 오고, 문장이 늦거나 실패하면 채점 뒤 약 100초가 지나 서버 대체 문장으로 채운 완성 덱이 옵니다. ranking_pending이 true인 동안 다시 부르면 됩니다. " +
         "장문 보고서(report)는 카드 문장과 나란히 쓰며, 보고서만 남은 동안은 report_pending과 ranking_pending이 true이고 cards는 이미 완성 덱입니다(recap_pending false). " +
+        "보고서는 세 묶음으로 나눠 쓰고 끝난 절부터 보냅니다. 판결 묶음(ruling, scores와 제목·요약)이 끝나면 report_pending이 true여도 report가 오고, " +
+        "아직 쓰는 절 key는 report_sections_pending에 보고서 순서로 옵니다(다 쓰면 빈 배열). " +
+
         "옛 작가 프롬프트로 만든 결과도 통계 카드와 구간별 대체 결론으로 바꿔 돌려줍니다. " +
         "결과가 아직 없으면 RESULT_NOT_FOUND, 이 기능 전에 받은 결과라 카드 문장이 없으면 RECAP_NOT_FOUND입니다.",
     tags = ["Results"],

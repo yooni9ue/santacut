@@ -200,8 +200,8 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // Keep dancing after the deck is saved until the report is written too (or the wait cap passes),
-  // then seed the result page's recap cache so the report shows on arrival.
+  // Keep dancing after the deck is saved until the report is visible (its lead part landed) or will not come (or the wait cap passes),
+  // then seed the result page's recap cache so the report shows on arrival; later sections fill in on the result page.
   const client = useQueryClient();
   const [settled, setSettled] = useState(false);
   const [noteIndex, setNoteIndex] = useState(0);

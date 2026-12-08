@@ -365,7 +365,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
    - `404 RECAP_NOT_FOUND`: 최신 결과에 카드 문장이 없다(기능 전 결과). 3번의 `recap_available: false`와 똑같이 처리한다.
    - `401`: 세션이 없다. 참가 안내로 보낸다.
 5. **카드 문장 기다리기**(2026-12-08): 채점 직후에는 `recap_pending: true`와 함께 서버 집계로 만든 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)만 온다. 이때 `ranking_pending`도 순위와 상관없이 `true`라서, 지금 프론트의 다시 부르기(3초마다 최대 40번)가 나머지 카드를 그대로 받아 온다. 문장이 저장되면(보통 45~90초) 같은 `assessment_id`로 완성 덱이 오고, 앞부분 카드는 같은 순서로 맨 앞에 있다. 문장이 늦거나 실패해도 채점 뒤 약 100초가 지나면 서버 대체 문장으로 채운 완성 덱이 오고 `recap_pending`은 `false`가 된다. 새 프론트는 `recap_pending`이 `true`인 동안 덱 끝에 "산타가 나머지 카드를 쓰는 중" 같은 자리 카드를 둘 수 있다.
-   장문 보고서(`report`, 2026-12-08 추가)도 카드 문장과 나란히 쓴다. 보고서를 쓰는 동안은 `report`가 없고 `report_pending`·`ranking_pending`이 `true`이니, 다시 부르기는 지금 그대로 두면 된다. 카드 문장이 먼저 끝나면 보고서를 기다리는 중에도 완성 덱이 오고 `recap_pending`은 `false`다. 기다림은 채점 뒤 약 100초를 넘지 않고, 그때까지 보고서가 오지 않으면 `report` 없이 `report_pending: false`가 된다([장문 보고서 `report`](#장문-보고서-report)). 서버는 첫 보고서가 떨어지면 그 100초 안에서 한 번 더 쓴다. 결과 화면은 기다리는 동안 보고서 뼈대를, 보고서가 없으면 카드 문장으로 만든 보고서 꼴을 보여 주고 카드 캐러셀은 쓰지 않는다(2026-12-08).
+   장문 보고서(`report`, 2026-12-08 추가)도 카드 문장과 나란히 쓴다. 보고서를 쓰는 동안은 `report`가 없고 `report_pending`·`ranking_pending`이 `true`이니, 다시 부르기는 지금 그대로 두면 된다. 카드 문장이 먼저 끝나면 보고서를 기다리는 중에도 완성 덱이 오고 `recap_pending`은 `false`다. 기다림은 채점 뒤 약 100초를 넘지 않고, 그때까지 보고서가 오지 않으면 `report` 없이 `report_pending: false`가 된다([장문 보고서 `report`](#장문-보고서-report)). 서버는 첫 보고서가 떨어지면 그 100초 안에서 한 번 더 쓴다. 결과 화면은 기다리는 동안 보고서 뼈대를, 보고서가 없으면 카드 문장으로 만든 보고서 꼴을 보여 주고 카드 캐러셀은 쓰지 않는다(2026-12-08). 2026-12-09부터 보고서는 세 묶음으로 나눠 동시에 쓰고 끝난 절부터 보낸다. 판결 묶음(`ruling`, `scores`, 제목, 요약)이 끝나면 `report_pending`이 `true`여도 `report`가 오고, 아직 쓰는 절 key는 `report_sections_pending`에 온다. 심사 화면은 카드 문장이 끝나고(`recap_pending: false`) `report`가 오거나 `report_pending`이 `false`가 되면 바로 결과로 넘어가고, 결과 화면이 쓰는 중인 절 자리에 뼈대를 두고 1.5초마다 다시 불러 채운다.
 6. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 새 `rank_label`로 바꿔 찍는다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안에도 모든 카드의 `rank_label`은 `"곧 나올 등수"`로 오니 그대로 찍는다(2026-12-02부터, 순위는 늘 보인다). 대기 중 모양(흐리게, 깜빡임 등)은 `rank_label` 글이 아니라 응답의 `ranking_pending`으로 고른다. "순위 집계 전" 같은 문구는 쓰지 않는다.
 7. **공유**: 결론 카드(`CONCLUSION`)를 공유 기본 이미지로 쓴다. 카드를 1080×1920 PNG로 그려 Web Share API(`navigator.share({ files, text })`)에 넘기고, `text`는 응답의 `share_text`를 그대로 쓴다. 파일 공유를 못 하면 이미지 내려받기와 `share_text` 복사로 대신한다.
 
@@ -483,9 +483,10 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `top_percent` | number | 가능 | 상위 비율(%, 1~100). 순위와 그 계산의 참가자 수로 낸다. 순위가 없거나 참가자가 100명보다 적으면 `null` |
 | `ranking_pending` | boolean | 아님 | 다시 불러야 하면 `true`. 최신 결과가 아직 순위에 반영되지 않았거나 `recap_pending`이나 `report_pending`이 `true`일 때다(리캡을 쓰는 중에는 `rank`가 있어도 `true`). 이때 이 API를 다시 불러 기다린다 |
 | `recap_pending` | boolean | 아님 | 카드 문장을 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `cards`는 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)뿐이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다. 장문 보고서 대기는 따로 `report_pending`이다 |
-| `report_pending` | boolean | 아님 | 장문 보고서를 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `report`는 `null`이고, `cards`는 `recap_pending`에 따라 이미 완성 덱일 수 있다. 채점 뒤 길어야 약 100초 안에 `false`가 된다 |
+| `report_pending` | boolean | 아님 | 장문 보고서를 아직 쓰는 중이면 `true`(2026-12-08 추가). `cards`는 `recap_pending`에 따라 이미 완성 덱일 수 있다. 2026-12-09부터는 판결 묶음이 끝나면 `true`인 동안에도 `report`가 오고 나머지 절은 `report_sections_pending`에 있다. 판결 묶음 전에는 `report`가 `null`이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다 |
+| `report_sections_pending` | string[] | 아님 | 아직 쓰는 중인 보고서 절 key(2026-12-09 추가). 보고서 순서(`ruling`, `nice`, `naughty`, `scenes`, `scores`, `advice` 가운데)로 오고, `report_pending`이 `false`면 빈 배열이다. `report.sections`에 없는 절이 여기 있으면 그 자리에 쓰는 중 표시를 둔다. `report_pending`이 `false`가 됐는데 `report.sections`에 없는 절은 쓰지 못한 절이니 빼고 보여 준다 |
 | `cards` | array | 아님 | 카드 목록(위 순서) |
-| `report` | object | 가능 | 장문 보고서(2026-12-08 추가). 쓰는 중이거나, 보고서가 꺼졌거나 실패·검증 탈락했거나, 기능 전 결과면 `null`이다. 필드는 아래 [장문 보고서 `report`](#장문-보고서-report) |
+| `report` | object | 가능 | 장문 보고서(2026-12-08 추가). 판결 묶음을 아직 쓰는 중이거나, 보고서가 꺼졌거나 실패·검증 탈락했거나, 기능 전 결과면 `null`이다. `sections`는 다 쓴 절만 보고서 순서로 싣는다. 필드는 아래 [장문 보고서 `report`](#장문-보고서-report) |
 
 #### 장문 보고서 `report`
 
@@ -497,6 +498,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 - 공유 링크(`/s/{token}`)에는 싣지 않는다. 공유는 지금처럼 카드로 한다.
 - 같은 대화를 다시 올려 지난 결과를 다시 쓰면 지난 보고서도 함께 옮겨 온다. 지난 결과에 보고서가 없으면(2026-12-08 수정) 이번 결과에서 보고서를 새로 쓴다. 그동안은 새로 채점할 때처럼 `report_pending`·`ranking_pending`이 `true`이고, 쓰지 못하면 `report`는 `null`이다.
 - 주요 장면(`scenes`)은 서로 다른 말풍선 2~4개다. 같은 말풍선이 두 번 오지 않는다.
+- 나눠 쓰기(2026-12-09): 보고서 한 번(약 50초)과 윤문(약 15초)을 다 기다려야 보고서가 떠서 늦다는 오너 지적에 따라, 서버는 보고서를 세 묶음으로 나눠 동시에 쓴다. 판결 묶음은 `ruling`·`scores`와 제목·요약, 장부 묶음은 `nice`·`naughty`, 증거 묶음은 `scenes`·`advice`다. 끝난 묶음은 바로 저장해 다음 조회부터 보인다. `report`는 판결 묶음이 끝나야 오고, 그 뒤 다른 묶음이 끝날 때마다 `sections`가 늘고 `report_sections_pending`이 준다. 판결 묶음을 끝내 쓰지 못하면 `report`는 `null`이다. 다른 묶음을 쓰지 못하면 그 절 없이 보고서를 마친다. 절은 늘 보고서 순서로 오고, 묶음끼리 겹친 문장과 인용은 서버가 뒤에 온 묶음에서 뺀다.
 
 | 필드 | 타입 | null | 설명 |
 | --- | --- | --- | --- |

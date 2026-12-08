@@ -138,6 +138,9 @@ santacut:
     report-polish-enabled: ${RECAP_REPORT_POLISH_ENABLED:true}
     # 윤문 호출의 생각 수준. 문장만 고치는 일이라 LOW. 비우면 thinking-level을 쓴다.
     report-polish-thinking-level: ${ROAST_REPORT_POLISH_THINKING_LEVEL:LOW}
+    # 보고서를 세 묶음(판결·채점, 착한 짓·나쁜 짓, 증거·제언)으로 나눠 동시에 부르고 끝난 묶음부터 저장할지(recap-report 7판). 판결 묶음이 저장되면 보고서가 보이고,
+    # 나머지 절은 끝나는 대로 붙는다. 묶음마다 다시 부르기·윤문을 따로 하고 비용 예약의 어림 출력은 묶음 몫으로 나눈다. 끄면 예전처럼 한 번에 부른다.
+    report-parallel-enabled: ${RECAP_REPORT_PARALLEL_ENABLED:true}
     # 작가 호출 비용은 채점 단가(santacut.ai.budget.*)가 아니라 이 단가로 센다. Gemini 3.5 Flash 표준 등급 정가(2026-11-20 확인)다.
     # 생각 토큰은 출력 단가로 청구된다. 호출 전 예약은 (입력 어림 + 출력 상한) × 최대 호출 수로 잡는다.
     input-usd-per-million-tokens: 1.5

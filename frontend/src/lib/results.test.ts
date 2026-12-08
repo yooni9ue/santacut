@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
+import { getMyRecap, isRecapSettled, isRecapShowable, pendingReportSections, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -97,6 +97,45 @@ test("no recap at all counts as settled, so the dance does not wait for nothing"
   await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith(null));
   expect(isRecapSettled({ ...recap, report_pending: true })).toBe(false);
   expect(isRecapSettled({ ...recap, ranking_pending: true })).toBe(true);
+});
+
+test("the dance leaves as soon as the report's lead part is visible, even while later sections are pending", async () => {
+  vi.useFakeTimers();
+  try {
+    const report = { title: "보고서", lead: "요약", sections: [{ key: "ruling", heading: "1. 산타의 판결", paragraphs: ["판결"], quotes: [] }] };
+    const responses = [{ ...recap, report_pending: true, report: null }, { ...recap, report_pending: true, report, report_sections_pending: ["nice"] }];
+    const adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: responses.shift() }));
+    api.defaults.adapter = adapter;
+    const onDone = vi.fn();
+    waitForSettledRecap(onDone);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onDone).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone.mock.calls[0][0]).toMatchObject({ report_pending: true, report });
+  } finally { vi.useRealTimers(); }
+});
+
+test("the result page can open once cards are written and the report is visible or will not come", () => {
+  const report = { title: "보고서", lead: "", sections: [] };
+  expect(isRecapShowable(null)).toBe(true);
+  expect(isRecapShowable({ ...recap, report_pending: true, report: null })).toBe(false);
+  expect(isRecapShowable({ ...recap, report_pending: true, report })).toBe(true);
+  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: true, report })).toBe(false);
+  expect(isRecapShowable({ ...recap, report_pending: false, report: null })).toBe(true);
+});
+
+test("pending report sections are those still being written and not yet in the report", () => {
+  const report = { title: "보고서", lead: "", sections: [{ key: "ruling", heading: "1. 산타의 판결", paragraphs: [], quotes: [] }] };
+  expect(pendingReportSections({ report, report_pending: true, report_sections_pending: ["ruling", "nice", "advice"] })).toEqual(["nice", "advice"]);
+  expect(pendingReportSections({ report, report_pending: false, report_sections_pending: ["nice"] })).toEqual([]);
+  expect(pendingReportSections({ report, report_pending: true })).toEqual([]);
+});
+
+test("recap polls faster while the report is being written", () => {
+  expect(recapRefetchInterval({ status: "success", data: { ...recap, report_pending: true }, dataUpdateCount: 1 })).toBe(RECAP_REPORT_POLL_MS);
+  expect(RECAP_REPORT_POLL_MS).toBeLessThan(RECAP_POLL_MS);
 });
 
 test("recap polling stops on errors even with stale pending data, and after the poll cap", () => {

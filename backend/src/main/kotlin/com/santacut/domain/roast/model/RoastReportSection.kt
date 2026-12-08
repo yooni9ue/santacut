@@ -16,4 +16,7 @@ data class RoastReportSection(
     val quotes: List<RoastReportQuote> = emptyList(),
     val headline: String? = null,
     val facts: List<String> = emptyList(),
-)
+) {
+    /** 되풀이를 따지는 글(한 줄 판정, 문단, 인용 설명). 묶음을 합칠 때([RoastReport.mergedWith]) 쓴다. */
+    fun texts(): List<String> = listOfNotNull(headline) + paragraphs + quotes.mapNotNull(RoastReportQuote::note)
+}
