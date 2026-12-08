@@ -10,6 +10,7 @@ export const REPORT_HEADINGS = ["1. 기본 현황", "2. 말버릇 분석", "3. �
 
 function ReportQuote({ quote }: { quote: RecapReportQuote }) {
   return <figure className="flow-recap-report-quote">
+    <span className="flow-recap-report-quote-label" aria-hidden="true">대화 속 장면</span>
     <blockquote className="flow-recap-bubble">{quote.text}</blockquote>
     {quote.note && <figcaption className="flow-recap-chip-note">{quote.note}</figcaption>}
   </figure>;
@@ -17,8 +18,7 @@ function ReportQuote({ quote }: { quote: RecapReportQuote }) {
 
 function ReportTop({ cards, pending }: { cards: RecapCard[]; pending: boolean }) {
   return <>
-    <div className="flow-recap-card-top"><span>산타컷</span><RankText label={deckRankLabel(cards)} pending={pending} /></div>
-    <p className="flow-recap-kicker">산타 분석 보고서</p>
+    <div className="flow-recap-card-top"><span>SANTA CUT <i aria-hidden="true">✦</i> 2026</span><RankText label={deckRankLabel(cards)} pending={pending} /></div>
   </>;
 }
 
@@ -37,7 +37,7 @@ function ReportSummary({ report }: { report: RecapReport }) {
 /** One section: heading, the one-line verdict, number chips, then short paragraphs with their quotes. */
 function ReportSection({ section }: { section: RecapReportSection }) {
   const facts = section.facts ?? [];
-  return <section className="flow-recap-report-section" aria-label={section.heading}>
+  return <section className={`flow-recap-report-section is-${section.key.replace(/[^a-z0-9-]/gi, "")}`} aria-label={section.heading}>
     <h4>{section.heading}</h4>
     {section.headline && <p className="flow-recap-report-headline">{section.headline}</p>}
     {facts.length > 0 && <div className="flow-recap-chips flow-recap-report-facts">{facts.map((fact, index) => <span key={index}>{fact}</span>)}</div>}
@@ -63,12 +63,15 @@ export function RecapReportView({ report, cards, skin, pending }: { report: Reca
   return <article className={`flow-recap-card flow-recap-report ${skinClass(skin)}`} aria-label={report.title}>
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
-      <h3 className="flow-recap-report-title">{report.title}</h3>
-      <ReportChips cards={cards} />
-      <ReportSummary report={report} />
-      {report.sections.map(section => <ReportSection key={section.key} section={section} />)}
+      <header className="flow-recap-report-cover">
+        <p className="flow-recap-report-eyebrow">THE YEAR IN CHAT <span>·</span> 산타 분석 보고서</p>
+        <h3 className="flow-recap-report-title">{report.title}</h3>
+        <ReportChips cards={cards} />
+        <ReportSummary report={report} />
+      </header>
+      <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} />)}</div>
     </div>
-    <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
+    <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
   </article>;
 }
 
@@ -77,16 +80,19 @@ export function RecapReportSkeleton({ cards, skin, pending }: { cards: RecapCard
   return <article className={`flow-recap-card flow-recap-report is-writing ${skinClass(skin)}`} aria-label="산타 분석 보고서 작성 중" aria-busy="true">
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
-      <h3 className="flow-recap-report-title">올해 단톡방 분석 보고서</h3>
-      <ReportChips cards={cards} />
-      <p className="flow-status-pill flow-recap-report-pending" role="status">산타 분석관이 보고서를 쓰는 중이에요</p>
-      {REPORT_HEADINGS.map(heading => <section key={heading} className="flow-recap-report-section" aria-label={heading}>
+      <header className="flow-recap-report-cover">
+        <p className="flow-recap-report-eyebrow">THE YEAR IN CHAT <span>·</span> 산타 분석 보고서</p>
+        <h3 className="flow-recap-report-title">올해 단톡방 분석 보고서</h3>
+        <ReportChips cards={cards} />
+        <p className="flow-status-pill flow-recap-report-pending" role="status">산타 분석관이 보고서를 쓰는 중이에요</p>
+      </header>
+      <div className="flow-recap-report-body">{REPORT_HEADINGS.map(heading => <section key={heading} className="flow-recap-report-section" aria-label={heading}>
         <h4>{heading}</h4>
         <span className="flow-recap-report-placeholder" aria-hidden="true" />
         <span className="flow-recap-report-placeholder is-short" aria-hidden="true" />
-      </section>)}
+      </section>)}</div>
     </div>
-    <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
+    <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
   </article>;
 }
 
