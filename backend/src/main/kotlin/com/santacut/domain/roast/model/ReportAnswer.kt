@@ -36,6 +36,16 @@ data class ReportAnswer(
         return bodyProblem(report)?.let(ReportCheck::rejected) ?: ReportCheck.passed(report, sentences.dropped)
     }
 
+    /**
+     * 윤문본이 원본 [original]의 짜임(절 순서와 key, 절마다 문단 수·근거 칩 수·인용 줄 번호)을 그대로 지켰는지.
+     * 윤문 호출(recap-report-polish)은 문장만 고쳐야 하므로, 짜임이 다르면 검증 전에 윤문본을 버린다.
+     */
+    fun keepsShapeOf(original: ReportAnswer): Boolean = shape() == original.shape()
+
+    private fun shape(): List<String> = sections.map { section ->
+        "${section.key}:${section.paragraphs.size}:${section.facts.size}:${section.quotes.map(ReportAnswerQuote::lineId)}"
+    }
+
     /** 작가 제목. 비었거나 길이 밖이거나, 빼야 할 문장이거나 상대 이름 꼴·가림 표시가 있으면 서버 제목이다. */
     private fun titleOf(grounds: ReportGrounds, sentences: Sentences): String {
         val written = title.trim()

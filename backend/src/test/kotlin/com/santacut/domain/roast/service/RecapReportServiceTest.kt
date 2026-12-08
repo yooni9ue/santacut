@@ -53,7 +53,7 @@ class RecapReportServiceTest {
         val service = serviceOf(model)
         val usages = mutableListOf<Long>()
 
-        val report = assertNotNull(service.ask(service.input(brief, null), brief, prompt, "job") { usage -> usages += usage.inputTokens })
+        val report = assertNotNull(service.ask(service.input(brief, null), brief, prompt, "job") { usage -> usages += usage.inputTokens }).report
 
         val sent = model.userTexts.single()
         listOf("\"dimensions\"", "\"care_empathy\"", "\"verdict\"", "\"cut\":65", "\"stat_cards\"", "\"transcript\"", "\"chips\"", "\"participant_count\":5").forEach { key ->
