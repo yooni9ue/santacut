@@ -38,6 +38,7 @@
   - 정리: 보고서 화면을 내보낸 뒤에는 카드 캐러셀을 결과 화면에서 내린다(공유 이미지용 카드 그리기는 남긴다).
   - 왜: 오너 지적(2026-12-08) "리캡 카드 내용이 너무 부실하다. 카드 수만 많다." 보고서는 카드가 다 담지 못한 숫자 해석, 장면 분석, 항목 점수 근거를 채우려고 따로 쓰는 글이다. 근거: [API 가이드 「장문 보고서 `report`」](api/frontend-api-guide.md#장문-보고서-report)
   - 어디: 결과 화면(`/result`)의 리캡 영역. 필드는 `report.title`, `report.lead`, `report.sections[].key/heading/paragraphs/quotes[].text/note`다.
+  - 프론트 반영(2026-12-08, `feat/fe-recap-report`): `report`가 있으면 캐러셀 대신 카드 스킨(`flow-recap-card`, `is-coal`) 그대로 늘린 긴 글 화면을 그린다(`frontend/src/components/flow/recap-report.tsx`). 상단 순위 바, 등급·점수·컷 칩, 말풍선 인용을 카드와 같은 모양으로 쓴다. 공유는 결론 카드 PNG·전체 카드 저장·링크 공유 그대로다. `report`가 `null`이면 지금 카드 화면이고, `report_pending`이 `true`인 동안 카드 위에 "산타 감사팀이 보고서를 쓰는 중이에요" 표시를 둔다. 다시 부르기는 `ranking_pending`·`recap_pending`·`report_pending` 가운데 하나라도 `true`면 이어 간다(최대 40번). PR 머지 뒤 이 항목을 「완료」로 옮긴다.
 
 - [ ] **컷 아래 덱에서 석탄 문구 빼고 COAL 스킨을 밤하늘 톤으로**(백엔드 PR 머지 후)
   - 무엇을: 화면에 손으로 넣은 석탄·나쁜 아이 문구를 지우고 서버 글자(`verdict`, `grade`, `stamp`, `band_detail`, `friend_call`, `share_text`)만 찍는다. 컷 아래 덱 큰 글자는 서버가 `"내년 유망주"`로 보낸다. `skin: "COAL"`은 스킨 코드로만 쓰고 석탄색(`#262523`, `#3a3835`) 대신 밤하늘 톤(남색 바탕, 별빛 포인트)으로 다시 칠한다. 화면에서 문구로 분기하지 않는다.

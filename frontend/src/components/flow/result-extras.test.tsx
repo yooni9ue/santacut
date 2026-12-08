@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { RECAP_POLL_MS, recapRefetchInterval, type RecapCard, type RecapResponse } from "@/lib/results";
+import { RECAP_POLL_MS, recapRefetchInterval, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
 import { ResultExtras } from "./result-extras";
 
 const original = api.defaults.adapter;
@@ -338,4 +338,76 @@ test("a deck saved before v2 still draws its cutline card", async () => {
   const current = screen.getByRole("list", { name: "산타컷 구간표" }).querySelectorAll("[aria-current=true]");
   expect(current).toHaveLength(1);
   expect(current[0]).toHaveTextContent("나 72.40점");
+});
+
+const report: RecapReport = {
+  title: "밤 11시의 소집 담당자, 올해 단톡방 감사 보고서",
+  lead: "산타 감사팀은 말풍선 3,412개를 모두 검토했다.",
+  sections: [
+    { key: "overview", heading: "1. 조사 개요", paragraphs: ["이번 감사는 한 해 전체를 본다.", "활동의 꾸준함도 살폈다."], quotes: [{ text: "오늘 뭐 먹지", note: null }] },
+    { key: "scenes", heading: "4. 주요 장면", paragraphs: ["첫 장면은 모임을 여는 말이다.", "두 번째 장면은 감사 인사다."], quotes: [
+      { text: "이번 주 금요일 다 모여 ㄱㄱ", note: "3월, 모임 날짜를 정하던 중" },
+      { text: "고마워 진짜 덕분에 살았다", note: "도움을 받은 뒤 바로 남긴 말" },
+    ] },
+  ],
+};
+
+test("a ready report replaces the carousel with a long-form page on the card skin, keeping rank and card sharing", async () => {
+  renderDeck({ ...recap, skin: "COAL", report, report_pending: false, recap_pending: false });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const page = within(region).getByRole("article", { name: report.title });
+  expect(page).toHaveClass("flow-recap-card", "flow-recap-report", "is-coal");
+  expect(region.querySelector(".flow-recap-stage")).toBeNull();
+  expect(screen.queryByText("지금 카드")).toBeNull();
+  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
+  expect(within(page).getByRole("heading", { level: 3 })).toHaveTextContent(report.title);
+  expect(within(page).getByText(report.lead)).toBeInTheDocument();
+  expect(page.querySelector(".flow-recap-chips")).toHaveTextContent("굴뚝에 걸쳐서 통과72.40점컷 +7.40");
+  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 조사 개요", "4. 주요 장면"]);
+  const overview = within(page).getByRole("region", { name: "1. 조사 개요" });
+  expect(Array.from(overview.querySelectorAll("p, blockquote")).map(node => node.textContent)).toEqual(["이번 감사는 한 해 전체를 본다.", "활동의 꾸준함도 살폈다.", "오늘 뭐 먹지"]);
+  const scenes = within(page).getByRole("region", { name: "4. 주요 장면" });
+  expect(Array.from(scenes.querySelectorAll("blockquote, figcaption, p")).map(node => node.textContent)).toEqual([
+    "이번 주 금요일 다 모여 ㄱㄱ", "3월, 모임 날짜를 정하던 중", "첫 장면은 모임을 여는 말이다.",
+    "고마워 진짜 덕분에 살았다", "도움을 받은 뒤 바로 남긴 말", "두 번째 장면은 감사 인사다.",
+  ]);
+  expect(scenes.querySelectorAll(".flow-recap-bubble")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
+  expect(screen.getByText("서버 공유 문구")).toBeInTheDocument();
+  expect(screen.queryByText(/보고서를 쓰는 중/)).toBeNull();
+});
+
+test("without a report the cards stay as today, with a small note while the report is still being written", async () => {
+  renderDeck({ ...recap, ranking_pending: true, report: null, report_pending: true, recap_pending: false });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(region.querySelector(".flow-recap-stage")).toBeInTheDocument();
+  expect(within(region).getByRole("status")).toHaveTextContent("산타 감사팀이 보고서를 쓰는 중이에요");
+  expect(region.querySelector(".flow-recap-report")).toBeNull();
+});
+
+test("a finished wait without a report keeps the card deck and no pending note", async () => {
+  renderDeck({ ...recap, report: null, report_pending: false });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(within(region).getByText("지금 카드").parentElement).toHaveTextContent("01 / 08");
+  expect(screen.queryByText(/보고서를 쓰는 중/)).toBeNull();
+});
+
+test("polling keeps going while the cards or the report are pending and the report replaces the cards when it lands", async () => {
+  const base = { status: "success" as const, dataUpdateCount: 1 };
+  expect(recapRefetchInterval({ ...base, data: { ...recap, report_pending: true } })).toBe(RECAP_POLL_MS);
+  expect(recapRefetchInterval({ ...base, data: { ...recap, recap_pending: true } })).toBe(RECAP_POLL_MS);
+  expect(recapRefetchInterval({ ...base, data: { ...recap, report } })).toBe(false);
+  expect(recapRefetchInterval({ ...base, dataUpdateCount: 40, data: { ...recap, report_pending: true } })).toBe(false);
+
+  const waiting = { ...recap, ranking_pending: true, report: null, report_pending: true };
+  api.defaults.adapter = vi.fn<AxiosAdapter>()
+    .mockImplementationOnce(async request => ({ config: request, status: 200, statusText: "OK", headers: {}, data: waiting }))
+    .mockImplementation(async request => ({ config: request, status: 200, statusText: "OK", headers: {}, data: { ...recap, report, report_pending: false } }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ResultExtras recapAvailable /></QueryClientProvider>);
+  expect(await screen.findByText("산타 감사팀이 보고서를 쓰는 중이에요")).toBeInTheDocument();
+  await act(() => client.refetchQueries({ queryKey: ["me", "recap"] }));
+  expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();
+  expect(screen.queryByText("산타 감사팀이 보고서를 쓰는 중이에요")).toBeNull();
 });

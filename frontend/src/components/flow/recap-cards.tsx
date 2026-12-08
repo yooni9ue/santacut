@@ -34,7 +34,7 @@ export function deckRankLabel(cards: RecapCard[]) {
   return cards.find(card => card.rank_label)?.rank_label ?? null;
 }
 
-function RankText({ label, pending, className }: { label: string | null; pending: boolean; className?: string }) {
+export function RankText({ label, pending, className }: { label: string | null; pending: boolean; className?: string }) {
   if (!label) return <span className={`${className ?? ""} flow-recap-rank-skeleton`} role="img" aria-label="순위 계산 중" />;
   return <span className={`${className ?? ""} ${pending ? "is-pending" : ""}`}>{label}</span>;
 }

@@ -46,6 +46,21 @@
 .flow-recap-link-share input { margin-top: 12px; border-color: #e0d4c3; background: #fff; }
 .flow-recap .flow-extra-share-text { margin: 14px 4px 0 !important; color: #5f574e; font-size: 14px; line-height: 1.65; word-break: keep-all; }
 
+/* Long-form report: the recap card skin stretched to full height, no new colors or fonts. */
+.flow-recap-report { aspect-ratio: auto; max-width: none; padding-bottom: 0; background: #fff; box-shadow: 0 12px 28px #51391d0b; }
+.flow-recap-report .flow-recap-copy { gap: 12px; padding: 8px 0 24px; }
+.flow-recap-report .flow-recap-copy > :first-child, .flow-recap-report .flow-recap-copy > :last-child { margin-block: 0 !important; }
+.flow-recap-copy .flow-recap-report-lead { padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; font-size: 16px; font-weight: 700; line-height: 1.75; }
+.flow-recap-report-section { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-top: 18px; border-top: 1px solid #e1e1db; }
+.flow-recap-report-section h4 { margin: 0; color: #d9362b; font-size: 15px; font-weight: 800; line-height: 1.4; }
+.flow-recap-report .flow-recap-copy .flow-recap-line { line-height: 1.75; }
+.flow-recap-report-scene { display: flex; flex-direction: column; gap: 8px; }
+.flow-recap-report-quote { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0; }
+.flow-recap-report .flow-recap-bubble { margin: 0; font-size: 17px; }
+.flow-recap-report .flow-recap-chip-note { margin: 0 0 0 4px !important; font-size: 14px !important; }
+.flow-recap-report + .flow-recap-tools { margin-top: 24px; }
+.flow-recap-report-pending { display: inline-block; margin: 0 0 12px !important; font-size: 13px !important; }
+
 .flow-app.is-holiday .flow-legacy-result, .flow-app.is-holiday .flow-breakdown { margin: 18px 0; border: 1px solid #e5d9c7; border-radius: 16px; background: #fffaf3; overflow: hidden; }
 .flow-app.is-holiday .flow-legacy-result > summary { min-height: 56px; border: 0; border-radius: 0; background: transparent; font-size: 15px; line-height: 1.45; font-weight: 800; }
 .flow-app.is-holiday .flow-legacy-result[open] > summary { margin-bottom: 0; border-bottom: 1px solid #eee4d6; }
