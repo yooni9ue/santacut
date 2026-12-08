@@ -1,6 +1,7 @@
 package com.santacut
 
 import com.santacut.domain.analysis.model.GiftVerdict
+import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.KindWords
 import com.santacut.domain.dossier.model.MetricReading
@@ -81,6 +82,7 @@ object TestRecapFacts {
         times: List<LocalDateTime> = emptyList(),
         statCards: StatCardHints = StatCardHints.EMPTY,
         deckFacts: DeckFacts = DeckFacts.EMPTY,
+        dimensions: ScoreComponents? = null,
     ): RoastBrief {
         val verdict = GiftVerdict(hundredths)
         val punches = catalog.punch.candidatesFor(verdict, seed)
@@ -91,7 +93,7 @@ object TestRecapFacts {
             lineQuotes = LineQuotes(lines.mapIndexed { index, text -> LineQuote(index + 1, text, times.getOrNull(index)) }),
             statSlots = slots, phrases = TestRoasts.dossier.phrases, punches = catalog.punch.fallbackCandidatesFor(verdict, seed, catalog.rules), suggestedPunches = punches.take(suggested), verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules),
             foreignMarks = catalog.punch.foreignMarksFor(verdict.grade()), examples = catalog.examples, thanksWords = catalog.thanks.words,
-            seed = seed, kinds = kinds, partners = partners, statCards = statCards, deckFacts = deckFacts,
+            seed = seed, kinds = kinds, partners = partners, statCards = statCards, deckFacts = deckFacts, dimensions = dimensions,
         )
     }
 

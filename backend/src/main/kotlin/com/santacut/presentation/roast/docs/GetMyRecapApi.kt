@@ -35,7 +35,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
     tags = ["Results"],
     security = [SecurityRequirement(name = ApiDocs.SESSION_SECURITY)],
     responses = [
-        ApiResponse(responseCode = "200", description = "스킨, 점수, 공유 문구, 카드 목록", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = RecapResponse::class))]),
+        ApiResponse(responseCode = "200", description = "스킨, 점수, 공유 문구, 카드 목록, 장문 보고서(report)", content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = RecapResponse::class))]),
         ApiResponse(responseCode = "401", description = ApiDocs.UNAUTHORIZED_DESCRIPTION, content = [Content(mediaType = ApiDocs.JSON, schema = Schema(implementation = ApiErrorResponse::class))]),
         ApiResponse(
             responseCode = "404",

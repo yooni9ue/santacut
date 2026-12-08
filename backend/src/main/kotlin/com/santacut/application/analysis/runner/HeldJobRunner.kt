@@ -14,6 +14,8 @@ import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.RoastReport
+import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
 import java.time.Clock
@@ -36,6 +38,7 @@ class HeldJobRunner(
     private val assessmentService: AssessmentService,
     private val dossierService: DossierService,
     private val roastService: RoastService,
+    private val recapReportService: RecapReportService,
     private val rankingService: RankingService,
     private val transaction: TransactionRunner,
     private val clock: Clock,
@@ -100,15 +103,16 @@ class HeldJobRunner(
      * 평가와 미리 만든 조서([dossier]), 작가 문장을 기다리는 대체 문장 팩폭 결과([fallback])를 저장하고 작업을 성공으로 끝낸 뒤 같은 트랜잭션에서 순위 다시 계산을 요청한다.
      * 커밋 뒤 진행 상황이 RANKING_PENDING이 되어 결과 화면으로 넘어가고, 리캡 조회는 작가 문장이 올 때까지 숫자·기록 카드만 보여 준다.
      * 계산은 순위 다시 계산 작업자가 모아서 한다. 시즌이 이미 마감됐으면 작업 쪽 규칙에 따라 실패로 끝내고 평가를 저장하지 않는다.
+     * 장문 보고서도 부르면([reportPlanned]) 리캡 조회는 보고서까지 기다린다.
      * 저장한 평가의 ID를 돌려주고, 리스를 잃었거나 시즌이 마감돼 저장하지 않았으면 null이다(작가를 부를 필요가 없다).
      */
-    fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, fallback: RoastDraft): String? = transaction.call {
+    fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, fallback: RoastDraft, reportPlanned: Boolean = false): String? = transaction.call {
         val job = analysisJobService.findHeld(attempt.job) ?: return@call null
         val completedAt = clock.instant()
         if (analysisJobService.freezeIfSeasonClosed(job, completedAt)) return@call null
         val assessment = assessmentService.record(job, scored, completedAt)
         dossierService.record(assessment, dossier, completedAt)
-        roastService.recordPending(assessment, fallback, completedAt)
+        roastService.recordPending(assessment, fallback, completedAt, reportPlanned)
         analysisJobService.succeed(job, assessment.id, completedAt, attempt.digestHash)
         rankingService.requestRebuild()
         assessment.id
@@ -124,6 +128,19 @@ class HeldJobRunner(
             logger.info("분석 작업 {} 리캡 덱 완성 반영 {}", job.id, applied)
         } catch (exception: RuntimeException) {
             logger.warn("분석 작업 {} 리캡 덱 완성 반영 실패, 대체 문장 덱으로 남는다: {}", job.id, exception.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * 끝난 작업 [job]의 평가 [assessmentId]가 기다리던 장문 보고서 [report](떨어졌거나 실패했으면 null)를 짧은 트랜잭션으로 반영한다.
+     * 작가 결과 반영([finishRecap])과 같은 스레드에서 차례로 불러 두 반영이 같은 행을 덮어쓰지 않게 한다. 반영하지 못해도 예외를 내지 않는다(카드로 보여 준다).
+     */
+    fun finishReport(job: AnalysisJob, assessmentId: String, report: RoastReport?) {
+        try {
+            val applied = transaction.call { recapReportService.complete(assessmentId, report) } == true
+            logger.info("분석 작업 {} 장문 보고서 반영 {}(보고서 {})", job.id, applied, report != null)
+        } catch (exception: RuntimeException) {
+            logger.warn("분석 작업 {} 장문 보고서 반영 실패, 카드만 보여 준다: {}", job.id, exception.javaClass.simpleName)
         }
     }
 

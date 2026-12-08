@@ -48,6 +48,17 @@ class RoastClient(
      */
     fun edit(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RoastEditSchema.JSON, properties.editThinkingLevel())
 
+    /**
+     * 장문 보고서 호출(recap-report 프롬프트). 보고서 프롬프트 [systemPrompt]와 보고서 입력 [userText]를 보고서 응답 스키마([RecapReportSchema])로 보낸다.
+     * 생각 수준은 보고서 전용 값([RoastModelProperties.reportLevel])이다. 실패하면 본문 없는 실패 답이고 보고서 없이 카드만 보여 준다.
+     */
+    fun report(systemPrompt: String, userText: String): RoastAnswer = call(systemPrompt, userText, RecapReportSchema.JSON, properties.reportLevel())
+
+    /** 장문 보고서 호출 한 번의 어림 사용량. 출력은 [RoastModelProperties.reportEstimatedOutputTokens]로 잡는다. */
+    fun estimateReportUsage(systemPrompt: String, userText: String): ModelUsage = ModelUsage(
+        ScoreClient.estimatedTokens(systemPrompt.length + userText.length), properties.reportEstimatedOutputTokens.toLong(), ESTIMATED_FINISH_REASON,
+    )
+
     private fun call(systemPrompt: String, userText: String, schema: String, thinkingLevel: String): RoastAnswer =
         try {
             answerOf(chatClient.prompt().options(options(schema, thinkingLevel)).system(systemPrompt).user(userText).call().chatResponse())

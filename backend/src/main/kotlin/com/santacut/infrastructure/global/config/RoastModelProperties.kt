@@ -25,6 +25,9 @@ import java.time.Duration
  * @property inputUsdPerMillionTokens 작가 모델 입력 토큰 100만 개 단가(달러). 비용 가드가 작가 호출을 채점과 따로 이 단가로 센다.
  * @property cachedInputUsdPerMillionTokens 작가 모델의 암묵적 캐시 읽기 입력 토큰 100만 개 단가(달러)
  * @property outputUsdPerMillionTokens 작가 모델 출력(답 본문) 토큰 100만 개 단가(달러)
+ * @property reportEnabled 채점 뒤 작가와 나란히 장문 보고서 호출(recap-report 프롬프트)을 부르는지. [model]이 비면 함께 꺼진다.
+ * @property reportThinkingLevel 장문 보고서 호출의 생각 수준(MINIMAL, LOW, MEDIUM, HIGH). 비면 [thinkingLevel]을 쓴다.
+ * @property reportEstimatedOutputTokens 장문 보고서 호출 한 번의 어림 출력 토큰 수(비용 예약). 한글 2,500~4,000자와 생각 토큰 여유다.
  * @property thinkingUsdPerMillionTokens 작가 모델 생각 토큰 100만 개 단가(달러). Gemini는 생각 토큰을 출력 단가로 청구한다.
  */
 @ConfigurationProperties(prefix = "santacut.ai.roast")
@@ -43,6 +46,9 @@ data class RoastModelProperties(
     val cachedInputUsdPerMillionTokens: BigDecimal = DEFAULT_CACHED_INPUT_USD,
     val outputUsdPerMillionTokens: BigDecimal = DEFAULT_OUTPUT_USD,
     val thinkingUsdPerMillionTokens: BigDecimal = DEFAULT_OUTPUT_USD,
+    val reportEnabled: Boolean = DEFAULT_REPORT_ENABLED,
+    val reportThinkingLevel: String = DEFAULT_REPORT_THINKING_LEVEL,
+    val reportEstimatedOutputTokens: Int = DEFAULT_REPORT_ESTIMATED_OUTPUT_TOKENS,
 ) {
     init {
         require(maxRewrites in 0..MAX_REWRITES) { "santacut.ai.roast.max-rewrites는 0부터 ${MAX_REWRITES}까지여야 한다(호출은 많아야 세 번): $maxRewrites" }
@@ -55,6 +61,12 @@ data class RoastModelProperties(
         require(editorThinkingLevel.isBlank() || editorThinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.editor-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $editorThinkingLevel"
         }
+        require(reportThinkingLevel.isBlank() || reportThinkingLevel in THINKING_LEVELS) {
+            "santacut.ai.roast.report-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $reportThinkingLevel"
+        }
+        require(reportEstimatedOutputTokens in 1..maxOutputTokens) {
+            "santacut.ai.roast.report-estimated-output-tokens는 1부터 max-output-tokens까지여야 한다: $reportEstimatedOutputTokens"
+        }
         require(repairThinkingLevel.isBlank() || repairThinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.repair-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $repairThinkingLevel"
         }
@@ -65,6 +77,9 @@ data class RoastModelProperties(
 
     /** 좁은 고쳐 쓰기 호출의 생각 수준. [repairThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
     fun fixThinkingLevel(): String = repairThinkingLevel.ifBlank { thinkingLevel }
+
+    /** 장문 보고서 호출의 생각 수준. [reportThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
+    fun reportLevel(): String = reportThinkingLevel.ifBlank { thinkingLevel }
 
     /** 작업 하나가 작가를 부르는 최대 횟수. */
     fun maxCalls(): Int = 1 + maxRewrites
@@ -78,6 +93,9 @@ data class RoastModelProperties(
         private const val DEFAULT_EDITOR_ENABLED = true
         private const val DEFAULT_EDITOR_THINKING_LEVEL = "MEDIUM"
         private const val DEFAULT_REPAIR_THINKING_LEVEL = "LOW"
+        private const val DEFAULT_REPORT_ENABLED = true
+        private const val DEFAULT_REPORT_THINKING_LEVEL = "MEDIUM"
+        private const val DEFAULT_REPORT_ESTIMATED_OUTPUT_TOKENS = 8000
 
         /** 고쳐 쓰기 호출 수 상한. 작가 호출은 첫 호출을 더해 많아야 세 번이다(비용 예약과 작업 리스가 이 수를 믿는다). */
         const val MAX_REWRITES = 2
