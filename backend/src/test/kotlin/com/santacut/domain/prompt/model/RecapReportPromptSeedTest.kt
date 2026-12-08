@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 /**
  * 리캡 장문 보고서 프롬프트(recap-report) 1판 시드. 일곱 절 key와 응답 스키마, 관찰 → 근거 → 해석 → 비교 쓰는 법, 숫자·인용 규칙을 알리는지 본다.
- * 1판은 기록으로 남기고 고치지 않는다. 지금 서버 검증([com.santacut.domain.roast.model.ReportAnswer])과 맞추는 판은 2판이다([RecapReportPromptV2SeedTest]).
+ * 1판은 기록으로 남기고 고치지 않는다. 지금 서버 검증([com.santacut.domain.roast.model.ReportAnswer])과 맞추는 판은 3판이다([RecapReportPromptV3SeedTest]).
  */
 class RecapReportPromptSeedTest {
     private val sql: String by lazy { Files.readString(Path.of("src/main/resources/prompts.sql")) }
