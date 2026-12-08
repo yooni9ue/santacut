@@ -226,8 +226,10 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect.poll(() => recapRequests).toBe(2);
 });
 
-test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 리캡이 저장되면 그때 결과로 넘어간다", async ({ page }) => {
+test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물고 보고서까지 끝나면 그때 결과로 넘어간다", async ({ page }) => {
   let stage = "RECAP";
+  let reportPending = true;
+  let recapRequests = 0;
   const status = () => ({ id: "analysis-recap", status: stage, error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null });
   await page.route("**/v1/me/analysis", route => route.fulfill({ json: status() }));
   await page.route("**/v1/analyses/analysis-recap", route => route.fulfill({ json: status() }));
@@ -237,7 +239,7 @@ test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 리캡이 
     score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
     eta: null, ranking_pending: false, recap_available: true, dossier_available: false,
   } }));
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("recap-wait") }));
+  await page.route("**/v1/me/recap", route => { recapRequests++; return route.fulfill({ json: { ...recapDeck("recap-wait"), report_pending: reportPending } }); });
   await page.clock.install();
   await page.goto("/analysis");
   await expect(page.getByRole("heading", { name: "산타가 리캡 카드를 만드는 중." })).toBeVisible();
@@ -246,7 +248,14 @@ test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 리캡이 
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toHaveCount(0);
   stage = "RANKING_PENDING";
   await page.clock.runFor(3_100);
-  await expect(page).toHaveURL(/\/result$/);
+  // The deck is saved but the report is still being written: keep dancing.
+  await expect(page.getByRole("heading", { name: "산타가 보고서를 쓰는 중." })).toBeVisible();
+  await expect.poll(() => recapRequests).toBeGreaterThan(0);
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveURL(/\/analysis$/);
+  reportPending = false;
+  // Each poll is scheduled only after the previous response lands, so keep nudging the fake clock.
+  await expect.poll(async () => { await page.clock.runFor(2_600); return page.url(); }).toMatch(/\/result$/);
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
 });
 
