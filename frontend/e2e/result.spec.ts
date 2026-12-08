@@ -108,7 +108,12 @@ test("보고서가 없어도 카드 대신 카드 문장으로 만든 보고서�
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await expect(page.getByText("지금 카드")).toHaveCount(0);
   await expect(report.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
-  await expect(report.locator("h4")).toHaveText(["1. 올해의 숫자", "2. 산타 픽 장면", "3. 캐릭터", "4. 판정", "5. 결론"]);
+  await expect(report.locator("h4")).toHaveText(["1. 올해의 숫자", "2. 시간대", "3. 입버릇", "4. 날짜", "5. 산타 픽 장면", "6. 캐릭터", "7. 판정", "8. 결론"]);
+  // Each card keeps the report layout instead of one " · " blob: main line as headline, chips as facts, short lines as paragraphs.
+  const numbers = report.getByRole("region", { name: "1. 올해의 숫자" });
+  await expect(numbers.locator(".flow-recap-report-headline")).toHaveText("올해 단톡방에 보낸 말풍선은… 3,412개");
+  await expect(numbers.locator(".flow-recap-report-facts span")).toHaveText(["방 평균의 2.4배 · 이 방 5명 중 1위", "최장 23일 연속 단톡 출근", "이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"]);
+  await expect(numbers.locator("p.flow-recap-line")).toHaveText(["조용할 틈을 안 주는 타입"]);
   await expect(report.getByText(/3,412개/).first()).toBeVisible();
   await expect(report.locator(".flow-recap-bubble")).toHaveText(["○○이는 언제 가능?"]);
   await expect(report.getByText(/물음표 들고 다니다 결국 판을 다 깔아 준 한 해/).first()).toBeVisible();
@@ -138,9 +143,9 @@ test("보고서를 쓰는 동안에는 카드 대신 같은 보고서 꼴의 뼈
   await page.clock.install();
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  const skeleton = deck.getByRole("article", { name: "산타 감사 보고서 작성 중" });
+  const skeleton = deck.getByRole("article", { name: "산타 분석 보고서 작성 중" });
   await expect(skeleton).toBeVisible();
-  await expect(skeleton.getByRole("status")).toHaveText("산타 감사팀이 보고서를 쓰는 중이에요");
+  await expect(skeleton.getByRole("status")).toHaveText("산타 분석관이 보고서를 쓰는 중이에요");
   await expect(skeleton.locator("h4")).toHaveCount(7);
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await page.clock.runFor(3_100);
@@ -318,7 +323,7 @@ for (const skin of ["GIFT", "COAL"] as const) {
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
       const report = page.getByRole("region", { name: "팩폭 산타 카드" }).locator(".flow-recap-report");
       await expect(report).toBeVisible();
-      await expect(report.locator("h4")).toHaveCount(5);
+      await expect(report.locator("h4")).toHaveCount(8);
       const fit = await report.evaluate(node => {
         const box = node.getBoundingClientRect();
         const rightmost = Math.max(...Array.from(node.querySelectorAll(".flow-recap-copy *")).map(child => child.getBoundingClientRect().right));
@@ -368,11 +373,12 @@ test("리캡 링크는 클릭할 때 생성하고 복사 실패 시 직접 복�
 });
 
 const longReport = {
-  title: "밤 11시의 소집 담당자, 올해 단톡방 감사 보고서",
-  lead: "산타 감사팀은 대상자가 올해 단톡방에 남긴 말풍선 3,412개를 모두 검토했다. 총점은 72.40점으로 선물 컷 65점을 넘겨 착한 아이로 판정했다.",
-  sections: [["overview", "1. 조사 개요"], ["habits", "2. 대화 습관 분석"], ["role", "3. 대화 속 역할"], ["scenes", "4. 주요 장면"], ["scores", "5. 항목별 평가"], ["verdict", "6. 종합 판정"], ["advice", "7. 산타의 권고"]]
-    .map(([key, heading]) => ({ key, heading,
-      paragraphs: ["이번 감사는 한 해 동안 쌓인 말풍선을 시간대와 달별로 나눠 살폈다. 밤 11시 무렵 말이 가장 많았고 주말보다 평일 저녁이 길었다.", "활동의 꾸준함도 눈에 띈다. 최장 23일 연속으로 단톡방에 출근했고 방 평균의 2.4배를 보냈다."],
+  title: "밤 11시의 소집 담당자 분석 보고서",
+  lead: "총점 72.40점으로 선물 컷 65점을 넘겼습니다. 밤 11시에 말이 가장 많습니다. 약속을 먼저 꺼내는 소집 담당입니다.",
+  summary_points: ["총점 72.40점으로 선물 컷 65점을 넘겼습니다.", "밤 11시에 말이 가장 많습니다.", "약속을 먼저 꺼내는 소집 담당입니다."],
+  sections: [["overview", "1. 기본 현황"], ["habits", "2. 말버릇 분석"], ["role", "3. 방 안의 포지션"], ["scenes", "4. 결정적 장면"], ["scores", "5. 항목별 점수"], ["verdict", "6. 최종 판정"], ["advice", "7. 분석관 권고"]]
+    .map(([key, heading]) => ({ key, heading, headline: "이분은 밤 11시에 방을 깨웁니다", facts: ["말풍선 3,412개", "방 평균 2.4배"],
+      paragraphs: ["이번 분석은 한 해 동안 쌓인 말풍선을 시간대와 달별로 나눠 살폈는데, 밤 11시 무렵 말이 가장 많았고 주말보다 평일 저녁이 길었습니다.", "활동의 꾸준함도 눈에 띕니다. 최장 23일 연속으로 단톡방에 출근했고 방 평균의 2.4배를 보냈습니다."],
       quotes: key === "scenes" ? [{ text: "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", note: "3월, 모임 날짜를 정하던 중" }, { text: "고마워 진짜 덕분에 살았다", note: null }] : [] })),
 };
 
@@ -387,6 +393,9 @@ test("보고서가 오면 긴 글로 읽고, 공유는 결론 카드로 한다",
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await expect(report.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
   await expect(report.locator("h4")).toHaveCount(7);
+  await expect(report.getByRole("list", { name: "분석 요약" }).getByRole("listitem")).toHaveText(longReport.summary_points);
+  await expect(report.locator(".flow-recap-report-headline")).toHaveCount(7);
+  await expect(report.locator(".flow-recap-report-facts").first().locator("span")).toHaveText(["말풍선 3,412개", "방 평균 2.4배"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const download = page.waitForEvent("download");
   await deck.getByRole("button", { name: "결론 카드 저장" }).click();

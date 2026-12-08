@@ -44,6 +44,16 @@ class HeldJobRunnerSeasonTest {
         verifyNoInteractions(roastService)
     }
 
+    @Test
+    fun `시즌이 마감됐으면 장문 보고서를 새로 쓸 평가도 없다`() {
+        given(analysisJobService.isSeasonClosedAt(NOW)).willReturn(true)
+
+        assertNull(runner.assessmentNeedingReport(mock(ScoringAttempt::class.java)))
+        verify(analysisJobService).isSeasonClosedAt(NOW)
+        verifyNoMoreInteractions(analysisJobService)
+        verifyNoInteractions(roastService)
+    }
+
     /** 트랜잭션 경계만 흉내 내는 관리자. 이 테스트는 DB를 쓰지 않는다. */
     private object NoTransactions : PlatformTransactionManager {
         override fun getTransaction(definition: TransactionDefinition?): TransactionStatus = SimpleTransactionStatus()

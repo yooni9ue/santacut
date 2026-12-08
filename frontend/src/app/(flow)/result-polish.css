@@ -51,7 +51,12 @@
 .flow-recap-report .flow-recap-copy { gap: 12px; padding: 8px 0 24px; }
 .flow-recap-report .flow-recap-copy > :first-child, .flow-recap-report .flow-recap-copy > :last-child { margin-block: 0 !important; }
 .flow-recap-copy .flow-recap-report-lead { padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; font-size: 16px; font-weight: 700; line-height: 1.75; }
-.flow-recap-report-section { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-top: 18px; border-top: 1px solid #e1e1db; }
+.flow-recap-copy .flow-recap-report-headline { margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; font-size: 16px; font-weight: 700; line-height: 1.6; }
+.flow-recap-report-points { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; list-style: none; }
+.flow-recap-report-points li { position: relative; padding-left: 14px; font-size: 15px; font-weight: 700; line-height: 1.6; word-break: keep-all; }
+.flow-recap-report-points li::before { content: ""; position: absolute; top: 0.72em; left: 0; width: 5px; height: 5px; border-radius: 50%; background: #d9362b; }
+.flow-recap-report-facts { margin: -2px 0 2px; }
+.flow-recap-report-section { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; padding-top: 24px; border-top: 1px solid #e1e1db; }
 .flow-recap-report-section h4 { margin: 0; color: #d9362b; font-size: 15px; font-weight: 800; line-height: 1.4; }
 .flow-recap-report .flow-recap-copy .flow-recap-line { line-height: 1.75; }
 .flow-recap-report-scene { display: flex; flex-direction: column; gap: 8px; }

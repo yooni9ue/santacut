@@ -119,9 +119,14 @@ class Roast(
         return true
     }
 
-    /** 같은 채점 입력으로 다시 낸 새 평가 [assessment]에 이 결과를 옮겨 적는다. */
-    fun copyFor(assessment: Assessment, copiedAt: Instant): Roast =
-        Roast(UUID.randomUUID().toString(), assessment.id, assessment.userId, contentJson, promptVersion, model, copiedAt, reportJson = reportJson)
+    /**
+     * 같은 채점 입력으로 다시 낸 새 평가 [assessment]에 이 결과를 옮겨 적는다. 장문 보고서를 이번 작업에서 새로 쓰면([reportPlanned]) 보고서 대기를 [copiedAt]부터 센다
+     * (옮길 보고서가 없을 때만 새로 쓴다).
+     */
+    fun copyFor(assessment: Assessment, copiedAt: Instant, reportPlanned: Boolean = false): Roast = Roast(
+        UUID.randomUUID().toString(), assessment.id, assessment.userId, contentJson, promptVersion, model, copiedAt,
+        reportJson = reportJson, reportPendingSince = copiedAt.takeIf { reportPlanned },
+    )
 
     companion object {
         /**
@@ -139,9 +144,13 @@ class Roast(
             reportPendingSince = recordedAt.takeIf { reportPlanned },
         )
 
-        /** [assessment]의 팩폭 결과. 문장과 JSON은 [draft]에 미리 만들어 둔 것이다. 옮겨 적을 장문 보고서 [reportJson]이 있으면 함께 싣는다. */
-        fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant, reportJson: String? = null): Roast = Roast(
-            UUID.randomUUID().toString(), assessment.id, assessment.userId, draft.contentJson, draft.promptVersion, draft.model, recordedAt, reportJson = reportJson,
+        /**
+         * [assessment]의 팩폭 결과. 문장과 JSON은 [draft]에 미리 만들어 둔 것이다. 옮겨 적을 장문 보고서 [reportJson]이 있으면 함께 싣는다.
+         * 장문 보고서를 새로 쓰면([reportPlanned]) 보고서 대기를 [recordedAt]부터 센다.
+         */
+        fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant, reportJson: String? = null, reportPlanned: Boolean = false): Roast = Roast(
+            UUID.randomUUID().toString(), assessment.id, assessment.userId, draft.contentJson, draft.promptVersion, draft.model, recordedAt,
+            reportJson = reportJson, reportPendingSince = recordedAt.takeIf { reportPlanned },
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.santacut.application.analysis.runner
 
+import com.santacut.application.analysis.result.SameDigestReuse
 import com.santacut.application.global.Runner
 import com.santacut.application.global.TransactionRunner
 import com.santacut.domain.analysis.model.AnalysisFailureCode
@@ -68,11 +69,12 @@ class HeldJobRunner(
     fun draftDossier(job: AnalysisJob): DossierDraft? = dossierService.draft(job)
 
     /**
-     * 같은 참가자가 같은 채점 입력으로 낸 지난 작업이 있으면 그 결과와 조서([dossier]는 지난 조서가 없을 때 쓴다)로
-     * 이 작업을 끝내고 참을 돌려준다. 리스를 잃었거나 시즌이 마감됐어도 더 할 일이 없으니 참이다.
+     * 같은 참가자가 같은 채점 입력으로 낸 지난 작업이 있으면 그 결과와 조서([dossier]는 지난 조서가 없을 때 쓴다)로 이 작업을 끝낸다.
+     * 리스를 잃었거나 시즌이 마감됐어도 더 할 일이 없으니 끝낸 것([SameDigestReuse.handled])으로 본다. 옮겨 적은 새 평가 ID도 돌려준다.
+     * 이번 작업에서 장문 보고서를 새로 쓰면([reportPlanned]) 옮겨 적은 결과에 보고서 대기 표시를 남긴다.
      */
-    fun reuseIfSameDigest(attempt: ScoringAttempt, dossier: DossierDraft?, roast: RoastDraft? = null): Boolean =
-        transaction.call { reuseHeld(attempt, dossier, roast) } == true
+    fun reuseIfSameDigest(attempt: ScoringAttempt, dossier: DossierDraft?, roast: RoastDraft? = null, reportPlanned: Boolean = false): SameDigestReuse =
+        transaction.call { reuseHeld(attempt, dossier, roast, reportPlanned) } ?: SameDigestReuse.NONE
 
     /**
      * 같은 채점 입력으로 성공한 지난 작업이 있는데 그 팩폭 결과를 그대로 옮길 수 없으면([RoastService.isReusable]) 지난 평가.
@@ -84,6 +86,17 @@ class HeldJobRunner(
         val job = analysisJobService.findHeld(attempt.job) ?: return@call null
         val previousAssessmentId = analysisJobService.findSameDigest(job, attempt.digestHash)?.reusableAssessmentId() ?: return@call null
         if (roastService.isReusable(previousAssessmentId)) null else assessmentService.get(previousAssessmentId)
+    }
+
+    /**
+     * 같은 채점 입력으로 성공한 지난 작업이 있는데 그 결과에 장문 보고서가 없으면(지난 보고서가 떨어졌거나 실패했거나 꺼져 있었으면) 지난 평가. 그 밖에는 null이다.
+     * 지난 결과를 옮기기만 하면 이번 작업도 영영 보고서가 없으므로, 호출하는 쪽은 이 평가로 보고서를 이번 작업에서 새로 쓴다. 시즌이 이미 마감됐으면 null이다.
+     */
+    fun assessmentNeedingReport(attempt: ScoringAttempt): Assessment? = transaction.call {
+        if (analysisJobService.isSeasonClosedAt(clock.instant())) return@call null
+        val job = analysisJobService.findHeld(attempt.job) ?: return@call null
+        val previousAssessmentId = analysisJobService.findSameDigest(job, attempt.digestHash)?.reusableAssessmentId() ?: return@call null
+        if (roastService.hasReport(previousAssessmentId)) null else assessmentService.get(previousAssessmentId)
     }
 
     /**
@@ -151,29 +164,43 @@ class HeldJobRunner(
     fun settle(job: AnalysisJob, failure: ScoringFailure, digestHash: String? = null, billed: Boolean = false) =
         transaction.run { analysisJobService.settleFailure(job, failure, digestHash, billed, clock.instant()) }
 
-    private fun reuseHeld(attempt: ScoringAttempt, dossier: DossierDraft?, roast: RoastDraft?): Boolean {
-        val job = analysisJobService.findHeld(attempt.job) ?: return true
-        val previous = analysisJobService.findSameDigest(job, attempt.digestHash) ?: return false
-        logger.info("분석 작업 {} 채점 입력이 지난 작업 {}와 같아 AI를 부르지 않는다", job.id, previous.id)
+    private fun reuseHeld(attempt: ScoringAttempt, dossier: DossierDraft?, roast: RoastDraft?, reportPlanned: Boolean): SameDigestReuse {
+        val job = analysisJobService.findHeld(attempt.job) ?: return SameDigestReuse.ENDED
+        val previous = analysisJobService.findSameDigest(job, attempt.digestHash) ?: return SameDigestReuse.NONE
+        logger.info("분석 작업 {} 채점 입력이 지난 작업 {}와 같아 채점 AI를 부르지 않는다(보고서 새로 씀 {})", job.id, previous.id, reportPlanned)
         val now = clock.instant()
-        if (!analysisJobService.freezeIfSeasonClosed(job, now)) finishLike(job, previous, attempt.digestHash, dossier, roast, now)
-        return true
+        if (analysisJobService.freezeIfSeasonClosed(job, now)) return SameDigestReuse.ENDED
+        return SameDigestReuse(true, finishLike(job, previous, attempt.digestHash, dossier, roast, reportPlanned, now))
     }
 
     /**
-     * 지난 작업이 성공했으면 그 평가와 조서 집계, 팩폭 결과를 옮겨 적고 순위 다시 계산을 요청한다. 실패했으면 같은 이유로 끝낸다.
+     * 지난 작업이 성공했으면 그 평가와 조서 집계, 팩폭 결과를 옮겨 적고 순위 다시 계산을 요청한 뒤 새 평가 ID를 돌려준다. 실패했으면 같은 이유로 끝내고 null이다.
      * 새로 쓴 팩폭 결과 [roast]가 있으면(지난 결과를 그대로 옮길 수 없을 때) 그것에 지난 장문 보고서를 붙여, 없으면 지난 결과를 통째로 옮겨 적는다.
+     * 장문 보고서를 새로 쓰면([reportPlanned]) 보고서 대기 표시를 함께 남긴다.
      */
-    private fun finishLike(job: AnalysisJob, previous: AnalysisJob, digestHash: String, dossier: DossierDraft?, roast: RoastDraft?, now: Instant) {
+    private fun finishLike(
+        job: AnalysisJob,
+        previous: AnalysisJob,
+        digestHash: String,
+        dossier: DossierDraft?,
+        roast: RoastDraft?,
+        reportPlanned: Boolean,
+        now: Instant,
+    ): String? {
         val previousAssessmentId = previous.reusableAssessmentId()
         if (previousAssessmentId == null) {
             analysisJobService.fail(job, previous.reusableFailure() ?: AnalysisFailureCode.ANALYSIS_FAILED, now, digestHash)
-            return
+            return null
         }
         val assessment = assessmentService.reuse(job, previousAssessmentId, now)
         dossierService.reuse(previousAssessmentId, assessment, dossier, now)
-        if (roast != null) roastService.record(assessment, roast, now, previousAssessmentId) else roastService.reuse(previousAssessmentId, assessment, dossier, now)
+        if (roast != null) {
+            roastService.record(assessment, roast, now, previousAssessmentId, reportPlanned)
+        } else {
+            roastService.reuse(previousAssessmentId, assessment, dossier, now, reportPlanned)
+        }
         analysisJobService.succeed(job, assessment.id, now, digestHash)
         rankingService.requestRebuild()
+        return assessment.id
     }
 }

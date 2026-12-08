@@ -358,12 +358,28 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.report.lead").value(REPORT.summary))
             .andExpect(jsonPath("$.report.sections.length()").value(ReportSectionKind.entries.size))
             .andExpect(jsonPath("$.report.sections[*].key", contains(*ReportSectionKind.keys().toTypedArray())))
-            .andExpect(jsonPath("$.report.sections[0].heading").value("1. 조사 개요"))
+            .andExpect(jsonPath("$.report.sections[0].heading").value("1. 기본 현황"))
+            .andExpect(jsonPath("$.report.summary_points", contains(*REPORT.summaryPoints.toTypedArray())))
+            .andExpect(jsonPath("$.report.sections[0].headline").value(REPORT_HEADLINE))
+            .andExpect(jsonPath("$.report.sections[0].facts", contains(REPORT_FACT)))
             .andExpect(jsonPath("$.report.sections[3].paragraphs.length()").value(2))
             .andExpect(jsonPath("$.report.sections[3].quotes[0].text").value(SCENE_QUOTE))
             .andExpect(jsonPath("$.report.sections[3].quotes[0].note").value(SCENE_NOTE))
             .andExpect(jsonPath("$.report.sections[0].quotes.length()").value(0))
             .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
+    }
+
+    @Test
+    fun `4판 전에 저장한 장문 보고서는 headline이 null이고 facts와 summary_points가 빈 배열이다`() {
+        val legacy = REPORT.copy(summaryPoints = emptyList(), sections = REPORT.sections.map { section -> section.copy(headline = null, facts = emptyList()) })
+        val session = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true, report = legacy)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.report.lead").value(REPORT.summary))
+            .andExpect(jsonPath("$.report.summary_points.length()").value(0))
+            .andExpect(jsonPath("$.report.sections[0].headline").value(nullValue()))
+            .andExpect(jsonPath("$.report.sections[0].facts.length()").value(0))
     }
 
     @Test
@@ -450,14 +466,17 @@ class RecapApiTest @Autowired constructor(
         private const val LEGACY_MODEL = "legacy-model"
         private const val SCENE_QUOTE = "이번 주 금요일 다 모여"
         private const val SCENE_NOTE = "3월, 모임 날짜를 정하던 중"
+        private const val REPORT_HEADLINE = "이분은 밤 11시에 방을 깨웁니다"
+        private const val REPORT_FACT = "밤 11시 말풍선 349개"
 
         /** 검증을 통과해 저장된 꼴의 장문 보고서(합성 예시). 일곱 절이고 주요 장면은 인용 하나에 문단 하나다. */
         private val REPORT = RoastReport(
-            "밤 11시의 소집 담당자 감사 보고서", "감사팀은 대상자의 말풍선을 모두 읽었다.",
+            "밤 11시의 소집 담당자 분석 보고서", "총점 99.00점입니다. 밤 11시에 가장 많이 말합니다.",
             ReportSectionKind.entries.map { kind ->
                 val quotes = if (kind == ReportSectionKind.SCENES) listOf(RoastReportQuote(SCENE_QUOTE, SCENE_NOTE), RoastReportQuote("고마워 진짜", null)) else emptyList()
-                RoastReportSection(kind.key, kind.heading, listOf("${kind.key} 첫 문단.", "${kind.key} 둘째 문단."), quotes)
+                RoastReportSection(kind.key, kind.heading, listOf("${kind.key} 첫 문단.", "${kind.key} 둘째 문단."), quotes, REPORT_HEADLINE, listOf(REPORT_FACT))
             },
+            listOf("총점 99.00점입니다.", "밤 11시에 가장 많이 말합니다."),
         )
 
         /** 작가 프롬프트 4판 결과 꼴(합성 예시). 칭호·담백 판결·짝·쪽지·줄거리가 있고 근거·결론은 없다. */
