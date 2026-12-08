@@ -91,6 +91,35 @@ export function recapRefetchInterval(state: { status: "pending" | "error" | "suc
   const data = state.data;
   return data?.ranking_pending || data?.recap_pending || data?.report_pending ? RECAP_POLL_MS : false;
 }
+/** The deck text and the report are final: written, or definitively absent (no recap at all counts as final). */
+export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
+export const RECAP_WAIT_POLL_MS = 2_500;
+/** The server gives the report up to 100s; past this the result page's own skeleton and polling take over. */
+export const RECAP_WAIT_CAP_MS = 110_000;
+/**
+ * Polls the recap right away and then every RECAP_WAIT_POLL_MS until it settles or RECAP_WAIT_CAP_MS passes.
+ * Fetch errors keep waiting. onDone gets the settled recap, or the last good one (undefined if none) at the cap.
+ * Returns a cleanup that stops polling.
+ */
+export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last: RecapResponse | null | undefined;
+  const finish = () => { clearTimeout(timer); controller.abort(); onDone(last); };
+  const cap = setTimeout(finish, RECAP_WAIT_CAP_MS);
+  async function check() {
+    try {
+      last = await getMyRecap(controller.signal);
+      if (controller.signal.aborted) return;
+      if (isRecapSettled(last)) { clearTimeout(cap); finish(); return; }
+    } catch {
+      if (controller.signal.aborted) return;
+    }
+    timer = setTimeout(check, RECAP_WAIT_POLL_MS);
+  }
+  void check();
+  return () => { clearTimeout(timer); clearTimeout(cap); controller.abort(); };
+}
 export async function createShare() {
   const share = (await api.post<ShareResponse>("/shares", { include_quote: false })).data;
   const path = `/s/${encodeURIComponent(share.token)}`;

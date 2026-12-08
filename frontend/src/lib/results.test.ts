@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { getMyRecap, RECAP_POLL_LIMIT, RECAP_POLL_MS, recapRefetchInterval, type RecapResponse } from "./results";
+import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -40,6 +40,63 @@ test("recap polls only while ranking is pending", () => {
   expect(recapRefetchInterval(state({ ...recap, ranking_pending: false, rank: 3, top_percent: 1 }))).toBe(false);
   expect(recapRefetchInterval(state(null))).toBe(false);
   expect(recapRefetchInterval({ status: "pending", data: undefined, dataUpdateCount: 0 })).toBe(false);
+});
+
+test("the dance waits for the report: polls until the recap settles, then hands over the final recap", async () => {
+  vi.useFakeTimers();
+  try {
+    const report = { title: "보고서", lead: "요약", sections: [] };
+    const responses = [{ ...recap, report_pending: true }, { ...recap, report_pending: true }, { ...recap, report_pending: false, report }];
+    const adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: responses.shift() }));
+    api.defaults.adapter = adapter;
+    const onDone = vi.fn();
+    waitForSettledRecap(onDone);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
+    expect(onDone).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
+    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone.mock.calls[0][0]).toMatchObject({ report_pending: false, report });
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS);
+    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
+});
+
+test("the dance gives up at the cap even when the report never lands or the recap keeps failing", async () => {
+  vi.useFakeTimers();
+  try {
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, recap_pending: true } }));
+    const pending = vi.fn();
+    waitForSettledRecap(pending);
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS - 1);
+    expect(pending).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pending).toHaveBeenCalledTimes(1);
+    expect(pending.mock.calls[0][0]).toMatchObject({ recap_pending: true });
+
+    const config = { headers: new AxiosHeaders() };
+    api.defaults.adapter = vi.fn<AxiosAdapter>().mockRejectedValue(new AxiosError("failed", undefined, config, undefined, { status: 503, statusText: "", headers: {}, data: {}, config }));
+    const failing = vi.fn();
+    waitForSettledRecap(failing);
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS - 1);
+    expect(failing).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failing).toHaveBeenCalledWith(undefined);
+  } finally { vi.useRealTimers(); }
+});
+
+test("no recap at all counts as settled, so the dance does not wait for nothing", async () => {
+  const config = { headers: new AxiosHeaders() };
+  api.defaults.adapter = vi.fn<AxiosAdapter>().mockRejectedValue(new AxiosError("failed", undefined, config, undefined, { status: 404, statusText: "", headers: {}, data: {}, config }));
+  const onDone = vi.fn();
+  waitForSettledRecap(onDone);
+  await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith(null));
+  expect(isRecapSettled({ ...recap, report_pending: true })).toBe(false);
+  expect(isRecapSettled({ ...recap, ranking_pending: true })).toBe(true);
 });
 
 test("recap polling stops on errors even with stale pending data, and after the poll cap", () => {
