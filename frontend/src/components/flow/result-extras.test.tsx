@@ -81,7 +81,7 @@ test("while the report is being written the same report page shows a skeleton of
   expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getByRole("status")).toHaveClass("flow-status-pill");
   expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
-    "1. 기본 현황", "2. 말버릇 분석", "3. 방 안의 포지션", "4. 결정적 장면", "5. 항목별 점수", "6. 최종 판정", "7. 분석관 권고",
+    "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법",
   ]);
   expect(page.querySelectorAll(".flow-recap-report-placeholder").length).toBeGreaterThan(0);
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
