@@ -453,3 +453,29 @@ test("리캡 링크는 클릭할 때 생성하고 복사 실패 시 직접 복�
   await expect(page.getByRole("textbox", { name: "공유할 결과 링크" })).toHaveValue(url);
   expect(requests).toBe(1);
 });
+
+const longReport = {
+  title: "밤 11시의 소집 담당자, 올해 단톡방 감사 보고서",
+  lead: "산타 감사팀은 대상자가 올해 단톡방에 남긴 말풍선 3,412개를 모두 검토했다. 총점은 72.40점으로 선물 컷 65점을 넘겨 착한 아이로 판정했다.",
+  sections: [["overview", "1. 조사 개요"], ["habits", "2. 대화 습관 분석"], ["role", "3. 대화 속 역할"], ["scenes", "4. 주요 장면"], ["scores", "5. 항목별 평가"], ["verdict", "6. 종합 판정"], ["advice", "7. 산타의 권고"]]
+    .map(([key, heading]) => ({ key, heading,
+      paragraphs: ["이번 감사는 한 해 동안 쌓인 말풍선을 시간대와 달별로 나눠 살폈다. 밤 11시 무렵 말이 가장 많았고 주말보다 평일 저녁이 길었다.", "활동의 꾸준함도 눈에 띈다. 최장 23일 연속으로 단톡방에 출근했고 방 평균의 2.4배를 보냈다."],
+      quotes: key === "scenes" ? [{ text: "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", note: "3월, 모임 날짜를 정하던 중" }, { text: "고마워 진짜 덕분에 살았다", note: null }] : [] })),
+};
+
+test("보고서가 오면 카드 대신 긴 글로 읽고, 공유는 결론 카드로 한다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...recapDeck("report"), report: longReport, report_pending: false, recap_pending: false } }));
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const report = deck.getByRole("article", { name: longReport.title });
+  await expect(report).toBeVisible();
+  await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
+  await expect(report.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
+  await expect(report.locator("h4")).toHaveCount(7);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const download = page.waitForEvent("download");
+  await deck.getByRole("button", { name: "결론 카드 저장" }).click();
+  expect((await download).suggestedFilename()).toBe("santacut-recap-09.png");
+});
