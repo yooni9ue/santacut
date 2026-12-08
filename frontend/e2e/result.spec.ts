@@ -95,52 +95,7 @@ function recapDeck(assessment: string, top: Top = ranked) {
     ranking_pending: top.rank == null, cards };
 }
 
-test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", async ({ page }) => {
-  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("swipe-motion") }));
-  await page.goto("/result");
-  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  const stage = deck.locator(".flow-recap-stage");
-  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
-  await stage.evaluate(element => {
-    const touch = (type: "touchstart" | "touchmove" | "touchend", x: number) => {
-      const point = { clientX: x, clientY: 200 };
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperties(event, { touches: { value: type === "touchend" ? [] : [point] }, changedTouches: { value: [point] } });
-      element.dispatchEvent(event);
-    };
-    touch("touchstart", 280);
-    touch("touchmove", 170);
-  });
-  await expect(stage.locator(".flow-recap-slide").first()).toHaveAttribute("style", /translate3d\(-110px/);
-  await expect(stage.locator(".flow-recap-slide.is-next")).toBeVisible();
-  const dragFrames = await stage.locator(".flow-recap-card").evaluateAll(nodes => nodes.map(node => {
-    const style = getComputedStyle(node);
-    const bounds = node.getBoundingClientRect();
-    return { width: bounds.width, height: bounds.height, borderWidth: style.borderTopWidth, borderRadius: style.borderRadius };
-  }));
-  expect(dragFrames).toHaveLength(2);
-  expect(dragFrames[1]).toEqual(dragFrames[0]);
-  const stageBox = (await stage.boundingBox())!;
-  const nextBox = (await stage.locator(".flow-recap-slide.is-next .flow-recap-card").boundingBox())!;
-  expect(nextBox.x).toBeGreaterThan(stageBox.x);
-  expect(nextBox.x).toBeLessThan(stageBox.x + stageBox.width);
-  await stage.evaluate(element => {
-    const event = new Event("touchend", { bubbles: true, cancelable: true });
-    Object.defineProperties(event, { touches: { value: [] }, changedTouches: { value: [{ clientX: 170, clientY: 200 }] } });
-    element.dispatchEvent(event);
-  });
-  await expect(deck.locator(".flow-recap-top strong")).toContainText("02 / 09");
-  await expect(stage.locator(".flow-recap-slide.is-neighbor")).toHaveCount(0);
-  const settledFrame = await stage.locator(".flow-recap-card").evaluate(node => {
-    const style = getComputedStyle(node);
-    const bounds = node.getBoundingClientRect();
-    return { width: bounds.width, height: bounds.height, borderWidth: style.borderTopWidth, borderRadius: style.borderRadius };
-  });
-  expect(settledFrame).toEqual(dragFrames[1]);
-});
-
-test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이름을 붙인다", async ({ page }) => {
+test("보고서가 없어도 카드 대신 카드 문장으로 만든 보고서로 읽고 결론 카드를 PNG로 저장한다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "선물 실었다", comment: "올해도 수고했어.", rank: 48213, tied: false,
     eta: "2026-12-24T15:30:00Z", ranking_pending: false, recap_available: true,
@@ -148,81 +103,68 @@ test("새 결과의 리캡 2판 덱을 표시하고 그린 순서대로 PNG 이�
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("test-assessment") }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
-  await expect(deck.locator(".flow-recap-kicker")).toHaveText("올해의 숫자");
-  await expect(deck.getByText("3,412개")).toBeVisible();
-  await expect(deck.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
+  const report = deck.getByRole("article", { name: "약속 발사대" });
+  await expect(report).toBeVisible();
+  await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
+  await expect(page.getByText("지금 카드")).toHaveCount(0);
+  await expect(report.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
+  await expect(report.locator("h4")).toHaveText(["1. 올해의 숫자", "2. 산타 픽 장면", "3. 캐릭터", "4. 판정", "5. 결론"]);
+  await expect(report.getByText(/3,412개/).first()).toBeVisible();
+  await expect(report.locator(".flow-recap-bubble")).toHaveText(["○○이는 언제 가능?"]);
+  await expect(report.getByText(/물음표 들고 다니다 결국 판을 다 깔아 준 한 해/).first()).toBeVisible();
   await expect(page.getByText("농담 빼고 보기")).toHaveCount(0);
   await expect(page.getByText("산타 조서 더 보기")).toHaveCount(0);
-  // Find the verdict by its name instead of assuming a fixed slot in the deck.
-  await deck.getByRole("button", { name: /번째 카드 최종 판정$/ }).click();
-  await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
-  await expect(deck.getByText("12월 25일 새벽 2:24 굴뚝 도착")).toBeVisible();
-  await expect(deck.getByRole("list", { name: "산타컷 구간표" }).locator("[aria-current=true]")).toContainText("나 72.40점");
-  await deck.getByRole("button", { name: /번째 카드 산타 픽 · 인정 부문$/ }).click();
-  await expect(deck.getByText("○○이는 언제 가능?")).toBeVisible();
-  await expect(deck.getByRole("heading", { name: "약속발사상" })).toBeVisible();
-  await deck.getByRole("button", { name: /번째 카드 올해의 단톡 캐릭터$/ }).click();
-  await expect(deck.getByRole("heading", { name: "약속 발사대" })).toBeVisible();
-  await expect(deck.getByText("ㅋㅎ 4,210개")).toBeVisible();
-  await deck.getByRole("button", { name: "9번째 카드 결론" }).click();
-  await expect(deck.getByRole("heading", { name: "굴뚝에 걸쳐서 통과" })).toBeVisible();
-  await expect(deck.locator(".flow-arrival-time")).toHaveText("새벽 2:24");
-  await expect(deck.locator(".flow-arrival-gift")).toBeVisible();
-  await expect(deck.getByRole("definition")).toHaveText(["3,412개", "41%", "23일", "4,210개"]);
-  await expect(deck.getByText("#산타컷 #걸쳐서통과")).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    deck.getByRole("button", { name: "현재 카드 저장" }).click(),
+    deck.getByRole("button", { name: "결론 카드 저장" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe("santacut-recap-09.png");
   const image = await readFile(await download.path());
   expect(image.subarray(1, 4).toString()).toBe("PNG");
   expect(image.readUInt32BE(16)).toBe(1080);
   expect(image.readUInt32BE(20)).toBe(1920);
+  await expect(deck.getByRole("button", { name: "전체 9장 개별 저장", exact: true })).toBeEnabled();
 });
 
-test("공개 중과 공개 후에 PNG를 저장할 수 있다", async ({ page }) => {
+test("보고서를 쓰는 동안에는 카드 대신 같은 보고서 꼴의 뼈대를 보여 주고 보고서가 오면 바꿔 그린다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("reveal") }));
+  let recapRequests = 0;
+  await page.route("**/v1/me/recap", route => {
+    recapRequests++;
+    return route.fulfill({ json: recapRequests < 2
+      ? { ...recapDeck("writing"), ranking_pending: true, report: null, report_pending: true, recap_pending: false }
+      : { ...recapDeck("writing"), report: longReport, report_pending: false, recap_pending: false } });
+  });
+  await page.clock.install();
   await page.goto("/result");
-  const card = page.locator(".flow-recap-card").first();
-  const save = async () => {
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
-    expect(download.suggestedFilename()).toBe("santacut-recap-01.png");
-    return readFile(await download.path());
-  };
-  // Save once while the teaser is still the only visible line.
-  await expect(card).toHaveClass(/is-staged/);
-  const duringReveal = await save();
-  expect(duringReveal.readUInt32BE(16)).toBe(1080);
-  expect(duringReveal.readUInt32BE(20)).toBe(1920);
-  await card.click();
-  await expect(card).not.toHaveClass(/is-staged/);
-  await expect(card.locator(".flow-recap-big")).toHaveText("3,412개");
-  const animations = await card.locator(".flow-beat").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationName));
-  expect(animations.every(name => name === "none")).toBe(true);
-  const afterReveal = await save();
-  expect(afterReveal.readUInt32BE(16)).toBe(1080);
-  expect(afterReveal.readUInt32BE(20)).toBe(1920);
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const skeleton = deck.getByRole("article", { name: "산타 감사 보고서 작성 중" });
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.getByRole("status")).toHaveText("산타 감사팀이 보고서를 쓰는 중이에요");
+  await expect(skeleton.locator("h4")).toHaveCount(7);
+  await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
+  await page.clock.runFor(3_100);
+  await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
 });
 
 test("실제 판정 값으로 저장한 PNG의 글자와 모양이 유지된다", async ({ page }) => {
   const exportFonts: string[] = [];
   page.on("request", request => { if (request.url().includes("/fonts/NotoSansKR-")) exportFonts.push(request.url()); });
   const deck = recapDeck("realistic-verdict");
-  deck.cards = deck.cards.map(card => card.kind === "VERDICT" ? {
+  // Only the verdict card, so saving the whole deck saves exactly this card.
+  deck.cards = deck.cards.filter(card => card.kind === "VERDICT").map(card => ({
     ...card, score_text: "85.28", score: 85.28, cut_distance: "+20.28", cut_distance_value: 20.28,
     grade: "썰매 탑승 완료", grade_code: "GIFT_DEPARTED", rank_label: "참가자 3명 중 1등",
     verdict_line: "온기 싣고 출발, 티~원.", delivery_label: "12월 25일 밤 12:04",
     bands: bands.map(band => ({ ...band, current: band.code === "GIFT_DEPARTED" })),
-  } : card);
+  }));
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 8528, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: deck }));
   await page.goto("/result");
-  await page.getByRole("button", { name: /번째 카드 최종 판정$/ }).click();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
-  const image = await readFile(await download.path());
+  const [verdictDownload] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "전체 1장 개별 저장", exact: true }).click()]);
+  expect(verdictDownload.suggestedFilename()).toBe("santacut-recap-01.png");
+  const image = await readFile(await verdictDownload.path());
   expect(image.readUInt32BE(16)).toBe(1080);
   expect(image.readUInt32BE(20)).toBe(1920);
   expect(image).toMatchSnapshot("verdict-export.png", { maxDiffPixelRatio: 0.02 });
@@ -236,20 +178,20 @@ test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보�
   await page.route("**/fonts/NotoSansKR-ExportCommon.woff2", route => route.fulfill({ status: 404 }));
   await page.goto("/result");
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
-  await page.getByRole("button", { name: "현재 카드 저장" }).click();
+  await page.getByRole("button", { name: "결론 카드 저장" }).click();
   await expect(page.getByRole("status")).toContainText("공유 이미지 글꼴을 불러오지 못했어요");
 });
 
 test("드문 한글이 든 카드에는 전체 글꼴을 불러온다", async ({ page }) => {
   const deck = recapDeck("uncommon-hangul");
-  deck.cards = deck.cards.map(card => card.kind === "NUMBERS" ? { ...card, santa_aside: "뷁 테스트" } : card);
+  deck.cards = deck.cards.map(card => card.kind === "CONCLUSION" ? { ...card, final_line: "뷁 테스트" } : card);
   const exportFonts: string[] = [];
   page.on("request", request => { if (request.url().includes("/fonts/NotoSansKR-")) exportFonts.push(request.url()); });
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: deck }));
   await page.goto("/result");
-  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("뷁 테스트")).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "현재 카드 저장" }).click()]);
+  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText(/뷁 테스트/)).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "결론 카드 저장" }).click()]);
   const image = await readFile(await download.path());
   expect(image.readUInt32BE(16)).toBe(1080);
   expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
@@ -267,7 +209,7 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await page.clock.install();
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.getByText("3,412개")).toBeVisible();
+  await expect(deck.getByText(/3,412개/).first()).toBeVisible();
   await expect(deck.locator(".flow-recap-card-top .is-pending")).toHaveText("곧 나올 등수");
   await expect(page.getByText("순위 집계 전")).toHaveCount(0);
   await page.clock.runFor(3_100);
@@ -327,29 +269,9 @@ test("낸 심사가 없으면 심사 화면이 업로드로 안내한다", async
   await expect(page.getByRole("link", { name: /파일 올리러 가기/ })).toHaveAttribute("href", "/upload");
 });
 
-test("장수를 고정하지 않고 아홉 장 덱의 마지막 카드까지 이동한다", async ({ page }) => {
-  await page.route("**/v1/me/result", route => route.fulfill({ json: {
-    score_hundredths: 7240, verdict: "판정", comment: "평", rank: 1, tied: false,
-    eta: null, ranking_pending: false, recap_available: true, dossier_available: false,
-  } }));
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("nine-cards") }));
-  await page.goto("/result");
-  const cardPosition = page.locator(".flow-recap-top strong");
-  await expect(cardPosition).toContainText("01 / 09");
-  await page.getByRole("button", { name: /^4번째 카드 올해의 기록/ }).click();
-  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText("하루 214개")).toBeVisible();
-  await page.getByRole("button", { name: "9번째 카드 결론" }).click();
-  await expect(cardPosition).toContainText("09 / 09");
-  await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).locator(".flow-arrival-time")).toHaveText("새벽 2:24");
-  await expect(page.getByRole("button", { name: "다음 →" })).toBeDisabled();
-  await page.getByRole("button", { name: "← 이전" }).click();
-  await expect(cardPosition).toContainText("08 / 09");
-  await expect(page.getByRole("button", { name: "전체 9장 개별 저장", exact: true })).toBeEnabled();
-});
-
 // Every card at the contract length limits: teasers 20, big values 10, captions 22, comparisons 14, secondary lines 24,
 // asides 22, quotes 20 + "…", evidence lines 50, persona lines 30, three 12-character traits, verdict lines 28,
-// final lines about 30 and six highlights.
+// final lines about 30 and six highlights. Without a server report the page is built from these card lines.
 function worstDeck(skin: "GIFT" | "COAL") {
   const top: Top = { rank: 126000, top_percent: 100, rank_label: "전국 126,000등 · 상위 100%" };
   const quote = "○○이는 언제 가능한지 빨리 말해 줘…";
@@ -385,7 +307,7 @@ function worstDeck(skin: "GIFT" | "COAL") {
 
 for (const skin of ["GIFT", "COAL"] as const) {
   for (const width of [320, 360, 375]) {
-    test(`${skin} 덱 최악 길이도 폭 ${width}px에서 모든 카드의 글이 카드 안에 들어간다`, async ({ page }) => {
+    test(`${skin} 덱 최악 길이로 만든 보고서도 폭 ${width}px에서 가로로 넘치지 않는다`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 740 });
       await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
@@ -394,25 +316,16 @@ for (const skin of ["GIFT", "COAL"] as const) {
       await page.goto("/result");
       // Measure with the real web fonts, not a wider fallback that is still loading.
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
-      for (const [index, card] of deck.cards.entries()) {
-        await page.getByRole("button", { name: new RegExp(`^${index + 1}번째 카드 `) }).click();
-        const fit = await page.locator(".flow-recap-card").evaluate(node => {
-          const art = node.querySelector(".flow-recap-art")?.getBoundingClientRect();
-          const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();
-          const box = node.getBoundingClientRect();
-          const texts = Array.from(node.querySelectorAll(".flow-recap-copy *")).map(child => child.getBoundingClientRect());
-          const arrival = node.querySelector(".flow-arrival-panel")?.getBoundingClientRect();
-          const arrivalTexts = Array.from(node.querySelectorAll(".flow-arrival-answer *")).map(child => child.getBoundingClientRect());
-          return { scroll: node.scrollHeight, height: node.clientHeight, lastText: Math.max(...texts.map(rect => rect.bottom)),
-            rightmost: Math.max(...texts.map(rect => rect.right)), right: box.right, limit: art?.top ?? footer.top,
-            arrivalBottom: arrival ? Math.max(...arrivalTexts.map(rect => rect.bottom)) : null,
-            arrivalLimit: arrival?.bottom ?? null };
-        });
-        expect(fit.scroll, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.height + 1);
-        expect(fit.lastText, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.limit + 1);
-        expect(fit.rightmost, `${card.kind} ${index + 1}`).toBeLessThanOrEqual(fit.right + 1);
-        if (fit.arrivalBottom !== null && fit.arrivalLimit !== null) expect(fit.arrivalBottom, `${card.kind} arrival`).toBeLessThanOrEqual(fit.arrivalLimit + 1);
-      }
+      const report = page.getByRole("region", { name: "팩폭 산타 카드" }).locator(".flow-recap-report");
+      await expect(report).toBeVisible();
+      await expect(report.locator("h4")).toHaveCount(5);
+      const fit = await report.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const rightmost = Math.max(...Array.from(node.querySelectorAll(".flow-recap-copy *")).map(child => child.getBoundingClientRect().right));
+        return { rightmost, right: box.right, page: document.documentElement.scrollWidth };
+      });
+      expect(fit.rightmost).toBeLessThanOrEqual(fit.right + 1);
+      expect(fit.page).toBeLessThanOrEqual(width);
     });
   }
 }
@@ -463,7 +376,7 @@ const longReport = {
       quotes: key === "scenes" ? [{ text: "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", note: "3월, 모임 날짜를 정하던 중" }, { text: "고마워 진짜 덕분에 살았다", note: null }] : [] })),
 };
 
-test("보고서가 오면 카드 대신 긴 글로 읽고, 공유는 결론 카드로 한다", async ({ page }) => {
+test("보고서가 오면 긴 글로 읽고, 공유는 결론 카드로 한다", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...recapDeck("report"), report: longReport, report_pending: false, recap_pending: false } }));

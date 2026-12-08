@@ -3,9 +3,11 @@ package com.santacut.application.roast.runner
 import com.santacut.application.global.Runner
 import com.santacut.domain.analysis.model.ModelUsage
 import com.santacut.domain.dossier.model.DossierDraft
+import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.exception.SantaCutException
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
+import com.santacut.domain.roast.model.Roast
 import com.santacut.domain.roast.model.RoastPlan
 import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.roast.service.RecapReportService
@@ -22,9 +24,11 @@ import java.util.concurrent.TimeoutException
 
 /**
  * 리캡 장문 보고서 호출을 팩폭 작가와 나란히 돌리는 실행기. [start]가 가상 스레드에서 보고서를 쓰기 시작하고, 작가를 기다린 채점 스레드가 [await]로 결과를 받는다.
- * 무슨 이유로 실패하든(꺼짐, 재료 부족, 프롬프트 없음, 예산 막힘, 제공자 오류, 검증 탈락, 시간 초과, 끊김) 예외를 내지 않고 보고서 없음(null)을 돌려준다. 카드는 그대로 보인다.
+ * 첫 호출이 실패하거나(제공자 오류, 응답 읽지 못함) 검증에 떨어지면 같은 입력으로 전체를 한 번 더 부른다(많아야 [RecapReportService.maxAttempts]번).
+ * 다시 부를 때도 비용을 따로 예약하고, 시작부터 걸린 시간에 앞 시도 시간을 더해도 리캡 대기([Roast.RECAP_WAIT]) 안일 때만 부른다. 예산 막힘은 다시 부르지 않는다.
+ * 무슨 이유로 실패하든(꺼짐, 재료 부족, 프롬프트 없음, 예산 막힘, 제공자 오류, 검증 탈락, 시간 초과, 끊김) 예외를 내지 않고 보고서 없음(null)을 돌려준다.
  * AI 비용 예약은 호출하는 쪽이 넘긴 spending(보고서 여유 예산을 따지는 비용 가드 함수)으로 하고, 카드 작가가 먼저 예약할 때까지([start]의 writerReserved) 기다린 뒤 한다.
- * 보고서가 채점·카드 작가 몫의 예산을 먼저 차지하지 않게 하려는 것이다. 로그에는 작업 ID, 걸린 시간, 실패 종류만 남긴다.
+ * 보고서가 채점·카드 작가 몫의 예산을 먼저 차지하지 않게 하려는 것이다. 로그에는 작업 ID, 시도 번호, 걸린 시간, 실패 종류만 남긴다.
  */
 @Runner
 class RecapReportRunner(
@@ -51,7 +55,8 @@ class RecapReportRunner(
         spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastReport?) -> RoastReport?,
     ): Future<RoastReport?> {
         if (!isPlanned(plan)) return CompletableFuture.completedFuture(null)
-        return executor.submit<RoastReport?> { write(plan, dossier, writerReserved, spending) }
+        val submitted = System.nanoTime()
+        return executor.submit<RoastReport?> { write(plan, dossier, writerReserved, spending, submitted) }
     }
 
     /** [start]로 시작한 보고서를 [MAX_WAIT]까지 기다린다. 시간이 지나거나 끊기면 멈추고 null이다(끊긴 스레드의 인터럽트 표시는 되살린다). */
@@ -79,16 +84,31 @@ class RecapReportRunner(
         dossier: DossierDraft?,
         writerReserved: Future<*>,
         spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastReport?) -> RoastReport?,
+        submitted: Long,
     ): RoastReport? {
         val brief = plan.brief ?: return null
         return try {
-            val started = System.nanoTime()
             val prompt = promptService.latest(PromptName.RECAP_REPORT)
             val input = recapReportService.input(brief, dossier)
             waitForWriter(writerReserved)
-            spending(recapReportService.estimateUsage(input, prompt)) { record -> recapReportService.ask(input, brief, prompt, plan.jobId, record) }.also {
-                logger.info("분석 작업 {} 장문 보고서 단계 {}ms", plan.jobId, Duration.ofNanos(System.nanoTime() - started).toMillis())
+            val estimate = recapReportService.estimateUsage(input, prompt)
+            val maxAttempts = recapReportService.maxAttempts()
+            for (attempt in 1..maxAttempts) {
+                val attemptStarted = System.nanoTime()
+                val report = attemptOnce(plan.jobId, attempt) {
+                    spending(estimate) { record -> recapReportService.ask(input, brief, prompt, plan.jobId, attempt, record) }
+                }
+                val attemptTook = Duration.ofNanos(System.nanoTime() - attemptStarted)
+                val elapsed = Duration.ofNanos(System.nanoTime() - submitted)
+                logger.info("분석 작업 {} 장문 보고서 시도 {} 단계 {}ms(누적 {}ms)", plan.jobId, attempt, attemptTook.toMillis(), elapsed.toMillis())
+                if (report != null) return report
+                if (Thread.currentThread().isInterrupted) break
+                if (attempt < maxAttempts && elapsed.plus(attemptTook) > RETRY_DEADLINE) {
+                    logger.warn("분석 작업 {} 장문 보고서 다시 부를 시간이 모자라 보고서 없이 둔다(누적 {}ms)", plan.jobId, elapsed.toMillis())
+                    break
+                }
             }
+            null
         } catch (exception: InterruptedException) {
             Thread.currentThread().interrupt()
             logger.warn("분석 작업 {} 장문 보고서가 끊겨 보고서 없이 둔다", plan.jobId)
@@ -97,6 +117,21 @@ class RecapReportRunner(
             logger.warn("분석 작업 {} 장문 보고서 실패, 보고서 없이 둔다: {}", plan.jobId, (exception as? SantaCutException)?.logReason() ?: exception.javaClass.simpleName)
             null
         }
+    }
+
+    /**
+     * 보고서 호출 한 번. 제공자 오류 같은 예외는 시도 번호와 실패 종류만 남기고 null로 돌려 다시 부를 수 있게 한다.
+     * 예산 막힘([ErrorCode.AI_BUDGET_EXCEEDED])은 다시 불러도 막히므로 그대로 던져 멈춘다.
+     */
+    private fun attemptOnce(jobId: String, attempt: Int, call: () -> RoastReport?): RoastReport? = try {
+        call()
+    } catch (exception: SantaCutException) {
+        if (exception.errorCode == ErrorCode.AI_BUDGET_EXCEEDED) throw exception
+        logger.warn("분석 작업 {} 장문 보고서 시도 {} 실패: {}", jobId, attempt, exception.logReason())
+        null
+    } catch (exception: RuntimeException) {
+        logger.warn("분석 작업 {} 장문 보고서 시도 {} 실패: {}", jobId, attempt, exception.javaClass.simpleName)
+        null
     }
 
     /** 카드 작가가 먼저 예약할 때까지 기다린다. 신호가 [MAX_WAIT] 안에 오지 않거나 작가 쪽이 실패해도 보고서는 이어 간다(예약 순서만 늦출 뿐이다). */
@@ -119,5 +154,8 @@ class RecapReportRunner(
 
         /** 보고서를 기다리는 최대 시간. 호출 하나의 시간 상한(작가 호출 상한, 기본 90초)에 여유를 더했다. */
         private val MAX_WAIT: Duration = Duration.ofMinutes(3)
+
+        /** 다시 부를지 정하는 시간 상한. 시작부터 지금까지 걸린 시간에 앞 시도 시간을 한 번 더 더해도 리캡 보고서 대기([Roast.RECAP_WAIT])를 넘지 않아야 부른다. */
+        private val RETRY_DEADLINE: Duration = Roast.RECAP_WAIT
     }
 }
