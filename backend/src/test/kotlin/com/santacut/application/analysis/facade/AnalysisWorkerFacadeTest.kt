@@ -788,6 +788,57 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         assertEquals("SUCCEEDED", rankedStatus(second).status)
     }
 
+    @Test
+    fun `지난 결과에 장문 보고서가 없으면 같은 입력 재사용 때 팩폭 결과는 옮기고 보고서는 이번 작업에서 새로 써 반영한다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        answerRoastWith(VALID_TITLE)
+        promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
+        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
+        val reportCalls = AtomicInteger()
+        given(roastClient.report(anyString(), anyString())).willAnswer { invocation ->
+            val text = if (reportCalls.incrementAndGet() <= REJECTED_REPORT_CALLS) REJECTED_REPORT else reportJson(invocation.getArgument(1))
+            RoastAnswer(text, ROAST_USAGE)
+        }
+        val first = submitAnalysis(texts = REPORT_LINES)
+        analysisWorkerFacade.processNextJob()
+        val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
+        assertNull(previous.reportJson)
+        val writerCalls = requestCount()
+        val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
+
+        analysisWorkerFacade.processNextJob()
+
+        val copied = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(second).assessmentId)))
+        assertEquals(previous.contentJson, copied.contentJson)
+        assertEquals(writerCalls, requestCount(), "팩폭 결과는 옮기고 작가는 다시 부르지 않는다")
+        assertNull(copied.reportPendingSince)
+        val report = objectMapper.readTree(assertNotNull(copied.reportJson))
+        assertEquals(ReportSectionKind.keys(), report.path("sections").values().map { section -> section.path("key").asString() })
+        assertEquals("SUCCEEDED", rankedStatus(second).status)
+    }
+
+    @Test
+    fun `지난 결과에 장문 보고서가 있으면 같은 입력 재사용 때 보고서도 옮기고 다시 부르지 않는다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        answerRoastWith(VALID_TITLE)
+        promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
+        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        val first = submitAnalysis(texts = REPORT_LINES)
+        analysisWorkerFacade.processNextJob()
+        val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
+
+        analysisWorkerFacade.processNextJob()
+
+        verify(roastClient, times(1)).report(anyString(), anyString())
+        val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
+        val copied = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(second).assessmentId)))
+        assertEquals(assertNotNull(previous.reportJson), copied.reportJson)
+        assertNull(copied.reportPendingSince)
+    }
+
     /**
      * 보고서 입력 [input]의 본인 줄 앞 네 줄을 장면으로 인용하고(보여 줄 수 없는 줄은 서버가 문단과 함께 뺀다), 문단마다 입력의 총점을 넣어 서버 검증을 통과하게 쓴 합성 보고서 응답.
      * 문장마다 절 key와 문단 번호를 넣어 되풀이 검사에 걸리지 않게 한다.
@@ -798,12 +849,13 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val lineIds = root.path("transcript").values().flatMap { act -> act.path("lines").values().map { line -> line.asString().substringBefore("|").toInt() } }
             .take(MAX_REPORT_SCENES)
         val sections = ReportSectionKind.entries.map { kind ->
-            val count = if (kind == ReportSectionKind.SCENES) lineIds.size else 2
-            val paragraphs = List(count) { index -> "${kind.key} 절 ${index + 1}번째 문단에서 감사팀은 총점 ${score}점을 기준으로 $REPORT_FILLER" }
+            val count = if (kind == ReportSectionKind.SCENES) lineIds.size else 3
+            val paragraphs = List(count) { index -> "${kind.key} 절 ${index + 1}번째 문단에서 분석관은 총점 ${score}점을 기준으로 $REPORT_FILLER" }
             val quotes = if (kind == ReportSectionKind.SCENES) lineIds.map { id -> mapOf("line_id" to id, "note" to "장면") } else emptyList()
-            mapOf("key" to kind.key, "paragraphs" to paragraphs, "quotes" to quotes)
+            mapOf("key" to kind.key, "headline" to "${kind.key} 절의 한 줄 판정입니다", "facts" to listOf("총점 ${score}점"), "paragraphs" to paragraphs, "quotes" to quotes)
         }
-        return objectMapper.writeValueAsString(mapOf("title" to "산타 감사팀 연말 보고서", "summary" to "총점 ${score}점. $REPORT_FILLER", "sections" to sections))
+        val points = listOf("첫째 줄, 총점 ${score}점입니다.", "둘째 줄, 가장 두드러진 습관입니다.", "셋째 줄, 방 안의 포지션입니다.")
+        return objectMapper.writeValueAsString(mapOf("title" to "산타 분석관 연말 보고서", "summary_points" to points, "sections" to sections))
     }
 
     /** 작가를 켜고 작가 프롬프트 1판을 넣는다([withPrompt]가 거짓이면 넣지 않는다). */
@@ -986,6 +1038,10 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private const val REPORT_PROMPT = "보고서 프롬프트 1판"
         private const val MAX_REPORT_SCENES = 4
 
+        /** 첫 작업의 보고서가 떨어지게 하는 호출 수(첫 호출과 다시 부르는 호출). */
+        private const val REJECTED_REPORT_CALLS = 2
+        private const val REJECTED_REPORT = "{\"title\":\"짧음\",\"summary_points\":[],\"sections\":[]}"
+
         /** 보고서 장면으로 인용할 서로 다른 본인 말풍선(합성). 같은 본문은 작가 입력에 한 번만 실려 서로 다른 줄이 있어야 장면이 둘 이상이다. */
         private val REPORT_LINES = listOf(
             "오늘 정말 고마웠어 덕분에 힘이 났어", "이번 주말 다 같이 모이자 장소는 내가 볼게", "늦으면 먼저 시작해 나도 곧 도착해", "다들 고생 많았어 푹 쉬어",
@@ -993,7 +1049,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         )
 
         /** 합성 보고서 문단 꼬리(마침표 없는 한 문장). 문단 하나가 짧은 문단 기준과 전체 길이 하한을 넘게 길게 둔다. */
-        private const val REPORT_FILLER = "대상자의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 보통 사람과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
+        private const val REPORT_FILLER = "이분의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 보통 사람과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
         private const val ROAST_MODEL = "gemini-3.5-flash"
         private const val VALID_TITLE = "고마움 수다꾼"
         private val EVIDENCE_LABELS = listOf("감사연타상", "힘보탬상", "인사발사상", "고마움상", "말풍선상")

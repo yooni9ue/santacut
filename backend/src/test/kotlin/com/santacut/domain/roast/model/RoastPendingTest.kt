@@ -74,6 +74,18 @@ class RoastPendingTest {
     }
 
     @Test
+    fun `지난 보고서가 없어 같은 입력 재사용 때 보고서를 새로 쓰면 옮겨 적은 결과가 보고서를 기다리고 반영된다`() {
+        val copied = Roast.record(assessment(), WRITTEN, SAVED_AT).copyFor(assessment(), SAVED_AT, reportPlanned = true)
+        val rewritten = Roast.record(assessment(), WRITTEN, SAVED_AT, reportPlanned = true)
+
+        assertTrue(copied.isReportPendingAt(SAVED_AT))
+        assertTrue(rewritten.isReportPendingAt(SAVED_AT))
+        assertTrue(copied.completeReport(REPORT_JSON))
+        assertEquals(REPORT_JSON, copied.reportJson)
+        assertFalse(copied.isReportPendingAt(SAVED_AT))
+    }
+
+    @Test
     fun `바로 저장한 결과는 작가 문장을 기다리지 않는다`() {
         val roast = Roast.record(assessment(), WRITTEN, SAVED_AT)
 
