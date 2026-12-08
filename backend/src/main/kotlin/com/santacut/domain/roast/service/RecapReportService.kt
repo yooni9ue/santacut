@@ -22,8 +22,8 @@ import tools.jackson.databind.ObjectMapper
 
 /**
  * 리캡 장문 보고서 쓰기와 반영. 채점 뒤 팩폭 작가와 나란히 한 번 부르고(recap-report 프롬프트), 응답은 도메인 모델([ReportAnswer])이 검증한다.
- * 입력은 팩폭 작가와 같은 가린 재료([RoastBrief.reportInput])에 항목 점수와 덱이 싣지 못한 덧붙는 사실을 더한 것이다. 떨어지거나 실패하면 보고서 없이 두고
- * 고쳐 쓰기 호출은 하지 않는다. 로그에는 길이·절·인용 수와 떨어진 사유만 남기고 문장·원문은 남기지 않는다.
+ * 입력은 팩폭 작가와 같은 가린 재료([RoastBrief.reportInput])에 항목 점수와 덱이 싣지 못한 덧붙는 사실을 더한 것이다. 떨어지거나 실패하면 실행기가 같은 입력으로
+ * 전체를 한 번 더 부르고([maxAttempts]), 그래도 안 되면 보고서 없이 둔다. 고쳐 쓰기 호출은 하지 않는다. 로그에는 길이·절·인용 수와 떨어진 사유만 남기고 문장·원문은 남기지 않는다.
  */
 @Service
 class RecapReportService(
@@ -43,25 +43,28 @@ class RecapReportService(
     /** 작가 입력 [brief]와 조서 [dossier]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이다. */
     fun input(brief: RoastBrief, dossier: DossierDraft?): RecapReportInput = brief.reportInput(extraFactsOf(dossier))
 
+    /** 보고서 호출을 많아야 몇 번 하는지([RoastModelProperties.reportMaxAttempts]). 둘째 호출부터는 앞 호출이 떨어졌을 때만 한다. */
+    fun maxAttempts(): Int = properties.reportMaxAttempts
+
     /** 호출 전 비용 확인에 쓰는 어림 사용량(호출 한 번). */
     fun estimateUsage(input: RecapReportInput, prompt: Prompt): ModelUsage = roastClient.estimateReportUsage(prompt.content, objectMapper.writeValueAsString(input))
 
     /**
      * [prompt] 판으로 보고서를 한 번 쓰게 하고 검증을 통과한 보고서를 돌려준다. 실패하거나 떨어지면 null이다. 사용량은 [recordUsage]에 넘긴다.
-     * 인용과 상대 이름 검사는 작가 입력 [brief]에 기댄다.
+     * 인용과 상대 이름 검사는 작가 입력 [brief]에 기댄다. [attempt]는 로그에 남길 시도 번호(1부터)다.
      */
-    fun ask(input: RecapReportInput, brief: RoastBrief, prompt: Prompt, jobId: String, recordUsage: (ModelUsage) -> Unit): RoastReport? {
+    fun ask(input: RecapReportInput, brief: RoastBrief, prompt: Prompt, jobId: String, attempt: Int = 1, recordUsage: (ModelUsage) -> Unit): RoastReport? {
         val userText = objectMapper.writeValueAsString(input)
         val answer = roastClient.report(prompt.content, userText)
         recordUsage(answer.usage)
-        val text = answer.text ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 호출 실패(끝 사유 {})", jobId, answer.usage.finishReason) }
-        val parsed = parse(text) ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 응답을 읽지 못함(끝 사유 {})", jobId, answer.usage.finishReason) }
+        val text = answer.text ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 시도 {} 호출 실패(끝 사유 {})", jobId, attempt, answer.usage.finishReason) }
+        val parsed = parse(text) ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 시도 {} 응답을 읽지 못함(끝 사유 {})", jobId, attempt, answer.usage.finishReason) }
         val grounds = ReportGrounds(brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText), brief::partnerCopyIn)
         val check = parsed.review(grounds)
-        val report = check.report ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 떨어짐: {}", jobId, check.reason) }
+        val report = check.report ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 시도 {} 떨어짐: {}", jobId, attempt, check.reason) }
         logger.info(
-            "분석 작업 {} 장문 보고서: 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 뺀 문장 {}개, 출력 토큰 {}, 생각 토큰 {}",
-            jobId, prompt.version, report.length(), report.sections.size, report.sections.sumOf { section -> section.quotes.size }, check.dropped,
+            "분석 작업 {} 장문 보고서(시도 {}): 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 뺀 문장 {}개, 출력 토큰 {}, 생각 토큰 {}",
+            jobId, attempt, prompt.version, report.length(), report.sections.size, report.sections.sumOf { section -> section.quotes.size }, check.dropped,
             answer.usage.outputTokens, answer.usage.thoughtTokens,
         )
         return report

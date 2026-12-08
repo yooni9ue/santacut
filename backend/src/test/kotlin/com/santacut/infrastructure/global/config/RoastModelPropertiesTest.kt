@@ -14,6 +14,13 @@ class RoastModelPropertiesTest {
     }
 
     @Test
+    fun `장문 보고서 최대 시도는 기본 2이고 1부터 상한까지만 받는다`() {
+        assertEquals(2, RoastModelProperties().reportMaxAttempts)
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportMaxAttempts = 0) }
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportMaxAttempts = RoastModelProperties.MAX_REPORT_ATTEMPTS + 1) }
+    }
+
+    @Test
     fun `모르는 생각 수준이면 설정을 만들 수 없고 비우거나 아는 값이면 된다`() {
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(thinkingLevel = "LOWEST") }
         assertEquals(1, RoastModelProperties(thinkingLevel = "", maxRewrites = 0).maxCalls())
