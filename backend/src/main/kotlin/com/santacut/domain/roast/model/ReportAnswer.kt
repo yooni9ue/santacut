@@ -77,7 +77,6 @@ data class ReportAnswer(val title: String = "", val summary: String = "", val se
             report.length() !in TOTAL_LENGTH -> "total_length"
             sentences.size != sentences.toSet().size -> "repeat"
             texts.any { text -> MARKERS.any(text::contains) } -> "marker"
-            texts.any { text -> grounds.partnerNameIn(text) != null } -> "partner_name"
             else -> null
         }
     }
@@ -87,7 +86,7 @@ data class ReportAnswer(val title: String = "", val summary: String = "", val se
         return RoastReportQuote(text, quote.note?.trim()?.takeIf { note -> note.isNotEmpty() && note.length <= MAX_NOTE_LENGTH && sentences.isClean(note) })
     }
 
-    /** 문장 단위 거르개. 빼야 할 문장(민감한 사정, 입력에 없는 큰 숫자, 다른 사람 말 옮김)을 빼고 뺀 수를 센다. */
+    /** 문장 단위 거르개. 빼야 할 문장(민감한 사정, 입력에 없는 큰 숫자, 다른 사람 말 옮김, 상대 이름 꼴 낱말)을 빼고 뺀 수를 센다. */
     private class Sentences(private val grounds: ReportGrounds) {
         var dropped: Int = 0
             private set
@@ -101,7 +100,8 @@ data class ReportAnswer(val title: String = "", val summary: String = "", val se
         }
 
         fun isClean(sentence: String): Boolean =
-            !SensitiveText.revealsInSentence(sentence) && grounds.inventedNumberIn(sentence) == null && grounds.partnerCopyIn(sentence) == null
+            !SensitiveText.revealsInSentence(sentence) && grounds.inventedNumberIn(sentence) == null && grounds.partnerCopyIn(sentence) == null &&
+                grounds.partnerNameIn(sentence) == null
     }
 
     private class Scene(val lineId: Int?, val paragraph: String, val quote: RoastReportQuote)
