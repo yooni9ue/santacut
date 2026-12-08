@@ -162,7 +162,7 @@ class HeldJobRunner(
 
     /**
      * 지난 작업이 성공했으면 그 평가와 조서 집계, 팩폭 결과를 옮겨 적고 순위 다시 계산을 요청한다. 실패했으면 같은 이유로 끝낸다.
-     * 새로 쓴 팩폭 결과 [roast]가 있으면(지난 결과를 그대로 옮길 수 없을 때) 그것을, 없으면 지난 결과를 옮겨 적는다.
+     * 새로 쓴 팩폭 결과 [roast]가 있으면(지난 결과를 그대로 옮길 수 없을 때) 그것에 지난 장문 보고서를 붙여, 없으면 지난 결과를 통째로 옮겨 적는다.
      */
     private fun finishLike(job: AnalysisJob, previous: AnalysisJob, digestHash: String, dossier: DossierDraft?, roast: RoastDraft?, now: Instant) {
         val previousAssessmentId = previous.reusableAssessmentId()
@@ -172,7 +172,7 @@ class HeldJobRunner(
         }
         val assessment = assessmentService.reuse(job, previousAssessmentId, now)
         dossierService.reuse(previousAssessmentId, assessment, dossier, now)
-        if (roast != null) roastService.record(assessment, roast, now) else roastService.reuse(previousAssessmentId, assessment, dossier, now)
+        if (roast != null) roastService.record(assessment, roast, now, previousAssessmentId) else roastService.reuse(previousAssessmentId, assessment, dossier, now)
         analysisJobService.succeed(job, assessment.id, now, digestHash)
         rankingService.requestRebuild()
     }

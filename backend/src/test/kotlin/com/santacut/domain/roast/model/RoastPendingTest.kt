@@ -34,17 +34,19 @@ class RoastPendingTest {
     }
 
     @Test
-    fun `장문 보고서도 부르면 작가 문장을 반영해도 보고서가 올 때까지 대기 중이고 보고서는 한 번만 반영한다`() {
+    fun `장문 보고서 대기는 카드 대기와 따로 세어 작가 문장을 반영하면 카드는 끝나고 보고서는 한 번만 반영한다`() {
         val roast = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
 
+        assertTrue(roast.isPendingAt(SAVED_AT))
         assertTrue(roast.complete(WRITTEN))
-        assertTrue(roast.isPendingAt(SAVED_AT), "보고서를 기다리는 동안은 작가 문장이 와도 대기 중이다")
+        assertFalse(roast.isPendingAt(SAVED_AT), "보고서만 남으면 다 쓴 카드를 숨기지 않는다")
+        assertTrue(roast.isReportPendingAt(SAVED_AT))
         assertTrue(roast.completeReport(REPORT_JSON))
         assertFalse(roast.completeReport("{\"later\":true}"))
 
         assertEquals(REPORT_JSON, roast.reportJson)
         assertNull(roast.reportPendingSince)
-        assertFalse(roast.isPendingAt(SAVED_AT))
+        assertFalse(roast.isReportPendingAt(SAVED_AT))
     }
 
     @Test
@@ -56,8 +58,9 @@ class RoastPendingTest {
 
         assertTrue(failed.completeReport(null))
         assertNull(failed.reportJson)
-        assertFalse(failed.isPendingAt(SAVED_AT))
-        assertFalse(slow.isPendingAt(SAVED_AT.plus(Roast.RECAP_WAIT)))
+        assertFalse(failed.isReportPendingAt(SAVED_AT))
+        assertTrue(slow.isReportPendingAt(SAVED_AT.plus(Roast.RECAP_WAIT).minusSeconds(1)))
+        assertFalse(slow.isReportPendingAt(SAVED_AT.plus(Roast.RECAP_WAIT)))
     }
 
     @Test
@@ -67,6 +70,7 @@ class RoastPendingTest {
 
         assertFalse(Roast.pending(assessment(), FALLBACK, SAVED_AT).completeReport(REPORT_JSON))
         assertEquals(REPORT_JSON, roast.copyFor(assessment(), SAVED_AT).reportJson)
+        assertEquals(REPORT_JSON, Roast.record(assessment(), WRITTEN, SAVED_AT, REPORT_JSON).reportJson, "작가를 새로 부른 재사용도 지난 보고서를 옮겨 적는다")
     }
 
     @Test
@@ -74,6 +78,7 @@ class RoastPendingTest {
         val roast = Roast.record(assessment(), WRITTEN, SAVED_AT)
 
         assertFalse(roast.isPendingAt(SAVED_AT))
+        assertFalse(roast.isReportPendingAt(SAVED_AT))
         assertFalse(roast.complete(FALLBACK))
     }
 

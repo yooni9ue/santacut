@@ -35,12 +35,24 @@ class AiBudgetRunner(
         spending(AiCallKind.ROAST, estimate, calls)
 
     /**
-     * [kind] 호출의 어림 사용량([estimate])을 그 모델 단가로 한도 안인지 확인·예약한 뒤 [calls]로 AI에 묻고, 끝나면(실패해도) 예약을 푼다.
+     * 장문 보고서 호출을 작가 모델 단가로 예약·기록하며 돌린다. 예약 뒤에도 보고서 여유 예산만큼 남아야 한다([AiBudgetService.reserveReport]). 방법은 [spending]과 같다.
+     * 남은 예산이 모자라면 호출하지 않고 [com.santacut.domain.global.exception.ErrorCode.AI_BUDGET_EXCEEDED]를 던진다(보고서 실행기가 보고서 없음으로 받는다).
+     */
+    fun <T> spendingOnReport(estimate: ModelUsage, calls: (record: (ModelUsage) -> Unit) -> T): T =
+        spending(AiCallKind.ROAST, estimate, calls) { aiBudgetService.reserveReport(estimate, clock.instant()) }
+
+    /**
+     * [kind] 호출의 어림 사용량([estimate])을 그 모델 단가로 한도 안인지 확인·예약한 뒤([reserve]) [calls]로 AI에 묻고, 끝나면(실패해도) 예약을 푼다.
      * [calls]가 받는 기록 함수는 호출 한 번의 사용량을 바로 더한다. 뒤 호출이 실패해도 이미 과금된 호출이 비용 가드에 잡힌다.
      * 예약을 푸는 일은 잠금과 트랜잭션 밖에서 한다.
      */
-    private fun <T> spending(kind: AiCallKind, estimate: ModelUsage, calls: (record: (ModelUsage) -> Unit) -> T): T {
-        underBudgetLock { aiBudgetService.reserve(kind, estimate, clock.instant()) }
+    private fun <T> spending(
+        kind: AiCallKind,
+        estimate: ModelUsage,
+        calls: (record: (ModelUsage) -> Unit) -> T,
+        reserve: () -> Unit = { aiBudgetService.reserve(kind, estimate, clock.instant()) },
+    ): T {
+        underBudgetLock(reserve)
         try {
             return calls { usage -> underBudgetLock { aiBudgetService.record(kind, usage, clock.instant()) } }
         } finally {

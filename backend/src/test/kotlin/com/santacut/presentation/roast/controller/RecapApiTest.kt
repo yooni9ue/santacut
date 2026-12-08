@@ -327,6 +327,7 @@ class RecapApiTest @Autowired constructor(
         mockMvc.perform(get(RECAP_PATH).cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.recap_pending").value(true))
+            .andExpect(jsonPath("$.report_pending").value(false))
             .andExpect(jsonPath("$.ranking_pending").value(true))
             .andExpect(jsonPath("$.rank").isNumber)
             .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
@@ -352,6 +353,7 @@ class RecapApiTest @Autowired constructor(
         mockMvc.perform(get(RECAP_PATH).cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.recap_pending").value(false))
+            .andExpect(jsonPath("$.report_pending").value(false))
             .andExpect(jsonPath("$.report.title").value(REPORT.title))
             .andExpect(jsonPath("$.report.lead").value(REPORT.summary))
             .andExpect(jsonPath("$.report.sections.length()").value(ReportSectionKind.entries.size))
@@ -365,19 +367,22 @@ class RecapApiTest @Autowired constructor(
     }
 
     @Test
-    fun `작가 문장이 와도 장문 보고서를 기다리는 동안은 recap_pending이고 report는 없으며, 보고서가 없는 결과는 report 없이 카드만 준다`() {
+    fun `작가 문장이 오고 장문 보고서만 기다리는 동안은 완성 덱을 주고 report_pending과 ranking_pending만 참이며, 보고서가 없는 결과는 report 없이 카드만 준다`() {
         val waiting = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true)
         val plain = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true)
 
         mockMvc.perform(get(RECAP_PATH).cookie(waiting))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.recap_pending").value(true))
+            .andExpect(jsonPath("$.recap_pending").value(false))
+            .andExpect(jsonPath("$.report_pending").value(true))
             .andExpect(jsonPath("$.ranking_pending").value(true))
             .andExpect(jsonPath("$.report").doesNotExist())
-            .andExpect(jsonPath("$.cards[*].kind", everyItem(`in`(listOf("NUMBERS", "STAT")))))
+            .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
         mockMvc.perform(get(RECAP_PATH).cookie(plain))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.recap_pending").value(false))
+            .andExpect(jsonPath("$.report_pending").value(false))
+            .andExpect(jsonPath("$.ranking_pending").value(false))
             .andExpect(jsonPath("$.report").doesNotExist())
     }
 

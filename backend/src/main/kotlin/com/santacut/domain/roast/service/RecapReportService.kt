@@ -56,12 +56,12 @@ class RecapReportService(
         recordUsage(answer.usage)
         val text = answer.text ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 호출 실패(끝 사유 {})", jobId, answer.usage.finishReason) }
         val parsed = parse(text) ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 응답을 읽지 못함(끝 사유 {})", jobId, answer.usage.finishReason) }
-        val grounds = ReportGrounds(brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText))
+        val grounds = ReportGrounds(brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText), brief::partnerCopyIn)
         val check = parsed.review(grounds)
         val report = check.report ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 떨어짐: {}", jobId, check.reason) }
         logger.info(
-            "분석 작업 {} 장문 보고서: 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 출력 토큰 {}, 생각 토큰 {}",
-            jobId, prompt.version, report.length(), report.sections.size, report.sections.sumOf { section -> section.quotes.size },
+            "분석 작업 {} 장문 보고서: 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 뺀 문장 {}개, 출력 토큰 {}, 생각 토큰 {}",
+            jobId, prompt.version, report.length(), report.sections.size, report.sections.sumOf { section -> section.quotes.size }, check.dropped,
             answer.usage.outputTokens, answer.usage.thoughtTokens,
         )
         return report

@@ -46,6 +46,7 @@ class AiBudgetService(
             roastModelProperties.thinkingUsdPerMillionTokens,
         ),
     )
+    private val reportHeadroomUsd: BigDecimal = roastModelProperties.reportMinRemainingUsd
     private val scoreReservations = ReservedUsages()
     private val roastReservations = ReservedUsages()
     private val backoff = ProviderBackoff(aiBudgetProperties.pause, aiBudgetProperties.maxConsecutiveFailures)
@@ -67,11 +68,19 @@ class AiBudgetService(
      * 앞 작업이 짧은 작업들에 계속 밀려 24시간 만료로 끝날 수 있고, 처리 순서가 제출 순서와 어긋나기 때문이다.
      * 하루 한도는 한국 시각 자정에 풀리므로, 멈춘 뒤 다시 확인해 제출 순서대로 처리한다.
      */
-    fun reserve(kind: AiCallKind, estimate: ModelUsage, now: Instant) {
+    fun reserve(kind: AiCallKind, estimate: ModelUsage, now: Instant) = reserve(kind, estimate, now, BigDecimal.ZERO)
+
+    /**
+     * 장문 보고서 호출의 어림 사용량([estimate])을 작가 단가로 예약한다([reserve]). 예약 뒤에도 하루·한 달 한도에 [RoastModelProperties.reportMinRemainingUsd]만큼은
+     * 남아야 한다. 보고서는 덧붙는 글이라 남은 예산이 적을 때 채점과 카드 작가 몫을 먹지 않게 먼저 물러선다. 모자라면 [ErrorCode.AI_BUDGET_EXCEEDED]다.
+     */
+    fun reserveReport(estimate: ModelUsage, now: Instant) = reserve(AiCallKind.ROAST, estimate, now, reportHeadroomUsd)
+
+    private fun reserve(kind: AiCallKind, estimate: ModelUsage, now: Instant, headroomUsd: BigDecimal) {
         val period = AiBudgetPeriod.at(now)
         val today = usageBetween(period.dayKey(), period.dayKey())
         val thisMonth = usageBetween(period.monthStartKey(), period.dayKey())
-        val pending = reservedCostUsd() + budget.costUsd(kind, estimate)
+        val pending = reservedCostUsd() + budget.costUsd(kind, estimate) + headroomUsd
         if (budget.wouldExceed(today, thisMonth, pending)) throw SantaCutException(ErrorCode.AI_BUDGET_EXCEEDED)
         reservationsOf(kind).add(estimate)
     }

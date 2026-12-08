@@ -10,7 +10,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 장문 보고서 응답 검증: 일곱 절, 문단 수·길이, 인용은 본인 줄 번호로만, 입력에 없는 큰 숫자·되풀이·가림 표시·빈 말 절은 떨어진다. */
+/**
+ * 장문 보고서 응답 검증: 일곱 절, 문단 수·길이, 인용은 본인 줄 번호로만(같은 줄 한 번, 장면 넷까지). 되풀이·가림 표시·빈 말 절은 떨어지고,
+ * 입력에 없는 큰 숫자·다른 사람 말 옮김·민감한 문장은 그 문장만 빼며 빼고 나서 하한을 못 채우면 떨어진다.
+ */
 class ReportAnswerTest {
     private val answer: ReportAnswer by lazy { TestRoasts.mapper.readValue(Files.readString(FIXTURE), ReportAnswer::class.java) }
     private val grounds = ReportGrounds(LINES::get, { null }, ReportGrounds.numbersIn(INPUT_NUMBERS))
@@ -51,12 +54,82 @@ class ReportAnswerTest {
     }
 
     @Test
-    fun `입력에 없는 큰 숫자를 쓰면 떨어지고 작은 셈말과 연도는 따지지 않는다`() {
-        val invented = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = section.paragraphs + "대상자는 올해 4,821번 방을 열어 대화를 확인한 것으로 보이며, 감사팀은 이 숫자를 대상자의 성실함을 보여 주는 가장 강한 근거로 본다.") }
+    fun `입력에 없는 큰 숫자를 쓴 문장만 빼고 통과하며 작은 셈말과 연도는 따지지 않는다`() {
+        val invented = answer.withSection(ReportSectionKind.OVERVIEW) { section ->
+            section.copy(paragraphs = listOf(section.paragraphs.first() + " $INVENTED_SENTENCE") + section.paragraphs.drop(1))
+        }
         val small = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = section.paragraphs + "감사팀은 2026년 한 해 동안 대상자의 습관 세 가지를 따로 골라 두 번씩 다시 읽었고, 그 결과가 앞의 판단과 같다는 점을 확인했다.") }
 
-        assertEquals("number:4821", invented.review(grounds).reason)
+        val check = invented.review(grounds)
+        val report = assertNotNull(check.report, check.reason)
+        assertFalse(report.sections.flatMap(RoastReportSection::paragraphs).any { paragraph -> "4,821" in paragraph })
+        assertEquals(1, check.dropped)
         assertNull(small.review(grounds).reason)
+    }
+
+    @Test
+    fun `숫자 문장을 빼고 나서 절 문단이 하한보다 적으면 떨어진다`() {
+        val emptied = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = listOf(section.paragraphs.first(), INVENTED_SENTENCE)) }
+
+        assertEquals("overview:paragraphs", emptied.review(grounds).reason)
+    }
+
+    @Test
+    fun `숫자는 세 자리 쉼표만 한 수로 읽고 쉼표로 늘어놓은 수는 따로 읽는다`() {
+        assertEquals(setOf("12", "15", "18", "13", "14", "3412", "73.90"), ReportGrounds.numbersIn("[12,15,18] 13,14일 3,412개 73.90점"))
+        assertEquals("4821", grounds.inventedNumberIn("[30,25,20] 다음 4821번"))
+        assertNull(grounds.inventedNumberIn("23,30일에 3,412개"), "입력에 있는 수를 쉼표로 늘어놓아도 지어낸 수가 아니다")
+    }
+
+    @Test
+    fun `다른 사람 말을 그대로 옮긴 문장은 빼고 통과한다`() {
+        val copying = ReportGrounds(LINES::get, { null }, grounds.numbers) { text -> PARTNER_LINE.takeIf { line -> line in text } }
+        val copied = answer.withSection(ReportSectionKind.ROLE) { section ->
+            section.copy(paragraphs = listOf(section.paragraphs.first() + " 방의 다른 사람이 ${PARTNER_LINE}라고 남기자 대상자가 가장 먼저 답했다.") + section.paragraphs.drop(1))
+        }
+
+        val check = copied.review(copying)
+        val report = assertNotNull(check.report, check.reason)
+        assertFalse(report.sections.flatMap(RoastReportSection::paragraphs).any { paragraph -> PARTNER_LINE in paragraph })
+        assertEquals(1, check.dropped)
+    }
+
+    @Test
+    fun `요약의 민감한 문장은 빼고, 빼서 요약이 짧아지면 떨어진다`() {
+        val sensitive = answer.copy(summary = answer.summary + " 대상자는 병원 진료 일정도 방에 자주 공유했다.")
+        val shortened = answer.copy(summary = "총점은 73.90점이다. 대상자는 병원 진료 일정도 방에 자주 공유했다.")
+
+        val report = assertNotNull(sensitive.review(grounds).report, sensitive.review(grounds).reason)
+        assertFalse("병원" in report.summary)
+        assertEquals("summary_length", shortened.review(grounds).reason)
+    }
+
+    @Test
+    fun `제목이 비었거나 입력에 없는 숫자를 쓰면 서버 제목으로 바꾼다`() {
+        val blank = assertNotNull(answer.copy(title = "  ").review(grounds).report)
+        val invented = assertNotNull(answer.copy(title = "4,821번의 소집 보고서").review(grounds).report)
+
+        assertEquals(ReportAnswer.FALLBACK_TITLE, blank.title)
+        assertEquals(ReportAnswer.FALLBACK_TITLE, invented.title)
+        assertEquals(answer.title, assertNotNull(answer.review(grounds).report).title)
+    }
+
+    @Test
+    fun `주요 장면은 같은 줄을 한 번만 싣고 네 장면까지만 싣는다`() {
+        val ids = listOf(1, 3, 1, 2, 4, 5)
+        val many = answer.withSection(ReportSectionKind.SCENES) { section ->
+            section.copy(
+                paragraphs = ids.mapIndexed { index, id ->
+                    "감사팀은 ${index + 1}번째로 고른 장면에서 대상자가 ${id}번 줄의 말로 방의 흐름을 정리했다고 본다. 이 ${index + 1}번째 장면은 대상자가 흐름을 이끄는 쪽에 가까웠다는 판단을 받쳐 준다."
+                },
+                quotes = ids.map { id -> ReportAnswerQuote(id, null) },
+            )
+        }
+
+        val report = assertNotNull(many.review(grounds).report, many.review(grounds).reason)
+        val scenes = report.sections.single { section -> section.key == ReportSectionKind.SCENES.key }
+        assertEquals(listOf(1, 3, 2, 4).map(LINES::getValue), scenes.quotes.map(RoastReportQuote::text))
+        assertEquals(scenes.quotes.size, scenes.paragraphs.size)
     }
 
     @Test
@@ -95,6 +168,7 @@ class ReportAnswerTest {
         private val FIXTURE: Path = Path.of("src/test/resources/fixtures/recap-report/answer.json")
         private val LINES = mapOf(
             1 to "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", 2 to "화이팅 내일 발표 잘할 거야", 3 to "고마워 진짜 덕분에 살았다", 4 to "늦으면 먼저 시작해 나도 곧 가",
+            5 to "다들 조심히 들어가 오늘 즐거웠다",
         )
         private const val UNKNOWN_LINE = 99
 
@@ -102,5 +176,7 @@ class ReportAnswerTest {
         private const val INPUT_NUMBERS = "3,412개 23일 349개 73.90 65 +8.90 '고마워' 53번 '화이팅' 18번 82 76 70 64 30 25 20"
         private const val FILLER = "감사팀이 보기에 대상자의 역할은 분명했고 방의 흐름을 이끄는 쪽에 가까웠으며 다른 사람들도 그 흐름을 자연스럽게 따랐다고 판단한다"
         private const val SHORT_PARAGRAPH = 70
+        private const val INVENTED_SENTENCE = "대상자는 올해 4,821번 방을 열어 대화를 확인한 것으로 보이며, 감사팀은 이 숫자를 대상자의 성실함을 보여 주는 가장 강한 근거로 본다."
+        private const val PARTNER_LINE = "내일 늦으면 진짜 두고 간다"
     }
 }

@@ -104,6 +104,22 @@ class RoastBrief(
     fun reportQuoteOf(lineId: Int): String? =
         lineQuotes.find(lineId)?.takeIf { text -> QuoteText.isShowable(text) && !SensitiveText.reveals(text) }
 
+    /**
+     * 장문 보고서를 부를 재료가 있는지. 보낸 본인 줄이 [MIN_REPORT_LINES]개 이상이고, 인용할 수 있는([reportQuoteOf]) 근거 줄([LineQuotes.usableIds])이
+     * 주요 장면 최소 인용 수([ReportAnswer.MIN_SCENES]) 이상이어야 한다. 모자라면 보고서가 검증에서 떨어질 게 뻔해 호출하지 않는다.
+     */
+    fun hasReportMaterial(): Boolean =
+        lines.size() >= MIN_REPORT_LINES && lineQuotes.usableIds().count { lineId -> reportQuoteOf(lineId) != null } >= ReportAnswer.MIN_SCENES
+
+    /**
+     * 장문 보고서 문장 [text]가 다른 사람 말(앞뒤 창의 상대 메시지)을 [COPIED_LENGTH]자 이상 그대로 옮긴 첫 구간. 카드의 베낌 검사([copiedIn])와 같은 방법으로
+     * 띄어쓰기 그대로 한 번, 띄어쓰기·문장 부호 없이 한 번 견주되 본인 말은 따지지 않는다. 없으면 null이다.
+     */
+    fun partnerCopyIn(text: String): String? {
+        val stripped = QUOTE_MARKS.replace(text, "")
+        return contexts.sharedRun(stripped, COPIED_LENGTH, partnersOnly = true) ?: contexts.sharedBareRun(stripped, COPIED_LENGTH, partnersOnly = true)
+    }
+
     /** 판정·펀치 틀 힌트 [hint]가 쓰지 말 틀([avoidFrames])을 품었는지(22판). 16차 '산타가 라우럴.'은 이 힌트를 그대로 따라 썼다. */
     private fun avoids(hint: String): Boolean = avoidFrames.any(hint::contains)
 
@@ -391,7 +407,7 @@ class RoastBrief(
             .joinToString(LINE_BREAK)
     }
 
-    /** [groundsFor]가 만든 근거 글. 입력 하나는 작업 하나 안에서만 쓰인다. */
+    /** [groundsFor]가 만든 근거 글. 입력 하나를 팩폭 작가와 장문 보고서 스레드가 함께 읽으므로 @Volatile로 둔다(같은 값을 두 번 만들어도 결과는 같다). */
     @Volatile
     private var groundsCache: String? = null
 
@@ -1385,6 +1401,9 @@ class RoastBrief(
 
         /** 이만큼 이어진 글자가 본인 말풍선과 같으면 베낀 것으로 본다. */
         const val COPIED_LENGTH = 8
+
+        /** 장문 보고서를 부르는 보낸 본인 줄 수 하한([hasReportMaterial]). 이보다 적으면 일곱 절을 채울 재료가 없다. */
+        const val MIN_REPORT_LINES = 6
 
         /** 베낌을 셀 때 빼는 따옴표 안 조각의 글자 수 상한과 그 자리를 채우는 글자(말풍선에 없는 글자). */
         private const val SHORT_QUOTE = 6

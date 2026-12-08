@@ -42,6 +42,18 @@ class AiBudgetServiceTest {
         service.reserve(AiCallKind.ROAST, ROAST_ESTIMATE, NOW)
     }
 
+    @Test
+    fun `장문 보고서 예약은 예약 뒤에도 보고서 여유 예산만큼 남아야 하고 모자라면 부르지 않는다`() {
+        val headroom = AiBudgetService(repository, AiBudgetProperties(monthlyUsd = BigDecimal.ONE), RoastModelProperties(reportMinRemainingUsd = BigDecimal("0.5")))
+
+        headroom.reserveReport(ROAST_ESTIMATE, NOW)
+        headroom.release(AiCallKind.ROAST, ROAST_ESTIMATE)
+        headroom.reserve(AiCallKind.ROAST, ROAST_ESTIMATE, NOW)
+
+        ErrorCodeAssertions.assertErrorCode(ErrorCode.AI_BUDGET_EXCEEDED) { headroom.reserveReport(ROAST_ESTIMATE, NOW) }
+        headroom.reserve(AiCallKind.ROAST, ROAST_ESTIMATE, NOW)
+    }
+
     companion object {
         private val NOW: Instant = Instant.parse("2026-11-20T03:00:00Z")
         private val SCORE_ESTIMATE = ModelUsage(2_000_000, 0, "ESTIMATE")

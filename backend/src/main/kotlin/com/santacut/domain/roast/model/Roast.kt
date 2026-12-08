@@ -87,9 +87,13 @@ class Roast(
         protected set
 
     /**
-     * [now]에 아직 작가 문장이나 장문 보고서를 기다리는 중인지. 두 대기 표시가 모두 없거나 [RECAP_WAIT]가 지났으면 거짓이고, 저장한 덱(과 있으면 보고서)이 완성본이다.
+     * [now]에 아직 작가 문장(카드)을 기다리는 중인지. 대기 표시가 없거나 [RECAP_WAIT]가 지났으면 거짓이고, 저장한 덱이 완성본이다.
+     * 장문 보고서 대기([isReportPendingAt])와는 따로 본다. 보고서만 남았을 때 다 쓴 카드를 숨기지 않으려는 것이다.
      */
-    fun isPendingAt(now: Instant): Boolean = listOfNotNull(pendingSince, reportPendingSince).any { since -> now.isBefore(since.plus(RECAP_WAIT)) }
+    fun isPendingAt(now: Instant): Boolean = pendingSince?.let { since -> now.isBefore(since.plus(RECAP_WAIT)) } == true
+
+    /** [now]에 아직 장문 보고서를 기다리는 중인지. 대기 표시가 없거나 [RECAP_WAIT]가 지났으면 거짓이고, 그때 보고서가 없으면 카드만 보여 준다. */
+    fun isReportPendingAt(now: Instant): Boolean = reportPendingSince?.let { since -> now.isBefore(since.plus(RECAP_WAIT)) } == true
 
     /**
      * 장문 보고서 결과 [json]을 반영하고 보고서 대기 표시를 지운다. 보고서가 떨어졌거나 실패했으면 [json]이 null이고, 대기만 끝낸다(카드로 보여 준다).
@@ -135,9 +139,9 @@ class Roast(
             reportPendingSince = recordedAt.takeIf { reportPlanned },
         )
 
-        /** [assessment]의 팩폭 결과. 문장과 JSON은 [draft]에 미리 만들어 둔 것이다. */
-        fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant): Roast = Roast(
-            UUID.randomUUID().toString(), assessment.id, assessment.userId, draft.contentJson, draft.promptVersion, draft.model, recordedAt,
+        /** [assessment]의 팩폭 결과. 문장과 JSON은 [draft]에 미리 만들어 둔 것이다. 옮겨 적을 장문 보고서 [reportJson]이 있으면 함께 싣는다. */
+        fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant, reportJson: String? = null): Roast = Roast(
+            UUID.randomUUID().toString(), assessment.id, assessment.userId, draft.contentJson, draft.promptVersion, draft.model, recordedAt, reportJson = reportJson,
         )
     }
 }
