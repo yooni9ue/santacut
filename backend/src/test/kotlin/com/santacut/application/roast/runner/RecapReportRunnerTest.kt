@@ -11,6 +11,7 @@ import com.santacut.domain.global.exception.SantaCutException
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
+import com.santacut.domain.roast.model.ReportDraft
 import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.model.RoastPlan
 import com.santacut.domain.roast.model.RoastReport
@@ -34,9 +35,11 @@ import java.util.concurrent.CompletableFuture
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 장문 보고서 실행기의 다시 부르기: 첫 호출이 떨어지거나 실패하면 같은 입력으로 전체를 한 번 더 부르고, 그때도 비용을 따로 예약한다.
+ * 통과한 보고서의 윤문: 윤문본이 검증을 통과하면 바꿔 쓰고, 떨어지거나 실패하면 원본을 쓴다. 다시 부르기 테스트는 윤문을 끄고 본다.
  * 채팅 모델 경계를 정해 둔 답(합성 보고서 픽스처)으로 바꿔 끼워 본다.
  */
 class RecapReportRunnerTest {
@@ -47,22 +50,23 @@ class RecapReportRunnerTest {
     )
     private val plan = RoastPlan("job", RoastDraft("{}", null, ""), brief)
     private var bookings = 0
-    private val spending: (ModelUsage, ((ModelUsage) -> Unit) -> RoastReport?) -> RoastReport? = { _, calls ->
+    private val spending: (ModelUsage, ((ModelUsage) -> Unit) -> ReportDraft?) -> ReportDraft? = { _, calls ->
         bookings++
         calls { }
     }
 
-    private fun runnerOf(model: ScriptedChatModel, properties: RoastModelProperties = RoastModelProperties()): RecapReportRunner {
+    private fun runnerOf(model: ScriptedChatModel, properties: RoastModelProperties = NO_POLISH): RecapReportRunner {
         val service = RecapReportService(
             mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier, TestRecapStats.copy,
             TestRoasts.mapper, properties,
         )
         val prompts = mock(PromptService::class.java)
         given(prompts.latest(PromptName.RECAP_REPORT)).willReturn(Prompt.initial(PromptName.RECAP_REPORT, "보고서 프롬프트", Instant.EPOCH))
+        given(prompts.latest(PromptName.RECAP_REPORT_POLISH)).willReturn(Prompt.initial(PromptName.RECAP_REPORT_POLISH, "윤문 프롬프트", Instant.EPOCH))
         return RecapReportRunner(service, prompts)
     }
 
-    private fun run(runner: RecapReportRunner, spend: (ModelUsage, ((ModelUsage) -> Unit) -> RoastReport?) -> RoastReport? = spending): RoastReport? = try {
+    private fun run(runner: RecapReportRunner, spend: (ModelUsage, ((ModelUsage) -> Unit) -> ReportDraft?) -> ReportDraft? = spending): RoastReport? = try {
         runner.await(runner.start(plan, null, CompletableFuture.completedFuture(Unit), spend), "job")
     } finally {
         runner.destroy()
@@ -96,7 +100,7 @@ class RecapReportRunnerTest {
     fun `최대 시도가 1이면 다시 부르지 않는다`() {
         val model = ScriptedChatModel(listOf(REJECTED, Files.readString(FIXTURE)))
 
-        assertNull(run(runnerOf(model, RoastModelProperties(reportMaxAttempts = 1))))
+        assertNull(run(runnerOf(model, RoastModelProperties(reportMaxAttempts = 1, reportPolishEnabled = false))))
 
         assertEquals(1, model.userTexts.size)
     }
@@ -115,7 +119,46 @@ class RecapReportRunnerTest {
         assertEquals(0, model.userTexts.size)
     }
 
+    @Test
+    fun `윤문본이 짜임을 지키고 검증을 통과하면 윤문본으로 바꿔 쓰고 윤문도 비용을 따로 예약한다`() {
+        val answer = Files.readString(FIXTURE)
+        val model = ScriptedChatModel(listOf(answer, answer.replace(TITLE, POLISHED_TITLE)))
+
+        val report = assertNotNull(run(runnerOf(model, RoastModelProperties())))
+
+        assertEquals(POLISHED_TITLE, report.title)
+        assertEquals(2, model.userTexts.size)
+        listOf("\"summary_points\"", "\"line_id\"", TITLE).forEach { key -> assertTrue(key in model.userTexts[1], key) }
+        assertEquals(2, bookings)
+    }
+
+    @Test
+    fun `윤문본이 검증에 떨어지거나 짜임이 다르거나 호출이 실패하면 원본 보고서를 쓴다`() {
+        val answer = Files.readString(FIXTURE)
+        val shifted = answer.replace(TITLE, POLISHED_TITLE).replace("\"line_id\": 1,", "\"line_id\": 5,")
+        listOf(REJECTED, ScriptedChatModel.FAIL, "읽을 수 없는 답", shifted).forEach { polished ->
+            val model = ScriptedChatModel(listOf(answer, polished))
+
+            val report = assertNotNull(run(runnerOf(model, RoastModelProperties())), polished)
+
+            assertEquals(TITLE, report.title, polished)
+            assertEquals(2, model.userTexts.size, polished)
+        }
+    }
+
+    @Test
+    fun `윤문이 꺼져 있으면 윤문 호출 없이 원본을 쓴다`() {
+        val model = ScriptedChatModel(listOf(Files.readString(FIXTURE)))
+
+        assertEquals(TITLE, assertNotNull(run(runnerOf(model, RoastModelProperties(reportPolishEnabled = false)))).title)
+
+        assertEquals(1, model.userTexts.size)
+    }
+
     companion object {
+        private val NO_POLISH = RoastModelProperties(reportPolishEnabled = false)
+        private const val TITLE = "밤 11시의 소집 담당자 분석 보고서"
+        private const val POLISHED_TITLE = "밤 11시 소집령 상습 발령자 보고서"
         private val FIXTURE: Path = Path.of("src/test/resources/fixtures/recap-report/answer.json")
         private const val REJECTED = "{\"title\":\"짧음\",\"summary\":\"\",\"sections\":[]}"
         private val STAT_CARDS = StatCardHints(
