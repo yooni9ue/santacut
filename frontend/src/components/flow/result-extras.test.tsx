@@ -17,13 +17,13 @@ function renderDeck(data: RecapResponse) {
 }
 
 const report: RecapReport = {
-  title: "밤 11시의 소집 담당자 분석 보고서",
+  title: "'고마워' 장인의 밤 11시 소집 판결문",
   lead: "총점 72.40점으로 선물 컷을 넘겼습니다. 밤 11시에 가장 많이 말합니다. 약속을 먼저 꺼내는 소집 담당입니다.",
   summary_points: ["총점 72.40점으로 선물 컷을 넘겼습니다.", "밤 11시에 가장 많이 말합니다.", "약속을 먼저 꺼내는 소집 담당입니다."],
   sections: [
-    { key: "overview", heading: "1. 기본 현황", headline: "이분이 이 방의 대화량을 떠받칩니다", facts: ["말풍선 3,412개", "방 평균 2.4배"],
+    { key: "ruling", heading: "1. 산타의 판결", headline: "이분이 이 방의 대화량을 떠받칩니다", facts: ["말풍선 3,412개", "방 평균 2.4배"],
       paragraphs: ["이번 분석은 한 해 전체를 봅니다.", "활동의 꾸준함도 살폈습니다."], quotes: [{ text: "오늘 뭐 먹지", note: null }] },
-    { key: "scenes", heading: "4. 결정적 장면", headline: null, facts: [], paragraphs: ["첫 장면은 모임을 여는 말입니다.", "두 번째 장면은 감사 인사입니다."], quotes: [
+    { key: "scenes", heading: "4. 결정적 증거", headline: null, facts: [], paragraphs: ["첫 장면은 모임을 여는 말입니다.", "두 번째 장면은 감사 인사입니다."], quotes: [
       { text: "이번 주 금요일 다 모여 ㄱㄱ", note: "3월, 모임 날짜를 정하던 중" },
       { text: "고마워 진짜 덕분에 살았다", note: "도움을 받은 뒤 바로 남긴 말" },
     ] },
@@ -42,12 +42,12 @@ test("a ready report is drawn as a long-form page with a summary list and per-se
   expect(within(within(page).getByRole("list", { name: "분석 요약" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(report.summary_points);
   expect(within(page).queryByText(report.lead)).toBeNull();
   expect(page.querySelector(".flow-recap-chips")).toHaveTextContent("굴뚝에 걸쳐서 통과72.40점컷 +7.40");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 기본 현황", "4. 결정적 장면"]);
-  const overview = within(page).getByRole("region", { name: "1. 기본 현황" });
+  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
+  const overview = within(page).getByRole("region", { name: "1. 산타의 판결" });
   expect(overview.querySelector(".flow-recap-report-headline")).toHaveTextContent("이분이 이 방의 대화량을 떠받칩니다");
   expect(Array.from(overview.querySelectorAll(".flow-recap-report-facts span")).map(node => node.textContent)).toEqual(["말풍선 3,412개", "방 평균 2.4배"]);
   expect(Array.from(overview.querySelectorAll("p.flow-recap-line, blockquote")).map(node => node.textContent)).toEqual(["이번 분석은 한 해 전체를 봅니다.", "활동의 꾸준함도 살폈습니다.", "오늘 뭐 먹지"]);
-  const scenes = within(page).getByRole("region", { name: "4. 결정적 장면" });
+  const scenes = within(page).getByRole("region", { name: "4. 결정적 증거" });
   expect(scenes.querySelector(".flow-recap-report-headline")).toBeNull();
   expect(scenes.querySelector(".flow-recap-report-facts")).toBeNull();
   expect(Array.from(scenes.querySelectorAll("blockquote, figcaption, p")).map(node => node.textContent)).toEqual([
@@ -81,7 +81,7 @@ test("while the report is being written the same report page shows a skeleton of
   expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getByRole("status")).toHaveClass("flow-status-pill");
   expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
-    "1. 기본 현황", "2. 말버릇 분석", "3. 방 안의 포지션", "4. 결정적 장면", "5. 항목별 점수", "6. 최종 판정", "7. 분석관 권고",
+    "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법",
   ]);
   expect(page.querySelectorAll(".flow-recap-report-placeholder").length).toBeGreaterThan(0);
   expect(region.querySelector(".flow-recap-stage")).toBeNull();

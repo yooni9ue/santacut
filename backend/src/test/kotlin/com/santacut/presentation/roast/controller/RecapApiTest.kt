@@ -347,7 +347,7 @@ class RecapApiTest @Autowired constructor(
     }
 
     @Test
-    fun `저장한 장문 보고서는 report로 일곱 절과 인용을 snake_case로 싣고 카드는 그대로 둔다`() {
+    fun `저장한 장문 보고서는 report로 여섯 절과 인용을 snake_case로 싣고 카드는 그대로 둔다`() {
         val session = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true, report = REPORT)
 
         mockMvc.perform(get(RECAP_PATH).cookie(session))
@@ -358,7 +358,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.report.lead").value(REPORT.summary))
             .andExpect(jsonPath("$.report.sections.length()").value(ReportSectionKind.entries.size))
             .andExpect(jsonPath("$.report.sections[*].key", contains(*ReportSectionKind.keys().toTypedArray())))
-            .andExpect(jsonPath("$.report.sections[0].heading").value("1. 기본 현황"))
+            .andExpect(jsonPath("$.report.sections[0].heading").value("1. 산타의 판결"))
             .andExpect(jsonPath("$.report.summary_points", contains(*REPORT.summaryPoints.toTypedArray())))
             .andExpect(jsonPath("$.report.sections[0].headline").value(REPORT_HEADLINE))
             .andExpect(jsonPath("$.report.sections[0].facts", contains(REPORT_FACT)))
@@ -469,7 +469,7 @@ class RecapApiTest @Autowired constructor(
         private const val REPORT_HEADLINE = "이분은 밤 11시에 방을 깨웁니다"
         private const val REPORT_FACT = "밤 11시 말풍선 349개"
 
-        /** 검증을 통과해 저장된 꼴의 장문 보고서(합성 예시). 일곱 절이고 주요 장면은 인용 하나에 문단 하나다. */
+        /** 검증을 통과해 저장된 꼴의 장문 보고서(합성 예시). 여섯 절이고 주요 장면은 인용 하나에 문단 하나다. */
         private val REPORT = RoastReport(
             "밤 11시의 소집 담당자 분석 보고서", "총점 99.00점입니다. 밤 11시에 가장 많이 말합니다.",
             ReportSectionKind.entries.map { kind ->

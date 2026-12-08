@@ -46,27 +46,56 @@
 .flow-recap-link-share input { margin-top: 12px; border-color: #e0d4c3; background: #fff; }
 .flow-recap .flow-extra-share-text { margin: 14px 4px 0 !important; color: #5f574e; font-size: 14px; line-height: 1.65; word-break: keep-all; }
 
-/* Long-form report: the recap card skin stretched to full height, no new colors or fonts. */
-.flow-recap-report { aspect-ratio: auto; max-width: none; padding-bottom: 0; background: #fff; box-shadow: 0 12px 28px #51391d0b; }
-.flow-recap-report .flow-recap-copy { gap: 12px; padding: 8px 0 24px; }
-.flow-recap-report .flow-recap-copy > :first-child, .flow-recap-report .flow-recap-copy > :last-child { margin-block: 0 !important; }
-.flow-recap-copy .flow-recap-report-lead { padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; font-size: 16px; font-weight: 700; line-height: 1.75; }
-.flow-recap-copy .flow-recap-report-headline { margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; font-size: 16px; font-weight: 700; line-height: 1.6; }
-.flow-recap-report-points { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid #d9362b; list-style: none; }
-.flow-recap-report-points li { position: relative; padding-left: 14px; font-size: 15px; font-weight: 700; line-height: 1.6; word-break: keep-all; }
-.flow-recap-report-points li::before { content: ""; position: absolute; top: 0.72em; left: 0; width: 5px; height: 5px; border-radius: 50%; background: #d9362b; }
-.flow-recap-report-facts { margin: -2px 0 2px; }
-.flow-recap-report-section { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; padding-top: 24px; border-top: 1px solid #e1e1db; }
-.flow-recap-report-section h4 { margin: 0; color: #d9362b; font-size: 15px; font-weight: 800; line-height: 1.4; }
-.flow-recap-report .flow-recap-copy .flow-recap-line { line-height: 1.75; }
-.flow-recap-report-scene { display: flex; flex-direction: column; gap: 8px; }
-.flow-recap-report-quote { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0; }
-.flow-recap-report .flow-recap-bubble { margin: 0; font-size: 17px; }
-.flow-recap-report .flow-recap-chip-note { margin: 0 0 0 4px !important; font-size: 14px !important; }
+/* The report reads as one printed feature, with a cover and clearly paced chapters. */
+.flow-recap-report { --report-red: #b93229; --report-ink: #302720; --report-muted: #74675c; display: block; aspect-ratio: auto; max-width: none; padding: 0; border: 1px solid #d8c6ae; border-radius: 4px; background: #fffdf8; color: var(--report-ink); box-shadow: 0 3px 0 #e5d8c6, 0 15px 35px #51391d12; overflow: hidden; }
+.flow-recap-report .flow-recap-card-top { min-height: 43px; padding: 0 22px; border-bottom: 1px solid #e5d9ca; background: #fbf4e9; color: #655449; font-size: 10px; letter-spacing: .13em; }
+.flow-recap-report .flow-recap-card-top span:first-child { font-size: 11px; font-weight: 900; letter-spacing: .1em; }
+.flow-recap-report .flow-recap-card-top i { margin-inline: 5px; color: var(--report-red); font-style: normal; }
+.flow-recap-report .flow-recap-card-top span:last-child { color: #59483a; font-size: 11px; font-weight: 800; letter-spacing: 0; text-align: right; }
+.flow-recap-report .flow-recap-copy { display: block; padding: 0; }
+.flow-recap-report .flow-recap-copy > :first-child, .flow-recap-report .flow-recap-copy > :last-child { margin: 0 !important; }
+.flow-recap-report-cover { position: relative; padding: 28px 24px 26px; background: radial-gradient(circle at 90% 13%, #eccf9d60 0 12%, transparent 36%), #fffaf0; border-bottom: 3px double #c7ac8a; }
+.flow-recap-report-cover::after { content: "✦"; position: absolute; top: 16px; right: 21px; color: #c59a69; font-size: 24px; opacity: .75; }
+.flow-recap-report .flow-recap-report-eyebrow { margin: 0 0 17px; color: var(--report-red); font-size: 10px; font-weight: 900; letter-spacing: .13em; }
+.flow-recap-report-eyebrow span { padding-inline: 4px; color: #bda48d; }
+.flow-recap-report .flow-recap-copy .flow-recap-report-title { max-width: 325px; margin: 0 0 22px; font-family: 'Santa Headline', sans-serif; font-size: clamp(30px, 8.5cqi, 39px); line-height: 1.2; letter-spacing: -.02em; word-break: keep-all; }
+.flow-recap-report-cover > .flow-recap-chips { margin-bottom: 23px; gap: 7px; }
+.flow-recap-report-cover > .flow-recap-chips span { padding: 6px 10px; border: 1px solid #d7bca8; border-radius: 4px; background: #fffdf8; color: #713d30; font-size: 12px; }
+.flow-recap-report-cover > .flow-recap-chips span:first-child { border-color: var(--report-red); background: var(--report-red); color: #fff; }
+.flow-recap-report-points { display: grid; gap: 0; margin: 0; padding: 0; border-top: 1px solid #d9c7ad; list-style: none; }
+.flow-recap-report-points li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 5px; padding: 11px 0; border-bottom: 1px solid #e8dbca; font-size: 14px; font-weight: 700; line-height: 1.6; word-break: keep-all; }
+.flow-recap-report-points li::before { content: "0" counter(report-point); counter-increment: report-point; color: var(--report-red); font: 900 11px/2 Arial, sans-serif; letter-spacing: .03em; }
+.flow-recap-report-points { counter-reset: report-point; }
+.flow-recap-copy .flow-recap-report-lead { margin: 0; padding: 15px 0 0; border-top: 1px solid #d9c7ad; font-size: 15px; font-weight: 700; line-height: 1.7; }
+.flow-recap-report-body { padding: 0 24px 12px; }
+.flow-recap-report-section { display: flex; flex-direction: column; gap: 14px; padding: 29px 0 33px; border-bottom: 1px solid #e2d5c3; }
+.flow-recap-report-section:last-child { border-bottom: 0; }
+.flow-recap-report-section h4 { align-self: flex-start; margin: 0; padding: 5px 9px; border: 1px solid #d7b39e; background: #fff5ec; color: var(--report-red); font-size: 11px; font-weight: 900; line-height: 1.4; letter-spacing: .02em; }
+.flow-recap-copy .flow-recap-report-headline { margin: 2px 0 0; color: var(--report-ink); font-family: 'Santa Headline', sans-serif; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; word-break: keep-all; }
+.flow-recap-report-facts { gap: 6px; margin: 0 0 1px; }
+.flow-recap-report-facts span { padding: 5px 9px; border: 1px solid #e2d3bd; border-radius: 4px; background: #f8f0e2; color: #77513d; font-size: 11px; line-height: 1.5; }
+.flow-recap-report .flow-recap-copy .flow-recap-line { margin: 0; color: #4d453e; font-family: var(--font-reading), Arial, sans-serif; font-size: 14px; line-height: 1.85; word-break: keep-all; overflow-wrap: break-word; }
+.flow-recap-report .flow-recap-copy .flow-recap-line + .flow-recap-line { margin-top: 2px; }
+.flow-recap-report-scene { display: flex; flex-direction: column; gap: 12px; }
+.flow-recap-report-quote { display: block; margin: 4px 0 0; padding: 13px 14px 12px; border-left: 3px solid var(--report-red); background: #f7eee3; }
+.flow-recap-report-quote-label { display: block; margin-bottom: 8px; color: var(--report-red); font-size: 10px; font-weight: 900; letter-spacing: .04em; }
+.flow-recap-report .flow-recap-copy .flow-recap-bubble { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--report-ink); font-family: var(--font-reading), Arial, sans-serif; font-size: 16px; font-weight: 800; line-height: 1.55; }
+.flow-recap-report .flow-recap-chip-note { margin: 8px 0 0 !important; color: var(--report-muted); font-size: 11px !important; line-height: 1.5; }
+.flow-recap-report-section.is-verdict { margin: 12px -24px 0; padding: 28px 24px 31px; border-bottom: 0; background: #b93229; }
+.flow-recap-report-section.is-verdict h4 { border-color: #f6d3be; background: #fff9ef; }
+.flow-recap-report .flow-recap-report-section.is-verdict .flow-recap-report-headline, .flow-recap-report .flow-recap-report-section.is-verdict .flow-recap-line { color: #fffaf0; }
+.flow-recap-report-section.is-verdict .flow-recap-report-facts span { border-color: #ffffff72; background: #ffffff1f; color: #fff; }
+.flow-recap-report.is-coal { --report-red: #66544a; }
+.flow-recap-report.is-coal .flow-recap-report-section.is-verdict { background: #413c38; }
+.flow-recap-report.is-coal .flow-recap-report-cover > .flow-recap-chips span:first-child { border-color: #413c38; background: #413c38; }
+.flow-recap-report-section.is-verdict + .flow-recap-report-section { padding-top: 30px; }
+.flow-recap-report .flow-recap-card-bottom { margin: 0 !important; padding: 13px; border-top: 1px solid #dfcdb4; background: #fbf4e9; color: #806c58; font-size: 10px; letter-spacing: .14em; }
+.flow-recap-report .flow-recap-card-bottom span { margin-inline: 6px; color: var(--report-red); }
 .flow-recap-report + .flow-recap-tools { margin-top: 24px; }
-.flow-recap-report-pending { display: inline-block; margin: 0 0 12px !important; font-size: 13px !important; }
-.flow-recap-report-placeholder { display: block; width: 100%; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #0000001a, #0000000d, #0000001a); background-size: 200% 100%; animation: flow-recap-shimmer 1.4s linear infinite; }
+.flow-recap-report-pending { display: inline-block; margin: 2px 0 0 !important; border-color: #d7bca8; background: #fffdf8; color: #8c4937; font-size: 12px !important; }
+.flow-recap-report-placeholder { display: block; width: 100%; height: 12px; border-radius: 3px; background: linear-gradient(90deg, #d9ccbc, #f4e9dc, #d9ccbc); background-size: 200% 100%; animation: flow-recap-shimmer 1.4s linear infinite; }
 .flow-recap-report-placeholder.is-short { width: 62%; }
+@media (max-width: 360px) { .flow-recap-report-cover { padding: 25px 19px; } .flow-recap-report-body { padding-inline: 19px; } .flow-recap-report-section.is-verdict { margin-inline: -19px; padding-inline: 19px; } .flow-recap-report .flow-recap-copy .flow-recap-report-title { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) { .flow-recap-report-placeholder { animation: none; } }
 
 .flow-app.is-holiday .flow-legacy-result, .flow-app.is-holiday .flow-breakdown { margin: 18px 0; border: 1px solid #e5d9c7; border-radius: 16px; background: #fffaf3; overflow: hidden; }

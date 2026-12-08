@@ -157,8 +157,8 @@ class RecapReportRunnerTest {
 
     companion object {
         private val NO_POLISH = RoastModelProperties(reportPolishEnabled = false)
-        private const val TITLE = "밤 11시의 소집 담당자 분석 보고서"
-        private const val POLISHED_TITLE = "밤 11시 소집령 상습 발령자 보고서"
+        private const val TITLE = "'고마워' 장인의 밤 11시 소집 판결문"
+        private const val POLISHED_TITLE = "밤 11시 소집령 상습 발령자 판결문"
         private val FIXTURE: Path = Path.of("src/test/resources/fixtures/recap-report/answer.json")
         private const val REJECTED = "{\"title\":\"짧음\",\"summary\":\"\",\"sections\":[]}"
         private val STAT_CARDS = StatCardHints(

@@ -1,6 +1,5 @@
 package com.santacut.domain.prompt.model
 
-import com.santacut.domain.roast.model.ReportSectionKind
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
@@ -23,7 +22,7 @@ class RecapReportPromptV2SeedTest {
     @Test
     fun `2판은 1판 뒤에 새 판으로 더하고 일곱 절 key를 순서대로 알린다`() {
         assertTrue(sql.indexOf(SECOND_HEAD) > sql.indexOf(FIRST_HEAD))
-        val positions = ReportSectionKind.keys().map { key -> second.indexOf("$key(") }
+        val positions = FIVE_EDITION_KEYS.map { key -> second.indexOf("$key(") }
         assertTrue(positions.all { position -> position >= 0 }, positions.toString())
         assertTrue(positions == positions.sorted(), "절은 보고서 순서대로 알린다")
     }

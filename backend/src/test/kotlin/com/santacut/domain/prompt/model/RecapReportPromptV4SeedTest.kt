@@ -1,6 +1,5 @@
 package com.santacut.domain.prompt.model
 
-import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.infrastructure.roast.client.RecapReportSchema
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -25,7 +24,7 @@ class RecapReportPromptV4SeedTest {
     @Test
     fun `4판은 3판 뒤에 새 판으로 더하고 일곱 절 key를 순서대로 알린다`() {
         assertTrue(sql.indexOf(FOURTH_HEAD) > sql.indexOf(THIRD_HEAD))
-        val positions = ReportSectionKind.keys().map { key -> fourth.indexOf("$key(") }
+        val positions = FIVE_EDITION_KEYS.map { key -> fourth.indexOf("$key(") }
         assertTrue(positions.all { position -> position >= 0 }, positions.toString())
         assertTrue(positions == positions.sorted(), "절은 보고서 순서대로 알린다")
     }
