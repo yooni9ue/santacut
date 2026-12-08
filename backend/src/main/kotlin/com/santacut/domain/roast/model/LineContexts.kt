@@ -98,23 +98,28 @@ class LineContexts(
         return bare.isNotEmpty() && values.values.flatten().any { line -> bare in line.text.replace(WHITESPACE, "") }
     }
 
-    /** [text]에서 [length]자 이상 이어져 어느 창 메시지에 그대로 있는 첫 구간. 상대 말이 카드 문장에 그대로 실리지 않게 한다. 없으면 null이다. */
-    fun sharedRun(text: String, length: Int): String? {
+    /**
+     * [text]에서 [length]자 이상 이어져 어느 창 메시지에 그대로 있는 첫 구간. 상대 말이 카드 문장에 그대로 실리지 않게 한다. 없으면 null이다.
+     * [partnersOnly]면 다른 사람 메시지만 견준다(장문 보고서는 본인 말을 짧게 옮겨도 되고 다른 사람 말만 막는다).
+     */
+    fun sharedRun(text: String, length: Int, partnersOnly: Boolean = false): String? {
         if (text.length < length) return null
-        val joined = values.values.flatten().joinToString(LINE_BREAK, transform = ContextLine::text)
+        val joined = linesFor(partnersOnly).joinToString(LINE_BREAK, transform = ContextLine::text)
         return text.windowed(length).firstOrNull { window -> window.isNotBlank() && window in joined }
     }
 
     /**
      * [text]에서 띄어쓰기·문장 부호를 뺀 [length]자 이상 구간이 어느 창 메시지(같은 방식으로 뺀 것)에 그대로 있는 첫 구간(13차).
-     * 띄어쓰기를 바꾸거나 따옴표로 쪼개 상대 말을 옮기는 길을 막는다. 없으면 null이다.
+     * 띄어쓰기를 바꾸거나 따옴표로 쪼개 상대 말을 옮기는 길을 막는다. [partnersOnly]면 다른 사람 메시지만 견준다([sharedRun]). 없으면 null이다.
      */
-    fun sharedBareRun(text: String, length: Int): String? {
+    fun sharedBareRun(text: String, length: Int, partnersOnly: Boolean = false): String? {
         val bare = NOT_WORD.replace(text, "")
         if (bare.length < length) return null
-        val joined = values.values.flatten().joinToString(LINE_BREAK) { line -> NOT_WORD.replace(line.text, "") }
+        val joined = linesFor(partnersOnly).joinToString(LINE_BREAK) { line -> NOT_WORD.replace(line.text, "") }
         return bare.windowed(length).firstOrNull { window -> window in joined }
     }
+
+    private fun linesFor(partnersOnly: Boolean): List<ContextLine> = values.values.flatten().filter { line -> !partnersOnly || !line.self }
 
     companion object {
         val EMPTY = LineContexts(emptyMap())

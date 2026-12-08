@@ -16,6 +16,7 @@ import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
+import java.util.concurrent.CompletableFuture
 
 /**
  * 대기 중인 분석 작업을 꺼내 AI 점수를 매기고 순위 다시 계산을 요청하는 백그라운드 작업자.
@@ -84,6 +85,7 @@ class AnalysisWorkerFacade(
      * 팩폭 준비(작가 입력 조립)는 작업 성공이 제출 원문을 지우기 전에 한다.
      * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른 뒤 재사용한다.
      * 팩폭 쓰기는 실패해도 대체 문장으로 채우므로 채점 결과 기록을 막지 않는다. 장문 보고서는 작가와 나란히 쓰고, 작가 결과를 반영한 뒤 같은 스레드에서 반영한다.
+     * 보고서 비용 예약은 작가가 먼저 예약한 뒤([writerReserved] 신호, 작가가 예약 없이 끝나도 보낸다) 보고서 여유 예산을 따져 한다([AiBudgetRunner.spendingOnReport]).
      */
     private fun reuseOrScore(job: AnalysisJob) {
         val attempt = scoring.prepare(job, promptService.latest(PromptName.SCORE))
@@ -98,8 +100,19 @@ class AnalysisWorkerFacade(
         val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))
         budget.recordSuccess()
         assessmentId ?: return
-        val report = reports.start(plan, dossier, budget::spendingOnRoast)
-        heldJobs.finishRecap(job, assessmentId, roasts.write(plan, budget::spendingOnRoast))
+        val writerReserved = CompletableFuture<Unit>()
+        val report = reports.start(plan, dossier, writerReserved, budget::spendingOnReport)
+        val draft = try {
+            roasts.write(plan) { estimate, calls ->
+                budget.spendingOnRoast(estimate) { record ->
+                    writerReserved.complete(Unit)
+                    calls(record)
+                }
+            }
+        } finally {
+            writerReserved.complete(Unit)
+        }
+        heldJobs.finishRecap(job, assessmentId, draft)
         heldJobs.finishReport(job, assessmentId, reports.await(report, job.id))
     }
 
