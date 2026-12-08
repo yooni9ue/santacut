@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { getMyRecap, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
 import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, recapListName, STAGED_KINDS, type DeliveryReveal } from "./recap-cards";
+import { RecapReportView } from "./recap-report";
 import { ResultLinkShare } from "./result-link-share";
 
 const FONT_ERROR_MESSAGE = "공유 이미지 글꼴을 불러오지 못했어요. 다시 시도해 주세요.";
@@ -52,6 +53,10 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
   const error = recapQuery.isError ? resultError(recapQuery.error) : "";
   const activeCard = recap?.cards[activeIndex];
   const delivery = recap ? deckDelivery(recap.cards) : null;
+  // The report replaces the carousel once it lands; sharing still uses the cards, led by the conclusion card.
+  const report = recap?.report ?? null;
+  const shareIndex = report && recap ? Math.max(0, recap.cards.findIndex(card => card.kind === "CONCLUSION")) : activeIndex;
+  const shareCard = recap?.cards[shareIndex];
 
   async function exportCard(resolveNode: () => HTMLElement | null | undefined, name: string, text: string, share: boolean) {
     if (exportLock.current) return;
@@ -84,13 +89,13 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
 
   // The live card may still be mid-reveal, so saved PNGs always come from a static final-state copy.
   function exportRecapCard(share: boolean) {
-    if (!recap || !activeCard) return;
-    const card = activeCard;
-    const width = cardRefs.current.recap?.getBoundingClientRect().width || 340;
+    if (!recap || !shareCard) return;
+    const card = shareCard;
+    const width = (report ? undefined : cardRefs.current.recap?.getBoundingClientRect().width) || 340;
     void exportCard(() => {
       flushSync(() => setExportPreview({ card, skin: recap.skin, width, deckRank: deckRankLabel(recap.cards), delivery }));
       return exportRef.current;
-    }, `santacut-recap-${String(activeIndex + 1).padStart(2, "0")}.png`, share ? recap.share_text : "", share);
+    }, `santacut-recap-${String(shareIndex + 1).padStart(2, "0")}.png`, share ? recap.share_text : "", share);
   }
 
   async function exportAll() {
@@ -99,7 +104,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
     setBusy(true);
     setMessage("");
     const snapshot = recap;
-    const width = cardRefs.current.recap?.getBoundingClientRect().width || 340;
+    const width = (report ? undefined : cardRefs.current.recap?.getBoundingClientRect().width) || 340;
     try {
       const images: Blob[] = [];
       for (const [index, card] of snapshot.cards.entries()) {
@@ -162,7 +167,13 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
   }
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 카드</h2></div><span>{recap.cards.length}장의 판정</span></div>
+      <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>{report ? "나의 리캡 보고서" : "나의 리캡 카드"}</h2></div><span>{report ? `${report.sections.length}개 항목의 판정` : `${recap.cards.length}장의 판정`}</span></div>
+      {!report && recap.report_pending && <p className="flow-status-pill flow-recap-report-pending" role="status">산타 감사팀이 보고서를 쓰는 중이에요</p>}
+      {report ? <>
+        <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />
+        {shareCard && <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>결론 카드로 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
+          <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
+      </> : <>
       <div className="flow-recap-top"><strong aria-live="polite"><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(recap.cards.length).padStart(2, "0")}</strong><button type="button" disabled={busy || swipe.settling} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 보기 <span aria-hidden="true">⌄</span></button></div>
       <div className="flow-recap-progress" aria-label="카드 선택">{recap.cards.map((card, index) =>
         <button key={card.index} type="button" disabled={busy || swipe.settling} className={index === activeIndex ? "is-active" : ""} aria-label={`${index + 1}번째 카드 ${recapListName(card)}`} aria-current={index === activeIndex ? "step" : undefined} onClick={() => setActiveIndex(index)} />
@@ -184,6 +195,7 @@ export function ResultExtras({ recapAvailable, ranked = false }: { recapAvailabl
         <div className="flow-recap-nav"><button type="button" disabled={busy || swipe.settling || activeIndex === 0} onClick={() => setActiveIndex(index => index - 1)}>← 이전</button><span>{recapListName(activeCard)}</span><button type="button" disabled={busy || swipe.settling || activeIndex === recap.cards.length - 1} onClick={() => setActiveIndex(index => index + 1)}>다음 →</button></div>
         <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>마음에 드는 장면을 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>현재 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>
+      </>}
       </>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>

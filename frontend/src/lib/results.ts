@@ -53,8 +53,18 @@ export interface RecapResponse {
   rank: number | null;
   top_percent: number | null;
   ranking_pending: boolean;
+  /** Card text is still being written (2026-12-08). ranking_pending stays true meanwhile. */
+  recap_pending?: boolean;
+  /** The long-form report is still being written (2026-12-08). ranking_pending stays true meanwhile. */
+  report_pending?: boolean;
+  /** Long-form report; null while pending, when it failed checks, or for older results. */
+  report?: RecapReport | null;
   cards: RecapCard[];
 }
+export interface RecapReportQuote { text: string; note: string | null }
+/** Section keys: overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
+export interface RecapReportSection { key: string; heading: string; paragraphs: string[]; quotes: RecapReportQuote[] }
+export interface RecapReport { title: string; lead: string; sections: RecapReportSection[] }
 // CUTLINE stays for decks saved before 2026-12-02; the v2 deck no longer sends it.
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
 export async function getMyRecap(signal?: AbortSignal) {
@@ -63,18 +73,21 @@ export async function getMyRecap(signal?: AbortSignal) {
     // Skip card kinds this build does not know so a newer server deck still renders.
     const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
     // A deck with nothing this build can draw is treated like no recap at all.
-    return cards.length > 0 ? { ...recap, cards } : null;
+    // A report without sections cannot be drawn, so the screen falls back to the cards.
+    const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
+    return cards.length > 0 ? { ...recap, cards, report } : null;
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return null;
     throw error;
   }
 }
 export const RECAP_POLL_MS = 3_000;
-/** Stops after about two minutes of pending polls (40 × 3s). */
+/** Polls while the rank, the card text or the report is pending; stops after about two minutes (40 × 3s). */
 export const RECAP_POLL_LIMIT = 40;
 export function recapRefetchInterval(state: { status: "pending" | "error" | "success"; data?: RecapResponse | null; dataUpdateCount: number }) {
   if (state.status === "error" || state.dataUpdateCount >= RECAP_POLL_LIMIT) return false;
-  return state.data?.ranking_pending ? RECAP_POLL_MS : false;
+  const data = state.data;
+  return data?.ranking_pending || data?.recap_pending || data?.report_pending ? RECAP_POLL_MS : false;
 }
 export async function createShare() {
   const share = (await api.post<ShareResponse>("/shares", { include_quote: false })).data;

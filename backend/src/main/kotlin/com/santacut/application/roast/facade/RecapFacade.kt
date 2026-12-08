@@ -23,7 +23,7 @@ class RecapFacade(
 ) {
     /**
      * 최신 결과 찾기 → 그 결과의 덱 내용 찾기(칩 비교 문구는 조서 집계로 채운다) → 조서 숫자·기록 카드 재료 읽기 → 순위·꾸밈 값과 함께 카드 값 만들기. 결과가 없으면 RESULT_NOT_FOUND, 팩폭 문장이 없으면 RECAP_NOT_FOUND다.
-     * 옛 작가 프롬프트로 쓴 결과도 통계 카드로 바꿔 보여 준다. 작가 문장을 기다리는 중이면 덱을 숫자·기록 카드만으로 줄인다.
+     * 옛 작가 프롬프트로 쓴 결과도 통계 카드로 바꿔 보여 준다. 작가 문장을 기다리는 중이면 덱을 숫자·기록 카드만으로 줄인다. 장문 보고서만 기다리는 중이면 덱은 그대로 두고 다시 조회만 하게 한다. 저장한 장문 보고서가 있으면 함께 싣는다.
      */
     @Transactional(readOnly = true)
     fun getMyRecap(command: MyRecapCommand): RecapResult {
@@ -31,9 +31,10 @@ class RecapFacade(
         val stats = dossierService.findStats(result.latest.id)
         val content = roastService.get(result.latest, stats)
         val snapshot = result.latestSnapshot()
+        val progress = roastService.progressOf(result.latest.id)
         return RecapResult.of(
             result.latest, snapshot, rankingService.findProfile(result.latest, snapshot), content, roastService.numbersOf(stats),
-            recapStatService.builderOf(stats), roastService.fallback(), roastService.punchFallbacks(), roastService.isPending(result.latest.id),
+            recapStatService.builderOf(stats), roastService.fallback(), roastService.punchFallbacks(), progress.pending, progress.report, progress.reportPending,
         )
     }
 }

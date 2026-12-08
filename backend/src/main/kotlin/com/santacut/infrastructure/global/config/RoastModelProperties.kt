@@ -25,6 +25,11 @@ import java.time.Duration
  * @property inputUsdPerMillionTokens 작가 모델 입력 토큰 100만 개 단가(달러). 비용 가드가 작가 호출을 채점과 따로 이 단가로 센다.
  * @property cachedInputUsdPerMillionTokens 작가 모델의 암묵적 캐시 읽기 입력 토큰 100만 개 단가(달러)
  * @property outputUsdPerMillionTokens 작가 모델 출력(답 본문) 토큰 100만 개 단가(달러)
+ * @property reportEnabled 채점 뒤 작가와 나란히 장문 보고서 호출(recap-report 프롬프트)을 부르는지. [model]이 비면 함께 꺼진다.
+ * @property reportThinkingLevel 장문 보고서 호출의 생각 수준(MINIMAL, LOW, MEDIUM, HIGH). 비면 [thinkingLevel]을 쓴다.
+ * @property reportEstimatedOutputTokens 장문 보고서 호출 한 번의 어림 출력 토큰 수(비용 예약). 한글 2,500~4,000자와 생각 토큰 여유다.
+ * @property reportMinRemainingUsd 장문 보고서를 부르려면 그 예약 뒤에도 하루·한 달 한도에 남아야 하는 비용(달러). 남은 예산이 이보다 적으면 보고서를 부르지 않아
+ *   채점과 카드 작가 몫을 먹지 않는다. 기본 1달러는 보고서(호출 한 번 약 0.1달러) 열 번쯤, 한 달 한도 기본값(9달러)의 약 11%다.
  * @property thinkingUsdPerMillionTokens 작가 모델 생각 토큰 100만 개 단가(달러). Gemini는 생각 토큰을 출력 단가로 청구한다.
  */
 @ConfigurationProperties(prefix = "santacut.ai.roast")
@@ -43,6 +48,10 @@ data class RoastModelProperties(
     val cachedInputUsdPerMillionTokens: BigDecimal = DEFAULT_CACHED_INPUT_USD,
     val outputUsdPerMillionTokens: BigDecimal = DEFAULT_OUTPUT_USD,
     val thinkingUsdPerMillionTokens: BigDecimal = DEFAULT_OUTPUT_USD,
+    val reportEnabled: Boolean = DEFAULT_REPORT_ENABLED,
+    val reportThinkingLevel: String = DEFAULT_REPORT_THINKING_LEVEL,
+    val reportEstimatedOutputTokens: Int = DEFAULT_REPORT_ESTIMATED_OUTPUT_TOKENS,
+    val reportMinRemainingUsd: BigDecimal = DEFAULT_REPORT_MIN_REMAINING_USD,
 ) {
     init {
         require(maxRewrites in 0..MAX_REWRITES) { "santacut.ai.roast.max-rewrites는 0부터 ${MAX_REWRITES}까지여야 한다(호출은 많아야 세 번): $maxRewrites" }
@@ -55,6 +64,13 @@ data class RoastModelProperties(
         require(editorThinkingLevel.isBlank() || editorThinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.editor-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $editorThinkingLevel"
         }
+        require(reportThinkingLevel.isBlank() || reportThinkingLevel in THINKING_LEVELS) {
+            "santacut.ai.roast.report-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $reportThinkingLevel"
+        }
+        require(reportEstimatedOutputTokens in 1..maxOutputTokens) {
+            "santacut.ai.roast.report-estimated-output-tokens는 1부터 max-output-tokens까지여야 한다: $reportEstimatedOutputTokens"
+        }
+        require(reportMinRemainingUsd >= BigDecimal.ZERO) { "santacut.ai.roast.report-min-remaining-usd는 0 이상이어야 한다: $reportMinRemainingUsd" }
         require(repairThinkingLevel.isBlank() || repairThinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.repair-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $repairThinkingLevel"
         }
@@ -65,6 +81,9 @@ data class RoastModelProperties(
 
     /** 좁은 고쳐 쓰기 호출의 생각 수준. [repairThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
     fun fixThinkingLevel(): String = repairThinkingLevel.ifBlank { thinkingLevel }
+
+    /** 장문 보고서 호출의 생각 수준. [reportThinkingLevel]이 비면 작가 호출과 같은 [thinkingLevel]이다. */
+    fun reportLevel(): String = reportThinkingLevel.ifBlank { thinkingLevel }
 
     /** 작업 하나가 작가를 부르는 최대 횟수. */
     fun maxCalls(): Int = 1 + maxRewrites
@@ -78,6 +97,9 @@ data class RoastModelProperties(
         private const val DEFAULT_EDITOR_ENABLED = true
         private const val DEFAULT_EDITOR_THINKING_LEVEL = "MEDIUM"
         private const val DEFAULT_REPAIR_THINKING_LEVEL = "LOW"
+        private const val DEFAULT_REPORT_ENABLED = true
+        private const val DEFAULT_REPORT_THINKING_LEVEL = "MEDIUM"
+        private const val DEFAULT_REPORT_ESTIMATED_OUTPUT_TOKENS = 8000
 
         /** 고쳐 쓰기 호출 수 상한. 작가 호출은 첫 호출을 더해 많아야 세 번이다(비용 예약과 작업 리스가 이 수를 믿는다). */
         const val MAX_REWRITES = 2
@@ -92,6 +114,7 @@ data class RoastModelProperties(
         private val DEFAULT_INPUT_USD = BigDecimal("1.5")
         private val DEFAULT_CACHED_INPUT_USD = BigDecimal("0.15")
         private val DEFAULT_OUTPUT_USD = BigDecimal("9")
+        private val DEFAULT_REPORT_MIN_REMAINING_USD = BigDecimal.ONE
 
         /** 클라이언트가 받는 생각 수준 이름. 앱이 뜰 때 틀린 값을 막아 호출마다 예외로 대체 문장이 되지 않게 한다. */
         private val THINKING_LEVELS: Set<String> = GoogleGenAiThinkingLevel.entries.map(GoogleGenAiThinkingLevel::name).toSet()

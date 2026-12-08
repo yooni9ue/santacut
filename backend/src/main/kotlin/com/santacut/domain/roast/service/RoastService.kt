@@ -19,6 +19,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.Roast
 import com.santacut.domain.roast.model.RecapNumbers
+import com.santacut.domain.roast.model.RecapProgress
 import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RecapStatCopy
 import com.santacut.domain.roast.model.RoastBrief
@@ -30,6 +31,7 @@ import com.santacut.domain.roast.model.RoastEditRequest
 import com.santacut.domain.roast.model.RoastFacts
 import com.santacut.domain.roast.model.RoastFallback
 import com.santacut.domain.roast.model.RoastPreferences
+import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.roast.model.RoastReview
 import com.santacut.domain.roast.model.RoastSheet
 import com.santacut.domain.roast.model.StatCardHints
@@ -145,14 +147,21 @@ class RoastService(
             RoastSheet.EMPTY, null,
         )
 
-    /** [assessment]의 팩폭 결과를 저장한다. */
-    fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant) {
-        roastRepository.save(Roast.record(assessment, draft, recordedAt))
+    /**
+     * [assessment]의 팩폭 결과를 저장한다. 같은 입력 재제출에서 작가를 새로 불렀으면 지난 평가 [carryReportFrom]의 장문 보고서를 옮겨 적는다
+     * (같은 채점 입력이라 보고서 재료가 같고, 보고서를 다시 부르지 않는다). 지난 보고서가 없으면 보고서 없이 저장한다.
+     */
+    fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant, carryReportFrom: String? = null) {
+        val reportJson = carryReportFrom?.let(roastRepository::findByAssessmentId)?.reportJson
+        roastRepository.save(Roast.record(assessment, draft, recordedAt, reportJson))
     }
 
-    /** [assessment]의 작가 문장을 기다리며 서버 대체 문장 결과 [fallback]을 먼저 저장한다([Roast.pending]). 조회는 대기 동안 숫자·기록 카드만 보여 준다. */
-    fun recordPending(assessment: Assessment, fallback: RoastDraft, recordedAt: Instant) {
-        roastRepository.save(Roast.pending(assessment, fallback, recordedAt))
+    /**
+     * [assessment]의 작가 문장을 기다리며 서버 대체 문장 결과 [fallback]을 먼저 저장한다([Roast.pending]). 조회는 대기 동안 숫자·기록 카드만 보여 준다.
+     * 장문 보고서도 부르면([reportPlanned]) 보고서 대기 표시도 함께 남긴다(카드는 숨기지 않고 다시 조회만 이어 가게 한다).
+     */
+    fun recordPending(assessment: Assessment, fallback: RoastDraft, recordedAt: Instant, reportPlanned: Boolean = false) {
+        roastRepository.save(Roast.pending(assessment, fallback, recordedAt, reportPlanned))
     }
 
     /**
@@ -161,8 +170,15 @@ class RoastService(
     fun complete(assessmentId: String, draft: RoastDraft): Boolean =
         roastRepository.findByAssessmentId(assessmentId)?.complete(draft) == true
 
-    /** [assessmentId] 평가가 지금 작가 문장을 기다리는 중인지([Roast.isPendingAt]). 결과가 없으면 거짓이다. */
-    fun isPending(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.isPendingAt(clock.instant()) == true
+    /**
+     * [assessmentId] 평가의 리캡 진행 상태(카드·보고서를 기다리는 중인지와 저장한 장문 보고서)를 한 번 읽어 돌려준다([RecapProgress]). 결과가 없으면 [RecapProgress.NONE]이다.
+     * 조회 한 번으로 대기와 보고서를 함께 읽어 리캡 조회 수가 늘지 않는다.
+     */
+    fun progressOf(assessmentId: String): RecapProgress {
+        val roast = roastRepository.findByAssessmentId(assessmentId) ?: return RecapProgress.NONE
+        val now = clock.instant()
+        return RecapProgress(roast.isPendingAt(now), roast.isReportPendingAt(now), RoastReport.read(roast.reportJson, objectMapper))
+    }
 
     /**
      * [assessmentId] 평가의 팩폭 결과를 같은 입력 재사용 때 그대로 옮겨도 되는지. 결과가 없거나, 작가를 부르지 않았거나(프롬프트 판 없음),

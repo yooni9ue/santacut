@@ -4,6 +4,7 @@ import com.santacut.application.analysis.runner.AiBudgetRunner
 import com.santacut.application.analysis.runner.AnalysisWorkerRunner
 import com.santacut.application.analysis.runner.HeldJobRunner
 import com.santacut.application.global.Facade
+import com.santacut.application.roast.runner.RecapReportRunner
 import com.santacut.application.roast.runner.RoastRunner
 import com.santacut.domain.analysis.model.AnalysisJob
 import com.santacut.domain.analysis.model.ScoredAssessment
@@ -15,11 +16,13 @@ import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
+import java.util.concurrent.CompletableFuture
 
 /**
  * 대기 중인 분석 작업을 꺼내 AI 점수를 매기고 순위 다시 계산을 요청하는 백그라운드 작업자.
  *
- * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 팩폭 준비 → 결과 기록(대체 문장 리캡) → 팩폭 쓰기 → 리캡 완성`, 실패하면 `정리`다.
+ * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 팩폭 준비 → 결과 기록(대체 문장 리캡) → 장문 보고서 시작 → 팩폭 쓰기 → 리캡 완성 → 보고서 반영`,
+ * 실패하면 `정리`다. 장문 보고서([RecapReportRunner])는 팩폭 작가와 나란히 돌아 리캡 대기를 늘리지 않는다.
  * 채점이 끝나면 평가·조서와 서버 대체 문장으로 채운 리캡을 작가 대기 표시와 함께 한 트랜잭션에 저장하고 작업을 성공으로 끝낸다.
  * 그래서 작업이 RANKING_PENDING이 되면 결과 화면으로 바로 넘어가고, `GET /v1/me/recap`은 작가 문장이 올 때까지 숫자·기록 카드만 `recap_pending: true`로 돌려준다.
  * 같은 작업자가 이어서 팩폭 작가·편집 호출을 하고 그 결과로 리캡을 바꿔 저장한다. 작가가 실패하면 대체 문장 덱이, 작업자가 죽으면 대기 시간 뒤 같은 덱이 완성본이 된다.
@@ -39,6 +42,7 @@ class AnalysisWorkerFacade(
     private val heldJobs: HeldJobRunner,
     private val budget: AiBudgetRunner,
     private val roasts: RoastRunner,
+    private val reports: RecapReportRunner,
 ) {
     private val logger = LoggerFactory.getLogger(AnalysisWorkerFacade::class.java)
 
@@ -80,7 +84,8 @@ class AnalysisWorkerFacade(
      * 조서를 미리 만들어 두고, 채점 입력이 지난번과 같으면 지난 결과를 다시 쓰고, 아니면 AI 점수를 받아 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
      * 팩폭 준비(작가 입력 조립)는 작업 성공이 제출 원문을 지우기 전에 한다.
      * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른 뒤 재사용한다.
-     * 팩폭 쓰기는 실패해도 대체 문장으로 채우므로 채점 결과 기록을 막지 않는다.
+     * 팩폭 쓰기는 실패해도 대체 문장으로 채우므로 채점 결과 기록을 막지 않는다. 장문 보고서는 작가와 나란히 쓰고, 작가 결과를 반영한 뒤 같은 스레드에서 반영한다.
+     * 보고서 비용 예약은 작가가 먼저 예약한 뒤([writerReserved] 신호, 작가가 예약 없이 끝나도 보낸다) 보고서 여유 예산을 따져 한다([AiBudgetRunner.spendingOnReport]).
      */
     private fun reuseOrScore(job: AnalysisJob) {
         val attempt = scoring.prepare(job, promptService.latest(PromptName.SCORE))
@@ -92,10 +97,23 @@ class AnalysisWorkerFacade(
         if (heldJobs.reuseIfSameDigest(attempt, dossier, freshRoast)) return
         val scored = score(attempt)
         val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier)
-        val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback)
+        val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))
         budget.recordSuccess()
         assessmentId ?: return
-        heldJobs.finishRecap(job, assessmentId, roasts.write(plan, budget::spendingOnRoast))
+        val writerReserved = CompletableFuture<Unit>()
+        val report = reports.start(plan, dossier, writerReserved, budget::spendingOnReport)
+        val draft = try {
+            roasts.write(plan) { estimate, calls ->
+                budget.spendingOnRoast(estimate) { record ->
+                    writerReserved.complete(Unit)
+                    calls(record)
+                }
+            }
+        } finally {
+            writerReserved.complete(Unit)
+        }
+        heldJobs.finishRecap(job, assessmentId, draft)
+        heldJobs.finishReport(job, assessmentId, reports.await(report, job.id))
     }
 
     /**

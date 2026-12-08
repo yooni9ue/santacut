@@ -9,6 +9,7 @@ import com.santacut.domain.roast.model.RecapNumbers
 import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RoastContent
 import com.santacut.domain.roast.model.RoastFallback
+import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.share.model.RecapDeck
 import java.math.BigDecimal
 
@@ -21,7 +22,9 @@ import java.math.BigDecimal
  * @property shareText 서버가 고정한 공유 문구. 등급마다 다르고 총점 표시가 들어간다. 둘이 나눈 대화면 단톡방 대신 갠톡이라 쓴다.
  * @property top 모든 카드 상단 바 값(순위, 상위 비율)
  * @property cards 카드 덱(순서 고정, index는 0부터). 작가 문장을 기다리는 동안([recapPending])은 숫자·기록 카드만이다([RecapCards.pendingPart]).
- * @property recapPending 작가 문장을 기다리는 중인지. 참이면 덱이 아직 앞부분뿐이라 다시 조회한다.
+ * @property recapPending 작가 문장(카드)을 기다리는 중인지. 참이면 덱이 아직 앞부분뿐이라 다시 조회한다.
+ * @property report 장문 보고서. 아직 쓰는 중이거나, 보고서 호출이 꺼졌거나 실패·탈락했거나, 이 기능 전 결과면 null이다(카드로 보여 준다).
+ * @property reportPending 장문 보고서를 기다리는 중인지([com.santacut.domain.roast.model.Roast.RECAP_WAIT] 안에서만 참). 덱은 줄이지 않고 다시 조회만 하게 한다.
  */
 data class RecapResult(
     val assessmentId: String,
@@ -32,9 +35,14 @@ data class RecapResult(
     val top: RecapTopResult,
     val cards: RecapCards,
     val recapPending: Boolean = false,
+    val report: RecapReport? = null,
+    val reportPending: Boolean = false,
 ) {
-    /** 다시 조회해야 하는지. 순위가 아직이거나 작가 문장을 기다리는 중이면 참이다. 지금 프론트는 이 값(`ranking_pending`)이 참인 동안만 다시 부른다. */
-    fun refetchNeeded(): Boolean = top.rankingPending || recapPending
+    /**
+     * 다시 조회해야 하는지. 순위가 아직이거나 작가 문장이나 장문 보고서를 기다리는 중이면 참이다. 지금 프론트는 이 값(`ranking_pending`)이 참인 동안만 다시 부르므로,
+     * 보고서만 남았을 때도 참으로 두어 보고서를 받아 가게 한다(보고서 대기는 [com.santacut.domain.roast.model.Roast.RECAP_WAIT]가 상한).
+     */
+    fun refetchNeeded(): Boolean = top.rankingPending || recapPending || reportPending
 
     /** 공유 링크에 고정할 카드 덱. [cards] 순서 그대로다. */
     fun toDeck(): RecapDeck = RecapDeck.of(skin, cards.toDeckCards(top, scoreText))
@@ -63,7 +71,8 @@ data class RecapResult(
          * 최신 평가 [latest]와 그 평가의 순위 스냅숏 [snapshot](아직 순위에 오르지 않았으면 null), 꾸밈 값 [profile],
          * 덱에 맞춘 팩폭 내용 [content]([com.santacut.domain.roast.model.RoastContent.forDeck]), 조서 숫자 [numbers](조서 집계가 없으면 null이라 숫자 카드를 뺀다),
          * 기록 카드 재료 [stats](없으면 기록 카드를 뺀다), 덱 되풀이 상한이 쓸 서버 대체 문장 [fallback](없으면 작가 문장을 바꾸지 않는다), 조회 때 덱 값 문장으로 바꿀 펀치 틀 대체 문장 [punchFallbacks]로 만든다.
-         * 작가 문장을 기다리는 중이면([recapPending]) 덱을 숫자·기록 카드만으로 줄인다([RecapCards.pendingPart]).
+         * 작가 문장을 기다리는 중이면([recapPending]) 덱을 숫자·기록 카드만으로 줄인다([RecapCards.pendingPart]). 저장한 장문 보고서 [report]가 있으면 싣는다.
+         * 장문 보고서만 기다리는 중이면([reportPending]) 다 쓴 덱은 그대로 싣고 다시 조회만 하게 한다.
          * 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 싣고, 최신 평가가 아직 순위에 반영되지 않았을 때만 null이다.
          * 상위 비율은 참가자가 [ResultProfile.MIN_PARTICIPANTS_FOR_TOP_PERCENT]명 아래면 null이다(작은 모집단의 '상위 100%'는 꼴찌로 읽힌다).
          * 결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 순위로 채운다([RecapTopResult.rankWording]). 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구와 숫자·기록 카드 문구를 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
@@ -78,6 +87,8 @@ data class RecapResult(
             fallback: RoastFallback? = null,
             punchFallbacks: Collection<String> = emptyList(),
             recapPending: Boolean = false,
+            report: RoastReport? = null,
+            reportPending: Boolean = false,
         ): RecapResult {
             val gift = GiftVerdict(latest.scoreHundredths)
             val rank = snapshot?.rank
@@ -87,7 +98,7 @@ data class RecapResult(
             )
             return RecapResult(
                 latest.id, gift.skin(), BigDecimal.valueOf(latest.scoreHundredths.toLong(), HUNDREDTHS_SCALE), gift.scoreText(), gift.shareText(content.groupChat),
-                top, if (recapPending) cards.pendingPart() else cards, recapPending,
+                top, if (recapPending) cards.pendingPart() else cards, recapPending, report?.let(RecapReport::from), reportPending,
             )
         }
     }

@@ -365,6 +365,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
    - `404 RECAP_NOT_FOUND`: 최신 결과에 카드 문장이 없다(기능 전 결과). 3번의 `recap_available: false`와 똑같이 처리한다.
    - `401`: 세션이 없다. 참가 안내로 보낸다.
 5. **카드 문장 기다리기**(2026-12-08): 채점 직후에는 `recap_pending: true`와 함께 서버 집계로 만든 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)만 온다. 이때 `ranking_pending`도 순위와 상관없이 `true`라서, 지금 프론트의 다시 부르기(3초마다 최대 40번)가 나머지 카드를 그대로 받아 온다. 문장이 저장되면(보통 45~90초) 같은 `assessment_id`로 완성 덱이 오고, 앞부분 카드는 같은 순서로 맨 앞에 있다. 문장이 늦거나 실패해도 채점 뒤 약 100초가 지나면 서버 대체 문장으로 채운 완성 덱이 오고 `recap_pending`은 `false`가 된다. 새 프론트는 `recap_pending`이 `true`인 동안 덱 끝에 "산타가 나머지 카드를 쓰는 중" 같은 자리 카드를 둘 수 있다.
+   장문 보고서(`report`, 2026-12-08 추가)도 카드 문장과 나란히 쓴다. 보고서를 쓰는 동안은 `report`가 없고 `report_pending`·`ranking_pending`이 `true`이니, 다시 부르기는 지금 그대로 두면 된다. 카드 문장이 먼저 끝나면 보고서를 기다리는 중에도 완성 덱이 오고 `recap_pending`은 `false`다. 기다림은 채점 뒤 약 100초를 넘지 않고, 그때까지 보고서가 오지 않으면 `report` 없이 `report_pending: false`가 된다([장문 보고서 `report`](#장문-보고서-report)).
 6. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 새 `rank_label`로 바꿔 찍는다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안에도 모든 카드의 `rank_label`은 `"곧 나올 등수"`로 오니 그대로 찍는다(2026-12-02부터, 순위는 늘 보인다). 대기 중 모양(흐리게, 깜빡임 등)은 `rank_label` 글이 아니라 응답의 `ranking_pending`으로 고른다. "순위 집계 전" 같은 문구는 쓰지 않는다.
 7. **공유**: 결론 카드(`CONCLUSION`)를 공유 기본 이미지로 쓴다. 카드를 1080×1920 PNG로 그려 Web Share API(`navigator.share({ files, text })`)에 넘기고, `text`는 응답의 `share_text`를 그대로 쓴다. 파일 공유를 못 하면 이미지 내려받기와 `share_text` 복사로 대신한다.
 
@@ -480,9 +481,51 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `share_text` | string | 아님 | 서버가 고정한 공유 문구. 등급마다 다르고 총점이 들어 있으며, 끝에 `#산타컷 #구간 태그` 해시태그가 붙는다. 둘이 나눈 대화(`group_chat` false)면 `단톡방` 대신 `갠톡`이라 쓴다(2026-11-30 9차) |
 | `rank` | number | 가능 | 전국 순위. `ranking_pending`일 때만 `null` |
 | `top_percent` | number | 가능 | 상위 비율(%, 1~100). 순위와 그 계산의 참가자 수로 낸다. 순위가 없거나 참가자가 100명보다 적으면 `null` |
-| `ranking_pending` | boolean | 아님 | 다시 불러야 하면 `true`. 최신 결과가 아직 순위에 반영되지 않았거나 `recap_pending`이 `true`일 때다(리캡을 쓰는 중에는 `rank`가 있어도 `true`). 이때 이 API를 다시 불러 기다린다 |
-| `recap_pending` | boolean | 아님 | 카드 문장을 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `cards`는 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)뿐이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다 |
+| `ranking_pending` | boolean | 아님 | 다시 불러야 하면 `true`. 최신 결과가 아직 순위에 반영되지 않았거나 `recap_pending`이나 `report_pending`이 `true`일 때다(리캡을 쓰는 중에는 `rank`가 있어도 `true`). 이때 이 API를 다시 불러 기다린다 |
+| `recap_pending` | boolean | 아님 | 카드 문장을 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `cards`는 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)뿐이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다. 장문 보고서 대기는 따로 `report_pending`이다 |
+| `report_pending` | boolean | 아님 | 장문 보고서를 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `report`는 `null`이고, `cards`는 `recap_pending`에 따라 이미 완성 덱일 수 있다. 채점 뒤 길어야 약 100초 안에 `false`가 된다 |
 | `cards` | array | 아님 | 카드 목록(위 순서) |
+| `report` | object | 가능 | 장문 보고서(2026-12-08 추가). 쓰는 중이거나, 보고서가 꺼졌거나 실패·검증 탈락했거나, 기능 전 결과면 `null`이다. 필드는 아래 [장문 보고서 `report`](#장문-보고서-report) |
+
+#### 장문 보고서 `report`
+
+2026-12-08 추가(백엔드 PR 머지 후). 카드 덱은 숫자와 한 줄 농담만 보여 줘서 내용이 얇다는 오너 지적에 따라, 같은 결과를 "산타 감사팀"이 쓴 보고서 꼴의 긴 글로도 준다. 채점 뒤 AI가 카드와 따로 쓴 분석 글이다. 절마다 관찰(숫자) → 근거(본인 말 인용·서버 수치) → 해석 → 비교 순으로 풀어 쓰고, 카드에 싣지 못한 기록과 네 항목 점수까지 다룬다. 전체는 한글 2,500~4,000자 안팎이다.
+
+- 숫자와 인용은 서버가 센 값과 본인 말풍선(이름 가림)만 쓴다. 입력에 없는 숫자, 다른 사람 말을 옮긴 문장, 민감한 사정이 든 문장은 서버가 그 문장만 지우고, 길이·절 구성·인용 줄·되풀이 문장을 검사해 통과한 것만 싣는다. 떨어지면 `report`는 `null`이고 카드만 보여 주면 된다. 글이 적은 대화는 보고서가 더 짧거나(전체 1,500자부터) 아예 없을 수 있다.
+- 공유 링크(`/s/{token}`)에는 싣지 않는다. 공유는 지금처럼 카드로 한다.
+- 같은 대화를 다시 올려 지난 결과를 다시 쓰면 지난 보고서도 함께 옮겨 온다. 지난 결과에 보고서가 없으면 `null`이다.
+- 주요 장면(`scenes`)은 서로 다른 말풍선 2~4개다. 같은 말풍선이 두 번 오지 않는다.
+
+| 필드 | 타입 | null | 설명 |
+| --- | --- | --- | --- |
+| `report.title` | string | 아님 | 보고서 제목(40자 이하) |
+| `report.lead` | string | 아님 | 요약 단락 하나. 제목 바로 아래에 둔다 |
+| `report.sections` | array | 아님 | 절 목록. 늘 일곱 절이 이 순서로 온다 |
+| `report.sections[].key` | string | 아님 | `overview`(조사 개요), `habits`(대화 습관 분석), `role`(대화 속 역할), `scenes`(주요 장면), `scores`(항목별 평가), `verdict`(종합 판정), `advice`(산타의 권고) |
+| `report.sections[].heading` | string | 아님 | 절 제목(서버 상수, 번호 포함, 예: `"1. 조사 개요"`). 그대로 찍는다 |
+| `report.sections[].paragraphs` | string[] | 아님 | 문단(절마다 두 개 이상). 문단마다 `<p>` 하나로 찍는다 |
+| `report.sections[].quotes` | array | 아님 | 인용 블록. 없으면 빈 배열이다 |
+| `report.sections[].quotes[].text` | string | 아님 | 본인 말풍선(이름 가림, 근거 카드 `quote`와 같은 규칙) |
+| `report.sections[].quotes[].note` | string | 가능 | 인용 아래 짧은 설명(40자 이하) |
+
+`scenes` 절은 `quotes[i]`가 `paragraphs[i]`의 장면이다. 둘의 개수가 같고(2~4개) 인용 블록 다음에 그 문단을 붙여 그린다. 다른 절에 인용이 있으면 문단 뒤에 순서대로 둔다.
+
+```json
+"report": {
+  "title": "밤 11시의 소집 담당자, 올해 단톡방 감사 보고서",
+  "lead": "산타 감사팀은 대상자가 올해 단톡방에 남긴 말풍선 3,412개를 모두 검토했다. 총점은 73.90점으로 선물 컷 65점을 넘겨 착한 아이로 판정했다. …",
+  "sections": [
+    { "key": "overview", "heading": "1. 조사 개요", "paragraphs": ["이번 감사는 …", "활동의 꾸준함도 …"], "quotes": [] },
+    { "key": "scenes", "heading": "4. 주요 장면", "paragraphs": ["첫 장면은 모임을 여는 말이다. …", "두 번째 장면은 …"],
+      "quotes": [
+        { "text": "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", "note": "3월, 모임 날짜를 정하던 중" },
+        { "text": "고마워 진짜 덕분에 살았다", "note": "도움을 받은 뒤 바로 남긴 말" }
+      ] }
+  ]
+}
+```
+
+일곱 절 가운데 두 절만 적은 합성 예시다.
 
 #### 카드 공통 필드
 

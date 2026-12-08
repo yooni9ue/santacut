@@ -34,10 +34,51 @@ class RoastPendingTest {
     }
 
     @Test
+    fun `장문 보고서 대기는 카드 대기와 따로 세어 작가 문장을 반영하면 카드는 끝나고 보고서는 한 번만 반영한다`() {
+        val roast = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
+
+        assertTrue(roast.isPendingAt(SAVED_AT))
+        assertTrue(roast.complete(WRITTEN))
+        assertFalse(roast.isPendingAt(SAVED_AT), "보고서만 남으면 다 쓴 카드를 숨기지 않는다")
+        assertTrue(roast.isReportPendingAt(SAVED_AT))
+        assertTrue(roast.completeReport(REPORT_JSON))
+        assertFalse(roast.completeReport("{\"later\":true}"))
+
+        assertEquals(REPORT_JSON, roast.reportJson)
+        assertNull(roast.reportPendingSince)
+        assertFalse(roast.isReportPendingAt(SAVED_AT))
+    }
+
+    @Test
+    fun `장문 보고서가 떨어지면 보고서 없이 대기만 끝내고, 대기 시간이 지나면 보고서를 기다리지 않는다`() {
+        val failed = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
+        val slow = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
+        failed.complete(WRITTEN)
+        slow.complete(WRITTEN)
+
+        assertTrue(failed.completeReport(null))
+        assertNull(failed.reportJson)
+        assertFalse(failed.isReportPendingAt(SAVED_AT))
+        assertTrue(slow.isReportPendingAt(SAVED_AT.plus(Roast.RECAP_WAIT).minusSeconds(1)))
+        assertFalse(slow.isReportPendingAt(SAVED_AT.plus(Roast.RECAP_WAIT)))
+    }
+
+    @Test
+    fun `보고서를 부르지 않은 결과는 보고서를 반영하지 않고, 같은 입력 재사용은 저장한 보고서를 옮겨 적는다`() {
+        val roast = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
+        roast.completeReport(REPORT_JSON)
+
+        assertFalse(Roast.pending(assessment(), FALLBACK, SAVED_AT).completeReport(REPORT_JSON))
+        assertEquals(REPORT_JSON, roast.copyFor(assessment(), SAVED_AT).reportJson)
+        assertEquals(REPORT_JSON, Roast.record(assessment(), WRITTEN, SAVED_AT, REPORT_JSON).reportJson, "작가를 새로 부른 재사용도 지난 보고서를 옮겨 적는다")
+    }
+
+    @Test
     fun `바로 저장한 결과는 작가 문장을 기다리지 않는다`() {
         val roast = Roast.record(assessment(), WRITTEN, SAVED_AT)
 
         assertFalse(roast.isPendingAt(SAVED_AT))
+        assertFalse(roast.isReportPendingAt(SAVED_AT))
         assertFalse(roast.complete(FALLBACK))
     }
 
@@ -47,6 +88,7 @@ class RoastPendingTest {
     }
 
     companion object {
+        private const val REPORT_JSON = "{\"title\":\"보고서\"}"
         private val SAVED_AT: Instant = Instant.parse("2026-12-07T00:00:00Z")
         private const val WRITTEN_VERSION = 21
         private val FALLBACK = RoastDraft("{\"fallback\":true}", null, "")

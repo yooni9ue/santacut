@@ -30,16 +30,23 @@ data class RecapResponse(
     val topPercent: Int?,
     @field:JsonProperty("ranking_pending")
     @field:Schema(
-        description = "다시 불러야 하면 true입니다. 최신 결과가 아직 순위에 반영되지 않았거나, 리캡 카드 문장을 아직 쓰는 중(recap_pending true)이면 true입니다. " +
-            "이때는 이 API를 다시 불러 순위와 나머지 카드가 들어올 때까지 기다립니다. 리캡을 쓰는 중에는 순위가 이미 있어도(rank가 있어도) true입니다.",
+        description = "다시 불러야 하면 true입니다. 최신 결과가 아직 순위에 반영되지 않았거나, 리캡 카드 문장(recap_pending)이나 장문 보고서(report_pending)를 아직 쓰는 중이면 true입니다. " +
+            "이때는 이 API를 다시 불러 순위와 나머지 카드, 보고서가 들어올 때까지 기다립니다. 리캡을 쓰는 중에는 순위가 이미 있어도(rank가 있어도) true입니다. " +
+            "보고서만 기다리는 동안에도 true이지만 채점 뒤 길어야 약 100초 안에 false가 됩니다.",
     )
     val rankingPending: Boolean,
     @field:JsonProperty("recap_pending")
     @field:Schema(
-        description = "리캡 카드 문장을 아직 쓰는 중이면 true입니다. 이때 cards는 서버 집계로 만든 앞부분(NUMBERS, STAT)뿐이고(집계가 없으면 VERDICT 한 장), " +
+        description = "리캡 카드 문장을 아직 쓰는 중이면 true입니다(장문 보고서 대기는 report_pending). 이때 cards는 서버 집계로 만든 앞부분(NUMBERS, STAT)뿐이고(집계가 없으면 VERDICT 한 장), " +
             "문장이 저장되면 같은 assessment_id로 나머지 카드가 붙은 완성 덱이 옵니다. 채점 뒤 길어야 약 100초 안에 false가 됩니다.",
     )
     val recapPending: Boolean,
+    @field:JsonProperty("report_pending")
+    @field:Schema(
+        description = "장문 보고서(report)를 아직 쓰는 중이면 true입니다(2026-12-08 추가). 이때 report는 null이고 cards는 recap_pending에 따라 완성 덱일 수 있습니다. " +
+            "ranking_pending도 함께 true라 다시 부르면 보고서가 옵니다. 채점 뒤 길어야 약 100초 안에 false가 되고, 그때도 report가 null이면 카드만 보여 줍니다.",
+    )
+    val reportPending: Boolean,
     @field:ArraySchema(
         arraySchema = Schema(
             description = "카드 목록(순서 고정, 4~11장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 5)이 붙습니다. " +
@@ -55,11 +62,18 @@ data class RecapResponse(
         ),
     )
     val cards: RecapCardResponses,
+    @field:Schema(
+        description = "장문 보고서(2026-12-08 추가). 산타 감사팀이 쓴 보고서 형태의 긴 글로, 카드가 다 담지 못한 숫자·장면·항목 점수를 풀어 설명합니다. " +
+            "채점 뒤 카드 문장과 나란히 쓰며, 쓰는 동안은 null이고 report_pending·ranking_pending이 true입니다. 보고서 호출이 꺼졌거나 실패·검증 탈락했거나 기능 전 결과면 " +
+            "report_pending이 false여도 null이니 그때는 카드를 보여 줍니다. 공유 링크에는 싣지 않습니다(공유는 카드 그대로).",
+        nullable = true,
+    )
+    val report: ReportResponse?,
 ) {
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
             result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
-            result.refetchNeeded(), result.recapPending, RecapCardResponses.from(result),
+            result.refetchNeeded(), result.recapPending, result.reportPending, RecapCardResponses.from(result), result.report?.let(ReportResponse::from),
         )
     }
 }

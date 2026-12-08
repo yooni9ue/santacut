@@ -1,0 +1,38 @@
+package com.santacut.domain.roast.model
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonProperty
+
+/**
+ * 장문 보고서 작가(recap-report 프롬프트)에게 보내는 사용자 메시지 JSON. 팩폭 작가와 같은 가린 재료([RoastBrief])에 항목 점수와 덱이 싣지 않은 덧붙는 사실을 더한다.
+ * 상대 말풍선은 앞뒤 창([contexts])에 가린 채로만 들어가고, 인용할 수 있는 줄은 본인 줄([transcript]) 번호뿐이다.
+ *
+ * @property verdict 판정(총점, 컷, 구간)
+ * @property dimensions 항목 점수 전부
+ * @property facts 서버가 센 사실(뜻과 수준)
+ * @property chips 사실마다 서버 값과 그 사실에 맞는 본인 줄 번호
+ * @property statCards 숫자·기록 카드에 찍히는 값 전부
+ * @property extraFacts 덱 카드에 다 싣지 못한 덧붙는 사실(이름 값)
+ * @property quotable 작은따옴표로 인용해도 되는 입버릇
+ * @property topics 막별 화제 후보
+ * @property transcript 막별 본인 말풍선(줄번호|월-일 시|본문). quotes의 line_id는 이 줄 번호다.
+ * @property contexts 일부 줄의 앞뒤 메시지(가린 뒤)
+ * @property contradictions 자기모순 짝. 없으면 싣지 않는다.
+ * @property chatType 대화 종류(1:1, group). 모르면 싣지 않는다.
+ * @property participantCount 본인을 포함한 대화 참여자 수. 모르면 싣지 않는다.
+ */
+data class RecapReportInput(
+    val verdict: ReportVerdict,
+    val dimensions: List<ReportDimension>,
+    val facts: RoastFacts,
+    val chips: RoastChipHints,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("stat_cards") val statCards: StatCardHints,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("extra_facts") val extraFacts: List<String>,
+    val quotable: RoastQuotes,
+    val topics: RoastTopics,
+    val transcript: List<RoastTranscriptAct>,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contexts: Map<String, List<String>>,
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contradictions: Map<String, String>,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("chat_type") val chatType: String?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("participant_count") val participantCount: Int?,
+)

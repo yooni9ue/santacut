@@ -22,6 +22,9 @@ class PromptName private constructor(val value: String) {
         /** 작가 첫 응답의 후보 가운데 가장 웃긴 것을 고르고 한 번 다듬는 편집 프롬프트 이름(작가 프롬프트 17판부터 함께, 2판은 18판, 3판은 19판과 함께). 판은 prompts.sql이 넣는다. */
         val ROAST_EDITOR: PromptName = from("roast-editor")
 
+        /** 채점 뒤 작가와 나란히 리캡 장문 보고서를 쓸 때 쓰는 보고서 프롬프트 이름. 1판은 prompts.sql이 넣는다. */
+        val RECAP_REPORT: PromptName = from("recap-report")
+
         fun from(raw: String): PromptName {
             if (!PATTERN.matches(raw)) throw SantaCutException(ErrorCode.INVALID_REQUEST)
             return PromptName(raw)
