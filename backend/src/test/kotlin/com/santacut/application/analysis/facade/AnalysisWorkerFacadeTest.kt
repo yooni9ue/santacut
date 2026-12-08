@@ -34,6 +34,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.QuoteRule
+import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastAnswer
 import com.santacut.domain.ranking.model.Season
 import com.santacut.infrastructure.analysis.client.ScoreClient
@@ -567,6 +568,44 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
+    fun `채점을 마치면 작가와 나란히 장문 보고서를 한 번 부르고 검증을 통과한 보고서를 저장해 대기를 끝낸다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        answerRoastWith(VALID_TITLE)
+        promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
+        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        val job = submitAnalysis(texts = REPORT_LINES)
+
+        analysisWorkerFacade.processNextJob()
+
+        verify(roastClient, times(1)).report(anyString(), anyString())
+        val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
+        assertNull(roast.pendingSince)
+        assertNull(roast.reportPendingSince)
+        val report = objectMapper.readTree(assertNotNull(roast.reportJson))
+        assertEquals(ReportSectionKind.keys(), report.path("sections").values().map { section -> section.path("key").asString() })
+        assertTrue(report.path("sections").values().single { section -> section.path("key").asString() == "scenes" }.path("quotes").values().count() >= 2)
+    }
+
+    @Test
+    fun `장문 보고서가 실패하거나 프롬프트가 없으면 보고서 없이 대기를 끝내고 카드는 그대로 완성된다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        answerRoastWith(VALID_TITLE)
+        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
+        val job = submitAnalysis()
+
+        analysisWorkerFacade.processNextJob()
+
+        verify(roastClient, never()).report(anyString(), anyString())
+        val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
+        assertNull(roast.reportJson)
+        assertNull(roast.reportPendingSince)
+        assertTrue(roast.contentJson.contains("\"text\":\"$VALID_TITLE\",\"source\":\"AI\""), roast.contentJson)
+    }
+
+    @Test
     fun `작가가 실패하면 먼저 끝낸 작업의 대체 문장 덱이 대기 표시 없이 완성본이 된다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
@@ -749,6 +788,24 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         assertEquals("SUCCEEDED", rankedStatus(second).status)
     }
 
+    /**
+     * 보고서 입력 [input]의 본인 줄 앞 네 줄을 장면으로 인용하고(보여 줄 수 없는 줄은 서버가 문단과 함께 뺀다), 문단마다 입력의 총점을 넣어 서버 검증을 통과하게 쓴 합성 보고서 응답.
+     * 문장마다 절 key와 문단 번호를 넣어 되풀이 검사에 걸리지 않게 한다.
+     */
+    private fun reportJson(input: String): String {
+        val root = objectMapper.readTree(input)
+        val score = root.path("verdict").path("score").asString()
+        val lineIds = root.path("transcript").values().flatMap { act -> act.path("lines").values().map { line -> line.asString().substringBefore("|").toInt() } }
+            .take(MAX_REPORT_SCENES)
+        val sections = ReportSectionKind.entries.map { kind ->
+            val count = if (kind == ReportSectionKind.SCENES) lineIds.size else 2
+            val paragraphs = List(count) { index -> "${kind.key} 절 ${index + 1}번째 문단에서 감사팀은 총점 ${score}점을 기준으로 $REPORT_FILLER" }
+            val quotes = if (kind == ReportSectionKind.SCENES) lineIds.map { id -> mapOf("line_id" to id, "note" to "장면") } else emptyList()
+            mapOf("key" to kind.key, "paragraphs" to paragraphs, "quotes" to quotes)
+        }
+        return objectMapper.writeValueAsString(mapOf("title" to "산타 감사팀 연말 보고서", "summary" to "총점 ${score}점. $REPORT_FILLER", "sections" to sections))
+    }
+
     /** 작가를 켜고 작가 프롬프트 1판을 넣는다([withPrompt]가 거짓이면 넣지 않는다). */
     private fun enableRoast(withPrompt: Boolean = true) {
         given(roastClient.isEnabled()).willReturn(true)
@@ -843,9 +900,14 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         participantId: UUID = registerParticipant(),
         text: String = SAMPLE_TEXT,
         eventCount: Int = EVENT_COUNT,
+        texts: List<String> = emptyList(),
     ): AnalysisJobCommand {
         val occurredAt = clock.instant().minus(Duration.ofDays(1))
-        val events = AnalysisEventCommands(List(eventCount) { index -> AnalysisEventCommand(occurredAt.minus(Duration.ofHours(EVENT_SPACING_HOURS * index)), "$text $index") })
+        val events = AnalysisEventCommands(
+            List(eventCount) { index ->
+                AnalysisEventCommand(occurredAt.minus(Duration.ofHours(EVENT_SPACING_HOURS * index)), texts.getOrNull(index % texts.size.coerceAtLeast(1)) ?: "$text $index")
+            },
+        )
         val command = SubmitAnalysisCommand(participantId, "key-" + UUID.randomUUID(), DataSource.KAKAO.name, events)
         return AnalysisJobCommand(participantId, UUID.fromString(analysisFacade.submit(command).id))
     }
@@ -921,6 +983,14 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private const val CACHE_KEY = "같은 채점 입력"
         private const val FIRST_PROMPT = "채점 프롬프트 1판"
         private const val ROAST_PROMPT = "작가 프롬프트 1판"
+        private const val REPORT_PROMPT = "보고서 프롬프트 1판"
+        private const val MAX_REPORT_SCENES = 4
+
+        /** 보고서 장면으로 인용할 서로 다른 본인 말풍선(합성). 같은 본문은 작가 입력에 한 번만 실려 서로 다른 줄이 있어야 장면이 둘 이상이다. */
+        private val REPORT_LINES = listOf("오늘 정말 고마웠어 덕분에 힘이 났어", "이번 주말 다 같이 모이자 장소는 내가 볼게", "늦으면 먼저 시작해 나도 곧 도착해", "다들 고생 많았어 푹 쉬어")
+
+        /** 합성 보고서 문단 꼬리(마침표 없는 한 문장). 문단 하나가 짧은 문단 기준과 전체 길이 하한을 넘게 길게 둔다. */
+        private const val REPORT_FILLER = "대상자의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 보통 사람과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
         private const val ROAST_MODEL = "gemini-3.5-flash"
         private const val VALID_TITLE = "고마움 수다꾼"
         private val EVIDENCE_LABELS = listOf("감사연타상", "힘보탬상", "인사발사상", "고마움상", "말풍선상")

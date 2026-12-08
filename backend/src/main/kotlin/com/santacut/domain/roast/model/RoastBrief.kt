@@ -88,6 +88,22 @@ class RoastBrief(
             finalShapeTemplate(), quietFlag(), statCards, minQuotedCards(), flips(), contexts.glossesFor(sceneLineIds()), mustFlips(), mustUse(), avoidFrames, contradictions(),
         )
 
+    /**
+     * 장문 보고서 작가 입력([RecapReportInput]). 팩폭 작가와 같은 가린 재료(사실, 칩, 기록 카드 사실, 본인 말풍선, 앞뒤 창)에 항목 점수와 판정 값,
+     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]를 더한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이다.
+     */
+    fun reportInput(extraFacts: List<String>): RecapReportInput {
+        val writer = input()
+        return RecapReportInput(
+            ReportVerdict.of(verdict), ReportDimension.allOf(dimensions), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
+            contexts.sceneInput(sceneLineIds() + hintedLineIds()), writer.contradictions, writer.chatType, writer.participantCount,
+        )
+    }
+
+    /** 장문 보고서가 줄 번호 [lineId]로 고른 인용의 말풍선 표시(근거 카드와 같은 가린 글). 보여 줄 수 없는 줄이거나 건강·돈 사정이 드러나면 null이다. */
+    fun reportQuoteOf(lineId: Int): String? =
+        lineQuotes.find(lineId)?.takeIf { text -> QuoteText.isShowable(text) && !SensitiveText.reveals(text) }
+
     /** 판정·펀치 틀 힌트 [hint]가 쓰지 말 틀([avoidFrames])을 품었는지(22판). 16차 '산타가 라우럴.'은 이 힌트를 그대로 따라 썼다. */
     private fun avoids(hint: String): Boolean = avoidFrames.any(hint::contains)
 

@@ -6,6 +6,7 @@ import com.santacut.domain.analysis.service.AnalysisJobService
 import com.santacut.domain.analysis.service.AssessmentService
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
+import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.roast.service.RoastService
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
@@ -30,7 +31,7 @@ class HeldJobRunnerSeasonTest {
     private val transaction = TransactionRunner(TransactionTemplate(NoTransactions))
     private val runner = HeldJobRunner(
         analysisJobService, mock(AssessmentService::class.java), mock(DossierService::class.java), roastService,
-        mock(RankingService::class.java), transaction, Clock.fixed(NOW, ZoneOffset.UTC),
+        mock(RecapReportService::class.java), mock(RankingService::class.java), transaction, Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
     @Test

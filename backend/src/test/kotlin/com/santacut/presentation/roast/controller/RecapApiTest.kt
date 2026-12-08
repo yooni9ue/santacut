@@ -23,6 +23,11 @@ import com.santacut.domain.dossier.model.VolumeStats
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.model.RoastDraft
+import com.santacut.domain.roast.model.ReportSectionKind
+import com.santacut.domain.roast.model.RoastReport
+import com.santacut.domain.roast.model.RoastReportQuote
+import com.santacut.domain.roast.model.RoastReportSection
+import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.roast.service.RoastService
 import jakarta.servlet.http.Cookie
 import org.hamcrest.Matchers.allOf
@@ -61,6 +66,7 @@ class RecapApiTest @Autowired constructor(
     private val participantFacade: ParticipantFacade,
     private val assessmentService: AssessmentService,
     private val roastService: RoastService,
+    private val recapReportService: RecapReportService,
     private val dossierService: DossierService,
     private val objectMapper: ObjectMapper,
     private val rankingService: RankingService,
@@ -339,11 +345,48 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[0].kind").value("VERDICT"))
     }
 
+    @Test
+    fun `저장한 장문 보고서는 report로 일곱 절과 인용을 snake_case로 싣고 카드는 그대로 둔다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true, report = REPORT)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.recap_pending").value(false))
+            .andExpect(jsonPath("$.report.title").value(REPORT.title))
+            .andExpect(jsonPath("$.report.lead").value(REPORT.summary))
+            .andExpect(jsonPath("$.report.sections.length()").value(ReportSectionKind.entries.size))
+            .andExpect(jsonPath("$.report.sections[*].key", contains(*ReportSectionKind.keys().toTypedArray())))
+            .andExpect(jsonPath("$.report.sections[0].heading").value("1. 조사 개요"))
+            .andExpect(jsonPath("$.report.sections[3].paragraphs.length()").value(2))
+            .andExpect(jsonPath("$.report.sections[3].quotes[0].text").value(SCENE_QUOTE))
+            .andExpect(jsonPath("$.report.sections[3].quotes[0].note").value(SCENE_NOTE))
+            .andExpect(jsonPath("$.report.sections[0].quotes.length()").value(0))
+            .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
+    }
+
+    @Test
+    fun `작가 문장이 와도 장문 보고서를 기다리는 동안은 recap_pending이고 report는 없으며, 보고서가 없는 결과는 report 없이 카드만 준다`() {
+        val waiting = participantWithResult(GIFT_SCORES, withRoast = false, withDossier = true, recapPending = true, reportPlanned = true)
+        val plain = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(waiting))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.recap_pending").value(true))
+            .andExpect(jsonPath("$.ranking_pending").value(true))
+            .andExpect(jsonPath("$.report").doesNotExist())
+            .andExpect(jsonPath("$.cards[*].kind", everyItem(`in`(listOf("NUMBERS", "STAT")))))
+        mockMvc.perform(get(RECAP_PATH).cookie(plain))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.recap_pending").value(false))
+            .andExpect(jsonPath("$.report").doesNotExist())
+    }
+
     /**
      * 항목 점수 [scores]로 평가와 순위를 저장한 참가자의 세션. [withRoast]면 그 평가의 팩폭 결과(대체 문장)도 저장한다.
      * [legacyJson]이 있으면 그 JSON을 옛 작가 프롬프트(4판) 결과로 저장한다.
      * [withDossier]면 조서 [dossier]도 저장하고, [ranked]가 거짓이면 순위를 다시 계산하지 않아 순위 반영 전 상태로 둔다.
-     * [recapPending]이면 팩폭 결과를 작가 문장을 기다리는 대체 문장 결과로 저장한다.
+     * [recapPending]이면 팩폭 결과를 작가 문장을 기다리는 대체 문장 결과로 저장한다. [reportPlanned]면 장문 보고서도 기다리게 저장하고,
+     * 그때 작가 문장은 반영해 둔다(보고서만 남은 상태). [report]가 있으면 그 보고서를 반영한다.
      */
     private fun participantWithResult(
         scores: List<Int>,
@@ -353,6 +396,8 @@ class RecapApiTest @Autowired constructor(
         ranked: Boolean = true,
         dossier: DossierDraft = TestDossiers.draft(TestDossiers.selves(DOSSIER_TEXTS)),
         recapPending: Boolean = false,
+        reportPlanned: Boolean = false,
+        report: RoastReport? = null,
     ): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
@@ -362,7 +407,9 @@ class RecapApiTest @Autowired constructor(
             val assessment = assessmentService.record(job, ScoredAssessment(score, 1, null, EarnedBadges(emptyList())), now)
             val fallback = roastService.fallbackDraft(score.hundredths, score.components, dossier, 0)
             if (withRoast) roastService.record(assessment, fallback, now)
-            if (recapPending) roastService.recordPending(assessment, fallback, now)
+            if (recapPending) roastService.recordPending(assessment, fallback, now, reportPlanned)
+            if (reportPlanned) roastService.complete(assessment.id, fallback)
+            if (report != null) recapReportService.complete(assessment.id, report)
             if (withDossier) dossierService.record(assessment, dossier, now)
             if (legacyJson != null) roastService.record(assessment, RoastDraft(legacyJson, LEGACY_PROMPT_VERSION, LEGACY_MODEL), now)
             if (ranked) rankingService.rebuild(now)
@@ -396,6 +443,17 @@ class RecapApiTest @Autowired constructor(
         private const val MAX_CARDS = 9
         private const val LEGACY_PROMPT_VERSION = 4
         private const val LEGACY_MODEL = "legacy-model"
+        private const val SCENE_QUOTE = "이번 주 금요일 다 모여"
+        private const val SCENE_NOTE = "3월, 모임 날짜를 정하던 중"
+
+        /** 검증을 통과해 저장된 꼴의 장문 보고서(합성 예시). 일곱 절이고 주요 장면은 인용 하나에 문단 하나다. */
+        private val REPORT = RoastReport(
+            "밤 11시의 소집 담당자 감사 보고서", "감사팀은 대상자의 말풍선을 모두 읽었다.",
+            ReportSectionKind.entries.map { kind ->
+                val quotes = if (kind == ReportSectionKind.SCENES) listOf(RoastReportQuote(SCENE_QUOTE, SCENE_NOTE), RoastReportQuote("고마워 진짜", null)) else emptyList()
+                RoastReportSection(kind.key, kind.heading, listOf("${kind.key} 첫 문단.", "${kind.key} 둘째 문단."), quotes)
+            },
+        )
 
         /** 작가 프롬프트 4판 결과 꼴(합성 예시). 칭호·담백 판결·짝·쪽지·줄거리가 있고 근거·결론은 없다. */
         private val LEGACY_V4_JSON = """
