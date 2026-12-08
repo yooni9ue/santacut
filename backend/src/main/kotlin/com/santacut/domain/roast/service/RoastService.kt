@@ -152,7 +152,7 @@ class RoastService(
      * (같은 채점 입력이라 보고서 재료가 같다). 지난 보고서가 없으면 보고서 없이 저장하고, 이번 작업에서 보고서를 새로 쓰면([reportPlanned]) 보고서 대기 표시를 남긴다.
      */
     fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant, carryReportFrom: String? = null, reportPlanned: Boolean = false) {
-        val reportJson = carryReportFrom?.let(roastRepository::findByAssessmentId)?.reportJson
+        val reportJson = carryReportFrom?.let(roastRepository::findByAssessmentId)?.takeIf { previous -> previous.hasReportAt(recordedAt) }?.visibleReportJson()
         roastRepository.save(Roast.record(assessment, draft, recordedAt, reportJson, reportPlanned && reportJson == null))
     }
 
@@ -177,7 +177,9 @@ class RoastService(
     fun progressOf(assessmentId: String): RecapProgress {
         val roast = roastRepository.findByAssessmentId(assessmentId) ?: return RecapProgress.NONE
         val now = clock.instant()
-        return RecapProgress(roast.isPendingAt(now), roast.isReportPendingAt(now), RoastReport.read(roast.reportJson, objectMapper))
+        return RecapProgress(
+            roast.isPendingAt(now), roast.isReportPendingAt(now), RoastReport.read(roast.visibleReportJson(), objectMapper), roast.pendingReportSectionsAt(now),
+        )
     }
 
     /**
@@ -201,7 +203,7 @@ class RoastService(
     fun reuse(previousAssessmentId: String, assessment: Assessment, dossier: DossierDraft?, recordedAt: Instant, reportPlanned: Boolean = false) {
         val previous = roastRepository.findByAssessmentId(previousAssessmentId)
         if (previous != null) {
-            roastRepository.save(previous.copyFor(assessment, recordedAt, reportPlanned && previous.reportJson == null))
+            roastRepository.save(previous.copyFor(assessment, recordedAt, reportPlanned && !previous.hasReportAt(recordedAt)))
             return
         }
         roastRepository.save(
@@ -213,8 +215,11 @@ class RoastService(
         )
     }
 
-    /** [assessmentId] 평가의 팩폭 결과에 장문 보고서가 있는지. 결과가 없거나 보고서가 없으면(떨어졌거나 꺼져 있었으면) 거짓이다. */
-    fun hasReport(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.reportJson != null
+    /**
+     * [assessmentId] 평가의 팩폭 결과에 다 쓴 장문 보고서가 있는지([Roast.hasReportAt]). 결과가 없거나, 보고서가 없거나(떨어졌거나 꺼져 있었으면),
+     * 아직 묶음을 쓰는 중이면 거짓이다.
+     */
+    fun hasReport(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.hasReportAt(clock.instant()) == true
 
     /** 서버 대체 문장(roast/fallback.json). 리캡 덱의 되풀이 상한이 작가 문장을 구간 고정 문장으로 바꿀 때 쓴다(16차). */
     fun fallback(): RoastFallback = catalog.fallback

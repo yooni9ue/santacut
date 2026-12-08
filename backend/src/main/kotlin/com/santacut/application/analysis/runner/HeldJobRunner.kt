@@ -14,8 +14,8 @@ import com.santacut.domain.analysis.service.AssessmentService
 import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
+import com.santacut.domain.roast.model.ReportPart
 import com.santacut.domain.roast.model.RoastDraft
-import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
@@ -32,6 +32,8 @@ import kotlin.concurrent.withLock
  * 그래서 만료 정리, 리스 획득, 재사용 확인, 결과 기록, 실패 정리를 각각 짧은 트랜잭션으로 나눈다.
  * 작업 잡기는 커밋까지 [claimLock] 안에서 해 두 스레드가 같은 작업을 잡지 않게 한다.
  * 리스 토큰은 잡은 작업([AnalysisJob.leaseToken])에 있다. 리스를 잃었으면(다른 작업자가 가져갔거나 이미 끝났으면) 아무것도 쓰지 않는다.
+ * 리캡 덱 완성([finishRecap])과 장문 보고서 몫 반영([finishReportPart], [finishReport])은 같은 팩폭 결과 행을 고치므로, 커밋까지 [resultLock] 안에서 한 줄로 세운다.
+ * 보고서 묶음은 보고서 스레드에서 끝나는 대로 반영되므로 이 잠금이 없으면 한 반영이 다른 반영을 덮어쓸 수 있다.
  */
 @Runner
 class HeldJobRunner(
@@ -46,6 +48,7 @@ class HeldJobRunner(
 ) {
     private val logger = LoggerFactory.getLogger(HeldJobRunner::class.java)
     private val claimLock = ReentrantLock()
+    private val resultLock = ReentrantLock()
 
     /**
      * AI가 꺼져 있거나 비용 한도에 막혀도 리스가 끝난 실행 작업을 대기열로 되돌리고 24시간 넘게 기다린 작업은 정리한다(기획 §4.6).
@@ -137,7 +140,7 @@ class HeldJobRunner(
      */
     fun finishRecap(job: AnalysisJob, assessmentId: String, roast: RoastDraft) {
         try {
-            val applied = transaction.call { roastService.complete(assessmentId, roast) } == true
+            val applied = resultLock.withLock { transaction.call { roastService.complete(assessmentId, roast) } } == true
             logger.info("분석 작업 {} 리캡 덱 완성 반영 {}", job.id, applied)
         } catch (exception: RuntimeException) {
             logger.warn("분석 작업 {} 리캡 덱 완성 반영 실패, 대체 문장 덱으로 남는다: {}", job.id, exception.javaClass.simpleName)
@@ -145,15 +148,29 @@ class HeldJobRunner(
     }
 
     /**
-     * 끝난 작업 [job]의 평가 [assessmentId]가 기다리던 장문 보고서 [report](떨어졌거나 실패했으면 null)를 짧은 트랜잭션으로 반영한다.
-     * 작가 결과 반영([finishRecap])과 같은 스레드에서 차례로 불러 두 반영이 같은 행을 덮어쓰지 않게 한다. 반영하지 못해도 예외를 내지 않는다(카드로 보여 준다).
+     * 끝난 작업 [job]의 평가 [assessmentId]가 기다리던 장문 보고서 몫 [part](묶음 하나나 보고서 전체, 떨어졌거나 실패했으면 보고서 없음)를 짧은 트랜잭션으로 반영한다.
+     * 보고서 스레드에서 끝나는 대로 부르며, [resultLock]으로 다른 반영과 한 줄로 세운다. 반영하지 못해도 예외를 내지 않는다(남은 몫이나 [finishReport]가 대기를 끝낸다).
      */
-    fun finishReport(job: AnalysisJob, assessmentId: String, report: RoastReport?) {
+    fun finishReportPart(job: AnalysisJob, assessmentId: String, part: ReportPart) {
+        val name = part.group?.name ?: "전체"
         try {
-            val applied = transaction.call { recapReportService.complete(assessmentId, report) } == true
-            logger.info("분석 작업 {} 장문 보고서 반영 {}(보고서 {})", job.id, applied, report != null)
+            val applied = resultLock.withLock { transaction.call { recapReportService.applyPart(assessmentId, part) } } == true
+            logger.info("분석 작업 {} 장문 보고서 {} 반영 {}(보고서 {})", job.id, name, applied, part.report != null)
         } catch (exception: RuntimeException) {
-            logger.warn("분석 작업 {} 장문 보고서 반영 실패, 카드만 보여 준다: {}", job.id, exception.javaClass.simpleName)
+            logger.warn("분석 작업 {} 장문 보고서 {} 반영 실패: {}", job.id, name, exception.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * 끝난 작업 [job]의 평가 [assessmentId]가 아직 보고서를 기다리면 남은 몫 없이 대기를 끝낸다(묶음이 시간 안에 끝나지 않았거나 반영에 실패했을 때).
+     * 판결 묶음이 반영됐으면 그때까지 합친 보고서를 남기고, 아니면 보고서 없이 끝낸다. 모든 몫을 반영했으면 할 일이 없다. 끝내지 못해도 예외를 내지 않는다.
+     */
+    fun finishReport(job: AnalysisJob, assessmentId: String) {
+        try {
+            val finished = resultLock.withLock { transaction.call { recapReportService.finish(assessmentId) } } == true
+            if (finished) logger.info("분석 작업 {} 장문 보고서를 남은 묶음 없이 마쳤다", job.id)
+        } catch (exception: RuntimeException) {
+            logger.warn("분석 작업 {} 장문 보고서 마치기 실패, 대기 시간 뒤 카드와 끝난 절만 보여 준다: {}", job.id, exception.javaClass.simpleName)
         }
     }
 
