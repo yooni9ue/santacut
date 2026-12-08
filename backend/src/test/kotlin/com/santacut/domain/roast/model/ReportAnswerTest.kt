@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * 장문 보고서 응답 검증: 일곱 절, 문단 수·길이, 인용은 본인 줄 번호로만(같은 줄 한 번, 장면 넷까지). 되풀이·가림 표시·빈 말 절은 떨어지고,
+ * 장문 보고서 응답 검증: 여섯 절(착한 짓·나쁜 짓 장부), 문단 수·길이, 인용은 본인 줄 번호로만(같은 줄 한 번, 장면 넷까지). 되풀이·가림 표시·빈 말 절은 떨어지고,
  * 입력에 없는 큰 숫자·다른 사람 말 옮김·민감한 문장은 그 문장만 빼며 빼고 나서 하한을 못 채우면 떨어진다.
  */
 class ReportAnswerTest {
@@ -19,7 +19,7 @@ class ReportAnswerTest {
     private val grounds = ReportGrounds(LINES::get, { null }, ReportGrounds.numbersIn(INPUT_NUMBERS))
 
     @Test
-    fun `일곱 절을 갖춘 보고서는 통과하고 절 제목은 서버가 붙이며 인용 글은 줄 번호로 서버가 채운다`() {
+    fun `여섯 절을 갖춘 보고서는 통과하고 절 제목은 서버가 붙이며 인용 글은 줄 번호로 서버가 채운다`() {
         val report = assertNotNull(answer.review(grounds).report, answer.review(grounds).reason)
 
         assertEquals(ReportSectionKind.keys(), report.sections.map(RoastReportSection::key))
@@ -35,13 +35,13 @@ class ReportAnswerTest {
 
     @Test
     fun `절이 빠지거나 문단이 하나뿐이거나 숫자도 인용도 없는 절은 떨어진다`() {
-        val missing = answer.copy(sections = answer.sections.filterNot { section -> section.key == ReportSectionKind.ROLE.key })
-        val single = answer.withSection(ReportSectionKind.ROLE) { section -> section.copy(paragraphs = section.paragraphs.take(1)) }
-        val empty = answer.withSection(ReportSectionKind.ROLE) { section -> section.copy(facts = emptyList(), paragraphs = listOf("$FILLER 이분은 방에서 늘 성실한 모습을 보였습니다.", "$FILLER 이분은 다른 사람의 말을 끝까지 들어 주었습니다.")) }
+        val missing = answer.copy(sections = answer.sections.filterNot { section -> section.key == ReportSectionKind.NAUGHTY.key })
+        val single = answer.withSection(ReportSectionKind.NAUGHTY) { section -> section.copy(paragraphs = section.paragraphs.take(1)) }
+        val empty = answer.withSection(ReportSectionKind.NAUGHTY) { section -> section.copy(facts = emptyList(), paragraphs = listOf("$FILLER 이분은 방에서 늘 성실한 모습을 보였습니다.", "$FILLER 이분은 다른 사람의 말을 끝까지 들어 주었습니다.")) }
 
         assertEquals("section_keys", missing.review(grounds).reason)
-        assertEquals("role:paragraphs", single.review(grounds).reason)
-        assertEquals("role:no_evidence", empty.review(grounds).reason)
+        assertEquals("naughty:paragraphs", single.review(grounds).reason)
+        assertEquals("naughty:no_evidence", empty.review(grounds).reason)
     }
 
     @Test
@@ -58,10 +58,10 @@ class ReportAnswerTest {
 
     @Test
     fun `입력에 없는 큰 숫자를 쓴 문장만 빼고 통과하며 작은 셈말과 연도는 따지지 않는다`() {
-        val invented = answer.withSection(ReportSectionKind.OVERVIEW) { section ->
+        val invented = answer.withSection(ReportSectionKind.RULING) { section ->
             section.copy(paragraphs = listOf(section.paragraphs.first() + " $INVENTED_SENTENCE") + section.paragraphs.drop(1))
         }
-        val small = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = section.paragraphs + "분석관은 2026년 한 해 동안 이분의 습관 세 가지를 따로 골라 두 번씩 다시 읽었고, 그 결과가 앞의 판단과 같다는 점을 다른 지표와 맞춰 보며 한 번 더 확인했습니다.") }
+        val small = answer.withSection(ReportSectionKind.RULING) { section -> section.copy(paragraphs = section.paragraphs + "분석관은 2026년 한 해 동안 이분의 습관 세 가지를 따로 골라 두 번씩 다시 읽었고, 그 결과가 앞의 판단과 같다는 점을 다른 지표와 맞춰 보며 한 번 더 확인했습니다.") }
 
         val check = invented.review(grounds)
         val report = assertNotNull(check.report, check.reason)
@@ -72,9 +72,9 @@ class ReportAnswerTest {
 
     @Test
     fun `숫자 문장을 빼고 나서 절 문단이 하한보다 적으면 떨어진다`() {
-        val emptied = answer.withSection(ReportSectionKind.OVERVIEW) { section -> section.copy(paragraphs = listOf(section.paragraphs.first(), INVENTED_SENTENCE)) }
+        val emptied = answer.withSection(ReportSectionKind.RULING) { section -> section.copy(paragraphs = listOf(section.paragraphs.first(), INVENTED_SENTENCE)) }
 
-        assertEquals("overview:paragraphs", emptied.review(grounds).reason)
+        assertEquals("ruling:paragraphs", emptied.review(grounds).reason)
     }
 
     @Test
@@ -87,7 +87,7 @@ class ReportAnswerTest {
     @Test
     fun `다른 사람 말을 그대로 옮긴 문장은 빼고 통과한다`() {
         val copying = ReportGrounds(LINES::get, { null }, grounds.numbers) { text -> PARTNER_LINE.takeIf { line -> line in text } }
-        val copied = answer.withSection(ReportSectionKind.ROLE) { section ->
+        val copied = answer.withSection(ReportSectionKind.NAUGHTY) { section ->
             section.copy(paragraphs = listOf(section.paragraphs.first() + " 방의 다른 사람이 ${PARTNER_LINE}라고 남기자 대상자가 가장 먼저 답했다.") + section.paragraphs.drop(1))
         }
 
@@ -110,24 +110,24 @@ class ReportAnswerTest {
 
     @Test
     fun `한 줄 판정이 길이 밖이거나 입력에 없는 숫자를 쓰면 판정만 빼고 통과한다`() {
-        val long = answer.withSection(ReportSectionKind.HABITS) { section -> section.copy(headline = "이분은 밤마다 방을 깨우고 아침에는 조용히 사라지는 야행성 소집 담당입니다") }
-        val invented = answer.withSection(ReportSectionKind.HABITS) { section -> section.copy(headline = "이분은 4,821번 방을 깨웁니다") }
+        val long = answer.withSection(ReportSectionKind.NICE) { section -> section.copy(headline = "이분은 밤마다 방을 깨우고 아침에는 조용히 사라지는 야행성 소집 담당입니다") }
+        val invented = answer.withSection(ReportSectionKind.NICE) { section -> section.copy(headline = "이분은 4,821번 방을 깨웁니다") }
 
         listOf(long, invented).forEach { changed ->
             val report = assertNotNull(changed.review(grounds).report, changed.review(grounds).reason)
-            assertNull(report.sections.single { section -> section.key == ReportSectionKind.HABITS.key }.headline)
+            assertNull(report.sections.single { section -> section.key == ReportSectionKind.NICE.key }.headline)
         }
     }
 
     @Test
     fun `근거 칩은 입력에 없는 숫자를 쓰거나 길이 밖이거나 가림 표시가 있으면 그 칩만 뺀다`() {
-        val chips = answer.withSection(ReportSectionKind.HABITS) { section ->
+        val chips = answer.withSection(ReportSectionKind.NICE) { section ->
             section.copy(facts = listOf("밤 11시 말풍선 349개", "방 열기 4,821번", "밤 11시 말풍선 349개로 보통 사람의 5.2배에 달하는 수준", "${QuoteText.NAME_MASK}에게 '고마워' 53번"))
         }
 
         val check = chips.review(grounds)
         val report = assertNotNull(check.report, check.reason)
-        assertEquals(listOf("밤 11시 말풍선 349개"), report.sections.single { section -> section.key == ReportSectionKind.HABITS.key }.facts)
+        assertEquals(listOf("밤 11시 말풍선 349개"), report.sections.single { section -> section.key == ReportSectionKind.NICE.key }.facts)
     }
 
     @Test
@@ -138,6 +138,15 @@ class ReportAnswerTest {
         assertTrue(report.summaryPoints.isEmpty())
         assertNull(report.sections.single().headline)
         assertTrue(report.sections.single().facts.isEmpty())
+    }
+
+    @Test
+    fun `5판까지 저장한 옛 절 key와 제목의 보고서도 저장한 그대로 읽힌다`() {
+        val report = assertNotNull(RoastReport.read(V5_STORED, TestRoasts.mapper))
+
+        assertEquals(listOf("overview", "verdict"), report.sections.map(RoastReportSection::key))
+        assertEquals(listOf("1. 기본 현황", "6. 최종 판정"), report.sections.map(RoastReportSection::heading))
+        assertNull(ReportSectionKind.ofKey("overview"))
     }
 
     @Test
@@ -192,7 +201,7 @@ class ReportAnswerTest {
 
     @Test
     fun `건강·돈 사정이 드러나는 문장은 보고서를 떨어뜨리지 않고 그 문장만 뺀다`() {
-        val sensitive = answer.withSection(ReportSectionKind.ROLE) { section ->
+        val sensitive = answer.withSection(ReportSectionKind.NAUGHTY) { section ->
             section.copy(paragraphs = listOf(section.paragraphs.first() + " 대상자는 병원 진료 일정도 방에 자주 공유했다.") + section.paragraphs.drop(1))
         }
 
@@ -227,6 +236,11 @@ class ReportAnswerTest {
         /** 3판까지 저장한 꼴의 보고서 JSON(합성 예시). summaryPoints, headline, facts가 없다. */
         private const val V3_STORED =
             "{\"title\":\"예전 보고서\",\"summary\":\"예전 요약 단락입니다.\",\"sections\":[{\"key\":\"overview\",\"heading\":\"1. 조사 개요\",\"paragraphs\":[\"예전 문단입니다.\"],\"quotes\":[]}]}"
+        /** 5판까지 저장한 꼴의 보고서 JSON(합성 예시). 지금 절 목록에 없는 옛 key와 제목을 쓴다. */
+        private const val V5_STORED =
+            "{\"title\":\"옛 보고서\",\"summary\":\"옛 요약입니다.\",\"summaryPoints\":[\"옛 요약입니다.\"],\"sections\":[" +
+                "{\"key\":\"overview\",\"heading\":\"1. 기본 현황\",\"paragraphs\":[\"옛 문단입니다.\"],\"quotes\":[],\"headline\":\"옛 판정\",\"facts\":[\"말풍선 3,412개\"]}," +
+                "{\"key\":\"verdict\",\"heading\":\"6. 최종 판정\",\"paragraphs\":[\"옛 판정 문단입니다.\"],\"quotes\":[]}]}"
         private const val INVENTED_SENTENCE = "대상자는 올해 4,821번 방을 열어 대화를 확인한 것으로 보이며, 감사팀은 이 숫자를 대상자의 성실함을 보여 주는 가장 강한 근거로 본다."
         private const val PARTNER_LINE = "내일 늦으면 진짜 두고 간다"
     }

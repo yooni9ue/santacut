@@ -146,7 +146,7 @@ test("보고서를 쓰는 동안에는 카드 대신 같은 보고서 꼴의 뼈
   const skeleton = deck.getByRole("article", { name: "산타 분석 보고서 작성 중" });
   await expect(skeleton).toBeVisible();
   await expect(skeleton.getByRole("status")).toHaveText("산타 분석관이 보고서를 쓰는 중이에요");
-  await expect(skeleton.locator("h4")).toHaveCount(7);
+  await expect(skeleton.locator("h4")).toHaveCount(6);
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await page.clock.runFor(3_100);
   await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();

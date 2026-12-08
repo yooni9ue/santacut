@@ -6,7 +6,7 @@ import { deckRankLabel, RankText } from "./recap-cards";
 type Card<K extends RecapCard["kind"]> = Extract<RecapCard, { kind: K }>;
 
 /** Section headings the server report uses (prompt v4); the writing skeleton shows them before the text lands. */
-export const REPORT_HEADINGS = ["1. 기본 현황", "2. 말버릇 분석", "3. 방 안의 포지션", "4. 결정적 장면", "5. 항목별 점수", "6. 최종 판정", "7. 분석관 권고"];
+export const REPORT_HEADINGS = ["1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법"];
 
 function ReportQuote({ quote }: { quote: RecapReportQuote }) {
   return <figure className="flow-recap-report-quote">

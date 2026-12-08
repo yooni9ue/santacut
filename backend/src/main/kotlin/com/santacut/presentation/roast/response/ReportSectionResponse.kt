@@ -6,16 +6,17 @@ import io.swagger.v3.oas.annotations.media.Schema
 @Schema(description = "리캡 보고서 절 하나. 제목 → 한 줄 판정(headline) → 근거 칩(facts) → 문단 → 인용 순으로 보여 줍니다.")
 data class ReportSectionResponse(
     @field:Schema(
-        description = "절 key. overview(기본 현황), habits(말버릇 분석), role(방 안의 포지션), scenes(결정적 장면), scores(항목별 점수), verdict(최종 판정), advice(분석관 권고)입니다.",
-        allowableValues = ["overview", "habits", "role", "scenes", "scores", "verdict", "advice"],
+        description = "절 key. 6판부터 ruling(산타의 판결), nice(착한 짓 장부), naughty(나쁜 짓 장부), scenes(결정적 증거), scores(항목별 채점), advice(내년 선물 받는 법)입니다. " +
+            "5판까지 저장한 보고서는 overview(기본 현황), habits(말버릇 분석), role(방 안의 포지션), verdict(최종 판정)도 옵니다.",
+        allowableValues = ["ruling", "nice", "naughty", "scenes", "scores", "advice", "overview", "habits", "role", "verdict"],
     )
     val key: String,
-    @field:Schema(description = "절 제목(서버 상수, 번호 포함). 예전에 저장한 보고서는 그때 제목(예: 1. 조사 개요)이 그대로 옵니다.", example = "1. 기본 현황")
+    @field:Schema(description = "절 제목(서버 상수, 번호 포함). 예전에 저장한 보고서는 그때 제목(예: 1. 기본 현황)이 그대로 옵니다.", example = "1. 산타의 판결")
     val heading: String,
     @field:Schema(
         description = "절의 한 줄 판정(36자 이하, 분석관의 결론). 예전(4판 전) 보고서거나 서버 검증에서 뺐으면 null입니다.",
         nullable = true,
-        example = "이분은 밤 11시에 방을 깨웁니다",
+        example = "밤 11시마다 방을 깨운 야간 소집범입니다",
     )
     val headline: String?,
     @field:ArraySchema(

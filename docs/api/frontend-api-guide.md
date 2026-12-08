@@ -503,9 +503,9 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `report.title` | string | 아님 | 보고서 제목(40자 이하) |
 | `report.lead` | string | 아님 | 요약 단락 하나. 4판부터는 `summary_points`를 이어 붙인 글이다. `summary_points`가 비었을 때(예전 보고서)만 제목 아래에 찍는다 |
 | `report.summary_points` | string[] | 아님 | 분석 요약 줄(2026-12-08 추가, 보통 3줄, 줄마다 80자 이하). 제목 아래 짧은 목록으로 찍는다. 예전 보고서는 빈 배열이다 |
-| `report.sections` | array | 아님 | 절 목록. 늘 일곱 절이 이 순서로 온다 |
-| `report.sections[].key` | string | 아님 | `overview`(기본 현황), `habits`(말버릇 분석), `role`(방 안의 포지션), `scenes`(결정적 장면), `scores`(항목별 점수), `verdict`(최종 판정), `advice`(분석관 권고) |
-| `report.sections[].heading` | string | 아님 | 절 제목(서버 상수, 번호 포함, 예: `"1. 기본 현황"`, 4판 전 보고서는 `"1. 조사 개요"`). 그대로 찍는다 |
+| `report.sections` | array | 아님 | 절 목록. 6판(2026-12-09)부터는 늘 여섯 절이 이 순서로 온다. 5판까지 저장한 보고서는 그때의 일곱 절이 그대로 온다 |
+| `report.sections[].key` | string | 아님 | 6판부터 `ruling`(산타의 판결), `nice`(착한 짓 장부), `naughty`(나쁜 짓 장부), `scenes`(결정적 증거), `scores`(항목별 채점), `advice`(내년 선물 받는 법). 5판까지 저장한 보고서는 `overview`(기본 현황), `habits`(말버릇 분석), `role`(방 안의 포지션), `scenes`(결정적 장면), `scores`(항목별 점수), `verdict`(최종 판정), `advice`(분석관 권고)다. 화면은 `scenes`만 따로 그리고 다른 key로는 나누지 않는다 |
+| `report.sections[].heading` | string | 아님 | 절 제목(서버 상수, 번호 포함, 예: `"1. 산타의 판결"`, 5판까지 저장한 보고서는 `"1. 기본 현황"`, 4판 전 보고서는 `"1. 조사 개요"`). 그대로 찍는다 |
 | `report.sections[].headline` | string | 가능 | 절의 한 줄 판정(2026-12-08 추가, 36자 이하). 절 제목 바로 아래 굵게 찍는다. 예전 보고서거나 서버가 뺐으면 `null`이다 |
 | `report.sections[].facts` | string[] | 아님 | 숫자를 담은 짧은 근거 칩(2026-12-08 추가, 칩마다 30자 이하, 많아야 4개). 한 줄 판정 아래 카드 칩 모양으로 찍는다. 숫자는 서버가 센 값뿐이다. 없으면 빈 배열이다 |
 | `report.sections[].paragraphs` | string[] | 아님 | 문단(절마다 2~4개, `scenes`는 인용 수만큼). 문단마다 `<p>` 하나로 찍는다 |
@@ -513,18 +513,20 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `report.sections[].quotes[].text` | string | 아님 | 본인 말풍선(이름 가림, 근거 카드 `quote`와 같은 규칙) |
 | `report.sections[].quotes[].note` | string | 가능 | 인용 아래 짧은 설명(40자 이하) |
 
-`scenes` 절은 `quotes[i]`가 `paragraphs[i]`의 장면이다. 둘의 개수가 같고(2~4개) 인용 블록 다음에 그 문단을 붙여 그린다. 다른 절에 인용이 있으면 문단 뒤에 순서대로 둔다.
+6판 보고서는 "올해 얼마나 착했고 얼마나 나빴나"에 답하는 산타의 착한 짓·나쁜 짓 장부다. 판결(착한 아이인지 나쁜 아이인지, 총점과 컷)부터 말하고, 착한 짓과 나쁜 짓을 하나씩 적은 뒤 증거와 항목별 채점으로 받친다. 요약 세 줄은 판결과 총점, 가장 착한 짓, 가장 나쁜 짓 순이다.
+
+`scenes` 절은 `quotes[i]`가 `paragraphs[i]`의 장면이다. 6판부터는 문단마다 그 말이 착한 증거인지 나쁜 증거인지 밝힌다. 둘의 개수가 같고(2~4개) 인용 블록 다음에 그 문단을 붙여 그린다. 다른 절에 인용이 있으면 문단 뒤에 순서대로 둔다.
 
 ```json
 "report": {
-  "title": "밤 11시의 소집 담당자 분석 보고서",
-  "lead": "총점 73.90점으로 선물 컷 65점을 +8.90점 차로 넘겼습니다. 밤 11시에 349개, … 이 방의 소집 담당입니다.",
-  "summary_points": ["총점 73.90점으로 선물 컷 65점을 +8.90점 차로 넘겼습니다.", "밤 11시에 349개, '고마워' 53번이 이분의 대표 습관입니다.", "말풍선 3,412개로 약속을 먼저 꺼내는 이 방의 소집 담당입니다."],
+  "title": "'고마워' 장인의 밤 11시 소집 판결문",
+  "lead": "총점 73.90점, 선물 컷 65점을 +8.90점 넘긴 착한 아이입니다. 가장 착한 짓은 … 야간 소집입니다.",
+  "summary_points": ["총점 73.90점, 선물 컷 65점을 +8.90점 넘긴 착한 아이입니다.", "가장 착한 짓은 '고마워' 53번으로 도움받은 순간마다 인사를 챙긴 일입니다.", "가장 나쁜 짓은 밤 11시에 349개를 쏟아 방을 깨운 야간 소집입니다."],
   "sections": [
-    { "key": "overview", "heading": "1. 기본 현황", "headline": "이분이 이 방의 대화량을 떠받칩니다", "facts": ["말풍선 3,412개 · 방 평균 2.4배", "최장 23일 연속 출근"],
-      "paragraphs": ["결론부터 말씀드리면 이분은 이 방의 엔진입니다. …", "활동의 꾸준함도 눈에 띄는데, …"], "quotes": [] },
-    { "key": "scenes", "heading": "4. 결정적 장면", "headline": "결정적 장면은 모임을 여는 한마디입니다", "facts": ["'고마워' 53번"],
-      "paragraphs": ["첫 장면은 모임을 여는 말입니다. …", "두 번째 장면은 …"],
+    { "key": "ruling", "heading": "1. 산타의 판결", "headline": "착한 아이, 선물 명단에 넉넉히 올랐습니다", "facts": ["총점 73.90점", "컷 65점 · +8.90점"],
+      "paragraphs": ["산타의 판결은 착한 아이입니다. …", "판결을 기울게 한 것은 말의 양보다 말의 방향입니다. …"], "quotes": [] },
+    { "key": "scenes", "heading": "4. 결정적 증거", "headline": "증거 둘 다 착한 쪽으로 기울었습니다", "facts": ["'고마워' 53번"],
+      "paragraphs": ["첫 증거는 착한 증거입니다. …", "두 번째 증거도 착한 증거입니다. …"],
       "quotes": [
         { "text": "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", "note": "3월, 모임 날짜를 정하던 중" },
         { "text": "고마워 진짜 덕분에 살았다", "note": "도움을 받은 뒤 바로 남긴 말" }
@@ -533,7 +535,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 }
 ```
 
-일곱 절 가운데 두 절만 적은 합성 예시다.
+여섯 절 가운데 두 절만 적은 합성 예시다.
 
 #### 카드 공통 필드
 
