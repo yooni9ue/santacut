@@ -18,6 +18,8 @@ java {
 }
 
 repositories {
+	// CI 러너가 Maven Central에서 429(요청 과다)를 자주 받아 이미지 빌드가 깨진다. 구글이 운영하는 Maven Central 미러를 먼저 보고, 없으면 원본에서 받는다.
+	maven("https://maven-central.storage-download.googleapis.com/maven2/")
 	mavenCentral()
 }
 
