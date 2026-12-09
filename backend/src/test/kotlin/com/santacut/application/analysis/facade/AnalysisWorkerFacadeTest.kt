@@ -83,7 +83,7 @@ import kotlin.test.assertTrue
 
 /**
  * 분석 작업자가 AI 점수 클라이언트를 바꿔 끼운 상태에서 성공, 실패, 연속 처리, 시즌 마감을 처리하는지 확인한다.
- * AI 호출마다 DB의 최신 채점 프롬프트를 쓰는지, 같은 채점 입력의 재제출에 지난 결과를 다시 쓰는지,
+ * AI 호출마다 DB의 최신 채점 프롬프트를 쓰는지, 같은 입력 재사용을 켰을 때 같은 채점 입력의 재제출에 지난 결과를 다시 쓰는지,
  * 호출 전 차단, 제공자 차단, 앱 안의 비용 가드도 확인한다.
  * 대기열 전체를 보는 작업자라 다른 통합 테스트와 섞이지 않게 `build/worker-test.db`를 따로 쓰고 테스트마다 비운다.
  * 작업자를 멈추게 하는 테스트는 멈춤 상태가 앱 메모리에 남으므로 끝난 뒤 컨텍스트를 새로 띄운다.
@@ -98,6 +98,8 @@ import kotlin.test.assertTrue
         "santacut.scheduling.enabled=false",
         // 호출 수와 사용량을 세는 검증은 한 번 묻는 예전 흐름 기준이다. 중앙값 반복은 ScoringChunksTest·ScoreAnswersTest가 본다.
         "santacut.score.sampling.samples=1",
+        // 같은 입력 재사용은 기본으로 꺼져 있다. 이 클래스의 재사용 테스트는 켠 상태를 본다. 끈 상태는 AnalysisWorkerFreshScoringTest가 본다.
+        "santacut.analysis.reuse-same-digest=true",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)

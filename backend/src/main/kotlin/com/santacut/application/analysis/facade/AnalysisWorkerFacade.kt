@@ -26,7 +26,7 @@ import java.util.concurrent.Future
 /**
  * 대기 중인 분석 작업을 꺼내 AI 점수를 매기고 순위 다시 계산을 요청하는 백그라운드 작업자.
  *
- * 흐름은 `작업 잡기 → 조서 준비 → 같은 입력이면 지난 결과 재사용, 아니면 채점 → 팩폭 준비 → 결과 기록(대체 문장 리캡) → 장문 보고서 시작 → 팩폭 쓰기 → 리캡 완성 → 보고서 반영`,
+ * 흐름은 `작업 잡기 → 조서 준비 → (재사용을 켰고) 같은 입력이면 지난 결과 재사용, 아니면 채점 → 팩폭 준비 → 결과 기록(대체 문장 리캡) → 장문 보고서 시작 → 팩폭 쓰기 → 리캡 완성 → 보고서 반영`,
  * 실패하면 `정리`다. 장문 보고서([RecapReportRunner])는 팩폭 작가와 나란히 돌아 리캡 대기를 늘리지 않는다.
  * 채점이 끝나면 평가·조서와 서버 대체 문장으로 채운 리캡을 작가 대기 표시와 함께 한 트랜잭션에 저장하고 작업을 성공으로 끝낸다.
  * 그래서 작업이 RANKING_PENDING이 되면 결과 화면으로 바로 넘어가고, `GET /v1/me/recap`은 작가 문장이 올 때까지 숫자·기록 카드만 `recap_pending: true`로 돌려준다.
@@ -86,7 +86,8 @@ class AnalysisWorkerFacade(
     }
 
     /**
-     * 조서를 미리 만들어 두고, 채점 입력이 지난번과 같으면 지난 결과를 다시 쓰고, 아니면 AI 점수를 받아 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
+     * 조서를 미리 만들어 두고, 재사용을 켰고(santacut.analysis.reuse-same-digest) 채점 입력이 지난번과 같으면 지난 결과를 다시 쓰고, 아니면 AI 점수를 받아 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
+     * 재사용은 기본으로 꺼져 있어, 같은 파일을 다시 올려도 채점·팩폭 작가·장문 보고서를 모두 새로 부른다.
      * 팩폭 준비(작가 입력 조립)는 작업 성공이 제출 원문을 지우기 전에 한다.
      * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른 뒤 재사용한다.
      * 팩폭 쓰기는 실패해도 대체 문장으로 채우므로 채점 결과 기록을 막지 않는다. 장문 보고서는 작가와 나란히 쓰고, 끝난 몫(묶음)부터 보고서 스레드에서 반영한다.
@@ -96,7 +97,7 @@ class AnalysisWorkerFacade(
     private fun reuseOrScore(job: AnalysisJob) {
         val attempt = scoring.prepare(job, promptService.latest(PromptName.SCORE))
         val dossier = heldJobs.draftDossier(job)
-        if (reuseSameDigest(job, attempt, dossier)) return
+        if (heldJobs.reusesSameDigest() && reuseSameDigest(job, attempt, dossier)) return
         val scored = score(attempt)
         val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier)
         val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))

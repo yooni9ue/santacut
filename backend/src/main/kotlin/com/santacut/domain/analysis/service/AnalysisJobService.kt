@@ -14,6 +14,7 @@ import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.IdempotencyKey
 import com.santacut.domain.analysis.model.ScoringFailure
 import com.santacut.domain.global.config.AnalysisPacingProperties
+import com.santacut.domain.global.config.AnalysisReuseProperties
 import com.santacut.domain.global.config.AnalysisStreamProperties
 import com.santacut.domain.global.config.AppProperties
 import com.santacut.domain.global.config.ClientRateLimitProperties
@@ -42,6 +43,7 @@ class AnalysisJobService(
     private val eventPublisher: ApplicationEventPublisher,
     analysisStreamProperties: AnalysisStreamProperties,
     analysisPacingProperties: AnalysisPacingProperties,
+    private val analysisReuseProperties: AnalysisReuseProperties,
     scoreModelProperties: ScoreModelProperties,
     roastModelProperties: RoastModelProperties,
     clientRateLimitProperties: ClientRateLimitProperties,
@@ -200,6 +202,9 @@ class AnalysisJobService(
         job.fail(code, finishedAt, digestHash)
         save(job)
     }
+
+    /** 같은 채점 입력의 재제출에 지난 결과를 다시 쓸지(santacut.analysis.reuse-same-digest). 거짓이면 올릴 때마다 새로 채점한다. */
+    fun reusesSameDigest(): Boolean = analysisReuseProperties.reuseSameDigest
 
     /** 같은 참가자가 같은 채점 입력([digestHash])으로 낸 작업 가운데 가장 최근에 끝난 것. */
     fun findSameDigest(job: AnalysisJob, digestHash: String): AnalysisJob? =
