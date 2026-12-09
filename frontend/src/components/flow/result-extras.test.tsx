@@ -137,17 +137,17 @@ test("a finished wait without a report still reads as a report, each card laid o
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
 });
 
-test("once the lead part lands the report shows with skeleton sections in place of the ones still being written", async () => {
+test("a partly written report is never drawn: the whole-report skeleton stays until the report is done", async () => {
   const lead: RecapReport = { ...report, sections: [report.sections[0], { ...report.sections[0], key: "scores", heading: "5. 항목별 채점", quotes: [] }] };
   renderDeck({ ...recap, ranking_pending: true, report: lead, report_pending: true, recap_pending: false, report_sections_pending: ["nice", "naughty", "scenes", "advice"] });
-  const page = await screen.findByRole("article", { name: report.title });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const page = within(region).getByRole("article", { name: "산타 분석 보고서 작성 중" });
+  expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
     "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법",
   ]);
-  const pendingNice = within(page).getByRole("region", { name: "2. 착한 짓 장부" });
-  expect(pendingNice.querySelectorAll(".flow-recap-report-placeholder")).toHaveLength(2);
-  expect(within(page).getByRole("region", { name: "5. 항목별 채점" }).querySelector(".flow-recap-report-placeholder")).toBeNull();
-  expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
+  expect(screen.queryByRole("article", { name: report.title })).toBeNull();
+  expect(screen.queryByText(report.sections[0].headline!)).toBeNull();
 });
 
 test("sections that never land are left out once the report is settled", async () => {
@@ -194,7 +194,7 @@ test("polling keeps going while the cards or the report are pending and the repo
   expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
 });
 
-test("while the recap stream is live the page only polls slowly, and a pushed recap replaces the skeleton with the report", async () => {
+test("while the recap stream is live the page only polls slowly, and only the pushed finished report replaces the skeleton", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     const waiting = { ...recap, ranking_pending: true, recap_pending: true, report: null, report_pending: true };
@@ -205,7 +205,11 @@ test("while the recap stream is live the page only polls slowly, and a pushed re
     expect(await screen.findByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(RECAP_STREAM_SAFETY_POLL_MS - 500));
     expect(adapter).toHaveBeenCalledTimes(1);
-    act(() => { client.setQueryData(["me", "recap"], { ...waiting, report, report_sections_pending: ["nice"] }); });
+    act(() => { client.setQueryData(["me", "recap"], { ...waiting, recap_pending: false, report, report_sections_pending: ["nice"] }); });
+    expect(screen.getByRole("article", { name: "산타 분석 보고서 작성 중" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: report.title })).toBeNull();
+    act(() => { client.setQueryData(["me", "recap"], { ...waiting, recap_pending: false, report, report_pending: false, report_sections_pending: [] }); });
     expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();
+    expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
   } finally { vi.useRealTimers(); }
 });

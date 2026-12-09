@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { getMyRecap, isRecapSettled, isRecapShowable, pendingReportSections, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
+import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -99,33 +99,40 @@ test("no recap at all counts as settled, so the dance does not wait for nothing"
   expect(isRecapSettled({ ...recap, ranking_pending: true })).toBe(true);
 });
 
-test("the dance leaves as soon as the report's lead part is visible, even while later sections are pending", async () => {
+test("the dance keeps waiting while the report's lead part is visible but later sections are pending, and leaves once it is done", async () => {
   vi.useFakeTimers();
   try {
-    const report = { title: "보고서", lead: "요약", sections: [{ key: "ruling", heading: "1. 산타의 판결", paragraphs: ["판결"], quotes: [] }] };
-    const responses = [{ ...recap, report_pending: true, report: null }, { ...recap, report_pending: true, report, report_sections_pending: ["nice"] }];
+    const lead = { title: "보고서", lead: "요약", sections: [{ key: "ruling", heading: "1. 산타의 판결", paragraphs: ["판결"], quotes: [] }] };
+    const report = { ...lead, sections: [...lead.sections, { key: "nice", heading: "2. 착한 짓 장부", paragraphs: ["장부"], quotes: [] }] };
+    const responses = [
+      { ...recap, report_pending: true, report: null },
+      { ...recap, report_pending: true, report: lead, report_sections_pending: ["nice"] },
+      { ...recap, report_pending: false, report, report_sections_pending: [] },
+    ];
     const adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: responses.shift() }));
     api.defaults.adapter = adapter;
     const onDone = vi.fn();
     waitForSettledRecap(onDone);
     await vi.advanceTimersByTimeAsync(0);
-    expect(onDone).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
     expect(adapter).toHaveBeenCalledTimes(2);
+    expect(onDone).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
+    expect(adapter).toHaveBeenCalledTimes(3);
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(onDone.mock.calls[0][0]).toMatchObject({ report_pending: true, report });
+    expect(onDone.mock.calls[0][0]).toMatchObject({ report_pending: false, report });
   } finally { vi.useRealTimers(); }
 });
 
-test("the result page can open once the report is visible or will not come, without waiting for the card text", () => {
+test("the result page opens only once the card text and the whole report are written or will not come", () => {
   const report = { title: "보고서", lead: "", sections: [] };
-  expect(isRecapShowable(null)).toBe(true);
-  expect(isRecapShowable({ ...recap, report_pending: true, report: null })).toBe(false);
-  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: true, report: null })).toBe(false);
-  expect(isRecapShowable({ ...recap, report_pending: true, report })).toBe(true);
-  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: true, report })).toBe(true);
-  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: false, report: null })).toBe(true);
-  expect(isRecapShowable({ ...recap, report_pending: false, report: null })).toBe(true);
+  expect(isRecapSettled(null)).toBe(true);
+  expect(isRecapSettled({ ...recap, report_pending: true, report: null })).toBe(false);
+  expect(isRecapSettled({ ...recap, report_pending: true, report })).toBe(false);
+  expect(isRecapSettled({ ...recap, recap_pending: true, report_pending: true, report })).toBe(false);
+  expect(isRecapSettled({ ...recap, recap_pending: true, report_pending: false, report })).toBe(false);
+  expect(isRecapSettled({ ...recap, report_pending: false, report })).toBe(true);
+  expect(isRecapSettled({ ...recap, report_pending: false, report: null })).toBe(true);
 });
 
 class Stream extends EventTarget {
@@ -135,7 +142,7 @@ class Stream extends EventTarget {
 }
 const sendRecap = (data: unknown) => Stream.instance.dispatchEvent(new MessageEvent("recap", { data: JSON.stringify(data) }));
 
-test("the dance listens to the recap stream and leaves on the event that makes the report visible, without polling", async () => {
+test("the dance listens to the recap stream and leaves only on the event that settles the recap, without polling", async () => {
   vi.stubGlobal("EventSource", Stream);
   try {
     const adapter = vi.fn<AxiosAdapter>();
@@ -147,8 +154,12 @@ test("the dance listens to the recap stream and leaves on the event that makes t
     expect(onDone).not.toHaveBeenCalled();
     const report = { title: "보고서", lead: "요약", sections: [] };
     sendRecap({ ...recap, recap_pending: true, report_pending: true, report });
+    sendRecap({ ...recap, recap_pending: false, report_pending: true, report });
+    expect(onDone).not.toHaveBeenCalled();
+    expect(Stream.instance.close).not.toHaveBeenCalled();
+    sendRecap({ ...recap, recap_pending: false, report_pending: false, report });
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(onDone.mock.calls[0][0]).toMatchObject({ recap_pending: true, report });
+    expect(onDone.mock.calls[0][0]).toMatchObject({ recap_pending: false, report_pending: false, report });
     expect(Stream.instance.close).toHaveBeenCalledTimes(1);
     expect(adapter).not.toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); }
@@ -165,13 +176,6 @@ test("the dance falls back to polling when the recap stream drops", async () => 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(adapter).toHaveBeenCalledTimes(1);
   } finally { vi.unstubAllGlobals(); }
-});
-
-test("pending report sections are those still being written and not yet in the report", () => {
-  const report = { title: "보고서", lead: "", sections: [{ key: "ruling", heading: "1. 산타의 판결", paragraphs: [], quotes: [] }] };
-  expect(pendingReportSections({ report, report_pending: true, report_sections_pending: ["ruling", "nice", "advice"] })).toEqual(["nice", "advice"]);
-  expect(pendingReportSections({ report, report_pending: false, report_sections_pending: ["nice"] })).toEqual([]);
-  expect(pendingReportSections({ report, report_pending: true })).toEqual([]);
 });
 
 test("recap polls faster while the report is being written", () => {

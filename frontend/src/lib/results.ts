@@ -89,7 +89,7 @@ export async function getMyRecap(signal?: AbortSignal) {
   }
 }
 export const RECAP_POLL_MS = 3_000;
-/** While report sections are still being written, poll faster so each finished section shows up soon after it lands. */
+/** While the report is still being written, poll faster so the finished report shows up soon after it lands. */
 export const RECAP_REPORT_POLL_MS = 1_500;
 /** While the recap SSE stream is open, a slow safety poll still runs so the page never freezes if the stream goes quiet (time-based pending ends, ranking). */
 export const RECAP_STREAM_SAFETY_POLL_MS = 5_000;
@@ -101,19 +101,11 @@ export function recapRefetchInterval(state: { status: "pending" | "error" | "suc
   if (data?.report_pending) return RECAP_REPORT_POLL_MS;
   return data?.ranking_pending || data?.recap_pending ? RECAP_POLL_MS : false;
 }
-/** Report section keys still being written and not yet in the report; empty when nothing is pending. */
-export function pendingReportSections(recap: Pick<RecapResponse, "report" | "report_pending" | "report_sections_pending">) {
-  if (!recap.report_pending) return [];
-  const written = new Set((recap.report?.sections ?? []).map(section => section.key));
-  return (recap.report_sections_pending ?? []).filter(key => !written.has(key));
-}
-/** The deck text and the report are final: written, or definitively absent (no recap at all counts as final). */
-export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
 /**
- * The result page can open: the report is visible (its lead part landed) or will not come.
- * It does not wait for the card text (recap_pending): the result page shows the early cards and the rest arrive there.
+ * The deck text and the report are final: written, or definitively absent (no recap at all counts as final).
+ * The dance waits for this before opening the result page, so the report shows whole on arrival (owner request 2026-12-10).
  */
-export const isRecapShowable = (recap: RecapResponse | null) => !recap || recap.report != null || !recap.report_pending;
+export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
 /**
  * Recap stream (SSE, GET /v1/me/recap/events): the server sends the current recap at once and again whenever the card text or a report part lands.
  * Closes itself once the recap is settled (the browser would otherwise reconnect after the server closes). onDisconnect runs once if the stream
@@ -137,10 +129,10 @@ export function watchRecap(onRecap: (recap: RecapResponse | null) => void, onDis
   return stop;
 }
 export const RECAP_WAIT_POLL_MS = 2_500;
-/** The server gives the report up to 100s; past this the result page's own skeleton and polling take over. */
+/** The server gives the report up to 100s; past this the result page's own waiting state and polling take over. */
 export const RECAP_WAIT_CAP_MS = 110_000;
 /**
- * Waits until the recap can be shown (isRecapShowable) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
+ * Waits until the recap is settled (isRecapSettled: card text and the whole report written) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
  * polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
  * Returns a cleanup that stops listening and polling.
  */
@@ -156,13 +148,13 @@ export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undef
     try {
       last = await getMyRecap(controller.signal);
       if (controller.signal.aborted) return;
-      if (isRecapShowable(last)) { finish(); return; }
+      if (isRecapSettled(last)) { finish(); return; }
     } catch {
       if (controller.signal.aborted) return;
     }
     timer = setTimeout(check, RECAP_WAIT_POLL_MS);
   }
-  stopStream = watchRecap(recap => { last = recap; if (isRecapShowable(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
+  stopStream = watchRecap(recap => { last = recap; if (isRecapSettled(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
   return stop;
 }
 export async function createShare() {

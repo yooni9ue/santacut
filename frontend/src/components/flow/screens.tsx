@@ -201,8 +201,8 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // Keep dancing after the deck is saved until the report is visible (its lead part landed) or will not come (or the wait cap passes),
-  // then seed the result page's recap cache so the report shows on arrival. The card text is not awaited: it and later sections fill in on the result page.
+  // Keep dancing after the deck is saved until the card text and the whole report are written or will not come (or the wait cap passes),
+  // then seed the result page's recap cache so the whole report shows on arrival. No result link shows before that (owner request 2026-12-10).
   const client = useQueryClient();
   const [settled, setSettled] = useState(false);
   const [noteIndex, setNoteIndex] = useState(0);
@@ -226,7 +226,7 @@ function LiveAnalysisScreen() {
   if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
   const title = writingReport ? "산타가 보고서를 쓰는 중." : !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
-  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingReport ? "보고서까지 다 쓰면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
+  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingReport ? "보고서까지 다 쓰면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={settled ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
       <SantaDance active={!failed && !error} />
       <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{writingReport ? <p>{reportWaitNotes[noteIndex]}</p> : !recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
