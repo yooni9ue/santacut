@@ -7,6 +7,7 @@ import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
+import com.santacut.domain.roast.model.ReportSectionGroup
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastReportQuote
 import com.santacut.domain.roast.model.RoastReportSection
@@ -63,6 +64,19 @@ class RecapReportServiceTest {
         assertEquals(ReportSectionKind.keys(), report.sections.map(RoastReportSection::key))
         assertEquals(listOf(LINES[0], LINES[2]), report.sections.single { section -> section.key == "scenes" }.quotes.map(RoastReportQuote::text))
         assertEquals(1, usages.size)
+    }
+
+    @Test
+    fun `묶음 입력 JSON은 그 묶음 유행어 몫을 slang_pool로 싣고 한 번 쓰기는 팔레트 전부를 싣는다`() {
+        val service = serviceOf(ScriptedChatModel(listOf("{}")))
+        val input = service.input(brief, null)
+
+        assertFalse("\"slang_pool\"" in TestRoasts.mapper.writeValueAsString(input), "몫을 정하기 전 입력에는 싣지 않는다")
+        (ReportSectionGroup.entries + null).forEach { group ->
+            val sent = TestRoasts.mapper.readTree(TestRoasts.mapper.writeValueAsString(service.inputFor(input, group)))
+            val pool = sent.path("slang_pool").values().map { slang -> slang.asString() }
+            assertEquals(group?.slangPool ?: ReportSectionGroup.SLANG_PALETTE, pool, group?.name ?: "전체")
+        }
     }
 
     @Test

@@ -60,8 +60,9 @@ class RecapReportService(
     /** 보고서를 묶음으로 나눠 동시에 부르는지([RoastModelProperties.reportParallelEnabled]). 거짓이면 전체를 한 번에 부른다. */
     fun isParallel(): Boolean = properties.reportParallelEnabled
 
-    /** 묶음 [group](null이면 전체)을 쓰게 한 보고서 입력. 전체면 여섯 절을 모두 쓰게 한다. */
-    fun inputFor(input: RecapReportInput, group: ReportSectionGroup?): RecapReportInput = input.writing(group?.keys() ?: ReportSectionKind.keys())
+    /** 묶음 [group](null이면 전체)을 쓰게 한 보고서 입력. 유행어는 그 묶음 몫만 준다. 전체면 여섯 절과 유행어 팔레트 전부를 준다. */
+    fun inputFor(input: RecapReportInput, group: ReportSectionGroup?): RecapReportInput =
+        input.writing(group?.keys() ?: ReportSectionKind.keys(), group?.slangPool ?: ReportSectionGroup.SLANG_PALETTE)
 
     /** 호출 전 비용 확인에 쓰는 어림 사용량(호출 한 번). 묶음 [group]이면 어림 출력을 그 묶음 몫으로 잡는다. */
     fun estimateUsage(input: RecapReportInput, prompt: Prompt, group: ReportSectionGroup? = null): ModelUsage =

@@ -22,6 +22,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property participantCount 본인을 포함한 대화 참여자 수. 모르면 싣지 않는다.
  * @property writeSections 이번 호출에서 쓸 절 key(7판부터). 묶음으로 나눠 부르면 그 묶음의 절이고, 한 번에 부르면 여섯 절 모두다. ruling이 있을 때만 제목과 요약 줄도 쓴다.
  *   비었으면 싣지 않는다(6판까지의 입력).
+ * @property slangPool 이번 호출에서 쓸 수 있는 유행어(9판부터). 묶음으로 나눠 부르면 그 묶음 몫([ReportSectionGroup.slangPool])이라 묶음끼리 겹치지 않고,
+ *   한 번에 부르면 팔레트 전부([ReportSectionGroup.SLANG_PALETTE])다. 비었으면 싣지 않는다.
  */
 data class RecapReportInput(
     val verdict: ReportVerdict,
@@ -38,7 +40,8 @@ data class RecapReportInput(
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("chat_type") val chatType: String?,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("participant_count") val participantCount: Int?,
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("write_sections") val writeSections: List<String> = emptyList(),
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("slang_pool") val slangPool: List<String> = emptyList(),
 ) {
-    /** 절 [keys]만 쓰게 한 입력. */
-    fun writing(keys: List<String>): RecapReportInput = copy(writeSections = keys)
+    /** 절 [keys]만 쓰고 유행어는 [slangPool]에서만 고르게 한 입력. */
+    fun writing(keys: List<String>, slangPool: List<String>): RecapReportInput = copy(writeSections = keys, slangPool = slangPool)
 }
