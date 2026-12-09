@@ -71,6 +71,19 @@ class ReportAnswerTest {
     }
 
     @Test
+    fun `해요체와 느낌표로 쓴 문단도 통과하고 입력에 없는 숫자를 쓴 문장만 뺀다`() {
+        val lively = answer.withSection(ReportSectionKind.RULING) { section ->
+            section.copy(paragraphs = listOf("$HAEYO_FIRST $HAEYO_INVENTED $HAEYO_LAST", HAEYO_SECOND))
+        }
+
+        val check = lively.review(grounds)
+        val report = assertNotNull(check.report, check.reason)
+        val paragraphs = report.sections.single { section -> section.key == ReportSectionKind.RULING.key }.paragraphs
+        assertEquals(listOf("$HAEYO_FIRST $HAEYO_LAST", HAEYO_SECOND), paragraphs)
+        assertEquals(1, check.dropped)
+    }
+
+    @Test
     fun `숫자 문장을 빼고 나서 절 문단이 하한보다 적으면 떨어진다`() {
         val emptied = answer.withSection(ReportSectionKind.RULING) { section -> section.copy(paragraphs = listOf(section.paragraphs.first(), INVENTED_SENTENCE)) }
 
@@ -243,5 +256,11 @@ class ReportAnswerTest {
                 "{\"key\":\"verdict\",\"heading\":\"6. 최종 판정\",\"paragraphs\":[\"옛 판정 문단입니다.\"],\"quotes\":[]}]}"
         private const val INVENTED_SENTENCE = "대상자는 올해 4,821번 방을 열어 대화를 확인한 것으로 보이며, 감사팀은 이 숫자를 대상자의 성실함을 보여 주는 가장 강한 근거로 본다."
         private const val PARTNER_LINE = "내일 늦으면 진짜 두고 간다"
+
+        /** 8판 말투(해요체, 느낌표, 요즘 유행어)로 쓴 판결 문단 문장들(합성). */
+        private const val HAEYO_FIRST = "산타 장부를 펼치자마자 결론이 나왔어요! 총점 73.90점으로 선물 컷 65점을 +8.90점 넘겼으니 이번 판결은 착한 아이 쪽이거든요."
+        private const val HAEYO_INVENTED = "루돌프가 세어 보니 방을 4,821번이나 열었더라고요!"
+        private const val HAEYO_LAST = "'고마워'를 53번 외친 걸 보면 공감 적립은 반박불가잖아요."
+        private const val HAEYO_SECOND = "그래도 엘프 감사팀이 그냥 넘어가진 않았어요. '화이팅'을 18번 날리면서 정작 장소 정하기는 남에게 넘긴 장면이 걸렸는데, 굴뚝 앞에서 한 번 더 생각해 볼 일이죠. 엄… 그래도 미워할 수는 없는 판결이에요!"
     }
 }
