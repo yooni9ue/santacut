@@ -118,7 +118,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
       <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 보고서</h2></div><span>{report ? `${report.sections.length}개 항목의 판정` : "작성 중"}</span></div>
       {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />
         : <RecapReportSkeleton cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />}
-      {!recap.recap_pending && shareCard && <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>결론 카드로 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
+      {!recap.recap_pending && !writing && shareCard && <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>결론 카드로 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
