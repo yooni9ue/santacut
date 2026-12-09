@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useRef, useState } from "react";
-import { getMyRecap, pendingReportSections, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
+import { getMyRecap, pendingReportSections, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
 import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, type DeliveryReveal } from "./recap-cards";
 import { RecapReportSkeleton, RecapReportView, reportFromCards } from "./recap-report";
@@ -23,7 +23,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     placeholderData: keepPreviousData,
     // Keep asking while the latest result waits for its rank; stop on errors or after the poll cap.
     // While the recap stream is live it pushes every update, so polling waits until it settles or drops.
-    refetchInterval: query => streaming ? false : recapRefetchInterval(query.state),
+    refetchInterval: query => { const interval = recapRefetchInterval(query.state); return streaming && interval !== false ? Math.max(interval, RECAP_STREAM_SAFETY_POLL_MS) : interval; },
   });
   const recap = recapAvailable ? recapQuery.data ?? undefined : undefined;
   const [message, setMessage] = useState("");

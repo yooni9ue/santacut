@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, recapRefetchInterval, type RecapReport, type RecapResponse } from "@/lib/results";
+import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type RecapReport, type RecapResponse } from "@/lib/results";
 import { cards, recap } from "@/test/recap-deck";
 import { ResultExtras } from "./result-extras";
 
@@ -194,7 +194,7 @@ test("polling keeps going while the cards or the report are pending and the repo
   expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
 });
 
-test("while the recap stream is live the page does not poll, and a pushed recap replaces the skeleton with the report", async () => {
+test("while the recap stream is live the page only polls slowly, and a pushed recap replaces the skeleton with the report", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     const waiting = { ...recap, ranking_pending: true, recap_pending: true, report: null, report_pending: true };
@@ -203,7 +203,7 @@ test("while the recap stream is live the page does not poll, and a pushed recap 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><ResultExtras recapAvailable streaming /></QueryClientProvider>);
     expect(await screen.findByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(RECAP_POLL_MS * 3));
+    await act(() => vi.advanceTimersByTimeAsync(RECAP_STREAM_SAFETY_POLL_MS - 500));
     expect(adapter).toHaveBeenCalledTimes(1);
     act(() => { client.setQueryData(["me", "recap"], { ...waiting, report, report_sections_pending: ["nice"] }); });
     expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();

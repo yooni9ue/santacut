@@ -91,6 +91,8 @@ export async function getMyRecap(signal?: AbortSignal) {
 export const RECAP_POLL_MS = 3_000;
 /** While report sections are still being written, poll faster so each finished section shows up soon after it lands. */
 export const RECAP_REPORT_POLL_MS = 1_500;
+/** While the recap SSE stream is open, a slow safety poll still runs so the page never freezes if the stream goes quiet (time-based pending ends, ranking). */
+export const RECAP_STREAM_SAFETY_POLL_MS = 5_000;
 /** Polls while the rank, the card text or the report is pending; stops after 80 polls (about two minutes at the report pace). */
 export const RECAP_POLL_LIMIT = 80;
 export function recapRefetchInterval(state: { status: "pending" | "error" | "success"; data?: RecapResponse | null; dataUpdateCount: number }) {
