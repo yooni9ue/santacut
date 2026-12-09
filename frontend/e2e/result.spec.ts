@@ -257,6 +257,8 @@ test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물�
   await page.clock.runFor(3_100);
   // The deck is saved but the report is still being written: keep dancing.
   await expect(page.getByRole("heading", { name: "산타가 보고서를 쓰는 중." })).toBeVisible();
+  // No way into the result before the report is done.
+  await expect(page.getByRole("link", { name: /내 결과 보기/ })).toHaveCount(0);
   await expect.poll(() => recapRequests).toBeGreaterThan(0);
   await page.clock.runFor(10_000);
   await expect(page).toHaveURL(/\/analysis$/);
@@ -266,7 +268,9 @@ test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물�
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
 });
 
-test("카드 문장을 아직 쓰는 중이어도 보고서 첫 묶음이 보이면 춤을 멈추고 결과로 넘어간다", async ({ page }) => {
+test("보고서 첫 묶음이 보여도 보고서가 다 될 때까지 춤 화면에 머물고, 다 되면 결과에서 보고서를 한 번에 그린다", async ({ page }) => {
+  // The dance polls on a fake clock until the whole report lands; WebKit on a dev server needs headroom over the 30s default.
+  test.setTimeout(60_000);
   const status = { id: "analysis-recap", status: "RANKING_PENDING", error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null };
   await page.route("**/v1/me/analysis", route => route.fulfill({ json: status }));
   await page.route("**/v1/analyses/analysis-recap", route => route.fulfill({ json: status }));
@@ -275,14 +279,47 @@ test("카드 문장을 아직 쓰는 중이어도 보고서 첫 묶음이 보이
     score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
     eta: null, ranking_pending: true, recap_available: true, dossier_available: false,
   } }));
-  // Only the early NUMBERS card exists while the card text is written; the report's lead part has already landed.
-  const writingCards = { ...recapDeck("cards-writing"), ranking_pending: true, recap_pending: true, report_pending: true, report: longReport };
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...writingCards, cards: writingCards.cards.slice(0, 1) } }));
+  // The card text is still being written and only the report's lead part has landed; later the whole report is done.
+  let done = false;
+  const lead = { ...longReport, sections: longReport.sections.slice(0, 1) };
+  const writing = { ...recapDeck("cards-writing"), ranking_pending: true, recap_pending: true, report_pending: true, report: lead, report_sections_pending: longReport.sections.slice(1).map(section => section.key) };
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: done
+    ? { ...recapDeck("cards-writing"), ranking_pending: true, recap_pending: false, report_pending: false, report: longReport, report_sections_pending: [] }
+    : { ...writing, cards: writing.cards.slice(0, 1) } }));
+  await page.clock.install();
   await page.goto("/analysis");
-  await expect(page).toHaveURL(/\/result$/);
+  await expect(page.getByRole("heading", { name: "산타가 보고서를 쓰는 중." })).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(page.getByRole("link", { name: /내 결과 보기/ })).toHaveCount(0);
+  done = true;
+  await expect.poll(async () => { await page.clock.runFor(2_600); return page.url(); }, { timeout: 30_000 }).toMatch(/\/result$/);
   await expect(page.getByRole("article", { name: longReport.title })).toBeVisible();
-  // The share tools wait for the finished deck.
-  await expect(page.getByRole("button", { name: "결론 카드 공유" })).toHaveCount(0);
+  await expect(page.locator(".flow-recap-report-placeholder")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "결론 카드 공유" })).toBeVisible();
+});
+
+test("보고서를 다 쓰기 전에 결과 화면을 열면 일부만 그리지 않고 뼈대 하나로 기다렸다가 다 되면 한 번에 그린다", async ({ page }) => {
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  let recapRequests = 0;
+  const lead = { ...longReport, sections: longReport.sections.slice(0, 1) };
+  await page.route("**/v1/me/recap", route => {
+    recapRequests++;
+    return route.fulfill({ json: recapRequests < 2
+      ? { ...recapDeck("partial"), ranking_pending: true, report: lead, report_pending: true, recap_pending: false, report_sections_pending: longReport.sections.slice(1).map(section => section.key) }
+      : { ...recapDeck("partial"), report: longReport, report_pending: false, recap_pending: false, report_sections_pending: [] } });
+  });
+  await page.clock.install();
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const skeleton = deck.getByRole("article", { name: "산타 분석 보고서 작성 중" });
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.getByRole("status")).toHaveText("산타 분석관이 보고서를 쓰는 중이에요");
+  await expect(deck.getByRole("article", { name: longReport.title })).toHaveCount(0);
+  await page.clock.runFor(3_100);
+  await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-report-placeholder")).toHaveCount(0);
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
