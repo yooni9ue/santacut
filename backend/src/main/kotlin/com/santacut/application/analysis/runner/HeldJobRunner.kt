@@ -1,5 +1,6 @@
 package com.santacut.application.analysis.runner
 
+import com.santacut.application.analysis.result.RecapChangeResult
 import com.santacut.application.analysis.result.SameDigestReuse
 import com.santacut.application.global.Runner
 import com.santacut.application.global.TransactionRunner
@@ -19,6 +20,7 @@ import com.santacut.domain.roast.model.RoastDraft
 import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.roast.service.RoastService
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -34,6 +36,7 @@ import kotlin.concurrent.withLock
  * 리스 토큰은 잡은 작업([AnalysisJob.leaseToken])에 있다. 리스를 잃었으면(다른 작업자가 가져갔거나 이미 끝났으면) 아무것도 쓰지 않는다.
  * 리캡 덱 완성([finishRecap])과 장문 보고서 몫 반영([finishReportPart], [finishReport])은 같은 팩폭 결과 행을 고치므로, 커밋까지 [resultLock] 안에서 한 줄로 세운다.
  * 보고서 묶음은 보고서 스레드에서 끝나는 대로 반영되므로 이 잠금이 없으면 한 반영이 다른 반영을 덮어쓸 수 있다.
+ * 이 셋은 반영이 커밋되면 리캡이 바뀌었다고([RecapChangeResult]) 알려, 열린 리캡 스트림이 새 리캡을 바로 보내게 한다.
  */
 @Runner
 class HeldJobRunner(
@@ -44,6 +47,7 @@ class HeldJobRunner(
     private val recapReportService: RecapReportService,
     private val rankingService: RankingService,
     private val transaction: TransactionRunner,
+    private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) {
     private val logger = LoggerFactory.getLogger(HeldJobRunner::class.java)
@@ -145,6 +149,7 @@ class HeldJobRunner(
         try {
             val applied = resultLock.withLock { transaction.call { roastService.complete(assessmentId, roast) } } == true
             logger.info("분석 작업 {} 리캡 덱 완성 반영 {}", job.id, applied)
+            if (applied) announceRecapChange(job)
         } catch (exception: RuntimeException) {
             logger.warn("분석 작업 {} 리캡 덱 완성 반영 실패, 대체 문장 덱으로 남는다: {}", job.id, exception.javaClass.simpleName)
         }
@@ -159,6 +164,7 @@ class HeldJobRunner(
         try {
             val applied = resultLock.withLock { transaction.call { recapReportService.applyPart(assessmentId, part) } } == true
             logger.info("분석 작업 {} 장문 보고서 {} 반영 {}(보고서 {})", job.id, name, applied, part.report != null)
+            if (applied) announceRecapChange(job)
         } catch (exception: RuntimeException) {
             logger.warn("분석 작업 {} 장문 보고서 {} 반영 실패: {}", job.id, name, exception.javaClass.simpleName)
         }
@@ -171,7 +177,9 @@ class HeldJobRunner(
     fun finishReport(job: AnalysisJob, assessmentId: String) {
         try {
             val finished = resultLock.withLock { transaction.call { recapReportService.finish(assessmentId) } } == true
-            if (finished) logger.info("분석 작업 {} 장문 보고서를 남은 묶음 없이 마쳤다", job.id)
+            if (!finished) return
+            logger.info("분석 작업 {} 장문 보고서를 남은 묶음 없이 마쳤다", job.id)
+            announceRecapChange(job)
         } catch (exception: RuntimeException) {
             logger.warn("분석 작업 {} 장문 보고서 마치기 실패, 대기 시간 뒤 카드와 끝난 절만 보여 준다: {}", job.id, exception.javaClass.simpleName)
         }
@@ -183,6 +191,9 @@ class HeldJobRunner(
      */
     fun settle(job: AnalysisJob, failure: ScoringFailure, digestHash: String? = null, billed: Boolean = false) =
         transaction.run { analysisJobService.settleFailure(job, failure, digestHash, billed, clock.instant()) }
+
+    /** 커밋한 리캡 변경을 알린다. 받는 쪽(리캡 스트림)은 스스로 실패를 삼키므로 반영 흐름을 막지 않는다. */
+    private fun announceRecapChange(job: AnalysisJob) = eventPublisher.publishEvent(RecapChangeResult(UUID.fromString(job.userId)))
 
     private fun reuseHeld(attempt: ScoringAttempt, dossier: DossierDraft?, roast: RoastDraft?, reportPlanned: Boolean): SameDigestReuse {
         val job = analysisJobService.findHeld(attempt.job) ?: return SameDigestReuse.ENDED

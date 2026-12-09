@@ -6,9 +6,9 @@
 }
 
 {$SITE_ADDRESS::80} {
-    # 진행 상황 스트림(SSE)은 압축하지 않는다. 압축기가 이벤트를 모아 두면 브라우저에 늦게 닿는다.
-    @events path /v1/analyses/*/events
-    @compressible not path /v1/analyses/*/events
+    # 진행 상황 스트림과 리캡 스트림(SSE)은 압축하지 않는다. 압축기가 이벤트를 모아 두면 브라우저에 늦게 닿는다.
+    @events path /v1/analyses/*/events /v1/me/recap/events
+    @compressible not path /v1/analyses/*/events /v1/me/recap/events
     encode @compressible zstd gzip
     # 원본 파일 업로드만 21MB(파일 20MB + multipart 여분)까지 받고, 나머지 요청 본문은 2MB로 막는다.
     @upload path /v1/analyses/files

@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+// The recap stream (SSE) is unavailable in these tests, so the dance and the result page take the recap polling path they mock below.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/v1/me/recap/events", route => route.fulfill({ status: 503, json: { code: "ANALYSIS_STREAM_LIMIT" } }));
+});
+
 test("결과 이미지를 저장하고 링크를 공유한다", async ({ page }) => {
   await page.addInitScript(() => {
     const calls: { url?: string; files?: string[] }[] = [];
@@ -227,6 +232,8 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
 });
 
 test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물고 보고서까지 끝나면 그때 결과로 넘어간다", async ({ page }) => {
+  // This walk takes about 29s on a dev server even before the recap stream; give it headroom over the 30s default.
+  test.setTimeout(60_000);
   let stage = "RECAP";
   let reportPending = true;
   let recapRequests = 0;
@@ -257,6 +264,25 @@ test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물�
   // Each poll is scheduled only after the previous response lands, so keep nudging the fake clock.
   await expect.poll(async () => { await page.clock.runFor(2_600); return page.url(); }).toMatch(/\/result$/);
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
+});
+
+test("카드 문장을 아직 쓰는 중이어도 보고서 첫 묶음이 보이면 춤을 멈추고 결과로 넘어간다", async ({ page }) => {
+  const status = { id: "analysis-recap", status: "RANKING_PENDING", error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null };
+  await page.route("**/v1/me/analysis", route => route.fulfill({ json: status }));
+  await page.route("**/v1/analyses/analysis-recap", route => route.fulfill({ json: status }));
+  await page.route("**/v1/analyses/analysis-recap/events", route => route.fulfill({ status: 503, json: { code: "ANALYSIS_STREAM_LIMIT" } }));
+  await page.route("**/v1/me/result", route => route.fulfill({ json: {
+    score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
+    eta: null, ranking_pending: true, recap_available: true, dossier_available: false,
+  } }));
+  // Only the early NUMBERS card exists while the card text is written; the report's lead part has already landed.
+  const writingCards = { ...recapDeck("cards-writing"), ranking_pending: true, recap_pending: true, report_pending: true, report: longReport };
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...writingCards, cards: writingCards.cards.slice(0, 1) } }));
+  await page.goto("/analysis");
+  await expect(page).toHaveURL(/\/result$/);
+  await expect(page.getByRole("article", { name: longReport.title })).toBeVisible();
+  // The share tools wait for the finished deck.
+  await expect(page.getByRole("button", { name: "결론 카드 공유" })).toHaveCount(0);
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
