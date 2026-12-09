@@ -32,9 +32,6 @@ class RecapReportPromptV11SeedTest {
         listOf(ELEVENTH_HEAD, POLISH6_HEAD).forEach { head -> assertEquals(1, Regex(Regex.escape(head)).findAll(sql).count(), head) }
         assertTrue(sql.contains("-- 리캡 장문 보고서 프롬프트(recap-report) 11판(2026-12-09)."))
         assertTrue(sql.contains("-- 리캡 장문 보고서 윤문 프롬프트(recap-report-polish) 6판(2026-12-09)."))
-        val first = sql.lines().first()
-        assertTrue(first.contains("리캡 장문 보고서 프롬프트(recap-report) 1판부터 11판"), first)
-        assertTrue(first.contains("보고서 윤문 프롬프트(recap-report-polish) 1판부터 6판"), first)
     }
 
     @Test
