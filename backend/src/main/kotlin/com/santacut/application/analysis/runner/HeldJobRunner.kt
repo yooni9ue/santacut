@@ -71,6 +71,9 @@ class HeldJobRunner(
      */
     fun draftDossier(job: AnalysisJob): DossierDraft? = dossierService.draft(job)
 
+    /** 같은 채점 입력의 재제출에 지난 결과를 다시 쓸지. 거짓이면 [reuseIfSameDigest]를 거치지 않고 새로 채점한다. */
+    fun reusesSameDigest(): Boolean = analysisJobService.reusesSameDigest()
+
     /**
      * 같은 참가자가 같은 채점 입력으로 낸 지난 작업이 있으면 그 결과와 조서([dossier]는 지난 조서가 없을 때 쓴다)로 이 작업을 끝낸다.
      * 리스를 잃었거나 시즌이 마감됐어도 더 할 일이 없으니 끝낸 것([SameDigestReuse.handled])으로 본다. 옮겨 적은 새 평가 ID도 돌려준다.

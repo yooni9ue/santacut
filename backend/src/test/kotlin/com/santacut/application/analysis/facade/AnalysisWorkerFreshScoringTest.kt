@@ -1,0 +1,175 @@
+package com.santacut.application.analysis.facade
+
+import com.santacut.MutableClock
+import com.santacut.TestParticipants.REGION_CODE
+import com.santacut.TestParticipants.uniqueNickname
+import com.santacut.application.analysis.command.AnalysisEventCommand
+import com.santacut.application.analysis.command.AnalysisEventCommands
+import com.santacut.application.analysis.command.AnalysisJobCommand
+import com.santacut.application.analysis.command.SubmitAnalysisCommand
+import com.santacut.application.analysis.result.AnalysisStatusResult
+import com.santacut.application.participant.command.RegisterParticipantCommand
+import com.santacut.application.participant.facade.ParticipantFacade
+import com.santacut.application.ranking.command.MyResultCommand
+import com.santacut.application.ranking.facade.RankingRebuildFacade
+import com.santacut.application.ranking.facade.ResultFacade
+import com.santacut.domain.analysis.model.AnalysisEvents
+import com.santacut.domain.analysis.model.AnalysisSubmission
+import com.santacut.domain.analysis.model.DataSource
+import com.santacut.domain.analysis.model.ModelUsage
+import com.santacut.domain.analysis.model.ScoreAnswer
+import com.santacut.domain.analysis.model.ScoringChunk
+import com.santacut.domain.analysis.model.ScoringDigest
+import com.santacut.domain.analysis.model.TranscriptTurns
+import com.santacut.domain.analysis.service.AiBudgetService
+import com.santacut.domain.prompt.model.Prompt
+import com.santacut.domain.prompt.model.PromptName
+import com.santacut.infrastructure.analysis.client.ScoreClient
+import com.santacut.infrastructure.analysis.repository.AiUsageDayRepository
+import com.santacut.infrastructure.analysis.repository.AnalysisJobRepository
+import com.santacut.infrastructure.analysis.repository.AssessmentRepository
+import com.santacut.infrastructure.prompt.repository.PromptRepository
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.BDDMockito.given
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import java.math.BigDecimal
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+
+/**
+ * 같은 입력 재사용(santacut.analysis.reuse-same-digest)이 기본값(끔)일 때, 같은 참가자가 같은 채점 입력으로 다시 내면
+ * 지난 결과를 옮겨 적지 않고 AI를 새로 불러 새 평가를 저장하는지, 순위가 그 참가자를 한 번만 세고 새 점수를 쓰는지 확인한다.
+ * 재사용을 켠 동작은 [AnalysisWorkerFacadeTest]가 본다. 대기열 전체를 보는 작업자라 `build/worker-fresh-test.db`를 따로 쓰고 테스트마다 비운다.
+ */
+@SpringBootTest(
+    properties = [
+        "spring.datasource.url=jdbc:sqlite:./build/worker-fresh-test.db",
+        "app.season-year=2099",
+        "santacut.ai.poll-delay-ms=3600000",
+        "santacut.upload.poll-delay-ms=3600000",
+        // 시작 직후 예약 폴링이 목을 부르면 이 스레드의 스텁이 다른 메서드에 붙는다. 작업자는 테스트가 직접 부른다.
+        "santacut.scheduling.enabled=false",
+        // 호출 수를 한 작업에 한 번으로 세려고 반복 호출을 끈다.
+        "santacut.score.sampling.samples=1",
+    ],
+)
+@Import(WorkerTestClockConfiguration::class)
+@MockitoBean(types = [ScoreClient::class])
+class AnalysisWorkerFreshScoringTest @Autowired constructor(
+    private val analysisWorkerFacade: AnalysisWorkerFacade,
+    private val analysisFacade: AnalysisFacade,
+    private val analysisStatusFacade: AnalysisStatusFacade,
+    private val rankingRebuildFacade: RankingRebuildFacade,
+    private val resultFacade: ResultFacade,
+    private val participantFacade: ParticipantFacade,
+    private val scoreClient: ScoreClient,
+    private val clock: MutableClock,
+    private val analysisJobRepository: AnalysisJobRepository,
+    private val assessmentRepository: AssessmentRepository,
+    private val promptRepository: PromptRepository,
+    private val aiUsageDayRepository: AiUsageDayRepository,
+    private val aiBudgetService: AiBudgetService,
+) {
+    @BeforeEach
+    fun setUp() {
+        analysisJobRepository.deleteAll()
+        aiUsageDayRepository.deleteAll()
+        promptRepository.deleteAll()
+        promptRepository.save(Prompt.initial(PromptName.SCORE, PROMPT, OPEN_TIME))
+        clock.moveTo(OPEN_TIME)
+        aiBudgetService.recordSuccess()
+        given(scoreClient.isEnabled()).willReturn(true)
+        given(scoreClient.cacheKey(anyDigest(), anyInt())).willReturn(CACHE_KEY)
+        given(scoreClient.estimateUsage(anyChunk(), anyString())).willReturn(ESTIMATE)
+    }
+
+    @Test
+    fun `재사용이 꺼져 있으면 같은 채점 입력으로 다시 내도 AI를 새로 불러 새 평가를 저장하고 순위는 새 점수로 한 번만 센다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(answerOf(FIRST_SCORE), answerOf(SECOND_SCORE))
+        val participantId = registerParticipant()
+        val first = submitAnalysis(participantId)
+        analysisWorkerFacade.processNextJob()
+        val firstStatus = rankedStatus(first)
+        val firstScore = scoreOf(participantId)
+        clock.moveTo(OPEN_TIME.plus(Duration.ofMinutes(1)))
+        val second = submitAnalysis(participantId)
+
+        analysisWorkerFacade.processNextJob()
+
+        val secondStatus = rankedStatus(second)
+        assertEquals("SUCCEEDED", secondStatus.status)
+        assertNotEquals(firstStatus.assessmentId, assertNotNull(secondStatus.assessmentId))
+        verify(scoreClient, times(2)).requestAnswer(anyChunk(), anyString())
+        assertEquals(storedDigest(first), storedDigest(second))
+        assertEquals(USAGE.inputTokens * 2, aiUsageDayRepository.findAll().single().inputTokens)
+        val latest = resultFacade.getMyResult(MyResultCommand(participantId))
+        assertNotEquals(firstScore, latest.scoreHundredths)
+        assertEquals(1, latest.rank)
+        assertEquals(1, assessmentRepository.findLatestForEachUser().count { assessment -> assessment.userId == participantId.toString() })
+    }
+
+    private fun scoreOf(participantId: UUID): Int = resultFacade.getMyResult(MyResultCommand(participantId)).scoreHundredths
+
+    private fun storedDigest(job: AnalysisJobCommand): String =
+        assertNotNull(analysisJobRepository.findById(job.jobId.toString()).orElseThrow().digestHash)
+
+    private fun registerParticipant(): UUID =
+        participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE)).id
+
+    private fun submitAnalysis(participantId: UUID): AnalysisJobCommand {
+        val occurredAt = OPEN_TIME.minus(Duration.ofDays(1))
+        val events = AnalysisEventCommands(
+            List(EVENT_COUNT) { index ->
+                AnalysisEventCommand(occurredAt.minus(Duration.ofHours(EVENT_SPACING_HOURS * index)), "$SAMPLE_TEXT $index")
+            },
+        )
+        val command = SubmitAnalysisCommand(participantId, "key-" + UUID.randomUUID(), DataSource.KAKAO.name, events)
+        return AnalysisJobCommand(participantId, UUID.fromString(analysisFacade.submit(command).id))
+    }
+
+    /** 모든 항목이 [score]점이고 근거는 첫 표본 줄인 답. */
+    private fun answerOf(score: Int): ScoreAnswer =
+        ScoreAnswer.of(List(DIMENSION_COUNT) { BigDecimal(score) }, List(DIMENSION_COUNT) { listOf(1) }, "test", USAGE)
+
+    /** Kotlin의 null 불가 매개변수에도 쓸 수 있도록 매처를 등록한 뒤 null 대신 빈 제출의 채점 입력을 돌려준다. */
+    private fun anyDigest(): ScoringDigest =
+        any(ScoringDigest::class.java) ?: AnalysisSubmission(DataSource.KAKAO, AnalysisEvents(emptyList())).toScoringDigest()
+
+    /** 매처를 등록한 뒤 null 대신 빈 제출 전체를 한 구간으로 돌려준다. */
+    private fun anyChunk(): ScoringChunk = any(ScoringChunk::class.java) ?: ScoringChunk(TranscriptTurns(emptyList()), 1, 0, 0)
+
+    /** 쌓인 순위 다시 계산 요청을 처리한 뒤 작업 상태를 읽는다. 성공한 작업은 순위에 반영돼야 SUCCEEDED다. */
+    private fun rankedStatus(command: AnalysisJobCommand): AnalysisStatusResult {
+        rankingRebuildFacade.rebuildIfRequested()
+        return analysisStatusFacade.getStatus(command)
+    }
+
+    companion object {
+        private const val EVENT_COUNT = 20
+
+        /** 대화문에서 한 줄로 이어지지 않게 이벤트 사이를 3시간보다 넓게 띄운다. */
+        private const val EVENT_SPACING_HOURS = 4L
+        private const val SAMPLE_TEXT = "오늘 정말 고마웠어 덕분에 힘이 났어"
+        private const val CACHE_KEY = "같은 채점 입력"
+        private const val PROMPT = "채점 프롬프트 1판"
+        private const val DIMENSION_COUNT = 4
+        private const val FIRST_SCORE = 100
+        private const val SECOND_SCORE = 40
+        private val USAGE = ModelUsage(4_000, 90, "end_turn")
+        private val ESTIMATE = ModelUsage(40_000, 250, "ESTIMATE")
+        private val OPEN_TIME: Instant = Instant.parse("2099-11-01T00:00:00Z")
+    }
+}
