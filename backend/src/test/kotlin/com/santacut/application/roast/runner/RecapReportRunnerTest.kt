@@ -181,6 +181,7 @@ class RecapReportRunnerTest {
 
         assertNull(parts.single().group)
         assertEquals(ReportSectionKind.keys(), writeSectionsOf(model.userTexts.single()))
+        assertEquals(ReportSectionGroup.SLANG_PALETTE, slangPoolOf(model.userTexts.single()), "한 번에 쓰면 유행어 팔레트 전부를 준다")
     }
 
     @Test
@@ -197,7 +198,11 @@ class RecapReportRunnerTest {
             assertEquals(group.writesHead, report.title.isNotEmpty(), group.name)
         }
         assertEquals(3, model.userTexts.size)
-        assertEquals(1, model.userTexts.map { text -> text.replace(WRITE_SECTIONS, "") }.toSet().size, "쓸 절 말고는 같은 입력이다")
+        assertEquals(1, model.userTexts.map { text -> text.replace(WRITE_SECTIONS, "").replace(SLANG_POOL, "") }.toSet().size, "쓸 절과 유행어 몫 말고는 같은 입력이다")
+        model.userTexts.forEach { text ->
+            val group = ReportSectionGroup.entries.single { candidate -> candidate.keys() == writeSectionsOf(text) }
+            assertEquals(group.slangPool, slangPoolOf(text), "묶음마다 그 묶음 유행어 몫만 준다: ${group.name}")
+        }
         assertEquals(3, bookings)
     }
 
@@ -265,11 +270,15 @@ class RecapReportRunnerTest {
     private fun writeSectionsOf(text: String): List<String> =
         WRITE_SECTIONS.find(text)?.groupValues?.get(1)?.split(",")?.map { key -> key.trim('"') } ?: emptyList()
 
+    private fun slangPoolOf(text: String): List<String> =
+        TestRoasts.mapper.readTree(text).path("slang_pool").values().map { slang -> slang.asString() }
+
     companion object {
         private val NO_POLISH = RoastModelProperties(reportPolishEnabled = false, reportParallelEnabled = false)
         private val WHOLE = RoastModelProperties(reportParallelEnabled = false)
         private val PARALLEL = RoastModelProperties(reportPolishEnabled = false)
         private val WRITE_SECTIONS = Regex("\"write_sections\":\\[([^\\]]*)]")
+        private val SLANG_POOL = Regex("\"slang_pool\":\\[([^\\]]*)]")
         private const val TITLE = "'고마워' 장인의 밤 11시 소집 판결문"
         private const val POLISHED_TITLE = "밤 11시 소집령 상습 발령자 판결문"
         private val FIXTURE: Path = Path.of("src/test/resources/fixtures/recap-report/answer.json")
