@@ -18,7 +18,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 장면 절이 아닌 절의 문단은 [MAX_PARAGRAPHS]개까지만 싣는다.
  *
  * 7판부터는 보고서를 묶음([ReportSectionGroup])으로 나눠 쓴다. 묶음 응답은 [review]에 묶음을 넘겨 그 묶음의 절만 같은 규칙으로 검사하고,
- * 절 구성·길이·되풀이·가림 표시 검사도 묶음 안에서 한다(길이는 [ReportSectionGroup.length]). 제목과 요약 줄은 판결 묶음만 쓴다.
+ * 절 구성·길이·되풀이·가림 표시 검사도 묶음 안에서 한다(길이는 [ReportSectionGroup.length]). 제목과 요약 줄은 판결 절을 쓰는 묶음만 쓴다.
+ * 기본 나누기([ReportGrouping.SECTION])는 절 하나에 묶음 하나라, 묶음 검사는 곧 절 하나 검사다.
  * 비어 있는 제목·요약 줄은 JSON에 싣지 않는다(판결 묶음이 아닌 묶음을 윤문에 넘길 때 빈 칸을 주지 않으려는 것이다).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)

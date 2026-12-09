@@ -5,6 +5,6 @@ package com.santacut.domain.roast.model
  * [report]는 검증(과 윤문)을 통과한 그 몫의 보고서이고, 떨어졌거나 실패했으면 null이다.
  */
 class ReportPart(val group: ReportSectionGroup?, val report: RoastReport?) {
-    /** 판결 묶음이 실패해 보고서 전체를 보고서 없이 끝내야 하는지. 한 번에 다 쓴 보고서가 실패한 때도 같다. */
-    fun dropsReport(): Boolean = report == null && (group == null || group == ReportSectionGroup.LEAD)
+    /** 판결 절을 쓰는 묶음이 실패해 보고서 전체를 보고서 없이 끝내야 하는지. 한 번에 다 쓴 보고서가 실패한 때도 같다. */
+    fun dropsReport(): Boolean = report == null && (group == null || group.writesHead)
 }

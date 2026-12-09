@@ -33,8 +33,8 @@ import java.util.concurrent.TimeoutException
  * 리캡 장문 보고서 호출을 팩폭 작가와 나란히 돌리는 실행기. [start]가 가상 스레드에서 보고서를 쓰기 시작하고, 끝난 몫([ReportPart])을 받는 쪽(deliver)에 바로 넘긴다.
  * 작가를 기다린 채점 스레드는 [await]로 모든 몫이 끝나길 기다린다.
  *
- * 나눠 쓰기가 켜져 있으면([RecapReportService.isParallel]) 세 묶음([ReportSectionGroup])을 같은 입력(쓸 절만 다르다)으로 동시에 부르고, 묶음마다 따로
- * 쓰기 → 검증(떨어지면 그 묶음만 다시 부른다) → 윤문 → 넘기기를 한다. 판결 묶음이 끝내 실패하면 남은 묶음을 멈춘다(보고서 없이 끝난다).
+ * 나눠 쓰기가 켜져 있으면([RecapReportService.isParallel]) 묶음([RecapReportService.groups], 기본은 절마다 하나라 여섯 묶음)을 같은 입력(쓸 절만 다르다)으로
+ * 동시에 부르고, 묶음마다 따로 쓰기 → 검증(떨어지면 그 묶음만 다시 부른다) → 윤문 → 넘기기를 한다. 판결 절을 쓰는 묶음이 끝내 실패하면 남은 묶음을 멈춘다(보고서 없이 끝난다).
  * 꺼져 있으면 예전처럼 보고서 전체를 한 번 쓰고 묶음 없는 몫 하나로 넘긴다.
  *
  * 첫 호출이 실패하거나(제공자 오류, 응답 읽지 못함) 검증에 떨어지면 같은 입력으로 한 번 더 부른다(많아야 [RecapReportService.maxAttempts]번).
@@ -110,15 +110,15 @@ class RecapReportRunner(
     }
 
     /**
-     * 세 묶음을 동시에 쓰고 끝나는 대로 넘긴다. 판결 묶음이 실패하면(보고서가 보이지 않으므로) 남은 묶음을 멈춘다.
+     * 묶음들을 동시에 쓰고 끝나는 대로 넘긴다. 판결 절을 쓰는 묶음이 실패하면(보고서가 보이지 않으므로) 남은 묶음을 멈춘다.
      * 이 스레드가 끊기면(기다림 시간 초과) 모든 묶음을 멈춘다.
      */
     private fun writeGroups(writing: Writing) {
-        val calls = ReportSectionGroup.entries.associateWith { group ->
+        val calls = recapReportService.groups().associateWith { group ->
             executor.submit<RoastReport?> { writePart(writing, group).also { report -> writing.spender.deliver(ReportPart(group, report)) } }
         }
         try {
-            if (outcomeOf(calls.getValue(ReportSectionGroup.LEAD)) == null) calls.values.forEach { call -> call.cancel(true) }
+            if (outcomeOf(calls.getValue(calls.keys.single(ReportSectionGroup::writesHead))) == null) calls.values.forEach { call -> call.cancel(true) }
             calls.values.forEach(::outcomeOf)
         } catch (exception: InterruptedException) {
             calls.values.forEach { call -> call.cancel(true) }
