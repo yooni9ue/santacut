@@ -44,6 +44,18 @@ class RoastReportPartsTest {
     }
 
     @Test
+    fun `절마다 나눠 쓰면 판결 절이 끝나는 순간 보이고 채점 절을 기다리지 않는다`() {
+        assertTrue(roast.applyReportPart(ReportSectionGroup.SCORES.keys(), DEEDS_JSON))
+        assertNull(roast.visibleReportJson(), "판결 절 전에는 보이지 않는다")
+
+        assertTrue(roast.applyReportPart(ReportSectionGroup.RULING.keys(), MERGED_JSON))
+        assertEquals(MERGED_JSON, roast.visibleReportJson())
+        assertEquals(listOf("nice", "naughty", "scenes", "advice"), roast.pendingReportSectionsAt(SAVED_AT))
+        assertTrue(ReportPart(ReportSectionGroup.RULING, null).dropsReport())
+        assertFalse(ReportPart(ReportSectionGroup.SCORES, null).dropsReport())
+    }
+
+    @Test
     fun `남은 묶음 없이 끝내면 판결 묶음이 끝났을 때만 합친 보고서를 남긴다`() {
         roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON)
         assertTrue(roast.finishReport())

@@ -10,6 +10,7 @@ import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RecapStatCopy
 import com.santacut.domain.roast.model.ReportAnswer
 import com.santacut.domain.roast.model.ReportDraft
+import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportGrounds
 import com.santacut.domain.roast.model.ReportPart
 import com.santacut.domain.roast.model.ReportSectionGroup
@@ -30,7 +31,7 @@ import tools.jackson.databind.ObjectMapper
  * 입력은 팩폭 작가와 같은 가린 재료([RoastBrief.reportInput])에 항목 점수와 덱이 싣지 못한 덧붙는 사실을 더한 것이다. 떨어지거나 실패하면 실행기가 같은 입력으로
  * 전체를 한 번 더 부르고([maxAttempts]), 그래도 안 되면 보고서 없이 둔다. 고쳐 쓰기 호출은 하지 않는다. 통과한 보고서는 윤문 호출([polish], recap-report-polish 프롬프트)로
  * 문장만 한 번 더 다듬을 수 있고, 윤문본도 같은 검증을 통과해야 쓴다. 로그에는 길이·절·인용 수와 떨어진 사유만 남기고 문장·원문은 남기지 않는다.
- * 7판부터는 보고서를 묶음([ReportSectionGroup])으로 나눠 동시에 부를 수 있다([isParallel]). 묶음마다 쓰기·검증·윤문을 따로 하고([ask], [polish]에 묶음을 넘긴다),
+ * 7판부터는 보고서를 묶음([ReportSectionGroup], 나누는 방식은 [groups])으로 나눠 동시에 부를 수 있다([isParallel]). 묶음마다 쓰기·검증·윤문을 따로 하고([ask], [polish]에 묶음을 넘긴다),
  * 끝난 묶음은 [applyPart]로 지금까지 저장한 묶음과 합쳐 저장한다. 묶음을 넘기지 않으면(null) 보고서 전체를 한 번에 다룬다.
  */
 @Service
@@ -59,6 +60,9 @@ class RecapReportService(
 
     /** 보고서를 묶음으로 나눠 동시에 부르는지([RoastModelProperties.reportParallelEnabled]). 거짓이면 전체를 한 번에 부른다. */
     fun isParallel(): Boolean = properties.reportParallelEnabled
+
+    /** 나눠 쓸 때 동시에 부를 묶음([RoastModelProperties.reportGrouping]). 기본은 절마다 하나다. */
+    fun groups(): List<ReportSectionGroup> = ReportGrouping.valueOf(properties.reportGrouping).groups
 
     /** 묶음 [group](null이면 전체)을 쓰게 한 보고서 입력. 유행어는 그 묶음 몫만 준다. 전체면 여섯 절과 유행어 팔레트 전부를 준다. */
     fun inputFor(input: RecapReportInput, group: ReportSectionGroup?): RecapReportInput =

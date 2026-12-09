@@ -72,6 +72,23 @@ class ReportAnswerGroupTest {
     }
 
     @Test
+    fun `절마다 나눈 여섯 묶음을 어떤 순서로 합쳐도 한 번에 쓴 보고서와 같다`() {
+        val empty = RoastReport("", "", emptyList())
+        val merged = ReportGrouping.SECTION.groups.reversed().fold(empty) { report, group -> report.mergedWith(reportOf(group)) }
+
+        assertEquals(answer.review(grounds).report, merged)
+    }
+
+    @Test
+    fun `나누기마다 절은 한 번씩 나오고 판결 절 묶음은 하나이며 비용 몫을 더하면 1이다`() {
+        ReportGrouping.entries.forEach { grouping ->
+            assertEquals(ReportSectionKind.keys().sorted(), grouping.groups.flatMap(ReportSectionGroup::keys).sorted(), grouping.name)
+            assertEquals(listOf(true), grouping.groups.filter(ReportSectionGroup::writesHead).map { group -> ReportSectionKind.RULING in group.sections }, grouping.name)
+            assertEquals(1.0, grouping.groups.sumOf(ReportSectionGroup::outputShare), 1e-9, grouping.name)
+        }
+    }
+
+    @Test
     fun `묶음끼리 겹친 문장과 인용은 뒤에 온 묶음에서 문장만 빼고 떨어뜨리지 않는다`() {
         val lead = reportOf(ReportSectionGroup.LEAD)
         val copiedSentence = lead.sections.first().paragraphs.first()

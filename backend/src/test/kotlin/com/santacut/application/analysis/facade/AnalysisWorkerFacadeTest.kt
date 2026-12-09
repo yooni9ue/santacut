@@ -34,7 +34,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.QuoteRule
-import com.santacut.domain.roast.model.ReportSectionGroup
+import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastAnswer
 import com.santacut.domain.ranking.model.Season
@@ -1047,7 +1047,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private const val MAX_REPORT_SCENES = 4
 
         /** 보고서를 나눠 쓰는 묶음 수(묶음마다 한 번 부른다). */
-        private val REPORT_GROUPS = ReportSectionGroup.entries.size
+        private val REPORT_GROUPS = ReportGrouping.SECTION.groups.size
         private const val REJECTED_REPORT = "{\"title\":\"짧음\",\"summary_points\":[],\"sections\":[]}"
 
         /** 보고서 장면으로 인용할 서로 다른 본인 말풍선(합성). 같은 본문은 작가 입력에 한 번만 실려 서로 다른 줄이 있어야 장면이 둘 이상이다. */

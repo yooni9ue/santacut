@@ -38,6 +38,8 @@ import java.time.Duration
  * @property reportParallelEnabled 장문 보고서를 세 묶음(판결, 착한 짓·나쁜 짓, 증거·제언)으로 나눠 동시에 부르고 끝난 묶음부터 저장하는지(recap-report 7판).
  *   묶음마다 다시 부르기와 윤문을 따로 하고, 비용 예약의 어림 출력은 [reportEstimatedOutputTokens]를 묶음 몫으로 나눈다. 끄면 예전처럼 보고서 전체를 한 번에 부른다
  *   (7판 프롬프트에 여섯 절을 모두 쓰라고 넘긴다).
+ * @property reportGrouping 나눠 쓸 때 묶음을 나누는 방식([REPORT_GROUPINGS] 중 하나, 도메인의 ReportGrouping 이름). 기본 SECTION은 절마다 따로 여섯 번 동시에 부르고(가장 느린 호출이 짧아 보고서가 빨리 찬다),
+ *   TRIO는 예전 세 묶음(판결·채점, 착한 짓·나쁜 짓, 증거·제언)으로 부른다. [reportParallelEnabled]가 거짓이면 보지 않는다.
  * @property thinkingUsdPerMillionTokens 작가 모델 생각 토큰 100만 개 단가(달러). Gemini는 생각 토큰을 출력 단가로 청구한다.
  */
 @ConfigurationProperties(prefix = "santacut.ai.roast")
@@ -64,6 +66,7 @@ data class RoastModelProperties(
     val reportPolishEnabled: Boolean = DEFAULT_REPORT_POLISH_ENABLED,
     val reportPolishThinkingLevel: String = DEFAULT_REPORT_POLISH_THINKING_LEVEL,
     val reportParallelEnabled: Boolean = DEFAULT_REPORT_PARALLEL_ENABLED,
+    val reportGrouping: String = DEFAULT_REPORT_GROUPING,
 ) {
     init {
         require(maxRewrites in 0..MAX_REWRITES) { "santacut.ai.roast.max-rewrites는 0부터 ${MAX_REWRITES}까지여야 한다(호출은 많아야 세 번): $maxRewrites" }
@@ -88,6 +91,7 @@ data class RoastModelProperties(
         require(reportMaxAttempts in 1..MAX_REPORT_ATTEMPTS) {
             "santacut.ai.roast.report-max-attempts는 1부터 ${MAX_REPORT_ATTEMPTS}까지여야 한다: $reportMaxAttempts"
         }
+        require(reportGrouping in REPORT_GROUPINGS) { "santacut.ai.roast.report-grouping은 $REPORT_GROUPINGS 중 하나여야 한다: $reportGrouping" }
         require(reportMinRemainingUsd >= BigDecimal.ZERO) { "santacut.ai.roast.report-min-remaining-usd는 0 이상이어야 한다: $reportMinRemainingUsd" }
         require(repairThinkingLevel.isBlank() || repairThinkingLevel in THINKING_LEVELS) {
             "santacut.ai.roast.repair-thinking-level은 비우거나 $THINKING_LEVELS 중 하나여야 한다: $repairThinkingLevel"
@@ -125,6 +129,10 @@ data class RoastModelProperties(
         private const val DEFAULT_REPORT_POLISH_ENABLED = true
         private const val DEFAULT_REPORT_POLISH_THINKING_LEVEL = "LOW"
         private const val DEFAULT_REPORT_PARALLEL_ENABLED = true
+        private const val DEFAULT_REPORT_GROUPING = "SECTION"
+
+        /** 장문 보고서 묶음 나누기 이름. 도메인 ReportGrouping의 값과 같다. */
+        val REPORT_GROUPINGS = setOf("SECTION", "TRIO")
 
         /** 장문 보고서 호출 수 상한. 보고서 대기 상한(100초) 안에 호출 세 번이 들어가기 어려워 셋까지만 받는다. */
         const val MAX_REPORT_ATTEMPTS = 3

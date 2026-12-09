@@ -1,5 +1,6 @@
 package com.santacut.domain.prompt.model
 
+import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportSectionGroup
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.infrastructure.roast.client.RecapReportSchema
@@ -51,7 +52,9 @@ class RecapReportPromptV7SeedTest {
             ReportSectionKind.keys().forEach { key -> assertEquals(key in group.keys(), schema.contains("\"$key\""), "${group.name} $key") }
         }
         assertTrue(ReportSectionGroup.LEAD.keys().contains(ReportSectionKind.RULING.key), "제목과 요약은 ruling을 맡은 묶음이 쓴다")
-        assertEquals(ReportSectionKind.keys().sorted(), ReportSectionGroup.entries.flatMap(ReportSectionGroup::keys).sorted(), "세 묶음이 여섯 절을 한 번씩 나눠 맡는다")
+        ReportGrouping.entries.forEach { grouping ->
+            assertEquals(ReportSectionKind.keys().sorted(), grouping.groups.flatMap(ReportSectionGroup::keys).sorted(), "${grouping.name} 묶음이 여섯 절을 한 번씩 나눠 맡는다")
+        }
     }
 
     @Test
