@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
+import { getMyRecap, isRecapSettled, isReportSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, type RecapResponse } from "./results";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -187,4 +187,24 @@ test("recap polling stops on errors even with stale pending data, and after the 
   expect(recapRefetchInterval({ status: "error", data: recap, dataUpdateCount: 2 })).toBe(false);
   expect(recapRefetchInterval({ status: "success", data: recap, dataUpdateCount: RECAP_POLL_LIMIT - 1 })).toBe(RECAP_POLL_MS);
   expect(recapRefetchInterval({ status: "success", data: recap, dataUpdateCount: RECAP_POLL_LIMIT })).toBe(false);
+});
+
+test("the dance leaves once the whole report is written even if the card text is still being written", async () => {
+  vi.useFakeTimers();
+  try {
+    const report = { title: "보고서", lead: "요약", sections: [] };
+    const responses = [{ ...recap, recap_pending: true, report_pending: true, report: null }, { ...recap, recap_pending: true, report_pending: false, report }];
+    const adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: responses.shift() }));
+    api.defaults.adapter = adapter;
+    const onDone = vi.fn();
+    waitForSettledRecap(onDone);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onDone).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone.mock.calls[0][0]).toMatchObject({ recap_pending: true, report_pending: false, report });
+    expect(isReportSettled(null)).toBe(true);
+    expect(isReportSettled({ ...recap, recap_pending: true, report_pending: true })).toBe(false);
+    expect(isReportSettled({ ...recap, recap_pending: true, report_pending: false })).toBe(true);
+  } finally { vi.useRealTimers(); }
 });
