@@ -86,8 +86,8 @@ test("while the report is being written the same report page shows a skeleton of
   expect(page.querySelectorAll(".flow-recap-report-placeholder").length).toBeGreaterThan(0);
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
   expect(screen.queryByText("지금 카드")).toBeNull();
-  // The deck is complete, so the conclusion card can already be shared.
-  expect(screen.getByRole("button", { name: "결론 카드 저장" })).toBeInTheDocument();
+  // The share tools wait for the whole report too, so they never sit next to the writing skeleton.
+  expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
 });
 
 test("while the cards are still being written the skeleton stays and the share tools wait", async () => {
