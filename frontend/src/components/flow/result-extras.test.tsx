@@ -193,3 +193,19 @@ test("polling keeps going while the cards or the report are pending and the repo
   expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();
   expect(screen.queryByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeNull();
 });
+
+test("while the recap stream is live the page does not poll, and a pushed recap replaces the skeleton with the report", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const waiting = { ...recap, ranking_pending: true, recap_pending: true, report: null, report_pending: true };
+    const adapter = vi.fn<AxiosAdapter>(async request => ({ config: request, status: 200, statusText: "OK", headers: {}, data: waiting }));
+    api.defaults.adapter = adapter;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><ResultExtras recapAvailable streaming /></QueryClientProvider>);
+    expect(await screen.findByText("산타 분석관이 보고서를 쓰는 중이에요")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(RECAP_POLL_MS * 3));
+    expect(adapter).toHaveBeenCalledTimes(1);
+    act(() => { client.setQueryData(["me", "recap"], { ...waiting, report, report_sections_pending: ["nice"] }); });
+    expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();
+  } finally { vi.useRealTimers(); }
+});

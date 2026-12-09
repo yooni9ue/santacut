@@ -71,15 +71,18 @@ export interface RecapReportSection { key: string; heading: string; headline?: s
 export interface RecapReport { title: string; lead: string; summary_points?: string[]; sections: RecapReportSection[] }
 // CUTLINE stays for decks saved before 2026-12-02; the v2 deck no longer sends it.
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
+/** The recap as this build can draw it, from GET /v1/me/recap or a recap stream event. */
+function drawableRecap(recap: RecapResponse): RecapResponse | null {
+  // Skip card kinds this build does not know so a newer server deck still renders.
+  const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
+  // A deck with nothing this build can draw is treated like no recap at all.
+  // A report without sections cannot be drawn, so the screen falls back to the cards.
+  const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
+  return cards.length > 0 ? { ...recap, cards, report } : null;
+}
 export async function getMyRecap(signal?: AbortSignal) {
   try {
-    const recap = (await api.get<RecapResponse>("/me/recap", { signal })).data;
-    // Skip card kinds this build does not know so a newer server deck still renders.
-    const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
-    // A deck with nothing this build can draw is treated like no recap at all.
-    // A report without sections cannot be drawn, so the screen falls back to the cards.
-    const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
-    return cards.length > 0 ? { ...recap, cards, report } : null;
+    return drawableRecap((await api.get<RecapResponse>("/me/recap", { signal })).data);
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return null;
     throw error;
@@ -104,34 +107,61 @@ export function pendingReportSections(recap: Pick<RecapResponse, "report" | "rep
 }
 /** The deck text and the report are final: written, or definitively absent (no recap at all counts as final). */
 export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
-/** The result page can open: the deck text is written and the report is visible (its lead part landed) or will not come. Later sections keep arriving on the result page. */
-export const isRecapShowable = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && (recap.report != null || !recap.report_pending));
+/**
+ * The result page can open: the report is visible (its lead part landed) or will not come.
+ * It does not wait for the card text (recap_pending): the result page shows the early cards and the rest arrive there.
+ */
+export const isRecapShowable = (recap: RecapResponse | null) => !recap || recap.report != null || !recap.report_pending;
+/**
+ * Recap stream (SSE, GET /v1/me/recap/events): the server sends the current recap at once and again whenever the card text or a report part lands.
+ * Closes itself once the recap is settled (the browser would otherwise reconnect after the server closes). onDisconnect runs once if the stream
+ * cannot open, drops, or sends a broken event, so the caller can fall back to polling.
+ */
+export function watchRecap(onRecap: (recap: RecapResponse | null) => void, onDisconnect: () => void) {
+  let source: EventSource;
+  try { source = new EventSource("/v1/me/recap/events", { withCredentials: true }); }
+  catch { onDisconnect(); return () => {}; }
+  let closed = false;
+  function stop() { if (!closed) { closed = true; source.close(); } }
+  function disconnect() { if (!closed) { stop(); onDisconnect(); } }
+  source.addEventListener("recap", event => {
+    if (closed) return;
+    let recap: RecapResponse | null;
+    try { recap = drawableRecap(JSON.parse((event as MessageEvent).data)); } catch { disconnect(); return; }
+    if (isRecapSettled(recap)) stop();
+    onRecap(recap);
+  });
+  source.addEventListener("error", disconnect);
+  return stop;
+}
 export const RECAP_WAIT_POLL_MS = 2_500;
 /** The server gives the report up to 100s; past this the result page's own skeleton and polling take over. */
 export const RECAP_WAIT_CAP_MS = 110_000;
 /**
- * Polls the recap right away and then every RECAP_WAIT_POLL_MS until it can be shown (isRecapShowable) or RECAP_WAIT_CAP_MS passes.
- * Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
- * Returns a cleanup that stops polling.
+ * Waits until the recap can be shown (isRecapShowable) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
+ * polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
+ * Returns a cleanup that stops listening and polling.
  */
 export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last: RecapResponse | null | undefined;
-  const finish = () => { clearTimeout(timer); controller.abort(); onDone(last); };
+  let stopStream = () => {};
+  const stop = () => { clearTimeout(timer); clearTimeout(cap); stopStream(); controller.abort(); };
+  const finish = () => { if (controller.signal.aborted) return; stop(); onDone(last); };
   const cap = setTimeout(finish, RECAP_WAIT_CAP_MS);
   async function check() {
     try {
       last = await getMyRecap(controller.signal);
       if (controller.signal.aborted) return;
-      if (isRecapShowable(last)) { clearTimeout(cap); finish(); return; }
+      if (isRecapShowable(last)) { finish(); return; }
     } catch {
       if (controller.signal.aborted) return;
     }
     timer = setTimeout(check, RECAP_WAIT_POLL_MS);
   }
-  void check();
-  return () => { clearTimeout(timer); clearTimeout(cap); controller.abort(); };
+  stopStream = watchRecap(recap => { last = recap; if (isRecapShowable(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
+  return stop;
 }
 export async function createShare() {
   const share = (await api.post<ShareResponse>("/shares", { include_quote: false })).data;
