@@ -9,13 +9,28 @@ package com.santacut.domain.roast.model
  * @property writesHead 제목과 요약 줄도 쓰는지. 판결 묶음만 쓴다.
  * @property length 이 묶음의 제목·요약·한 줄 판정·근거 칩·문단을 더한 글자 수 범위. 보고서 전체 범위(2,000~7,000자)를 절 수에 맞춰 나눈 값이다(절 하나에 300~1,100자, 판결 묶음은 제목·요약 몫을 더한다).
  * @property outputShare 보고서 한 번의 어림 출력 토큰 가운데 이 묶음 호출 몫(비용 예약). 세 몫을 더하면 1이다.
+ * @property slangPool 이 묶음 호출이 쓸 수 있는 유행어(recap-report 9판, 입력의 slang_pool). 묶음끼리 서로 볼 수 없어 같은 밈이 묶음마다 되풀이되던 것을 막으려고
+ *   [SLANG_PALETTE]를 겹치지 않게 나눴다. 판결·채점 묶음은 판정에 맞는 말, 장부 묶음은 짓에 맞는 말, 증거·권고 묶음은 장면과 감사에 맞는 말을 받는다.
  */
-enum class ReportSectionGroup(val sections: List<ReportSectionKind>, val writesHead: Boolean, val length: IntRange, val outputShare: Double) {
-    LEAD(listOf(ReportSectionKind.RULING, ReportSectionKind.SCORES), true, 700..2800, 0.4),
-    DEEDS(listOf(ReportSectionKind.NICE, ReportSectionKind.NAUGHTY), false, 600..2200, 0.3),
-    EVIDENCE(listOf(ReportSectionKind.SCENES, ReportSectionKind.ADVICE), false, 600..2200, 0.3),
+enum class ReportSectionGroup(
+    val sections: List<ReportSectionKind>,
+    val writesHead: Boolean,
+    val length: IntRange,
+    val outputShare: Double,
+    val slangPool: List<String>,
+) {
+    LEAD(listOf(ReportSectionKind.RULING, ReportSectionKind.SCORES), true, 700..2800, 0.4, listOf("반박불가", "줴줴이야", "현타", "예?", "Remember November")),
+    DEEDS(listOf(ReportSectionKind.NICE, ReportSectionKind.NAUGHTY), false, 600..2200, 0.3, listOf("야르", "아뇨아뇨아뇨", "밤티", "뇌절", "억텐")),
+    EVIDENCE(listOf(ReportSectionKind.SCENES, ReportSectionKind.ADVICE), false, 600..2200, 0.3, listOf("아우라 파밍", "엄…", "라우럴", "아자스")),
     ;
 
     /** 이 묶음의 절 key(보고서 순서). */
     fun keys(): List<String> = sections.map(ReportSectionKind::key)
+
+    companion object {
+        /** recap-report 8판부터 쓰는 유행어 팔레트 전부(프롬프트에 적은 순서). 한 번에 쓰면(묶음 없이) 이 목록을 모두 넘긴다. */
+        val SLANG_PALETTE: List<String> = listOf(
+            "야르", "줴줴이야", "아뇨아뇨아뇨", "엄…", "예?", "밤티", "아우라 파밍", "뇌절", "억텐", "현타", "반박불가", "라우럴", "Remember November", "아자스",
+        )
+    }
 }
