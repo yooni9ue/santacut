@@ -70,7 +70,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 
 <p align="center"><img src="docs/images/architecture.svg" alt="요청 흐름: 클라이언트가 HTTPS(Caddy, Let's Encrypt 인증서, HSTS)를 거쳐 Lightsail micro_3_0(1GB) 위 Spring Boot 앱의 4계층으로 들어간다. application은 흐름만 쓰는 facade와 실행 기법을 맡는 runner로 나뉜다. 진행 상황은 SSE 스트림이나 폴링으로 받는다. 작업자 셋이 원본 검증(1초), AI 채점(3초, 동시 3개), 순위 모아 계산(30초)을 하고, SQLite에 저장하고, Gemini 3.5 Flash-Lite를 부른다. SQLite는 매시 KMS로 암호화한 S3로 백업한다" width="100%"></p>
 
-- 분석은 큐에 넣는다. 화면은 SSE(`/v1/analyses/{id}/events`)로 상태를 받고, 끊기면(스트림 상한, 5분 종료, 연결 오류) 상태 GET을 3초마다 폴링한다.
+- 분석은 큐에 넣는다. 화면은 SSE(`/v1/analyses/{id}/events`)로 상태를 받고, 끊기면(스트림 상한, 5분 종료, 연결 오류) 상태 GET을 3초마다 폴링한다. 리캡과 장문 보고서도 SSE(`/v1/me/recap/events`)로 받고, 끊기면 리캡 GET 폴링으로 돌아간다(2026-12-09).
 - 작업자는 셋이다. 원본 검증과 AI 채점은 1초 간격으로 돌고, 채점은 작업 3개를 동시에 한다(`ANALYSIS_WORKER_CONCURRENCY`). 순위는 작업이 성공해 커밋되면 1초 기다려 그 사이 요청을 모아 바로 계산한다. 다만 지난 계산이 끝난 뒤 5초 안에는 다시 계산하지 않는다. 30초마다 도는 예약 작업이 놓친 요청을 처리한다.
 - AI 채점은 Spring AI와 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. 채점 뒤 「팩폭 산타」 작가는 따로 설정한 모델(기본 `gemini-3.5-flash`)을 부른다.
 - 채점 프롬프트(`score`)와 작가 프롬프트(`roast`)는 DB(`prompts`)에 판으로 쌓인다. AI를 부를 때마다 최신 판을 읽는다.
@@ -274,6 +274,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 같은 입력 재사용(`ANALYSIS_REUSE_SAME_DIGEST=true`일 때만, 아래 「분석 흐름」)으로 지난 결과를 다시 쓰면 지난 보고서도 옮겨 적는다. 지난 팩폭 결과가 대체 문장뿐이라 작가를 새로 부르는 재사용 경로에서도 지난 보고서가 있으면 옮겨 적는다(채점 입력이 같아 재료도 같다).
 - 재사용 보고서 버그 수정(2026-12-08): 지난 결과에 보고서가 없으면(지난 보고서가 떨어졌거나 꺼져 있었으면) 예전에는 보고서 없는 결과를 그대로 옮겨 이번 작업도 영영 보고서가 없었다(운영 로그 "채점 입력이 지난 작업 …와 같아 AI를 부르지 않는" 뒤 보고서 없음). 이제 `HeldJobRunner.assessmentNeedingReport`가 그런 경우를 찾아, 보고서가 켜져 있고 재료가 넉넉하면(`RecapReportRunner.isPlanned`) 작업자가 이번 작업에서 보고서를 새로 쓴다. 새로 채점할 때와 같은 흐름이다. 작가를 새로 부를 때는 작가와 나란히 쓰고 결과를 옮겨 적으면서 보고서 대기 표시(`report_pending_since`)를 남겨 `report_pending`·`ranking_pending`이 참이 되며 같은 100초 상한(`Roast.RECAP_WAIT`) 안에서 다시 부르기도 같다. 보고서가 오면 옮겨 적은 새 평가에 반영한다. 리스를 잃었거나 시즌이 마감돼 옮겨 적지 않았으면 보고서 호출을 멈춘다.
 - 나눠 쓰기(2026-12-09, `RECAP_REPORT_PARALLEL_ENABLED` 기본 `true`): 오너가 보고서가 너무 늦게 뜬다고 지적했다(보고서 호출 약 50초와 윤문 약 15초를 다 기다린 뒤에야 보였다). 그래서 보고서를 세 묶음(`ReportSectionGroup`)으로 나눠 같은 입력으로 동시에 부른다. 판결 묶음 `LEAD`는 `ruling`·`scores`와 제목·요약, 장부 묶음 `DEEDS`는 `nice`·`naughty`, 증거 묶음 `EVIDENCE`는 `scenes`·`advice`다. 입력은 그대로 두고 `write_sections`(쓸 절 key)만 다르다. 프롬프트는 `recap-report` 7판이다. 6판 내용에 나눠 쓰기 규칙을 더했다. 작가는 맡은 절만 그 순서로 쓰고, 제목·요약은 `ruling`을 맡았을 때만 쓴다. 판결 방향이 묶음끼리 어긋나지 않게 훅은 늘 입력 전체로 고른다. 응답 스키마도 묶음마다 따로 보낸다(`RecapReportSchema.of`). 묶음마다 쓰기 → 검증(`ReportAnswer.review(grounds, group)`, 묶음 절만 보고 길이는 `ReportSectionGroup.length`, 되풀이·가림 표시도 묶음 안에서 본다) → 다시 부르기(그 묶음만, 같은 100초 상한) → 윤문(그 묶음 JSON만 보낸다, 짜임 검사 그대로) → 반영 순서로 간다. 비용은 호출마다 예약하고 어림 출력 8,000토큰을 묶음 몫(0.4/0.3/0.3)으로 나눈다. 끝난 묶음은 보고서 스레드에서 바로 `HeldJobRunner.finishReportPart`로 반영한다. 카드 반영(`finishRecap`)과 같은 행을 고치므로 `resultLock`으로 한 줄로 세운다. 반영은 지금까지 저장한 묶음과 합친 보고서(`RoastReport.mergedWith`, 절은 보고서 순서, 묶음끼리 겹친 문장·인용은 뒤에 온 묶음에서 그 문장만 뺀다)를 `report_json`에 쓰고, 끝난 절을 `roasts.report_sections_pending`(새 열, 쉼표로 이은 남은 절 key, 보고서를 기다리는데 비어 있으면 아직 아무 묶음도 끝나지 않은 것)에서 뺀다. 남은 절이 없으면 보고서 대기를 끝낸다. 보고서는 판결 묶음이 반영돼야 보이고, 판결 묶음이 끝내 실패하면 남은 묶음을 멈추고 보고서 없이 끝낸다. 다른 묶음이 실패하면 그 절 없이 마친다. 작업자는 카드를 반영한 뒤 모든 묶음을 기다리고(최대 3분), 그래도 남은 묶음이 있으면 `Roast.finishReport`로 판결 묶음이 있을 때만 합친 보고서를 남기고 대기를 끝낸다. 같은 입력 재사용은 다 쓴 보고서만 옮긴다(`Roast.hasReportAt`, 대기 중이 아니고 보이는 보고서가 있을 때). 재사용에서 옮겨 적기 전에 끝난 묶음은 옮겨 적은 평가 ID가 정해질 때까지 기다렸다 반영한다. API는 `report_sections_pending`(쓰는 중인 절 key)을 더했고, `report`는 판결 묶음 뒤로는 `report_pending`이 참이어도 끝난 절만 싣는다. `RECAP_REPORT_PARALLEL_ENABLED=false`면 예전처럼 보고서 전체를 한 번 부르고 한 번에 반영한다. 이때도 7판 프롬프트를 쓰고 `write_sections`에 여섯 절을 모두 넘긴다(7판은 여섯 절이 다 있으면 보고서 전체를 쓴다). 로그에는 묶음 이름(`LEAD`, `DEEDS`, `EVIDENCE`, 한 번 쓰기는 `전체`), 시도 번호, 걸린 시간, 떨어진 사유만 남긴다.
+- 리캡 스트림(2026-12-09, `GET /v1/me/recap/events`): 오너가 판정이 나왔다는 화면에서 결과를 눌러도 "로딩"이 너무 길다고 지적했다. 운영 기준으로 판결 묶음은 채점 뒤 약 17초, 보고서 전체는 약 30초에 끝난다. 그런데 카드 작가는 30~40초가 걸렸고, 화면은 카드까지 기다린 뒤 다시 부르기 간격만큼 더 늦게 넘어갔다. 그래서 리캡을 SSE로 밀어 준다. 연결하면 리캡 조회와 같은 JSON을 `recap` 이벤트로 한 번 보낸다. `HeldJobRunner`가 카드 덱(`finishRecap`)이나 보고서 몫(`finishReportPart`, `finishReport`)을 반영해 커밋하면 `RecapChangeResult`를 알리고, `RecapStreamController`는 그 참가자의 스트림이 열려 있을 때만 리캡을 다시 읽어 보낸다. `recap_pending`·`report_pending`이 모두 `false`인 리캡을 보내면 닫고, 3분이 지나도 닫는다. 스트림은 참가자당 하나뿐이라 새로 열면 이전 것이 닫힌다. 상한은 진행 상황 스트림과 같은 `santacut.stream.max-open-streams`를 리캡 스트림 목록에 따로 적용한다. 스트림 목록은 이 인스턴스 메모리에만 있다. Caddy는 이 경로도 압축하지 않고 바로 흘려보낸다(`ci-cd/deploy/Caddyfile`의 `@events`).
 - `RECAP_REPORT_ENABLED=false`는 새 보고서 호출만 멈춘다. 이미 저장한 보고서는 계속 나가고, 같은 입력 재사용을 켰다면 재제출도 지난 보고서를 옮겨 적는다.
 
 #### 선물 등급
@@ -616,6 +617,7 @@ sequenceDiagram
 | GET | `/v1/me/result` | 내 점수·순위·도착 시각 | 세션 |
 | GET | `/v1/me/dossier` | 내 산타 조서 장면 목록 | 세션 |
 | GET | `/v1/me/recap` | 내 팩폭 산타 리캡 카드 덱 | 세션 |
+| GET | `/v1/me/recap/events` | 내 리캡·장문 보고서 스트림(SSE) | 세션 |
 | GET | `/v1/rankings` | 랭킹 50명씩(cursor) | 공개 |
 | POST | `/v1/shares` | 공유 링크 생성·재사용 | 세션 · CSRF |
 | DELETE | `/v1/shares/{token}` | 공유 링크 폐기 (`204`) | 세션 · CSRF |
