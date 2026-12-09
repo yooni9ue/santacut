@@ -140,8 +140,8 @@ class Roast(
      */
     fun finishReport(): Boolean = completeReport(visibleReportJson())
 
-    /** 보여 줄 수 있는 보고서 JSON. 판결 묶음이 아직 끝나지 않았으면(대기 시간이 지났어도) 다른 묶음만 있는 보고서라 보여 주지 않는다. */
-    fun visibleReportJson(): String? = reportJson.takeUnless { reportPendingSince != null && ReportSectionGroup.LEAD.keys().any(pendingKeys()::contains) }
+    /** 보여 줄 수 있는 보고서 JSON. 판결 절(ruling)이 아직 끝나지 않았으면(대기 시간이 지났어도) 다른 묶음만 있는 보고서라 보여 주지 않는다. */
+    fun visibleReportJson(): String? = reportJson.takeUnless { reportPendingSince != null && ReportSectionKind.RULING.key in pendingKeys() }
 
     /** [now]에 다 쓴(더 기다리지 않는) 보고서가 있는지. 같은 입력 재사용이 지난 보고서를 옮길지 새로 쓸지 가른다. */
     fun hasReportAt(now: Instant): Boolean = !isReportPendingAt(now) && visibleReportJson() != null

@@ -1,5 +1,6 @@
 package com.santacut.infrastructure.global.config
 
+import com.santacut.domain.roast.model.ReportGrouping
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import kotlin.test.assertEquals
@@ -18,6 +19,13 @@ class RoastModelPropertiesTest {
         assertEquals(2, RoastModelProperties().reportMaxAttempts)
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportMaxAttempts = 0) }
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportMaxAttempts = RoastModelProperties.MAX_REPORT_ATTEMPTS + 1) }
+    }
+
+    @Test
+    fun `보고서 묶음 나누기는 기본 SECTION이고 도메인 나누기 이름만 받는다`() {
+        assertEquals("SECTION", RoastModelProperties().reportGrouping)
+        assertEquals(ReportGrouping.entries.map(ReportGrouping::name).toSet(), RoastModelProperties.REPORT_GROUPINGS)
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportGrouping = "PAIR") }
     }
 
     @Test

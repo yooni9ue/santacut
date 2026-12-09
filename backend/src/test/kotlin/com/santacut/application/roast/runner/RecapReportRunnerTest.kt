@@ -12,6 +12,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.prompt.service.PromptService
 import com.santacut.domain.roast.model.ReportAnswer
+import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportDraft
 import com.santacut.domain.roast.model.ReportPart
 import com.santacut.domain.roast.model.ReportSectionGroup
@@ -41,6 +42,7 @@ import java.util.Collections
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -185,45 +187,57 @@ class RecapReportRunnerTest {
     }
 
     @Test
-    fun `나눠 쓰기는 세 묶음을 같은 입력에 쓸 절만 바꿔 부르고 묶음마다 비용을 예약해 끝난 묶음을 넘긴다`() {
+    fun `나눠 쓰기는 절마다 한 묶음씩 여섯 묶음을 같은 입력에 쓸 절만 바꿔 부르고 묶음마다 비용을 예약해 끝난 묶음을 넘긴다`() {
         val model = RoutedChatModel(::groupAnswer)
 
         val parts = runParts(runnerOf(model, PARALLEL))
 
-        assertEquals(ReportSectionGroup.entries.toSet(), parts.mapNotNull(ReportPart::group).toSet())
+        assertEquals(ReportGrouping.SECTION.groups.toSet(), parts.mapNotNull(ReportPart::group).toSet())
         parts.forEach { part ->
             val group = assertNotNull(part.group)
             val report = assertNotNull(part.report, group.name)
             assertEquals(group.keys(), report.sections.map { section -> section.key })
             assertEquals(group.writesHead, report.title.isNotEmpty(), group.name)
         }
-        assertEquals(3, model.userTexts.size)
+        assertEquals(6, model.userTexts.size)
         assertEquals(1, model.userTexts.map { text -> text.replace(WRITE_SECTIONS, "").replace(SLANG_POOL, "") }.toSet().size, "쓸 절과 유행어 몫 말고는 같은 입력이다")
         model.userTexts.forEach { text ->
             val group = ReportSectionGroup.entries.single { candidate -> candidate.keys() == writeSectionsOf(text) }
             assertEquals(group.slangPool, slangPoolOf(text), "묶음마다 그 묶음 유행어 몫만 준다: ${group.name}")
         }
+        assertEquals(6, bookings)
+    }
+
+    @Test
+    fun `세 묶음 나누기를 고르면 예전처럼 세 묶음으로 부른다`() {
+        val model = RoutedChatModel(::groupAnswer)
+
+        val parts = runParts(runnerOf(model, RoastModelProperties(reportPolishEnabled = false, reportGrouping = ReportGrouping.TRIO.name)))
+
+        assertEquals(ReportGrouping.TRIO.groups.toSet(), parts.mapNotNull(ReportPart::group).toSet())
+        assertTrue(parts.all { part -> part.report != null })
+        assertEquals(3, model.userTexts.size)
         assertEquals(3, bookings)
     }
 
     @Test
     fun `나눠 쓰기에서 한 묶음이 떨어지면 그 묶음만 다시 부르고 끝내 떨어지면 그 묶음만 빈 몫으로 넘긴다`() {
-        val model = RoutedChatModel { text -> if (ReportSectionGroup.DEEDS.keys().first() in writeSectionsOf(text)) REJECTED else groupAnswer(text) }
+        val model = RoutedChatModel { text -> if (ReportSectionGroup.NAUGHTY.keys() == writeSectionsOf(text)) REJECTED else groupAnswer(text) }
 
         val parts = runParts(runnerOf(model, PARALLEL))
 
-        assertNull(parts.single { part -> part.group == ReportSectionGroup.DEEDS }.report)
-        assertNotNull(parts.single { part -> part.group == ReportSectionGroup.LEAD }.report)
-        assertNotNull(parts.single { part -> part.group == ReportSectionGroup.EVIDENCE }.report)
-        assertEquals(4, model.userTexts.size, "떨어진 묶음만 한 번 더 부른다")
-        assertEquals(4, bookings)
+        assertNull(parts.single { part -> part.group == ReportSectionGroup.NAUGHTY }.report)
+        assertTrue(parts.filter { part -> part.group != ReportSectionGroup.NAUGHTY }.all { part -> part.report != null })
+        assertFalse(parts.single { part -> part.group == ReportSectionGroup.NAUGHTY }.dropsReport(), "판결 절이 아닌 묶음은 그 절만 빠진다")
+        assertEquals(7, model.userTexts.size, "떨어진 묶음만 한 번 더 부른다")
+        assertEquals(7, bookings)
     }
 
     @Test
-    fun `나눠 쓰기에서 판결 묶음이 끝내 떨어지면 보고서 전체를 버리는 몫을 넘긴다`() {
-        val model = RoutedChatModel { text -> if (ReportSectionGroup.LEAD.keys().first() in writeSectionsOf(text)) REJECTED else groupAnswer(text) }
+    fun `나눠 쓰기에서 판결 절 묶음이 끝내 떨어지면 보고서 전체를 버리는 몫을 넘긴다`() {
+        val model = RoutedChatModel { text -> if (ReportSectionGroup.RULING.keys() == writeSectionsOf(text)) REJECTED else groupAnswer(text) }
 
-        val lead = runParts(runnerOf(model, PARALLEL)).single { part -> part.group == ReportSectionGroup.LEAD }
+        val lead = runParts(runnerOf(model, PARALLEL)).single { part -> part.group == ReportSectionGroup.RULING }
 
         assertTrue(lead.dropsReport())
     }
@@ -238,9 +252,9 @@ class RecapReportRunnerTest {
         }
 
         assertTrue(parts.all { part -> part.report == null })
-        assertTrue(parts.any { part -> part.group == ReportSectionGroup.LEAD })
+        assertTrue(parts.any { part -> part.group == ReportSectionGroup.RULING })
         assertEquals(0, model.userTexts.size)
-        assertTrue(bookings in 1..3, bookings.toString())
+        assertTrue(bookings in 1..6, bookings.toString())
     }
 
     @Test
@@ -249,11 +263,11 @@ class RecapReportRunnerTest {
 
         val parts = runParts(runnerOf(model, RoastModelProperties()))
 
-        assertEquals(POLISHED_TITLE, assertNotNull(parts.single { part -> part.group == ReportSectionGroup.LEAD }.report).title)
+        assertEquals(POLISHED_TITLE, assertNotNull(parts.single { part -> part.group == ReportSectionGroup.RULING }.report).title)
         val polishTexts = model.userTexts.filterNot(WRITE_SECTIONS::containsMatchIn)
-        assertEquals(3, polishTexts.size)
+        assertEquals(6, polishTexts.size)
         assertEquals(1, polishTexts.count { text -> "\"summary_points\"" in text }, "제목과 요약은 판결 묶음 윤문에만 보낸다")
-        assertEquals(6, bookings)
+        assertEquals(12, bookings)
     }
 
     /** 보고서 입력 [text]의 write_sections 묶음에 맞춘 픽스처 응답(그 묶음 절만, 제목과 요약은 판결 묶음만). */
