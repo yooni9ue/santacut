@@ -69,7 +69,7 @@ test("the dance waits for the report: polls until the recap settles, then hands 
 test("the dance gives up at the cap even when the report never lands or the recap keeps failing", async () => {
   vi.useFakeTimers();
   try {
-    api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, recap_pending: true } }));
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, recap_pending: true, report_pending: true } }));
     const pending = vi.fn();
     waitForSettledRecap(pending);
     await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS - 1);
@@ -117,13 +117,54 @@ test("the dance leaves as soon as the report's lead part is visible, even while 
   } finally { vi.useRealTimers(); }
 });
 
-test("the result page can open once cards are written and the report is visible or will not come", () => {
+test("the result page can open once the report is visible or will not come, without waiting for the card text", () => {
   const report = { title: "보고서", lead: "", sections: [] };
   expect(isRecapShowable(null)).toBe(true);
   expect(isRecapShowable({ ...recap, report_pending: true, report: null })).toBe(false);
+  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: true, report: null })).toBe(false);
   expect(isRecapShowable({ ...recap, report_pending: true, report })).toBe(true);
-  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: true, report })).toBe(false);
+  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: true, report })).toBe(true);
+  expect(isRecapShowable({ ...recap, recap_pending: true, report_pending: false, report: null })).toBe(true);
   expect(isRecapShowable({ ...recap, report_pending: false, report: null })).toBe(true);
+});
+
+class Stream extends EventTarget {
+  static instance: Stream;
+  close = vi.fn();
+  constructor(public url: string, public options: EventSourceInit) { super(); Stream.instance = this; }
+}
+const sendRecap = (data: unknown) => Stream.instance.dispatchEvent(new MessageEvent("recap", { data: JSON.stringify(data) }));
+
+test("the dance listens to the recap stream and leaves on the event that makes the report visible, without polling", async () => {
+  vi.stubGlobal("EventSource", Stream);
+  try {
+    const adapter = vi.fn<AxiosAdapter>();
+    api.defaults.adapter = adapter;
+    const onDone = vi.fn();
+    waitForSettledRecap(onDone);
+    expect(Stream.instance.url).toBe("/v1/me/recap/events");
+    sendRecap({ ...recap, recap_pending: true, report_pending: true, report: null });
+    expect(onDone).not.toHaveBeenCalled();
+    const report = { title: "보고서", lead: "요약", sections: [] };
+    sendRecap({ ...recap, recap_pending: true, report_pending: true, report });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone.mock.calls[0][0]).toMatchObject({ recap_pending: true, report });
+    expect(Stream.instance.close).toHaveBeenCalledTimes(1);
+    expect(adapter).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("the dance falls back to polling when the recap stream drops", async () => {
+  vi.stubGlobal("EventSource", Stream);
+  try {
+    const adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, report_pending: false } }));
+    api.defaults.adapter = adapter;
+    const onDone = vi.fn();
+    waitForSettledRecap(onDone);
+    Stream.instance.dispatchEvent(new Event("error"));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(adapter).toHaveBeenCalledTimes(1);
+  } finally { vi.unstubAllGlobals(); }
 });
 
 test("pending report sections are those still being written and not yet in the report", () => {
