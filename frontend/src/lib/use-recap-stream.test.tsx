@@ -35,6 +35,12 @@ test("each recap event lands in the recap cache, and the stream closes itself on
   expect(client.getQueryData<RecapResponse>(["me", "recap"])).toMatchObject({ recap_pending: true });
   expect(result.current).toBe(true);
 
+  // A partly written report keeps the stream open: the page waits for the whole report.
+  send(stream, recap({ recap_pending: false, report_pending: true, report: { title: "보고서", lead: "", sections: [] }, report_sections_pending: ["nice"] }));
+  expect(client.getQueryData<RecapResponse>(["me", "recap"])).toMatchObject({ report_pending: true });
+  expect(stream.close).not.toHaveBeenCalled();
+  expect(result.current).toBe(true);
+
   send(stream, recap({ recap_pending: false, report_pending: false, cards: [card, { ...card, index: 1, kind: "FUTURE_CARD" }] }));
   expect(client.getQueryData<RecapResponse>(["me", "recap"])).toMatchObject({ recap_pending: false, report_pending: false });
   expect(client.getQueryData<RecapResponse>(["me", "recap"])?.cards).toHaveLength(1);

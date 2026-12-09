@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useRef, useState } from "react";
-import { getMyRecap, pendingReportSections, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
+import { getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, type RecapCard } from "@/lib/results";
 
 import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, type DeliveryReveal } from "./recap-cards";
 import { RecapReportSkeleton, RecapReportView, reportFromCards } from "./recap-report";
@@ -34,9 +34,9 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const [exportProgress, setExportProgress] = useState("");
   const error = recapQuery.isError ? resultError(recapQuery.error) : "";
   const delivery = recap ? deckDelivery(recap.cards) : null;
-  // The result is always a report page: the server report when it lands, a writing skeleton while it is pending,
-  // and a page built from the card text when no report will come. Sharing still uses the cards, led by the conclusion card.
-  const writing = Boolean(recap && !recap.report && (recap.report_pending || recap.recap_pending));
+  // The result is always a report page: the whole server report once it is done, one writing skeleton while any of it is pending
+  // (no half-written report is shown), and a page built from the card text when no report will come. Sharing still uses the cards, led by the conclusion card.
+  const writing = Boolean(recap && (recap.report_pending || (!recap.report && recap.recap_pending)));
   const report = recap && !writing ? recap.report ?? reportFromCards(recap.cards) : null;
   const shareIndex = recap ? Math.max(0, recap.cards.findIndex(card => card.kind === "CONCLUSION")) : 0;
   const shareCard = recap?.cards[shareIndex];
@@ -116,7 +116,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
       <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 보고서</h2></div><span>{report ? `${report.sections.length}개 항목의 판정` : "작성 중"}</span></div>
-      {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} pendingKeys={recap.report ? pendingReportSections(recap) : []} />
+      {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />
         : <RecapReportSkeleton cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />}
       {!recap.recap_pending && shareCard && <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>결론 카드로 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
