@@ -37,7 +37,7 @@ test("a ready report is drawn as a long-form page with a summary list and per-se
   expect(page).toHaveClass("flow-recap-card", "flow-recap-report", "is-coal");
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
   expect(screen.queryByText("지금 카드")).toBeNull();
-  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
+  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
   expect(within(page).getByRole("heading", { level: 3 })).toHaveTextContent(report.title);
   expect(within(within(page).getByRole("list", { name: "분석 요약" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(report.summary_points);
   expect(within(page).queryByText(report.lead)).toBeNull();
@@ -77,7 +77,7 @@ test("while the report is being written the same report page shows a skeleton of
   const page = within(region).getByRole("article", { name: "산타 분석 보고서 작성 중" });
   expect(page).toHaveClass("flow-recap-card", "flow-recap-report");
   expect(page).toHaveAttribute("aria-busy", "true");
-  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
+  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
   expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getByRole("status")).toHaveClass("flow-status-pill");
   expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
