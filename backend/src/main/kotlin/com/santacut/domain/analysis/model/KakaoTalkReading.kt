@@ -23,9 +23,12 @@ data class KakaoTalkReading(
         return copy(pending = pending?.let(line::appendTo))
     }
 
-    /** 마지막 메시지를 뒤 빈 줄을 떼고 내보낸다. 사진·동영상·이모티콘·삭제 안내만 있는 메시지는 버린다. */
+    /**
+     * 마지막 메시지를 뒤 빈 줄을 떼고 내보낸다. 사진·동영상·이모티콘·삭제 안내만 있는 메시지도 그 사람이 보낸 말풍선이라 버리지 않는다
+     * (이슈 #217: 버리면 파일 메시지 수와 화자별 수가 실제 말풍선 수보다 적게 나왔다). 글로 세는 집계는 자리표시를 따로 뺀다([ScoringMessage.isPlaceholder]).
+     */
     fun finish(emit: (ChatMessage) -> Unit) {
-        pending?.withoutTrailingBlankLines()?.takeUnless { it.hasTextIn(PLACEHOLDER_TEXTS) }?.let(emit)
+        pending?.withoutTrailingBlankLines()?.let(emit)
     }
 
     private fun pcMessage(line: KakaoTalkLine): ChatMessage? =
@@ -41,8 +44,5 @@ data class KakaoTalkReading(
 
     companion object {
         val START = KakaoTalkReading(format = null, date = null, pending = null)
-
-        /** 본문이 정확히 이 값이면 첨부나 삭제 안내라서 버린다. */
-        private val PLACEHOLDER_TEXTS = setOf("사진", "동영상", "이모티콘", "삭제된 메시지입니다.")
     }
 }

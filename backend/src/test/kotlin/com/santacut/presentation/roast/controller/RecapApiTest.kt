@@ -19,6 +19,8 @@ import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.Score
 import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.analysis.model.ScoredAssessment
+import com.santacut.domain.analysis.model.SpeakerCount
+import com.santacut.domain.analysis.model.SpeakerCounts
 import com.santacut.domain.analysis.service.AssessmentService
 import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.dossier.model.VolumeStats
@@ -465,6 +467,10 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.scope.file_last_date").value("2026-12-07"))
             .andExpect(jsonPath("$.scope.period_start").value("2026-01-01"))
             .andExpect(jsonPath("$.scope.analyzed_message_count").value(880))
+            .andExpect(jsonPath("$.scope.speaker_counts[0].speaker").value("본인"))
+            .andExpect(jsonPath("$.scope.speaker_counts[0].count").value(244))
+            .andExpect(jsonPath("$.scope.speaker_counts[2].speaker").value("상대2"))
+            .andExpect(jsonPath("$.scope.speaker_counts[2].count").value(184))
             .andExpect(jsonPath("$.scope.sampled").value(false))
             .andExpect(jsonPath("$.definitions.score_formula.version").value("EXCLUDE_LOW_CONFIDENCE"))
             .andExpect(jsonPath("$.definitions.score_formula.total_hundredths").value(7800))
@@ -542,7 +548,8 @@ class RecapApiTest @Autowired constructor(
 
         /** 오너 보고 파일(2019~2026 카카오톡)과 같은 모양의 분석 범위(합성 값). */
         private val SCOPE = AnalysisScope(
-            10_909, LocalDate.of(2019, 4, 1), LocalDate.of(2026, 12, 7), LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 7), 880, 412, false, 880, 412,
+            10_909, LocalDate.of(2019, 4, 1), LocalDate.of(2026, 12, 7), LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 7), 880, 244, false, 880, 244,
+            SpeakerCounts(listOf(SpeakerCount("본인", 244), SpeakerCount("상대1", 452), SpeakerCount("상대2", 184))),
         )
         private const val BUSY_MESSAGES = 2_000
         private const val MAX_DECK_CARDS = 9

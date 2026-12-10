@@ -1,6 +1,6 @@
 # 프론트엔드 할 일
 
-마지막 갱신 **2026-12-10**(리포트 생성 시간·랭킹 참가자 수·같은 제출 합치기·리캡 캐시 키(#217), 분석 범위·점수와 지표 기준·근거 부족 항목·배송 시뮬레이션 안내를 결과 화면에 밝힘, 가린 인용에 "이름은 가렸어요" 표시, #217 프론트 반영: 생성 시간·화자별 메시지 수·랭킹 참가자 수와 기준 시각·리캡 캐시 비우기)
+마지막 갱신 **2026-12-10**(화자별 메시지 수·셈 규칙·리포트 생성 시간·랭킹 참가자 수·같은 제출 합치기·리캡 캐시 키(#217), 분석 범위·점수와 지표 기준·근거 부족 항목·배송 시뮬레이션 안내를 결과 화면에 밝힘, 가린 인용에 "이름은 가렸어요" 표시, #217 프론트 반영: 생성 시간·화자별 메시지 수·랭킹 참가자 수와 기준 시각·리캡 캐시 비우기)
 
 프론트 팀이 해야 할 일을 한곳에 모은 살아 있는 목록이다. 백엔드 변경과 GTM(출시) 계획에서 생긴 프론트 작업을 우선순위별로 적는다. API 요청·응답의 자세한 규칙은 [프론트엔드 API 연동 가이드](api/frontend-api-guide.md)가 기준이고, 이 문서는 그 절을 링크만 한다.
 
@@ -42,6 +42,10 @@
   - 왜: 이슈 #217. 오너가 같은 파일을 닉네임만 바꿔 올리자 순위표에 두 줄이 생기고 총점이 달랐다. 새로 고침하면 리캡 숫자가 바뀌었다(서버는 리캡이 완성되면 고정하도록 고쳤다). 생성 시간을 초 단위로 보고 싶어 한다(목표 10초).
   - 어디: `frontend/src/components/flow/screens.tsx`(212·270행 `["me","recap"]`), `frontend/src/components/flow/result-extras.tsx`, `frontend/src/lib/use-recap-stream.ts`, `frontend/src/lib/results.ts`(`RecapResponse.timing`), `frontend/src/lib/rankings.ts`와 `frontend/src/app/(flow)/ranking/page.tsx`
   - 근거: [API 가이드 「리캡은 완성되면 고정」·`timing`](api/frontend-api-guide.md#리캡은-완성되면-고정-2026-12-10-217), [API 가이드 「랭킹」](api/frontend-api-guide.md#랭킹-get-v1rankings), [5절 참가 등록](api/frontend-api-guide.md#5-참가-등록)
+- [ ] **화자별 메시지 수와 셈 규칙 보여 주기**(2026-12-10 추가, 이슈 #217, 백엔드 PR 머지 후)
+  - 무엇을: 분석 범위 줄 아래에 `scope.speaker_counts`로 "본인 244개 · 상대1 452개 · 상대2 184개"처럼 화자별 메시지 수를 찍는다(`null`이면 줄을 숨긴다). 화자 표시는 서버 값 그대로 쓰고, 업로드 화면에서 아는 이름으로 바꾸지 않는다. "점수와 지표 기준" 칸에는 새 정의 `message_count`·`phrase_count`·`question_ratio`가 오므로 키를 막지 말고 서버 순서대로 그대로 찍는다.
+  - 왜: 사용자가 손으로 센 메시지 수·입버릇 횟수와 보고서 숫자가 달랐다. 서버는 사진·이모티콘 말풍선을 세도록 고쳤고, 세는 법을 정의 글로 밝힌다. 화자별 수의 합은 `analyzed_message_count`와 같다. 근거: [API 가이드 「분석 범위와 점수·지표 기준」](api/frontend-api-guide.md#분석-범위와-점수지표-기준-2026-12-10)
+  - 어디: 결과 화면 분석 범위 영역, `frontend/src/lib/results.ts`의 scope 타입(`speaker_counts?: { speaker: string; count: number }[] | null`)
 
 - [ ] **가린 인용 표시 "이름은 가렸어요"**(2026-12-10 추가, `fix/quote-mask`)
   - 무엇을: 보고서 인용 `report.sections[].quotes[].masked`가 `true`이면 인용 아래에 "이름은 가렸어요"를 작게 붙인다(칩 설명과 같은 `flow-recap-chip-note` 모양). 근거 카드도 `quote_masked`가 오지만 카드 그림은 공유 이미지용이라 지금은 그리지 않는다.

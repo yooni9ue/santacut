@@ -18,6 +18,9 @@ class AnalysisEvents @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     /** 본인 이벤트 수. */
     fun selfCount(): Int = values.count { it.isSelf() }
 
+    /** 화자별 이벤트 수. 합은 [size]와 같다. */
+    fun speakerCounts(): SpeakerCounts = SpeakerCounts.of(values.map(AnalysisEvent::partner))
+
     /** 가장 이른 이벤트 시각. 이벤트가 없으면 null이다. */
     fun firstAt(): Instant? = values.minOfOrNull { it.occurredAt }
 

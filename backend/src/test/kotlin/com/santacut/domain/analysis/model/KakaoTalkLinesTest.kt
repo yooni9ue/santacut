@@ -62,6 +62,38 @@ class KakaoTalkLinesTest {
         assertEquals(listOf("정상"), messages.map { it.text })
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = [ANDROID_PREFIX, IOS_PREFIX])
+    fun `모바일 내보내기의 말풍선은 사진·이모티콘·삭제 안내·같은 본문 되풀이까지 한 번씩 세고 시스템 줄과 날짜 줄은 세지 않는다`(prefix: String) {
+        val text = MOBILE_VARIANTS.replace("{p}", prefix)
+        val messages = KakaoTalkLines.from(text).toMessages().toList()
+        val counts = messages.groupingBy { it.speaker }.eachCount()
+        assertEquals(mapOf("윤현식" to 7, "평친성필" to 3, "평친 동준 🎄" to 1, "산타:루돌프" to 1), counts)
+        assertEquals(12, messages.size)
+        assertEquals(listOf("ㄱㄱ", "ㄱㄱ", "사진", "이모티콘", "동영상", "삭제된 메시지입니다.", "비율 3 : 2 어때"), messages.filter { it.speaker == "윤현식" }.map { it.text })
+        assertEquals("19일 점심 이후 가능\n18일은?", messages.first { it.speaker == "평친성필" }.text)
+    }
+
+    @Test
+    fun `Android 내보내기의 24시간 표기 줄도 메시지로 읽는다`() {
+        val text = """
+            2026년 3월 16일 13:56, 윤현식 : 4월첫재쭈 ㄱㄱㅍ
+            2026년 3월 16일 오후 1:57, 평친성필 : ㅇㅋ
+        """.trimIndent()
+        val times = KakaoTalkLines.from(text).toMessages().toList().map { it.occurredAt }
+        assertEquals(listOf(Instant.parse("2026-03-16T04:56:00Z"), Instant.parse("2026-03-16T04:57:00Z")), times)
+    }
+
+    @Test
+    fun `Android 내보내기도 오전 12시는 0시, 오후 12시는 12시로 읽는다`() {
+        val text = """
+            2026년 11월 14일 오전 12:00, 산타 : 자정
+            2026년 11월 14일 오후 12:00, 산타 : 정오
+        """.trimIndent()
+        val times = KakaoTalkLines.from(text).toMessages().toList().map { it.occurredAt }
+        assertEquals(listOf(Instant.parse("2026-11-13T15:00:00Z"), Instant.parse("2026-11-14T03:00:00Z")), times)
+    }
+
     @Test
     fun `메시지를 하나도 읽지 못하면 UNSUPPORTED_FILE_FORMAT이다`() {
         val lines = KakaoTalkLines.from(fixtureText("not-chat.txt"))
@@ -89,11 +121,37 @@ class KakaoTalkLinesTest {
 
     companion object {
         private const val CONTINUATION_LINES = 80_000
+        private const val ANDROID_PREFIX = "2026년 11월 23일 "
+        private const val IOS_PREFIX = "2026. 11. 23. "
+
+        /** 모바일 내보내기 변형. `{p}`는 날짜 접두어다. 본문 되풀이, 자리표시, 여러 줄, 시스템 줄, 이름의 공백·쌍점·이모지, 본문의 ` : `를 담는다. */
+        private val MOBILE_VARIANTS = """
+            윤현식 님과 카카오톡 대화
+            저장한 날짜 : 2026. 12. 7. 오후 2:40
+
+            2026년 11월 23일 월요일
+            {p}오전 12:01, 윤현식 : ㄱㄱ
+            {p}오전 12:01, 윤현식 : ㄱㄱ
+            {p}오전 9:00, 윤현식 : 사진
+            {p}오전 9:01, 윤현식 : 이모티콘
+            {p}오전 9:02, 윤현식 : 동영상
+            {p}오전 9:03, 윤현식 : 삭제된 메시지입니다.
+            {p}오전 9:04, 평친성필님이 들어왔습니다.
+            {p}오후 12:30, 평친성필 : 19일 점심 이후 가능
+            18일은?
+            {p}오후 12:31, 평친성필 : 사진 3장
+            {p}오후 12:32, 평친성필 : ㅇㅋ
+            {p}오후 12:33, 평친 동준 🎄 : 나도
+            {p}오후 12:34, 산타:루돌프 : 왔다
+            {p}오후 12:35, 윤현식 : 비율 3 : 2 어때
+            2026년 11월 24일 화요일
+        """.trimIndent()
 
         private val EXPECTED_MESSAGES = listOf(
             ChatMessage("산타", Instant.parse("2026-11-13T15:05:00Z"), "다들 잘 자"),
             ChatMessage("루돌프", Instant.parse("2026-11-14T00:30:00Z"), "좋은 아침"),
             ChatMessage("산타", Instant.parse("2026-11-14T03:00:00Z"), "점심 같이 먹자\n둘째 줄"),
+            ChatMessage("산타", Instant.parse("2026-11-14T04:07:00Z"), "사진"),
             ChatMessage("산타 클로스", Instant.parse("2026-11-14T04:20:00Z"), "비율 3 : 2"),
             ChatMessage("산타", Instant.parse("2026-11-14T14:59:00Z"), "자정 직전"),
             ChatMessage("산타", Instant.parse("2026-11-14T23:00:00Z"), "다음 날 아침"),
