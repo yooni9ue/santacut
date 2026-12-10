@@ -28,6 +28,7 @@ import java.util.UUID
  * @property rawComponents 수축 전 항목별 평균을 담은 JSON 배열. 유형을 고를 때만 쓴다. 이 값이 생기기 전 평가는 null이다.
  * @property scoreBeforeHundredths 근거 부족 항목을 총점에서 빼는 공식([ScoreFormulaVersion.EXCLUDE_LOW_CONFIDENCE])으로 매겼을 때 옛 공식(모든 항목 가중 합)으로 낸 합계.
  *   옛 공식으로 매긴 평가(점수 규칙 8판 전, 공식을 끈 평가)는 null이고 [scoreHundredths]가 곧 옛 공식 합계다. 옛 평가의 점수와 순위는 다시 계산하지 않는다.
+ * @property acceptedAt 이 평가를 낸 분석 작업을 서버가 받은 시각(원본 파일 업로드나 이벤트 제출을 받은 때). [createdAt]까지가 채점에 걸린 시간이다. 이 값이 생기기 전 평가는 null이다.
  */
 @Entity
 @Table(name = "assessments", indexes = [Index(name = "assessments_user", columnList = "user_id, created_at DESC")])
@@ -50,6 +51,7 @@ class Assessment(
     badges: String? = null,
     rawComponents: String? = null,
     scoreBeforeHundredths: Int? = null,
+    acceptedAt: Instant? = null,
 ) {
     @Id
     @Column(name = "id")
@@ -118,6 +120,11 @@ class Assessment(
     var scoreBeforeHundredths: Int? = scoreBeforeHundredths
         protected set
 
+    @Convert(converter = UtcInstantConverter::class)
+    @Column(name = "accepted_at")
+    var acceptedAt: Instant? = acceptedAt
+        protected set
+
     /** 저장한 항목 점수. [ScoreDimension] 순서다. */
     fun dimensionScores(): ScoreComponents = ScoreComponents.fromColumn(components)
 
@@ -145,15 +152,15 @@ class Assessment(
             return Assessment(
                 UUID.randomUUID().toString(), job.userId, job.source, score.hundredths,
                 verdict.title, verdict.comment, componentsJson, recordedAt, scored.promptVersion, score.lowConfidence.toColumn(),
-                score.playfulness, Score.RULE_VERSION, scored.quote, scored.badges.toColumn(), rawComponentsJson, score.hundredthsBefore,
+                score.playfulness, Score.RULE_VERSION, scored.quote, scored.badges.toColumn(), rawComponentsJson, score.hundredthsBefore, job.createdAt,
             )
         }
 
-        /** 같은 채점 입력으로 이미 받은 평가([previous])를 AI 없이 이 작업의 새 평가로 옮겨 적는다. */
+        /** 같은 채점 입력으로 이미 받은 평가([previous], 다른 참가자 것일 수 있다)를 AI 없이 이 작업의 새 평가로 옮겨 적는다. 점수 규칙 판도 그대로 옮긴다. */
         fun reuse(job: AnalysisJob, previous: Assessment, recordedAt: Instant): Assessment = Assessment(
             UUID.randomUUID().toString(), job.userId, job.source, previous.scoreHundredths,
             previous.verdict, previous.comment, previous.components, recordedAt, previous.promptVersion, previous.lowConfidence,
-            previous.playfulness, previous.scoreRuleVersion, previous.quote, previous.badges, previous.rawComponents, previous.scoreBeforeHundredths,
+            previous.playfulness, previous.scoreRuleVersion, previous.quote, previous.badges, previous.rawComponents, previous.scoreBeforeHundredths, job.createdAt,
         )
     }
 }

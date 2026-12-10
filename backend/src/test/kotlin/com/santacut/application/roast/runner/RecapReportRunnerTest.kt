@@ -37,6 +37,7 @@ import org.springframework.ai.chat.model.ChatModel
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.CompletableFuture
@@ -70,7 +71,7 @@ class RecapReportRunnerTest {
     private fun runnerOf(model: ChatModel, properties: RoastModelProperties = NO_POLISH): RecapReportRunner {
         val service = RecapReportService(
             mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier, TestRecapStats.copy,
-            TestRoasts.mapper, properties,
+            TestRoasts.mapper, properties, Clock.systemUTC(),
         )
         val prompts = mock(PromptService::class.java)
         given(prompts.latest(PromptName.RECAP_REPORT)).willReturn(Prompt.initial(PromptName.RECAP_REPORT, "보고서 프롬프트", Instant.EPOCH))
