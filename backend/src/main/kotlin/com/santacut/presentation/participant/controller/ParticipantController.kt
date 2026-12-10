@@ -72,7 +72,7 @@ class ParticipantController(
 
     /**
      * 세션 토큰은 JSON 본문에 넣지 않고 HttpOnly 쿠키로만 내려보낸다.
-     * IP별 등록 한도는 [ClientIpFilter]가 고른 클라이언트 주소로 센다.
+     * IP별 등록 한도는 [ClientIpFilter]가 고른 클라이언트 주소로 센다. 유효한 세션이 있으면 그 참가자 ID를 넘겨, 같은 닉네임으로 다시 등록하면 그 참가자로 세션을 연다.
      */
     @PostMapping("/v1/participants")
     @RegisterParticipantApi
@@ -80,9 +80,10 @@ class ParticipantController(
     fun register(
         @RequestBody request: RegisterParticipantRequest,
         @RequestAttribute(ClientIpFilter.CLIENT_IP_ATTRIBUTE) @Parameter(hidden = true) clientIp: String,
+        @AuthenticationPrincipal @Parameter(hidden = true) currentParticipantId: UUID?,
         response: HttpServletResponse,
     ): ParticipantResponse {
-        val result = participantFacade.register(request.toCommand(clientIp))
+        val result = participantFacade.register(request.toCommand(clientIp, currentParticipantId))
         response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(result.sessionToken, result.sessionLifetime).toString())
         return ParticipantResponse.from(result)
     }

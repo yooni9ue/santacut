@@ -43,10 +43,22 @@ data class RecapResponse(
     val recapPending: Boolean,
     @field:JsonProperty("report_pending")
     @field:Schema(
-        description = "장문 보고서(report)를 아직 쓰는 중이면 true입니다(2026-12-08 추가). 이때 report는 null이고 cards는 recap_pending에 따라 완성 덱일 수 있습니다. " +
-            "ranking_pending도 함께 true라 다시 부르면 보고서가 옵니다. 채점 뒤 길어야 약 100초 안에 false가 되고, 그때도 report가 null이면 카드만 보여 줍니다.",
+        description = "장문 보고서(report)를 아직 쓰는 중이면 true입니다(2026-12-08 추가). cards는 recap_pending에 따라 완성 덱일 수 있습니다. " +
+            "2026-12-09부터 보고서는 세 묶음으로 나눠 쓰고 끝난 절부터 보내므로, 판결 묶음(ruling, scores와 제목·요약)이 끝나면 report_pending이 true여도 report가 오고 " +
+            "아직 쓰는 절은 report_sections_pending에 있습니다. 판결 묶음 전에는 report가 null입니다. " +
+            "ranking_pending도 함께 true라 다시 부르면 나머지 절이 옵니다. 채점 뒤 길어야 약 100초 안에 false가 되고, 그때도 report가 null이면 카드만 보여 줍니다.",
     )
     val reportPending: Boolean,
+    @field:JsonProperty("report_sections_pending")
+    @field:ArraySchema(
+        arraySchema = Schema(
+            description = "아직 쓰는 중인 보고서 절 key(2026-12-09 추가, 보고서 순서: ruling, nice, naughty, scenes, scores, advice 가운데). report_pending이 true일 때만 차 있고, " +
+                "보고서를 다 썼거나 기다리지 않으면 빈 배열입니다. report.sections에 없는 절이 여기 있으면 그 자리에 쓰는 중 표시를 둡니다. " +
+                "report_pending이 false가 됐는데 report.sections에 없는 절은 쓰지 못한 절이니 빼고 보여 줍니다.",
+        ),
+        schema = Schema(type = "string", example = "nice"),
+    )
+    val reportSectionsPending: List<String>,
     @field:ArraySchema(
         arraySchema = Schema(
             description = "카드 목록(순서 고정, 4~11장, 모두 1080x1920). 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 5)이 붙습니다. " +
@@ -63,17 +75,42 @@ data class RecapResponse(
     )
     val cards: RecapCardResponses,
     @field:Schema(
-        description = "장문 보고서(2026-12-08 추가). 산타 분석관이 브리핑하는 분석 보고서 형태의 긴 글로(요약 줄, 절마다 한 줄 판정·근거 칩·문단), 카드가 다 담지 못한 숫자·장면·항목 점수를 풀어 설명합니다. " +
+        description = "장문 보고서(2026-12-08 추가). sections는 다 쓴 절만 보고서 순서로 싣습니다(쓰는 중인 절은 report_sections_pending). 산타 분석관이 브리핑하는 분석 보고서 형태의 긴 글로(요약 줄, 절마다 한 줄 판정·근거 칩·문단), 카드가 다 담지 못한 숫자·장면·항목 점수를 풀어 설명합니다. " +
             "채점 뒤 카드 문장과 나란히 쓰며, 쓰는 동안은 null이고 report_pending·ranking_pending이 true입니다. 보고서 호출이 꺼졌거나 실패·검증 탈락했거나 기능 전 결과면 " +
             "report_pending이 false여도 null이니 그때는 카드를 보여 줍니다. 공유 링크에는 싣지 않습니다(공유는 카드 그대로).",
         nullable = true,
     )
     val report: ReportResponse?,
+    @field:Schema(
+        description = "올린 파일 가운데 실제로 분석한 범위(2026-12-10 추가). 결과 화면 맨 위에 '2026년 대화만 분석했어요 · 분석 메시지 880개(전체 10,909개 중) · " +
+            "파일 기간 2019.04.01~2026.12.07'처럼 밝히는 데 씁니다. 원본 파일로 올린 결과만 있고, 이벤트 JSON 제출이나 이 기능 전 결과면 필드가 없습니다(null).",
+        nullable = true,
+    )
+    val scope: ScopeResponse?,
+    @field:Schema(description = "점수와 지표 기준(2026-12-10 추가). 결과 화면의 접는 '점수와 지표 기준' 칸에 그대로 찍습니다.")
+    val definitions: DefinitionsResponse,
+    @field:Schema(
+        description = "서버가 잰 생성 시간(2026-12-10 추가). 분석 작업을 받은 때부터 점수(scored_ms)와 리캡 완성(report_ms)까지의 밀리초입니다. " +
+            "결과 화면에 '리포트 생성 48.21초'처럼 초 단위(소수 둘째 자리)로 보여 줄 때 씁니다. 이 기능 전 결과면 null입니다.",
+        nullable = true,
+    )
+    val timing: TimingResponse?,
+    @field:JsonProperty("phrase_facts")
+    @field:ArraySchema(
+        arraySchema = Schema(
+            description = "본인 입버릇 기록(2026-12-10 추가, 이슈 #226). 분석 기간 본인 말풍선 전부로 센 입버릇과 처음 쓴 때를 실제로 친 꼴의 횟수가 많은 순으로 10개까지 싣습니다. " +
+                "결과 화면 '입버릇 기록'에서 원본과 대조하게 합니다. 조서 집계가 없거나 이 기능 전 결과면 빈 배열입니다.",
+        ),
+        schema = Schema(implementation = PhraseFactResponse::class),
+    )
+    val phraseFacts: PhraseFactResponses,
 ) {
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
             result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
-            result.refetchNeeded(), result.recapPending, result.reportPending, RecapCardResponses.from(result), result.report?.let(ReportResponse::from),
+            result.refetchNeeded(), result.recapPending, result.reportPending, result.reportSectionsPending, RecapCardResponses.from(result),
+            result.report?.let(ReportResponse::from), result.scope?.let(ScopeResponse::from), DefinitionsResponse.from(result),
+            result.timing?.let(TimingResponse::from), PhraseFactResponses.from(result.phraseFacts),
         )
     }
 }

@@ -57,6 +57,24 @@ class AssessmentTest {
         assertNull(legacy.promptVersion)
     }
 
+    @Test
+    fun `근거 부족 항목을 뺀 공식으로 매긴 평가는 공식 판, 옛 공식 합계, 뺀 항목을 함께 읽는다`() {
+        val respectMissing = LowConfidenceDimensions(listOf(ScoreDimension.RESPECTFUL_COMMUNICATION))
+        val score = Score.shrunk(listOf(BigDecimal("80"), BigDecimal("90"), BigDecimal("55"), BigDecimal("60")), respectMissing, null, excludeLowConfidence = true)
+
+        val formula = Assessment.record(job, ScoredAssessment(score, PROMPT_VERSION, QUOTE, EarnedBadges(emptyList())), COMPONENTS_JSON, RAW_COMPONENTS_JSON, recordedAt)
+            .scoreFormula()
+
+        assertEquals(ScoreFormula(ScoreFormulaVersion.EXCLUDE_LOW_CONFIDENCE, 7800, 7225, respectMissing), formula)
+    }
+
+    @Test
+    fun `옛 공식 합계가 없는 예전 평가는 모든 항목을 합친 공식으로 읽고 뺀 항목이 없다`() {
+        val legacy = Assessment("assessment-legacy", "user", DataSource.KAKAO, 7000, "판정", "한마디", "[]", recordedAt, lowConfidence = "respectful_communication")
+
+        assertEquals(ScoreFormula(ScoreFormulaVersion.ALL_DIMENSIONS, 7000, null, LowConfidenceDimensions.NONE), legacy.scoreFormula())
+    }
+
     companion object {
         private const val QUOTE = "덕분에 살았다"
         private const val PROMPT_VERSION = 3

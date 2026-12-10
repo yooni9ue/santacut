@@ -119,9 +119,9 @@ class QuoteRuleTest {
         val brief = TestRoasts.brief(messages)
         val input = brief.inputText(TestRoasts.mapper)
 
-        assertTrue(input.contains("1|03-02 월 10시 연달아|"), input)
-        assertTrue(input.contains("2|03-02 월 10시 연달아|"), input)
-        assertTrue(input.contains("3|03-02 월 10시|"), input)
+        assertTrue(input.contains("1|03-02 월 10:00 연달아|"), input)
+        assertTrue(input.contains("2|03-02 월 10:02 연달아|"), input)
+        assertTrue(input.contains("3|03-02 월 10:30|"), input)
     }
 
     @Test

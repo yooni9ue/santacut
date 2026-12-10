@@ -1,14 +1,20 @@
 package com.santacut.domain.analysis.model
 
 import com.santacut.ErrorCodeAssertions.assertErrorCode
+import com.santacut.TestDossiers
 import com.santacut.domain.dossier.model.DossierTally
 import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.model.SeoulTime
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * 원본 파일을 본인 메시지만 담은 제출 내용으로 바꾸는 규칙을 Spring 없이 확인한다. 원본은 카카오톡 iOS 형식이다.
@@ -51,6 +57,54 @@ class AnalysisUploadTest {
         val texts = texts(upload(lines).normalize(now, noInstagram, noDossier))
         assertEquals(AnalysisEvents.MAX_EVENTS, texts.size)
         assertEquals("고마워 1", texts.first())
+    }
+
+    @Test
+    fun `2025년과 2026년이 섞인 파일은 거르기 전 파일 전체 수와 날짜 범위, 분석 기간 수를 분석 범위로 조서 집계에 담는다`() {
+        val lastYear = line(Instant.parse("2025-03-02T03:00:00Z"), SELF_SPEAKER, "작년 고마워")
+        val lastYearOther = line(Instant.parse("2025-12-31T14:00:00Z"), OTHER_SPEAKER, "작년 상대 말")
+        val lines = listOf(lastYear, lastYearOther, line(yesterday, OTHER_SPEAKER, "올해 상대 말")) + ownLines(yesterday, MIN_EVENTS)
+        val tally = TestDossiers.tally(TestDossiers.selves(listOf("고마워")))
+
+        val scope = assertNotNull(upload(lines).normalize(now, noInstagram) { _, _ -> tally }.dossier?.stats?.scope)
+
+        assertEquals(MIN_EVENTS + 3, scope.fileMessageCount)
+        assertEquals(LocalDate.of(2025, 3, 2), scope.fileFirstDate)
+        assertEquals(LocalDate.of(2026, 11, 14), scope.fileLastDate)
+        assertEquals(LocalDate.of(2026, 1, 1), scope.periodStart)
+        assertEquals(LocalDate.of(2026, 11, 15), scope.periodEnd)
+        assertEquals(MIN_EVENTS + 1, scope.analyzedMessageCount)
+        assertEquals(MIN_EVENTS, scope.analyzedSelfCount)
+        assertFalse(scope.sampled)
+        assertEquals(MIN_EVENTS + 1, scope.sampledMessageCount)
+        assertEquals(LocalDateTime.ofInstant(yesterday, SeoulTime.ZONE), scope.firstMessageAt)
+        assertEquals(LocalDateTime.ofInstant(yesterday.plusSeconds((MIN_EVENTS - 1) * MINUTE_SECONDS), SeoulTime.ZONE), scope.lastMessageAt)
+    }
+
+    @Test
+    fun `분석 범위의 화자별 메시지 수는 사진 말풍선까지 세고 합이 분석 메시지 수와 같다`() {
+        val partners = listOf(line(yesterday, OTHER_SPEAKER, "안녕"), line(yesterday, OTHER_SPEAKER, "사진"), line(yesterday, "평친동준", "이모티콘"))
+        val lines = partners + ownLines(yesterday, MIN_EVENTS) + line(yesterday, SELF_SPEAKER, "사진")
+        val tally = TestDossiers.tally(TestDossiers.selves(listOf("고마워")))
+
+        val scope = assertNotNull(upload(lines).normalize(now, noInstagram) { _, _ -> tally }.dossier?.stats?.scope)
+
+        val counts = assertNotNull(scope.speakerCounts)
+        assertEquals(listOf(SpeakerCount("본인", MIN_EVENTS + 1), SpeakerCount("상대1", 2), SpeakerCount("상대2", 1)), counts.toList())
+        assertEquals(scope.analyzedMessageCount, counts.total())
+        assertEquals(MIN_EVENTS + 1, scope.analyzedSelfCount)
+    }
+
+    @Test
+    fun `본인 메시지가 제출 상한보다 많으면 분석 범위에 일부만 골랐다는 표시와 고른 수를 담는다`() {
+        val tally = TestDossiers.tally(TestDossiers.selves(listOf("고마워")))
+        val lines = ownLines(now.minus(Duration.ofDays(2)), AnalysisEvents.MAX_EVENTS + 1)
+
+        val scope = assertNotNull(upload(lines).normalize(now, noInstagram) { _, _ -> tally }.dossier?.stats?.scope)
+
+        assertTrue(scope.sampled)
+        assertEquals(AnalysisEvents.MAX_EVENTS + 1, scope.analyzedSelfCount)
+        assertEquals(AnalysisEvents.MAX_EVENTS, scope.sampledSelfCount)
     }
 
     @Test

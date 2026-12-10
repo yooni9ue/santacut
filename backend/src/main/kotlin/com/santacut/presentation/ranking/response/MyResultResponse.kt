@@ -36,7 +36,8 @@ data class MyResultResponse(
     @field:JsonProperty("low_confidence_dimensions")
     @field:ArraySchema(
         arraySchema = Schema(
-            description = "근거가 부족해 사전값(중립 점수 55와 근거 있는 다른 항목 평균들의 평균)을 준 채점 항목 키. 이 항목 점수는 신뢰도가 낮습니다. 없으면 빈 배열입니다.",
+            description = "근거가 부족해 사전값(중립 점수 55와 근거 있는 다른 항목 평균들의 평균)을 준 채점 항목 키. 이 항목 점수는 신뢰도가 낮습니다. 없으면 빈 배열입니다. " +
+                "score_formula.version이 EXCLUDE_LOW_CONFIDENCE면 이 항목은 총점에서 빠졌습니다.",
         ),
         schema = Schema(
             allowableValues = ["care_empathy", "positivity_support", "respectful_communication", "cooperation_sharing"],
@@ -90,6 +91,12 @@ data class MyResultResponse(
             "이 기능 전에 받은 결과면 false이고, 이때는 리캡 대신 이 결과 화면을 보여 줍니다.",
     )
     val recapAvailable: Boolean,
+    @field:JsonProperty("score_formula")
+    @field:Schema(
+        description = "총점을 낸 공식(2026-12-10 추가). 새 결과는 근거 부족 항목(low_confidence_dimensions)을 총점에서 빼고 남은 가중치로 다시 나누며, " +
+            "옛 공식 합계(total_before_hundredths)를 함께 보냅니다. 그 전에 받은 결과는 옛 공식(ALL_DIMENSIONS) 그대로이고 다시 계산하지 않습니다.",
+    )
+    val scoreFormula: ScoreFormulaResponse,
 ) {
     companion object {
         fun from(result: MyRankingResult): MyResultResponse = MyResultResponse(
@@ -98,7 +105,7 @@ data class MyResultResponse(
             result.lowConfidenceDimensions, ArchetypeResponse(result.archetypeCode, result.archetypeName),
             DimensionBarResponses.from(result.dimensionBars), DimensionBarResponse.from(result.weakestDimension),
             result.topPercent, result.archetypeSharePercent, result.badges, result.quote, result.dossierAvailable,
-            result.recapAvailable,
+            result.recapAvailable, ScoreFormulaResponse.from(result.scoreFormula),
         )
     }
 }

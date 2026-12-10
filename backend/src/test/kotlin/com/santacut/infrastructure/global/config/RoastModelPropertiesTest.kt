@@ -1,9 +1,12 @@
 package com.santacut.infrastructure.global.config
 
+import com.santacut.domain.roast.model.ReportGrouping
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** 작가 모델 설정 검사. 틀린 값이면 앱이 뜰 때 막는다. */
 class RoastModelPropertiesTest {
@@ -18,6 +21,23 @@ class RoastModelPropertiesTest {
         assertEquals(2, RoastModelProperties().reportMaxAttempts)
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportMaxAttempts = 0) }
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportMaxAttempts = RoastModelProperties.MAX_REPORT_ATTEMPTS + 1) }
+    }
+
+    @Test
+    fun `장문 보고서는 기본으로 생각 수준 LOW로 쓰고 문장을 뺀 몫만 8초 안에서 윤문한다`() {
+        val properties = RoastModelProperties()
+
+        assertEquals("LOW", properties.reportLevel())
+        assertTrue(properties.reportPolishOnlyWhenTrimmed)
+        assertEquals(Duration.ofSeconds(8), properties.reportPolishTimeout)
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportPolishTimeout = Duration.ZERO) }
+    }
+
+    @Test
+    fun `보고서 묶음 나누기는 기본 SECTION이고 도메인 나누기 이름만 받는다`() {
+        assertEquals("SECTION", RoastModelProperties().reportGrouping)
+        assertEquals(ReportGrouping.entries.map(ReportGrouping::name).toSet(), RoastModelProperties.REPORT_GROUPINGS)
+        assertFailsWith<IllegalArgumentException> { RoastModelProperties(reportGrouping = "PAIR") }
     }
 
     @Test

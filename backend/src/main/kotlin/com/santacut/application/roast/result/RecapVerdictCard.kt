@@ -17,7 +17,7 @@ import java.time.Instant
  * @property gradeCode 구간 코드([com.santacut.domain.analysis.model.GiftGrade] 이름)
  * @property verdictLine AI 한 줄(작가 프롬프트 20판부터 28자 이하, 그 전에는 24자 이하. 옛 결과는 더 길 수 있다)
  * @property deliveryEta 선물 도착 예정 시각. 컷 아래이거나 순위 계산 전이면 null이다.
- * @property deliveryLabel 선물 도착 표시(한국 시각, 예: "12월 25일 새벽 2:24", [DossierFormat.deliveryLabel]). [deliveryEta]가 없으면 null이다.
+ * @property deliveryLabel 선물 도착 표시(한국 시각, 날짜와 대략의 때만, 예: "12월 25일 새벽", [DossierFormat.deliveryLabel]). [deliveryEta]가 없으면 null이다.
  * @property stamp 도장 문구(등급마다 다르다, [GiftVerdict.stamp])
  * @property teaser 첫 박자 문구(서버 상수, [GiftVerdict.VERDICT_TEASER])
  * @property bandPosition 미니 컷 표에서 내 칸의 자리(0부터, 0이 가장 높은 구간)

@@ -1,6 +1,5 @@
 package com.santacut.domain.prompt.model
 
-import com.santacut.domain.roast.model.ReportSectionKind
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,7 +20,7 @@ class RecapReportPromptSeedTest {
     @Test
     fun `1판은 이름과 판이 맞고 일곱 절 key를 순서대로 모두 알린다`() {
         assertEquals("recap-report", PromptName.RECAP_REPORT.value)
-        val positions = ReportSectionKind.keys().map { key -> first.indexOf("$key(") }
+        val positions = FIVE_EDITION_KEYS.map { key -> first.indexOf("$key(") }
         assertTrue(positions.all { position -> position >= 0 }, positions.toString())
         assertEquals(positions.sorted(), positions, "절은 보고서 순서대로 알린다")
     }
@@ -39,3 +38,6 @@ class RecapReportPromptSeedTest {
         private const val HEAD = "VALUES ('7f3c2a10-0d4e-4c55-9b61-5c0f2e8d0001','recap-report',1,'"
     }
 }
+
+/** 1판부터 5판까지 프롬프트가 알리던 일곱 절 key. 6판에서 착한 짓·나쁜 짓 장부 절([com.santacut.domain.roast.model.ReportSectionKind])로 바꾸기 전 순서다. */
+internal val FIVE_EDITION_KEYS = listOf("overview", "habits", "role", "scenes", "scores", "verdict", "advice")

@@ -66,6 +66,8 @@ import kotlin.test.assertTrue
         "santacut.scheduling.enabled=false",
         "santacut.score.sampling.samples=1",
         "santacut.ai.worker.concurrency=${AnalysisWorkerConcurrencyTest.WORKER_CONCURRENCY}",
+        // 예약 계산(9달러에 3.6달러 작업 두 개)이 기본 한도 값에 흔들리지 않게 한 달 한도를 고정한다.
+        "santacut.ai.budget.monthly-usd=9",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)
@@ -92,7 +94,8 @@ class AnalysisWorkerConcurrencyTest @Autowired constructor(
         clock.moveTo(OPEN_TIME)
         aiBudgetService.recordSuccess()
         given(scoreClient.isEnabled()).willReturn(true)
-        given(scoreClient.cacheKey(anyDigest(), anyInt())).willReturn(CACHE_KEY)
+        // 작업마다 채점 입력이 달라야 같은 입력의 점수를 다시 쓰지 않고 작업마다 AI를 부른다.
+        given(scoreClient.cacheKey(anyDigest(), anyInt())).willAnswer { CACHE_KEY_PREFIX + UUID.randomUUID() }
         given(scoreClient.estimateUsage(anyChunk(), anyString())).willReturn(ESTIMATE)
     }
 
@@ -239,7 +242,7 @@ class AnalysisWorkerConcurrencyTest @Autowired constructor(
         private const val EVENT_COUNT = 20
         private const val EVENT_SPACING_HOURS = 4L
         private const val SAMPLE_TEXT = "오늘 정말 고마웠어 덕분에 힘이 났어"
-        private const val CACHE_KEY = "같은 채점 입력"
+        private const val CACHE_KEY_PREFIX = "작업마다 다른 채점 입력 "
         private val UNFINISHED = setOf("QUEUED", "ANALYZING", "RECAP")
         private const val PROMPT = "채점 프롬프트 1판"
         private const val DIMENSION_COUNT = 4

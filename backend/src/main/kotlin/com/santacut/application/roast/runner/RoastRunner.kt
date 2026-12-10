@@ -2,6 +2,7 @@ package com.santacut.application.roast.runner
 
 import com.santacut.application.global.Runner
 import com.santacut.domain.analysis.model.AnalysisJob
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.ModelUsage
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.dossier.model.DossierDraft
@@ -42,21 +43,27 @@ class RoastRunner(
     ): RoastDraft = write(prepare(job, hundredths, dimensions, dossier), spending)
 
     /**
-     * 작가 호출 준비물([RoastPlan])을 만든다: 서버 대체 문장 결과와, 작가가 켜져 있으면 작업 페이로드로 조립한 작가 입력.
+     * 작가 호출 준비물([RoastPlan])을 만든다: 서버 대체 문장 결과와, 작가가 켜져 있으면 작업 페이로드로 조립한 작가 입력. 근거 부족 항목 [lowConfidence]는 보고서 입력에 표시한다.
      * 작업 성공이 페이로드를 지우므로 그 전에 부른다. 입력 조립에 실패하면 작가 입력 없이 대체 문장만 쓴다.
      */
-    fun prepare(job: AnalysisJob, hundredths: Int, dimensions: ScoreComponents, dossier: DossierDraft?): RoastPlan {
+    fun prepare(
+        job: AnalysisJob,
+        hundredths: Int,
+        dimensions: ScoreComponents,
+        dossier: DossierDraft?,
+        lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE,
+    ): RoastPlan {
         val seed = roastService.seedOf(job.userId, job.createdAt)
         val fallback = fallback(job, hundredths, dimensions, dossier, seed)
-        if (!roastService.isEnabled()) return RoastPlan(job.id, fallback, null)
+        if (!roastService.isEnabled()) return RoastPlan(job.id, fallback, null, lowConfidence)
         return try {
             val started = System.nanoTime()
             val brief = roastService.brief(job, hundredths, dimensions, dossier, seed)
             logger.info("분석 작업 {} 팩폭 입력 조립 {}ms", job.id, Duration.ofNanos(System.nanoTime() - started).toMillis())
-            RoastPlan(job.id, fallback, brief)
+            RoastPlan(job.id, fallback, brief, lowConfidence)
         } catch (exception: Exception) {
             logger.warn("분석 작업 {} 팩폭 입력을 조립하지 못해 대체 문장으로 채운다: {}", job.id, reasonOf(exception))
-            RoastPlan(job.id, fallback, null)
+            RoastPlan(job.id, fallback, null, lowConfidence)
         }
     }
 

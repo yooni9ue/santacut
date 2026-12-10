@@ -21,9 +21,6 @@ object RecapStyleRule {
     private const val PIECES = "개"
     private const val CHARACTERS = "자"
 
-    /** 적은 쪽을 드문 정도로 견주지 않는 지표. 말풍선 수에 끌려가는 값이다. */
-    private val NO_LOW_COMPARISON = setOf(DossierMetric.LONGEST_MESSAGE_LENGTH.key)
-
     /** 다른 기록 카드가 이미 말한 지표 key [used]는 고르지 않는다. */
     fun draftsOf(context: RecapStatContext, templates: RecapStatTemplates, used: Set<String>): RecapStatDrafts {
         val reading = context.mostOutlying(MIN_DISTANCE) { candidate ->
@@ -32,7 +29,7 @@ object RecapStyleRule {
         return RecapStatDrafts.of(
             RecapStatDraft(
                 RecapStatKind.STYLE, RecapStatTemplates.STYLE_PREFIX + reading.directionKey(), reading.key, slotsOf(context, reading, used),
-                comparisonOf(context, reading), null,
+                null, null,
             ),
         )
     }
@@ -46,9 +43,6 @@ object RecapStyleRule {
     /** 가장 긴 말풍선은 많은 쪽으로 크게 튈 때만 카드로 낸다. 다른 지표는 그대로 받는다. */
     private fun standsOut(reading: MetricReading): Boolean =
         reading.key != DossierMetric.LONGEST_MESSAGE_LENGTH.key || reading.percentileRank() >= LONGEST_MIN_PERCENTILE
-
-    private fun comparisonOf(context: RecapStatContext, reading: MetricReading): String? =
-        if (!reading.isHigh() && reading.key in NO_LOW_COMPARISON) null else context.comparisonOf(reading)
 
     /** 고맙다는 말풍선 수는 입버릇 카드가 같은 말을 이미 보여 줬으면([used]에 [RecapDetailFacts.THANKS_KEY]) 비워 다른 셈으로 다시 싣지 않는다(18차). */
     private fun slotsOf(context: RecapStatContext, reading: MetricReading, used: Set<String>): Slots {

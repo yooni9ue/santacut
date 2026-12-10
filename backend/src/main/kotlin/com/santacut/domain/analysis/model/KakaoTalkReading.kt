@@ -13,19 +13,23 @@ data class KakaoTalkReading(
 ) {
     /**
      * 한 줄을 읽는다. 날짜 구분선은 날짜만 바꾸고, 메시지 줄은 앞 메시지를 끝내고 새 메시지를 연다.
-     * 모바일 날짜 구분선과 시스템 줄은 버리고, 그 밖의 줄은 앞 메시지 본문에 잇는다. 첫 메시지 전 줄은 버린다.
+     * 모바일 날짜 구분선과 시스템 줄은 본문에 잇지 않고 물음표만 앞 메시지에 남긴다(이슈 #226: 기준 셈은 이런 줄도 앞 본문으로 보고 물음표를 찾는다).
+     * 그 밖의 줄은 앞 메시지 본문에 잇는다. 첫 메시지 전 줄은 버린다.
      */
     fun read(line: KakaoTalkLine, emit: (ChatMessage) -> Unit): KakaoTalkReading {
         if (format != ChatFileFormat.KAKAO_MOBILE_TXT) line.pcDate()?.let { return copy(date = it) }
         pcMessage(line)?.let { return startMessage(ChatFileFormat.KAKAO_PC_TXT, it, emit) }
         mobileMessage(line)?.let { return startMessage(ChatFileFormat.KAKAO_MOBILE_TXT, it, emit) }
-        if (format != ChatFileFormat.KAKAO_PC_TXT && line.isMobileNonMessage()) return this
+        if (format != ChatFileFormat.KAKAO_PC_TXT && line.isMobileNonMessage()) return copy(pending = pending?.let(line::markQuestionIn))
         return copy(pending = pending?.let(line::appendTo))
     }
 
-    /** 마지막 메시지를 뒤 빈 줄을 떼고 내보낸다. 사진·동영상·이모티콘·삭제 안내만 있는 메시지는 버린다. */
+    /**
+     * 마지막 메시지를 뒤 빈 줄을 떼고 내보낸다. 사진·동영상·이모티콘·삭제 안내만 있는 메시지도 그 사람이 보낸 말풍선이라 버리지 않는다
+     * (이슈 #217: 버리면 파일 메시지 수와 화자별 수가 실제 말풍선 수보다 적게 나왔다). 글로 세는 집계는 자리표시를 따로 뺀다([ScoringMessage.isPlaceholder]).
+     */
     fun finish(emit: (ChatMessage) -> Unit) {
-        pending?.withoutTrailingBlankLines()?.takeUnless { it.hasTextIn(PLACEHOLDER_TEXTS) }?.let(emit)
+        pending?.withoutTrailingBlankLines()?.let(emit)
     }
 
     private fun pcMessage(line: KakaoTalkLine): ChatMessage? =
@@ -41,8 +45,5 @@ data class KakaoTalkReading(
 
     companion object {
         val START = KakaoTalkReading(format = null, date = null, pending = null)
-
-        /** 본문이 정확히 이 값이면 첨부나 삭제 안내라서 버린다. */
-        private val PLACEHOLDER_TEXTS = setOf("사진", "동영상", "이모티콘", "삭제된 메시지입니다.")
     }
 }

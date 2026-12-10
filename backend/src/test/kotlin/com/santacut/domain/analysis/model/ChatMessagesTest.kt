@@ -11,7 +11,7 @@ class ChatMessagesTest {
     private val now = Instant.parse("2026-11-15T00:00:00Z")
 
     @Test
-    fun `다른 참여자 메시지는 이름 대신 상대로 표시하고 빈 본문은 버린다`() {
+    fun `다른 참여자 메시지는 이름 대신 상대로 표시하고 빈 본문도 말풍선으로 남긴다`() {
         val messages = ChatMessages(
             listOf(
                 ChatMessage("산타", now, "고마워"),
@@ -21,8 +21,8 @@ class ChatMessagesTest {
             ),
         )
         val events = messages.eventsFor("산타").toList()
-        assertEquals(listOf("고마워", "남의 메시지", "힘내"), events.map { it.text })
-        assertEquals(listOf(null, "상대", null), events.map { it.partner })
+        assertEquals(listOf("고마워", "남의 메시지", "   ", "힘내"), events.map { it.text })
+        assertEquals(listOf(null, "상대", null, null), events.map { it.partner })
     }
 
     @Test

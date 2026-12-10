@@ -34,6 +34,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.domain.roast.model.ConclusionDraft
 import com.santacut.domain.roast.model.QuoteRule
+import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastAnswer
 import com.santacut.domain.ranking.model.Season
@@ -48,6 +49,7 @@ import com.santacut.infrastructure.prompt.repository.PromptRepository
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyDouble
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
@@ -70,6 +72,7 @@ import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -80,7 +83,7 @@ import kotlin.test.assertTrue
 
 /**
  * 분석 작업자가 AI 점수 클라이언트를 바꿔 끼운 상태에서 성공, 실패, 연속 처리, 시즌 마감을 처리하는지 확인한다.
- * AI 호출마다 DB의 최신 채점 프롬프트를 쓰는지, 같은 채점 입력의 재제출에 지난 결과를 다시 쓰는지,
+ * AI 호출마다 DB의 최신 채점 프롬프트를 쓰는지, 같은 입력 재사용을 켰을 때 같은 채점 입력의 재제출에 지난 결과를 다시 쓰는지,
  * 호출 전 차단, 제공자 차단, 앱 안의 비용 가드도 확인한다.
  * 대기열 전체를 보는 작업자라 다른 통합 테스트와 섞이지 않게 `build/worker-test.db`를 따로 쓰고 테스트마다 비운다.
  * 작업자를 멈추게 하는 테스트는 멈춤 상태가 앱 메모리에 남으므로 끝난 뒤 컨텍스트를 새로 띄운다.
@@ -95,6 +98,10 @@ import kotlin.test.assertTrue
         "santacut.scheduling.enabled=false",
         // 호출 수와 사용량을 세는 검증은 한 번 묻는 예전 흐름 기준이다. 중앙값 반복은 ScoringChunksTest·ScoreAnswersTest가 본다.
         "santacut.score.sampling.samples=1",
+        // 같은 입력 재사용은 기본으로 꺼져 있다. 이 클래스의 재사용 테스트는 켠 상태를 본다. 끈 상태는 AnalysisWorkerFreshScoringTest가 본다.
+        "santacut.analysis.reuse-same-digest=true",
+        // 한도 테스트의 사용량은 한 달 9달러를 기준으로 잡았다. 기본 한도 값에 흔들리지 않게 고정한다.
+        "santacut.ai.budget.monthly-usd=9",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)
@@ -420,14 +427,16 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
-    fun `다른 참가자의 같은 채점 입력은 다시 쓰지 않는다`() {
+    fun `다른 참가자의 같은 채점 입력은 결과를 옮겨 적지 않되 점수는 처음 받은 값을 쓰고 채점 AI를 다시 부르지 않는다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
-        submitAnalysis()
-        submitAnalysis()
+        val first = submitAnalysis()
+        val second = submitAnalysis()
 
         repeat(2) { analysisWorkerFacade.processNextJob() }
 
-        verify(scoreClient, times(2)).requestAnswer(anyChunk(), anyString())
+        verify(scoreClient, times(1)).requestAnswer(anyChunk(), anyString())
+        assertEquals("SUCCEEDED", rankedStatus(second).status)
+        assertNotEquals(rankedStatus(first).assessmentId, rankedStatus(second).assessmentId)
     }
 
     @Test
@@ -573,13 +582,13 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         enableRoast()
         answerRoastWith(VALID_TITLE)
         promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
-        given(roastClient.report(anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
         val job = submitAnalysis(texts = REPORT_LINES)
 
         analysisWorkerFacade.processNextJob()
 
-        verify(roastClient, times(1)).report(anyString(), anyString())
+        verify(roastClient, times(REPORT_GROUPS)).report(anyString(), anyString(), anyString())
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertNull(roast.pendingSince)
         assertNull(roast.reportPendingSince)
@@ -593,12 +602,12 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
         answerRoastWith(VALID_TITLE)
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
         val job = submitAnalysis()
 
         analysisWorkerFacade.processNextJob()
 
-        verify(roastClient, never()).report(anyString(), anyString())
+        verify(roastClient, never()).report(anyString(), anyString(), anyString())
         val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
         assertNull(roast.reportJson)
         assertNull(roast.reportPendingSince)
@@ -794,16 +803,17 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         enableRoast()
         answerRoastWith(VALID_TITLE)
         promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
-        val reportCalls = AtomicInteger()
-        given(roastClient.report(anyString(), anyString())).willAnswer { invocation ->
-            val text = if (reportCalls.incrementAndGet() <= REJECTED_REPORT_CALLS) REJECTED_REPORT else reportJson(invocation.getArgument(1))
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        val rejecting = AtomicBoolean(true)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation ->
+            val text = if (rejecting.get()) REJECTED_REPORT else reportJson(invocation.getArgument(1))
             RoastAnswer(text, ROAST_USAGE)
         }
         val first = submitAnalysis(texts = REPORT_LINES)
         analysisWorkerFacade.processNextJob()
         val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
         assertNull(previous.reportJson)
+        rejecting.set(false)
         val writerCalls = requestCount()
         val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
 
@@ -824,15 +834,15 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         enableRoast()
         answerRoastWith(VALID_TITLE)
         promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
-        given(roastClient.estimateReportUsage(anyString(), anyString())).willReturn(ESTIMATE)
-        given(roastClient.report(anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
         val first = submitAnalysis(texts = REPORT_LINES)
         analysisWorkerFacade.processNextJob()
         val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
 
         analysisWorkerFacade.processNextJob()
 
-        verify(roastClient, times(1)).report(anyString(), anyString())
+        verify(roastClient, times(REPORT_GROUPS)).report(anyString(), anyString(), anyString())
         val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
         val copied = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(second).assessmentId)))
         assertEquals(assertNotNull(previous.reportJson), copied.reportJson)
@@ -848,13 +858,15 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val score = root.path("verdict").path("score").asString()
         val lineIds = root.path("transcript").values().flatMap { act -> act.path("lines").values().map { line -> line.asString().substringBefore("|").toInt() } }
             .take(MAX_REPORT_SCENES)
-        val sections = ReportSectionKind.entries.map { kind ->
+        val writing = root.path("write_sections").values().map { key -> key.asString() }.ifEmpty { ReportSectionKind.keys() }
+        val sections = ReportSectionKind.entries.filter { kind -> kind.key in writing }.map { kind ->
             val count = if (kind == ReportSectionKind.SCENES) lineIds.size else 3
             val paragraphs = List(count) { index -> "${kind.key} 절 ${index + 1}번째 문단에서 분석관은 총점 ${score}점을 기준으로 $REPORT_FILLER" }
             val quotes = if (kind == ReportSectionKind.SCENES) lineIds.map { id -> mapOf("line_id" to id, "note" to "장면") } else emptyList()
             mapOf("key" to kind.key, "headline" to "${kind.key} 절의 한 줄 판정입니다", "facts" to listOf("총점 ${score}점"), "paragraphs" to paragraphs, "quotes" to quotes)
         }
         val points = listOf("첫째 줄, 총점 ${score}점입니다.", "둘째 줄, 가장 두드러진 습관입니다.", "셋째 줄, 방 안의 포지션입니다.")
+        if (ReportSectionKind.RULING.key !in writing) return objectMapper.writeValueAsString(mapOf("sections" to sections))
         return objectMapper.writeValueAsString(mapOf("title" to "산타 분석관 연말 보고서", "summary_points" to points, "sections" to sections))
     }
 
@@ -1038,8 +1050,8 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         private const val REPORT_PROMPT = "보고서 프롬프트 1판"
         private const val MAX_REPORT_SCENES = 4
 
-        /** 첫 작업의 보고서가 떨어지게 하는 호출 수(첫 호출과 다시 부르는 호출). */
-        private const val REJECTED_REPORT_CALLS = 2
+        /** 보고서를 나눠 쓰는 묶음 수(묶음마다 한 번 부른다). */
+        private val REPORT_GROUPS = ReportGrouping.SECTION.groups.size
         private const val REJECTED_REPORT = "{\"title\":\"짧음\",\"summary_points\":[],\"sections\":[]}"
 
         /** 보고서 장면으로 인용할 서로 다른 본인 말풍선(합성). 같은 본문은 작가 입력에 한 번만 실려 서로 다른 줄이 있어야 장면이 둘 이상이다. */
@@ -1049,7 +1061,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         )
 
         /** 합성 보고서 문단 꼬리(마침표 없는 한 문장). 문단 하나가 짧은 문단 기준과 전체 길이 하한을 넘게 길게 둔다. */
-        private const val REPORT_FILLER = "이분의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 보통 사람과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
+        private const val REPORT_FILLER = "이분의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 방의 다른 사람들과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
         private const val ROAST_MODEL = "gemini-3.5-flash"
         private const val VALID_TITLE = "고마움 수다꾼"
         private val EVIDENCE_LABELS = listOf("감사연타상", "힘보탬상", "인사발사상", "고마움상", "말풍선상")

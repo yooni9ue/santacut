@@ -14,6 +14,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.TransactionStatus
@@ -31,7 +32,7 @@ class HeldJobRunnerSeasonTest {
     private val transaction = TransactionRunner(TransactionTemplate(NoTransactions))
     private val runner = HeldJobRunner(
         analysisJobService, mock(AssessmentService::class.java), mock(DossierService::class.java), roastService,
-        mock(RecapReportService::class.java), mock(RankingService::class.java), transaction, Clock.fixed(NOW, ZoneOffset.UTC),
+        mock(RecapReportService::class.java), mock(RankingService::class.java), transaction, mock(ApplicationEventPublisher::class.java), Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
     @Test

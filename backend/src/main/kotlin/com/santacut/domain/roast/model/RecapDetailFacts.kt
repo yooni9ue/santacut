@@ -104,7 +104,7 @@ object RecapDetailFacts {
             },
             style.avgLength.takeIf { length -> length > 0 }?.let { length -> detail(DossierMetric.AVG_LENGTH.key, "평균", DossierFormat.decimal(length, LETTERS), RecapStatKind.STYLE) },
             style.burstMax.takeIf { count -> count >= MIN_BURST }?.let { count -> detail(DossierMetric.BURST_MAX.key, "최고", count.toString() + "연타", RecapStatKind.STYLE) },
-            counted(DossierMetric.QUESTION_RATIO.key, "물음표", style.questionRatio, texts),
+            question(stats),
             counted(DossierMetric.EXCLAIM_RATIO.key, "느낌표", style.exclaimRatio, texts),
             (stats.messageCount() - texts).takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.MEDIA_RATIO.key, "사진·이모티콘", amount(count), RecapStatKind.STYLE)
@@ -117,10 +117,26 @@ object RecapDetailFacts {
         )
     }
 
-    /** 방 순위(여럿이 나눈 대화). 둘이면 상대 말에서 나온 비교라 싣지 않는다. */
+    /**
+     * 방 순위(여럿이 나눈 대화). 둘이면 상대 말에서 나온 비교라 싣지 않는다. 모집단은 분석 기간에 이 방에서 한 번이라도 말한 사람([RoomStats.memberCount])이라
+     * "이 방 참여자 5명 중 1위"로 밝힌다.
+     */
     private fun room(room: RoomStats?, messageCount: Int): List<RecapDetail> {
         val group = room?.takeUnless(RoomStats::isPair)?.takeIf { messageCount > 0 } ?: return emptyList()
-        return listOf(detail(ROOM_RANK_KEY, "이 방", group.memberCount.toString() + "명 중 " + group.selfRank + "위", null))
+        return listOf(detail(ROOM_RANK_KEY, "이 방 참여자", group.memberCount.toString() + "명 중 " + group.selfRank + "위", null))
+    }
+
+    /**
+     * 물음표 말풍선 사실(`물음표 82개(33.6%)`). 개수는 센 값([com.santacut.domain.dossier.model.MessageStyle.questionCount]) 그대로이고, 비율은 같은 개수를
+     * 본인 말풍선 전부로 나눈 값을 소수 첫째 자리로 쓴다. 이슈 #226 전에는 비율에 글 메시지 수를 곱해 82개를 81개로 찍었다. 개수를 세기 전 집계는 비율에 본인 말풍선 수를 곱한다.
+     * 0개면 null이다.
+     */
+    private fun question(stats: DossierStats): RecapDetail? {
+        val ratio = stats.style.questionRatio
+        val count = stats.style.questionCount ?: (ratio * stats.messageCount()).roundToInt()
+        return count.takeIf { found -> found > 0 }?.let { found ->
+            detail(DossierMetric.QUESTION_RATIO.key, "물음표", amount(found) + "(" + DossierFormat.percentTenth(ratio * PERCENT) + ")", RecapStatKind.STYLE)
+        }
     }
 
     /** 비율 [ratio]를 글 메시지 [texts]개에 곱한 개수 사실. 0개면 null이다. */

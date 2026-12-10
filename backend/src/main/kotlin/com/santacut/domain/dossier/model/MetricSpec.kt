@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 /**
  * 극값 후보 지표 하나와 그 시드 기준 분포(metrics.json). 백분위는 p10·p50·p90 사이를 선형으로 잇고 0~100으로 자른다.
  *
- * @property unit 값을 글로 바꾸는 단위. per100(100개당 N개), ratio(0~1을 N%), count(N개), chars(N자), minutes(N분대), hour(밤 N시대),
+ * @property unit 값을 글로 바꾸는 단위. per100(100개당 N개), ratio(0~1을 N%), ratio_tenth(0~1을 N.N%), count(N개), chars(N자), minutes(N분대), hour(밤 N시대),
  * days(N일), times(N배) 중 하나다.
  * @property minMessages 이 지표가 극값 후보가 되려면 필요한 본인 메시지 수
  * @property mockable 거짓이면 놀림 문구 대신 중립 문구를 쓴다(ㅠ 밀도 등)
@@ -37,6 +37,7 @@ data class MetricSpec(
     fun format(value: Double): String = when (unit) {
         PER_HUNDRED -> PER_HUNDRED_PREFIX + DossierFormat.decimal(value, PIECES)
         RATIO -> DossierFormat.percent(value * PERCENT)
+        RATIO_TENTH -> DossierFormat.percentTenth(value * PERCENT)
         CHARACTERS -> DossierFormat.decimal(value, CHARACTERS_UNIT)
         MINUTES -> DossierFormat.minutes(value.toInt())
         HOUR -> DossierFormat.hour(value.toInt())
@@ -88,16 +89,19 @@ data class MetricSpec(
         private const val PERCENT = 100.0
         private const val PER_HUNDRED = "per100"
         private const val RATIO = "ratio"
+
+        /** 0~1을 소수 첫째 자리 %로 쓰는 비율(물음표 비율, 이슈 #226). */
+        private const val RATIO_TENTH = "ratio_tenth"
         private const val COUNT = "count"
         private const val CHARACTERS = "chars"
         private const val MINUTES = "minutes"
         private const val HOUR = "hour"
         private const val DAYS = "days"
         private const val TIMES = "times"
-        private val UNITS = setOf(PER_HUNDRED, RATIO, COUNT, CHARACTERS, MINUTES, HOUR, DAYS, TIMES)
+        private val UNITS = setOf(PER_HUNDRED, RATIO, RATIO_TENTH, COUNT, CHARACTERS, MINUTES, HOUR, DAYS, TIMES)
 
         /** 중앙값 대비 배수를 말할 수 있는 단위. 시각(hour)과 이미 배수인 times는 뺀다. */
-        private val PROPORTIONAL_UNITS = setOf(PER_HUNDRED, RATIO, COUNT, CHARACTERS, MINUTES, DAYS)
+        private val PROPORTIONAL_UNITS = setOf(PER_HUNDRED, RATIO, RATIO_TENTH, COUNT, CHARACTERS, MINUTES, DAYS)
         private const val PER_HUNDRED_PREFIX = "100개당 "
         private const val PER_HUNDRED_BASE = 100.0
 

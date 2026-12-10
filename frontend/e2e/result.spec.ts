@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+// The recap stream (SSE) is unavailable in these tests, so the dance and the result page take the recap polling path they mock below.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/v1/me/recap/events", route => route.fulfill({ status: 503, json: { code: "ANALYSIS_STREAM_LIMIT" } }));
+});
+
 test("결과 이미지를 저장하고 링크를 공유한다", async ({ page }) => {
   await page.addInitScript(() => {
     const calls: { url?: string; files?: string[] }[] = [];
@@ -54,15 +59,15 @@ test("결과 이미지를 저장하고 링크를 공유한다", async ({ page })
 
 
 type Top = { rank: number | null; top_percent: number | null; rank_label: string };
-const ranked: Top = { rank: 48213, top_percent: 38, rank_label: "전국 48,213등 · 상위 38%" };
+const ranked: Top = { rank: 48213, top_percent: 38, rank_label: "참가자 126,000명 중 48,213등 · 상위 38%" };
 const pendingTop: Top = { rank: null, top_percent: null, rank_label: "곧 나올 등수" };
 const bands = [["PREMIUM", "굴뚝 프리패스", "90+"], ["GIFT_DEPARTED", "썰매 탑승 완료", "75~89"], ["SCRAPED_THROUGH", "굴뚝에 걸쳐서 통과", "65~74"], ["ONE_STEP_SHORT", "내년 맨 앞줄 대기", "55~64"], ["OFF_LIST", "내년 다크호스", "50~54"], ["COAL", "대기만성형", "≤49"]]
   .map(([code, label, range]) => ({ code, label, range, current: code === "SCRAPED_THROUGH" }));
 const base = (top: Top) => ({ width: 1080, height: 1920, score_text: "72.40", ...top });
 // Recap v2 shape with neutral example strings (no real chat text).
 const numbersCard = (top: Top) => ({ ...base(top), kind: "NUMBERS", total: 126000, teaser: "올해 단톡방에 보낸 말풍선은…", message_count: 3412, big_value: "3,412개",
-  comparison: "방 평균의 2.4배 · 이 방 5명 중 1위", longest_streak_days: 23, streak_line: "최장 23일 연속 단톡 출근", santa_aside: "조용할 틈을 안 주는 타입",
-  details: ["이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"] });
+  comparison: "나를 뺀 4명 평균의 2.4배 · 이 방 참여자 5명 중 1위", longest_streak_days: 23, streak_line: "최장 23일 연속 단톡 출근", santa_aside: "조용할 틈을 안 주는 타입",
+  details: ["이 방 참여자 5명 중 1위", "제일 바쁜 달 8월 · 40개"] });
 const statCards = (top: Top) => [
   { ...base(top), kind: "STAT", stat: "TIME", metric_key: "peak_hour", teaser: "올해 가장 자주 출몰한 시간은…", big_value: "밤 11시", caption: "자기 전 수다가 하루 중 최고치",
     comparison: null, secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘김", reveal: "SLOT", secondary_metric_key: "night_ratio",
@@ -82,7 +87,7 @@ const personaCard = (top: Top) => ({ ...base(top), kind: "PERSONA", kicker: "올
   traits: ["최고 17연타", "ㅋㅎ 4,210개", "평균 11자"], archetype_code: "CAROL_LEADER", archetype_name: "갑자기 약속 잡는 애", type_percent: 12, hero_quote: "○○이는 언제 가능?", hero_chip_text: "'ㄱ?' 19번" });
 const verdictCard = (top: Top) => ({ ...base(top), kind: "VERDICT", teaser: "그래서 산타의 올해 판정은…", verdict: "착한 아이", passed: true, score: 72.4, cut: 65,
   cut_distance: "+7.40", cut_distance_value: 7.4, grade: "굴뚝에 걸쳐서 통과", grade_code: "SCRAPED_THROUGH", verdict_line: "물음표 들고 다니다 결국 판을 다 깔아 준 한 해",
-  delivery_eta: top.rank == null ? null : "2026-12-24T17:24:00Z", delivery_label: top.rank == null ? null : "12월 25일 새벽 2:24", delivery_note: null, stamp: "겨우 실었다", band_position: 2, bands });
+  delivery_eta: top.rank == null ? null : "2026-12-24T17:24:00Z", delivery_label: top.rank == null ? null : "12월 25일 새벽", delivery_note: null, stamp: "겨우 실었다", band_position: 2, bands });
 const conclusionCard = (top: Top) => ({ ...base(top), kind: "CONCLUSION", verdict: "착한 아이", passed: true, grade: "굴뚝에 걸쳐서 통과", grade_code: "SCRAPED_THROUGH",
   band_tag: "걸쳐서통과", band_position: 2, title: "약속 발사대", archetype_code: "CAROL_LEADER", archetype_name: "갑자기 약속 잡는 애", type_percent: 12,
   hero_quote: "○○이는 언제 가능?", hero_chip_text: "ㅋㅎ 639개", final_line: `약속은 네가 쏘고 ${top.rank_label}.`, santa_memo: "내년에도 'ㄱ?' 소리 보이면 산타가 제일 먼저 알아본다.",
@@ -107,12 +112,12 @@ test("보고서가 없어도 카드 대신 카드 문장으로 만든 보고서�
   await expect(report).toBeVisible();
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await expect(page.getByText("지금 카드")).toHaveCount(0);
-  await expect(report.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
+  await expect(report.locator(".flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
   await expect(report.locator("h4")).toHaveText(["1. 올해의 숫자", "2. 시간대", "3. 입버릇", "4. 날짜", "5. 산타 픽 장면", "6. 캐릭터", "7. 판정", "8. 결론"]);
   // Each card keeps the report layout instead of one " · " blob: main line as headline, chips as facts, short lines as paragraphs.
   const numbers = report.getByRole("region", { name: "1. 올해의 숫자" });
   await expect(numbers.locator(".flow-recap-report-headline")).toHaveText("올해 단톡방에 보낸 말풍선은… 3,412개");
-  await expect(numbers.locator(".flow-recap-report-facts span")).toHaveText(["방 평균의 2.4배 · 이 방 5명 중 1위", "최장 23일 연속 단톡 출근", "이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"]);
+  await expect(numbers.locator(".flow-recap-report-facts span")).toHaveText(["나를 뺀 4명 평균의 2.4배 · 이 방 참여자 5명 중 1위", "최장 23일 연속 단톡 출근", "이 방 참여자 5명 중 1위", "제일 바쁜 달 8월 · 40개"]);
   await expect(numbers.locator("p.flow-recap-line")).toHaveText(["조용할 틈을 안 주는 타입"]);
   await expect(report.getByText(/3,412개/).first()).toBeVisible();
   await expect(report.locator(".flow-recap-bubble")).toHaveText(["○○이는 언제 가능?"]);
@@ -146,7 +151,7 @@ test("보고서를 쓰는 동안에는 카드 대신 같은 보고서 꼴의 뼈
   const skeleton = deck.getByRole("article", { name: "산타 분석 보고서 작성 중" });
   await expect(skeleton).toBeVisible();
   await expect(skeleton.getByRole("status")).toHaveText("산타 분석관이 보고서를 쓰는 중이에요");
-  await expect(skeleton.locator("h4")).toHaveCount(7);
+  await expect(skeleton.locator("h4")).toHaveCount(6);
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await page.clock.runFor(3_100);
   await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
@@ -218,7 +223,7 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect(deck.locator(".flow-recap-card-top .is-pending")).toHaveText("곧 나올 등수");
   await expect(page.getByText("순위 집계 전")).toHaveCount(0);
   await page.clock.runFor(3_100);
-  await expect(deck.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
+  await expect(deck.locator(".flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
   await expect(deck.locator(".flow-recap-card-top .is-pending")).toHaveCount(0);
   await expect.poll(() => recapRequests).toBe(2);
   // Advance well past several poll intervals; a settled rank must not trigger more requests.
@@ -227,6 +232,8 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
 });
 
 test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물고 보고서까지 끝나면 그때 결과로 넘어간다", async ({ page }) => {
+  // This walk takes about 29s on a dev server even before the recap stream; give it headroom over the 30s default.
+  test.setTimeout(60_000);
   let stage = "RECAP";
   let reportPending = true;
   let recapRequests = 0;
@@ -250,6 +257,8 @@ test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물�
   await page.clock.runFor(3_100);
   // The deck is saved but the report is still being written: keep dancing.
   await expect(page.getByRole("heading", { name: "산타가 보고서를 쓰는 중." })).toBeVisible();
+  // No way into the result before the report is done.
+  await expect(page.getByRole("link", { name: /내 결과 보기/ })).toHaveCount(0);
   await expect.poll(() => recapRequests).toBeGreaterThan(0);
   await page.clock.runFor(10_000);
   await expect(page).toHaveURL(/\/analysis$/);
@@ -257,6 +266,60 @@ test("리캡과 보고서를 만드는 동안에는 산타 춤 화면에 머물�
   // Each poll is scheduled only after the previous response lands, so keep nudging the fake clock.
   await expect.poll(async () => { await page.clock.runFor(2_600); return page.url(); }).toMatch(/\/result$/);
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toBeVisible();
+});
+
+test("보고서 첫 묶음이 보여도 보고서가 다 될 때까지 춤 화면에 머물고, 다 되면 결과에서 보고서를 한 번에 그린다", async ({ page }) => {
+  // The dance polls on a fake clock until the whole report lands; WebKit on a dev server needs headroom over the 30s default.
+  test.setTimeout(60_000);
+  const status = { id: "analysis-recap", status: "RANKING_PENDING", error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null };
+  await page.route("**/v1/me/analysis", route => route.fulfill({ json: status }));
+  await page.route("**/v1/analyses/analysis-recap", route => route.fulfill({ json: status }));
+  await page.route("**/v1/analyses/analysis-recap/events", route => route.fulfill({ status: 503, json: { code: "ANALYSIS_STREAM_LIMIT" } }));
+  await page.route("**/v1/me/result", route => route.fulfill({ json: {
+    score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
+    eta: null, ranking_pending: true, recap_available: true, dossier_available: false,
+  } }));
+  // The card text is still being written and only the report's lead part has landed; later the whole report is done.
+  let done = false;
+  const lead = { ...longReport, sections: longReport.sections.slice(0, 1) };
+  const writing = { ...recapDeck("cards-writing"), ranking_pending: true, recap_pending: true, report_pending: true, report: lead, report_sections_pending: longReport.sections.slice(1).map(section => section.key) };
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: done
+    ? { ...recapDeck("cards-writing"), ranking_pending: true, recap_pending: false, report_pending: false, report: longReport, report_sections_pending: [] }
+    : { ...writing, cards: writing.cards.slice(0, 1) } }));
+  await page.clock.install();
+  await page.goto("/analysis");
+  await expect(page.getByRole("heading", { name: "산타가 보고서를 쓰는 중." })).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(page.getByRole("link", { name: /내 결과 보기/ })).toHaveCount(0);
+  done = true;
+  await expect.poll(async () => { await page.clock.runFor(2_600); return page.url(); }, { timeout: 30_000 }).toMatch(/\/result$/);
+  await expect(page.getByRole("article", { name: longReport.title })).toBeVisible();
+  await expect(page.locator(".flow-recap-report-placeholder")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "결론 카드 공유" })).toBeVisible();
+});
+
+test("보고서를 다 쓰기 전에 결과 화면을 열면 일부만 그리지 않고 뼈대 하나로 기다렸다가 다 되면 한 번에 그린다", async ({ page }) => {
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  let recapRequests = 0;
+  const lead = { ...longReport, sections: longReport.sections.slice(0, 1) };
+  await page.route("**/v1/me/recap", route => {
+    recapRequests++;
+    return route.fulfill({ json: recapRequests < 2
+      ? { ...recapDeck("partial"), ranking_pending: true, report: lead, report_pending: true, recap_pending: false, report_sections_pending: longReport.sections.slice(1).map(section => section.key) }
+      : { ...recapDeck("partial"), report: longReport, report_pending: false, recap_pending: false, report_sections_pending: [] } });
+  });
+  await page.clock.install();
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const skeleton = deck.getByRole("article", { name: "산타 분석 보고서 작성 중" });
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.getByRole("status")).toHaveText("산타 분석관이 보고서를 쓰는 중이에요");
+  await expect(deck.getByRole("article", { name: longReport.title })).toHaveCount(0);
+  await page.clock.runFor(3_100);
+  await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-report-placeholder")).toHaveCount(0);
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
@@ -293,11 +356,11 @@ function worstDeck(skin: "GIFT" | "COAL") {
   const cards = recapDeck("worst", top).cards.map(card => {
     switch (card.kind) {
       case "NUMBERS": return { ...card, teaser: "올해 단톡방에 보낸 말풍선은 무려…", big_value: "18,240,000개",
-        comparison: "방 평균의 10배 이상 · 이 방 12명 중 1위", streak_line: "최장 120일 연속, 거의 단톡 상주", santa_aside: "이 정도면 키보드가 먼저 퇴사하겠음",
-        details: ["이 방 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
+        comparison: "나를 뺀 11명 평균의 10배 이상 · 이 방 참여자 12명 중 1위", streak_line: "최장 120일 연속, 거의 단톡 상주", santa_aside: "이 정도면 키보드가 먼저 퇴사하겠음",
+        details: ["이 방 참여자 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
       case "STAT": return { ...card, teaser: "올해 가장 자주 출몰한 시간대는…", big_value: "'메리크리스마스'", caption: "자기 전 수다가 하루 중 최고치를 찍음",
         comparison: "보통 사람의 10배 이상", secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘기는 중임",
-        details: ["이 방 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
+        details: ["이 방 참여자 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
       case "REASON": case "CUT": return { ...card, kind: coal ? (card.kind === "REASON" ? "CUT" : "KEEP") : card.kind,
         kicker: coal ? (card.kind === "REASON" ? "산타 픽 · 뻔뻔 부문" : "산타 픽 · 의외 부문") : (card.kind === "REASON" ? "산타 픽 · 인정 부문" : "산타 픽 · 뻔뻔 부문"),
         quote, chip_text: "물음표 살포율 34% 기록함", chip_note: "말풍선 12개 중 1개꼴",
@@ -400,7 +463,7 @@ test("보고서가 오면 긴 글로 읽고, 공유는 결론 카드로 한다",
   const report = deck.getByRole("article", { name: longReport.title });
   await expect(report).toBeVisible();
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
-  await expect(report.locator(".flow-recap-card-top")).toContainText("전국 48,213등 · 상위 38%");
+  await expect(report.locator(".flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
   await expect(report.locator("h4")).toHaveCount(7);
   await expect(report.getByRole("list", { name: "분석 요약" }).getByRole("listitem")).toHaveText(longReport.summary_points);
   await expect(report.locator(".flow-recap-report-headline")).toHaveCount(7);

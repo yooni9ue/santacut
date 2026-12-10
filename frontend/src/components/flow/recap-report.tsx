@@ -5,14 +5,24 @@ import { deckRankLabel, RankText } from "./recap-cards";
 
 type Card<K extends RecapCard["kind"]> = Extract<RecapCard, { kind: K }>;
 
-/** Section headings the server report uses (prompt v4); the writing skeleton shows them before the text lands. */
-export const REPORT_HEADINGS = ["1. 기본 현황", "2. 말버릇 분석", "3. 방 안의 포지션", "4. 결정적 장면", "5. 항목별 점수", "6. 최종 판정", "7. 분석관 권고"];
+/** Section headings the server report uses (prompt v6: ruling, nice, naughty, scenes, scores, advice); the writing skeleton shows them before the text lands. */
+export const REPORT_HEADINGS = ["1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법"];
+
+/** A section still being written: its heading over placeholder lines. */
+function SkeletonSection({ heading }: { heading: string }) {
+  return <section className="flow-recap-report-section" aria-label={heading}>
+    <h4>{heading}</h4>
+    <span className="flow-recap-report-placeholder" aria-hidden="true" />
+    <span className="flow-recap-report-placeholder is-short" aria-hidden="true" />
+  </section>;
+}
 
 function ReportQuote({ quote }: { quote: RecapReportQuote }) {
   return <figure className="flow-recap-report-quote">
     <span className="flow-recap-report-quote-label" aria-hidden="true">대화 속 장면</span>
     <blockquote className="flow-recap-bubble">{quote.text}</blockquote>
     {quote.note && <figcaption className="flow-recap-chip-note">{quote.note}</figcaption>}
+    {quote.masked && <small className="flow-recap-chip-note">이름은 가렸어요</small>}
   </figure>;
 }
 
@@ -34,11 +44,12 @@ function ReportSummary({ report }: { report: RecapReport }) {
   return report.lead ? <p className="flow-recap-report-lead">{report.lead}</p> : null;
 }
 
-/** One section: heading, the one-line verdict, number chips, then short paragraphs with their quotes. */
-function ReportSection({ section }: { section: RecapReportSection }) {
+/** One section: heading, its analysis scope ("2026년 대화 기준"), the one-line verdict, number chips, then short paragraphs with their quotes. */
+function ReportSection({ section, scopeLabel }: { section: RecapReportSection; scopeLabel?: string | null }) {
   const facts = section.facts ?? [];
   return <section className={`flow-recap-report-section is-${section.key.replace(/[^a-z0-9-]/gi, "")}`} aria-label={section.heading}>
     <h4>{section.heading}</h4>
+    {scopeLabel && <p className="flow-recap-report-scope">{scopeLabel}</p>}
     {section.headline && <p className="flow-recap-report-headline">{section.headline}</p>}
     {facts.length > 0 && <div className="flow-recap-chips flow-recap-report-facts">{facts.map((fact, index) => <span key={index}>{fact}</span>)}</div>}
     {section.key === "scenes"
@@ -58,8 +69,9 @@ const skinClass = (skin: string) => skin === "COAL" ? "is-coal" : "";
 /**
  * Long-form report drawn on the recap card skin. Server text is printed as is.
  * In `scenes` each quote comes right before the paragraph it belongs to; other sections put their quotes after the paragraphs.
+ * It is drawn only once the whole report is done; until then the page shows RecapReportSkeleton.
  */
-export function RecapReportView({ report, cards, skin, pending }: { report: RecapReport; cards: RecapCard[]; skin: string; pending: boolean }) {
+export function RecapReportView({ report, cards, skin, pending, scopeLabel }: { report: RecapReport; cards: RecapCard[]; skin: string; pending: boolean; scopeLabel?: string | null }) {
   return <article className={`flow-recap-card flow-recap-report ${skinClass(skin)}`} aria-label={report.title}>
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
@@ -69,7 +81,7 @@ export function RecapReportView({ report, cards, skin, pending }: { report: Reca
         <ReportChips cards={cards} />
         <ReportSummary report={report} />
       </header>
-      <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} />)}</div>
+      <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} scopeLabel={scopeLabel} />)}</div>
     </div>
     <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
   </article>;
@@ -86,11 +98,7 @@ export function RecapReportSkeleton({ cards, skin, pending }: { cards: RecapCard
         <ReportChips cards={cards} />
         <p className="flow-status-pill flow-recap-report-pending" role="status">산타 분석관이 보고서를 쓰는 중이에요</p>
       </header>
-      <div className="flow-recap-report-body">{REPORT_HEADINGS.map(heading => <section key={heading} className="flow-recap-report-section" aria-label={heading}>
-        <h4>{heading}</h4>
-        <span className="flow-recap-report-placeholder" aria-hidden="true" />
-        <span className="flow-recap-report-placeholder is-short" aria-hidden="true" />
-      </section>)}</div>
+      <div className="flow-recap-report-body">{REPORT_HEADINGS.map(heading => <SkeletonSection key={heading} heading={heading} />)}</div>
     </div>
     <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
   </article>;

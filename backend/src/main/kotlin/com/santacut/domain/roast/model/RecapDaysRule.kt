@@ -54,9 +54,9 @@ object RecapDaysRule {
             RecapSlot.BUSY_MONTH to busyMonthCount?.let { busyMonth?.let(DossierFormat::month) },
             RecapSlot.BUSY_MONTH_COUNT to busyMonthCount?.let { count -> DossierFormat.amount(count.toDouble(), PIECES) },
         )
-        val comparison = context.highComparisonOf(context.reading(DossierMetric.ACTIVE_DAYS))
         val chart = context.stats.clock.busiestMonth?.let { month -> monthChart(context, month) }
-        return RecapStatDraft(RecapStatKind.DAYS, attendanceKeyOf(activeDays), DossierMetric.ACTIVE_DAYS.key, slots, comparison, chart)
+        // 출석 일수는 손으로 정한 기준 분포와만 견줄 수 있어 비교를 싣지 않는다(2026-12-10 오너 규칙: 검증하지 않은 비교 집단 금지).
+        return RecapStatDraft(RecapStatKind.DAYS, attendanceKeyOf(activeDays), DossierMetric.ACTIVE_DAYS.key, slots, null, chart)
     }
 
     private fun busiestKeyOf(count: Int): String = when {

@@ -39,7 +39,7 @@ class VerdictScene(private val context: SceneContext, private val extremes: Metr
     /** 지역과 도착 예정 시각. 석탄이면 선물이 가지 않으니 도착 시각은 빼고, 둘 다 없으면 null이다. */
     private fun delivery(): String? {
         val eta = subject.eta?.takeIf { subject.gift.passed }
-        val parts = listOfNotNull(subject.regionName, eta?.let { value -> DELIVERY_PREFIX + DossierFormat.eta(value) })
+        val parts = listOfNotNull(subject.regionName, eta?.let { value -> DELIVERY_PREFIX + DossierFormat.deliveryLabel(value) })
         return parts.joinToString(SEPARATOR).ifEmpty { null }
     }
 

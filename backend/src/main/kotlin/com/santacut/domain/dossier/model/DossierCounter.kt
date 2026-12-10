@@ -41,10 +41,11 @@ class DossierCounter(private val catalog: DossierCatalog) {
         volume.add(day)
         clock.add(message, day)
         style.addToBurst(previous, message)
+        style.addQuestion(message)
         if (message.isPlaceholder() || message.text.isBlank()) return
         volume.addText(message.text)
         laugh.add(message)
         style.addText(message.text.trim())
-        words.add(message.normalizedFullText(), DossierAct.of(day.monthValue))
+        words.add(message.normalizedFullText(), DossierAct.of(day.monthValue), message.localTime)
     }
 }

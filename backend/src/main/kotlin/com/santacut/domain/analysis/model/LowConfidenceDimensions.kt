@@ -8,6 +8,12 @@ data class LowConfidenceDimensions(private val values: List<ScoreDimension>) {
     /** 모든 항목이 근거 부족인지. 그러면 점수를 매길 내용이 없다고 본다. */
     fun coversAll(): Boolean = values.size == ScoreDimension.entries.size
 
+    /** [dimension]이 근거 부족 항목인지. */
+    operator fun contains(dimension: ScoreDimension): Boolean = dimension in values
+
+    /** 근거 부족 항목이 하나도 없는지. */
+    fun isEmpty(): Boolean = values.isEmpty()
+
     /** API로 내보낼 항목 키 목록. */
     fun toKeys(): List<String> = values.map { dimension -> dimension.key }
 

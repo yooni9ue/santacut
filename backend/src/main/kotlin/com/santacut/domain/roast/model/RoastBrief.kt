@@ -2,6 +2,7 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.analysis.model.GiftGrade
 import com.santacut.domain.analysis.model.GiftVerdict
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.analysis.model.ScoringMessage
 import com.santacut.domain.dossier.model.DossierCatalog
@@ -9,6 +10,7 @@ import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.KindWords
 import com.santacut.domain.dossier.model.PhraseEntries
 import tools.jackson.databind.ObjectMapper
+import java.time.MonthDay
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -90,15 +92,44 @@ class RoastBrief(
 
     /**
      * 장문 보고서 작가 입력([RecapReportInput]). 팩폭 작가와 같은 가린 재료(사실, 칩, 기록 카드 사실, 본인 말풍선, 앞뒤 창)에 항목 점수와 판정 값,
-     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]를 더한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이다.
+     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]와 분석 기간 전체로 센 숫자 [counts](이슈 #217)를 더한다. 근거 부족 항목 [lowConfidence]는 항목 점수에 표시해 작가가 근거 있는 평가처럼 쓰지 않게 한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이고, 같은 줄마다 장면 사실(scene_facts, 13판)을 싣는다.
      */
-    fun reportInput(extraFacts: List<String>): RecapReportInput {
+    fun reportInput(
+        extraFacts: List<String>,
+        lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE,
+        counts: ReportCounts? = null,
+    ): RecapReportInput {
         val writer = input()
+        val windowed = sceneLineIds() + hintedLineIds()
+        val sceneFacts = contexts.sceneFactsFor(windowed)
         return RecapReportInput(
-            ReportVerdict.of(verdict), ReportDimension.allOf(dimensions), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
-            contexts.sceneInput(sceneLineIds() + hintedLineIds()), writer.contradictions, writer.chatType, writer.participantCount,
+            ReportVerdict.of(verdict), ReportDimension.allOf(dimensions, lowConfidence), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
+            contexts.sceneInput(windowed), writer.contradictions, writer.chatType, writer.participantCount, sceneFacts = sceneFacts, countFacts = counts,
+            sceneDateRule = SceneDate.RULE.takeIf { sceneFacts.values.any { fact -> fact.mentionedDates.isNotEmpty() } },
         )
     }
+
+    /** 장문 보고서 검증이 줄 번호 [lineId]의 시각·장면·연달아 묶음을 볼 장면 사실(recap-report 13판). 창을 만들지 않은 줄이면 null이다. */
+    fun reportSceneOf(lineId: Int): SceneFact? = contexts.sceneOf(lineId)
+
+    /** 분석한 메시지가 하나라도 있는 날([LineContexts.messageDays]). 보고서의 날짜 검사가 대화 없는 날을 가리키는 문장을 뺄 때 쓴다(이슈 #217). 모르면 비었다. */
+    fun reportMessageDays(): Set<MonthDay> = contexts.messageDays()
+
+    /**
+     * 장문 보고서 문장 [text]에 든 사람 이름 꼴 낱말(성으로 시작하는 세 글자, [RoastRules.bareFullNamesIn]) 가운데 본인 말·칩·덱 공용 낱말에 없는 첫 낱말.
+     * 작가는 실제 이름을 받지 않으므로(상대는 '상대'로만 받는다) 이런 낱말은 지어낸 이름이거나 상대 이름이다(이슈 #217: 파일에 없는 '김윤아', '최지원'을 화자로 썼다).
+     * 상대 메시지에 나온 이름 꼴은 카드 검사([partnerNameIn])처럼 바로 잡고, 상대 메시지에 없는 이름 꼴은 사람을 가리키는 자리에 쓴 것만 잡는다:
+     * 바로 뒤에 셈이 붙어 화자처럼 쓰였거나(`김윤아 113개`) 호칭이 붙은 것(`최지원님`, [PERSON_MARKERS]). '공감이 82점', '장부에는'처럼 성으로 시작하는 흔한 말을 이름으로 보지 않으려는 것이다. 없으면 null이다.
+     */
+    fun reportNameIn(text: String, rules: RoastRules): String? {
+        partnerNameIn(text, rules)?.let { name -> return name }
+        val bare = TextProblems.QUOTE.replace(text, SPACE)
+        val own = groundsFor(rules)
+        return rules.bareFullNamesIn(bare) { stem -> stem in own }.firstOrNull { stem -> Regex(Regex.escape(stem) + PERSON_MARKERS).containsMatchIn(bare) }
+    }
+
+    /** 줄 번호 [lineId] 창에서 다른 사람이 본인보다 먼저 꺼낸 낱말 줄기([LineContexts.partnerFirstStems]). 보고서의 제안 말 검사(13판)에 쓴다. */
+    fun reportPartnerFirstStemsOf(lineId: Int): Set<String> = contexts.partnerFirstStems(lineId)
 
     /** 장문 보고서가 줄 번호 [lineId]로 고른 인용의 말풍선 표시(근거 카드와 같은 가린 글). 보여 줄 수 없는 줄이거나 건강·돈 사정이 드러나면 null이다. */
     fun reportQuoteOf(lineId: Int): String? =
@@ -1208,6 +1239,12 @@ class RoastBrief(
             return hits.isNotEmpty() && hits.all { index -> index > 0 && index == words.lastIndex }
         }
         private const val SPACE = " "
+
+        /**
+         * 이름 꼴 낱말 뒤에서 사람을 가리킨다고 보는 자리(보고서 이름 검사, 이슈 #217): 바로 뒤에 셈이 붙어 화자처럼 쓴 자리(`김윤아 113개`, `최지원 63번`)나
+         * 호칭(님, 씨)이 붙은 자리. 조사만 붙은 꼴('공감이 82점', '장부에는')은 흔한 말일 때가 많아 보지 않는다.
+         */
+        private const val PERSON_MARKERS = "(?:\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:개|번|회|%)|님|씨)"
 
         /** 짧은 답 비율의 백분위가 이 이상이면 짧은 답이 남들보다 크게 잦다. */
         private const val SHORT_REPLY_PERCENTILE = 80.0

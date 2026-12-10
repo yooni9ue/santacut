@@ -20,7 +20,28 @@ export interface AnalysisResult {
   top_percent?: number | null;
   recap_available?: boolean;
   low_confidence_dimensions?: string[];
+  /** How the total was computed (2026-12-10); older servers omit it. */
+  score_formula?: ScoreFormula | null;
 }
+/** Scored total and the formula behind it. EXCLUDE_LOW_CONFIDENCE drops no-evidence dimensions and keeps the old total in total_before_hundredths. */
+export interface ScoreFormula { version: "ALL_DIMENSIONS" | "EXCLUDE_LOW_CONFIDENCE"; total_hundredths: number; total_before_hundredths: number | null; excluded_dimensions: string[] }
+/** Which part of the uploaded file was analysed (2026-12-10). Dates are Seoul dates (YYYY-MM-DD). Older results and event submissions have none. */
+export interface AnalysisScope {
+  file_message_count: number; file_first_date: string | null; file_last_date: string | null; period_start: string; period_end: string;
+  analyzed_message_count: number; analyzed_self_count: number; sampled: boolean; sampled_message_count: number; sampled_self_count: number;
+  /** Messages per speaker in the analysed period (#217): "본인" first, then "상대" or "상대1", "상대2"…; counts sum to analyzed_message_count. Older results omit it or send null. */
+  speaker_counts?: Array<{ speaker: string; count: number }> | null;
+  /** First and last message in the analysed period (#226), Seoul time "YYYY-MM-DD HH:mm". Older results omit them or send null. */
+  first_message_at?: string | null;
+  last_message_at?: string | null;
+}
+/** One of the user's tracked phrases (#226): count over every own bubble in the period and first use ("MM-dd HH:mm", null for older results). */
+export interface PhraseFact { phrase: string; count: number; first_at: string | null }
+/** Server-measured generation time (#217): scored_ms until the score, report_ms (null while writing or after the wait cap) until cards and report were written. */
+export interface RecapTiming { scored_ms: number; report_ms: number | null }
+export interface RecapDefinition { key: string; title: string; text: string }
+/** "점수와 지표 기준" (2026-12-10): server-written definitions plus the score formula. */
+export interface RecapDefinitions { items: RecapDefinition[]; score_formula: ScoreFormula }
 
 export async function getMyResult(signal?: AbortSignal) {
   try { return (await api.get<AnalysisResult>("/me/result", { signal })).data; }
@@ -57,68 +78,119 @@ export interface RecapResponse {
   recap_pending?: boolean;
   /** The long-form report is still being written (2026-12-08). ranking_pending stays true meanwhile. */
   report_pending?: boolean;
-  /** Long-form report; null while pending, when it failed checks, or for older results. */
+  /** Long-form report; null until its lead part (ruling, scores, title) lands, when it failed checks, or for older results. */
   report?: RecapReport | null;
+  /** Report section keys still being written (2026-12-09), in report order; empty once the report is done. Older servers omit it. */
+  report_sections_pending?: string[];
+  /** Analysed part of the uploaded file (2026-12-10); absent for older results. */
+  scope?: AnalysisScope | null;
+  /** Score and metric definitions (2026-12-10); absent on older servers. */
+  definitions?: RecapDefinitions | null;
+  /** Generation time (2026-12-10, #217); null or absent for older results. */
+  timing?: RecapTiming | null;
+  /** The user's phrase record (#226), most used first, up to 10; empty or absent for older results. */
+  phrase_facts?: PhraseFact[];
   cards: RecapCard[];
 }
-export interface RecapReportQuote { text: string; note: string | null }
-/** Section keys: overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
+/** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
+export interface RecapReportQuote { text: string; note: string | null; masked?: boolean }
+/** Section keys (prompt v6, 2026-12-09): ruling, nice, naughty, scenes, scores, advice; reports saved up to v5 keep overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
 /** headline and facts arrived with report prompt v4 (2026-12-08); older reports omit them or send null and []. */
 export interface RecapReportSection { key: string; heading: string; headline?: string | null; facts?: string[]; paragraphs: string[]; quotes: RecapReportQuote[] }
 /** summary_points (v4, usually three lines) replaces lead on screen when present; lead stays for older reports. */
 export interface RecapReport { title: string; lead: string; summary_points?: string[]; sections: RecapReportSection[] }
 // CUTLINE stays for decks saved before 2026-12-02; the v2 deck no longer sends it.
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
+/** The recap as this build can draw it, from GET /v1/me/recap or a recap stream event. */
+function drawableRecap(recap: RecapResponse): RecapResponse | null {
+  // Skip card kinds this build does not know so a newer server deck still renders.
+  const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
+  // A deck with nothing this build can draw is treated like no recap at all.
+  // A report without sections cannot be drawn, so the screen falls back to the cards.
+  const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
+  return cards.length > 0 ? { ...recap, cards, report } : null;
+}
 export async function getMyRecap(signal?: AbortSignal) {
   try {
-    const recap = (await api.get<RecapResponse>("/me/recap", { signal })).data;
-    // Skip card kinds this build does not know so a newer server deck still renders.
-    const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
-    // A deck with nothing this build can draw is treated like no recap at all.
-    // A report without sections cannot be drawn, so the screen falls back to the cards.
-    const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
-    return cards.length > 0 ? { ...recap, cards, report } : null;
+    return drawableRecap((await api.get<RecapResponse>("/me/recap", { signal })).data);
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return null;
     throw error;
   }
 }
 export const RECAP_POLL_MS = 3_000;
-/** Polls while the rank, the card text or the report is pending; stops after about two minutes (40 × 3s). */
-export const RECAP_POLL_LIMIT = 40;
+/** While the report is still being written, poll faster so the finished report shows up soon after it lands. */
+export const RECAP_REPORT_POLL_MS = 1_500;
+/** While the recap SSE stream is open, a slow safety poll still runs so the page never freezes if the stream goes quiet (time-based pending ends, ranking). */
+export const RECAP_STREAM_SAFETY_POLL_MS = 5_000;
+/** Polls while the rank, the card text or the report is pending; stops after 80 polls (about two minutes at the report pace). */
+export const RECAP_POLL_LIMIT = 80;
 export function recapRefetchInterval(state: { status: "pending" | "error" | "success"; data?: RecapResponse | null; dataUpdateCount: number }) {
   if (state.status === "error" || state.dataUpdateCount >= RECAP_POLL_LIMIT) return false;
   const data = state.data;
-  return data?.ranking_pending || data?.recap_pending || data?.report_pending ? RECAP_POLL_MS : false;
+  if (data?.report_pending) return RECAP_REPORT_POLL_MS;
+  return data?.ranking_pending || data?.recap_pending ? RECAP_POLL_MS : false;
 }
-/** The deck text and the report are final: written, or definitively absent (no recap at all counts as final). */
+/**
+ * The deck text and the report are final: written, or definitively absent (no recap at all counts as final).
+ * The dance waits for this before opening the result page, so the report shows whole on arrival (owner request 2026-12-10).
+ */
 export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
+/**
+ * The whole report is written or definitively absent. The dance waits only for this: the card writer often finishes 20s after the report,
+ * and the result page fills the card-based chips and share tools in place when the deck lands (owner request 2026-12-10).
+ */
+export const isReportSettled = (recap: RecapResponse | null) => !recap || !recap.report_pending;
+/**
+ * Recap stream (SSE, GET /v1/me/recap/events): the server sends the current recap at once and again whenever the card text or a report part lands.
+ * Closes itself once the recap is settled (the browser would otherwise reconnect after the server closes). onDisconnect runs once if the stream
+ * cannot open, drops, or sends a broken event, so the caller can fall back to polling.
+ */
+export function watchRecap(onRecap: (recap: RecapResponse | null) => void, onDisconnect: () => void) {
+  let source: EventSource;
+  try { source = new EventSource("/v1/me/recap/events", { withCredentials: true }); }
+  catch { onDisconnect(); return () => {}; }
+  let closed = false;
+  function stop() { if (!closed) { closed = true; source.close(); } }
+  function disconnect() { if (!closed) { stop(); onDisconnect(); } }
+  source.addEventListener("recap", event => {
+    if (closed) return;
+    let recap: RecapResponse | null;
+    try { recap = drawableRecap(JSON.parse((event as MessageEvent).data)); } catch { disconnect(); return; }
+    if (isRecapSettled(recap)) stop();
+    onRecap(recap);
+  });
+  source.addEventListener("error", disconnect);
+  return stop;
+}
 export const RECAP_WAIT_POLL_MS = 2_500;
-/** The server gives the report up to 100s; past this the result page's own skeleton and polling take over. */
+/** The server gives the report up to 100s; past this the result page's own waiting state and polling take over. */
 export const RECAP_WAIT_CAP_MS = 110_000;
 /**
- * Polls the recap right away and then every RECAP_WAIT_POLL_MS until it settles or RECAP_WAIT_CAP_MS passes.
- * Fetch errors keep waiting. onDone gets the settled recap, or the last good one (undefined if none) at the cap.
- * Returns a cleanup that stops polling.
+ * Waits until the whole report is settled (isReportSettled; the card text may still be writing) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
+ * polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
+ * Returns a cleanup that stops listening and polling.
  */
 export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last: RecapResponse | null | undefined;
-  const finish = () => { clearTimeout(timer); controller.abort(); onDone(last); };
+  let stopStream = () => {};
+  const stop = () => { clearTimeout(timer); clearTimeout(cap); stopStream(); controller.abort(); };
+  const finish = () => { if (controller.signal.aborted) return; stop(); onDone(last); };
   const cap = setTimeout(finish, RECAP_WAIT_CAP_MS);
   async function check() {
     try {
       last = await getMyRecap(controller.signal);
       if (controller.signal.aborted) return;
-      if (isRecapSettled(last)) { clearTimeout(cap); finish(); return; }
+      if (isReportSettled(last)) { finish(); return; }
     } catch {
       if (controller.signal.aborted) return;
     }
     timer = setTimeout(check, RECAP_WAIT_POLL_MS);
   }
-  void check();
-  return () => { clearTimeout(timer); clearTimeout(cap); controller.abort(); };
+  stopStream = watchRecap(recap => { last = recap; if (isReportSettled(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
+  return stop;
 }
 export async function createShare() {
   const share = (await api.post<ShareResponse>("/shares", { include_quote: false })).data;
@@ -128,4 +200,49 @@ export async function createShare() {
 
 export function resultError(error: unknown) { return getApiErrorMessage(error); }
 export const formatScore = (value: number) => (value / 100).toFixed(2);
-export const formatKoreanDate = (value: string | null) => value ? new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "계산 중";
+/** Rough time of day for the simulated delivery: 0-5 새벽, 6-11 오전, 12-17 오후, 18-20 저녁, 21-23 밤 (same bands as the server's delivery_label). */
+const dayPeriod = (hour: number) => hour <= 5 ? "새벽" : hour < 12 ? "오전" : hour < 18 ? "오후" : hour < 21 ? "저녁" : "밤";
+/**
+ * Simulated delivery time as a Seoul date and rough time of day ("12월 26일 새벽"). Minutes are left out so the fun simulation
+ * does not read like a real delivery schedule (owner report 2026-12-10).
+ */
+export function formatDeliveryDate(value: string) {
+  const parts = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", hourCycle: "h23" }).formatToParts(new Date(value));
+  const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
+  return `${part("month")}월 ${part("day")}일 ${dayPeriod(part("hour") % 24)}`;
+}
+export const formatKoreanDate = (value: string | null) => value ? formatDeliveryDate(value) : "계산 중";
+const DIMENSION_LABELS: Record<string, string> = { care_empathy: "공감", positivity_support: "응원", respectful_communication: "존중", cooperation_sharing: "협력" };
+/** Korean labels of the dimensions the formula left out of the total; empty for the old formula. */
+export const excludedDimensionLabels = (formula: ScoreFormula | null | undefined) =>
+  formula?.version === "EXCLUDE_LOW_CONFIDENCE" ? formula.excluded_dimensions.map(key => DIMENSION_LABELS[key] ?? key) : [];
+const dotted = (date: string) => date.replaceAll("-", ".");
+const count = (value: number) => value.toLocaleString("ko-KR");
+/** The day before a YYYY-MM-DD date, as YYYY-MM-DD. */
+const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+/** Year the analysis covered ("2026"), from period_start. */
+export const scopeYear = (scope: AnalysisScope) => scope.period_start.slice(0, 4);
+/** One-line scope under each report heading ("2026년 대화 기준"). */
+export const scopeLine = (scope: AnalysisScope) => `${scopeYear(scope)}년 대화 기준`;
+/**
+ * Scope notice lines: what was analysed out of the whole file, the file's date range, the dropped range before the period,
+ * and a sampling note when only part of the period was scored.
+ */
+export function scopeDetails(scope: AnalysisScope) {
+  const details = [`분석 메시지 ${count(scope.analyzed_message_count)}개(전체 ${count(scope.file_message_count)}개 중)`];
+  if (scope.file_first_date && scope.file_last_date) details.push(`파일 기간 ${dotted(scope.file_first_date)}~${dotted(scope.file_last_date)}`);
+  if (scope.file_first_date && scope.file_first_date < scope.period_start) details.push(`${dotted(scope.file_first_date)}~${dotted(dayBefore(scope.period_start))}은 제외`);
+  if (scope.first_message_at) details.push(`${scopeYear(scope)}년 첫 메시지 ${dotted(scope.first_message_at)}`);
+  if (scope.sampled) details.push(`메시지가 많아 일부만 골라 분석(${count(scope.sampled_message_count)}개)`);
+  return details;
+}
+/** "ㄱㄱ 24번 · 첫 03.16 13:56"; the first-use part is left out when the server has none. */
+export const phraseFactLine = (fact: PhraseFact) =>
+  `${fact.phrase} ${count(fact.count)}번${fact.first_at ? ` · 첫 ${dotted(fact.first_at)}` : ""}`;
+/** "본인 244개 · 상대1 452개" from scope.speaker_counts, with the server's speaker labels; null when the result has none. */
+export const speakerCountLine = (scope: AnalysisScope) =>
+  scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
+/** "점수 6.4초 · 보고서 생성 48.2초"; the report part is left out while report_ms is null, and the whole line when timing is missing. */
+export const timingLine = (timing: RecapTiming | null | undefined) =>
+  timing ? [`점수 ${seconds(timing.scored_ms)}`, ...(timing.report_ms != null ? [`보고서 생성 ${seconds(timing.report_ms)}`] : [])].join(" · ") : null;

@@ -23,7 +23,8 @@ import java.util.UUID
  * 원본 파일로 받은 작업은 검증 → 대기 순서로 시작하고, 검증에 실패하면 대기를 거치지 않고 끝난다.
  * 너무 오래 기다린 검증·대기 작업은 실행을 거치지 않고 만료(실패)로 끝난다.
  * 작업자는 리스 토큰을 쥔 동안만 결과를 기록할 수 있다.
- * 같은 채점 입력으로 다시 낸 작업이 AI를 또 부르지 않도록, 결과가 입력에 따라 정해지는 작업에는 채점 입력 해시([digestHash])를 남긴다.
+ * 같은 입력 재사용을 켰을 때(santacut.analysis.reuse-same-digest, 기본 끔) 같은 채점 입력으로 다시 낸 작업이 AI를 또 부르지 않도록,
+ * 결과가 입력에 따라 정해지는 작업에는 채점 입력 해시([digestHash])를 남긴다.
  */
 @Entity
 @Table(name = "analysis_jobs", indexes = [Index(name = "analysis_jobs_pending", columnList = "status, created_at")])
