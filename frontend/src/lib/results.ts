@@ -29,7 +29,11 @@ export interface ScoreFormula { version: "ALL_DIMENSIONS" | "EXCLUDE_LOW_CONFIDE
 export interface AnalysisScope {
   file_message_count: number; file_first_date: string | null; file_last_date: string | null; period_start: string; period_end: string;
   analyzed_message_count: number; analyzed_self_count: number; sampled: boolean; sampled_message_count: number; sampled_self_count: number;
+  /** Messages per speaker in the analysed period (#217): "본인" first, then "상대" or "상대1", "상대2"…; counts sum to analyzed_message_count. Older results omit it or send null. */
+  speaker_counts?: Array<{ speaker: string; count: number }> | null;
 }
+/** Server-measured generation time (#217): scored_ms until the score, report_ms (null while writing or after the wait cap) until cards and report were written. */
+export interface RecapTiming { scored_ms: number; report_ms: number | null }
 export interface RecapDefinition { key: string; title: string; text: string }
 /** "점수와 지표 기준" (2026-12-10): server-written definitions plus the score formula. */
 export interface RecapDefinitions { items: RecapDefinition[]; score_formula: ScoreFormula }
@@ -77,6 +81,8 @@ export interface RecapResponse {
   scope?: AnalysisScope | null;
   /** Score and metric definitions (2026-12-10); absent on older servers. */
   definitions?: RecapDefinitions | null;
+  /** Generation time (2026-12-10, #217); null or absent for older results. */
+  timing?: RecapTiming | null;
   cards: RecapCard[];
 }
 /** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
@@ -222,3 +228,10 @@ export function scopeDetails(scope: AnalysisScope) {
   if (scope.sampled) details.push(`메시지가 많아 일부만 골라 분석(${count(scope.sampled_message_count)}개)`);
   return details;
 }
+/** "본인 244개 · 상대1 452개" from scope.speaker_counts, with the server's speaker labels; null when the result has none. */
+export const speakerCountLine = (scope: AnalysisScope) =>
+  scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
+/** "점수 6.4초 · 보고서 생성 48.2초"; the report part is left out while report_ms is null, and the whole line when timing is missing. */
+export const timingLine = (timing: RecapTiming | null | undefined) =>
+  timing ? [`점수 ${seconds(timing.scored_ms)}`, ...(timing.report_ms != null ? [`보고서 생성 ${seconds(timing.report_ms)}`] : [])].join(" · ") : null;

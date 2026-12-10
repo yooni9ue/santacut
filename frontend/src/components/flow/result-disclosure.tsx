@@ -1,12 +1,13 @@
 "use client";
 
-import { excludedDimensionLabels, formatScore, scopeDetails, scopeYear, type AnalysisScope, type RecapDefinitions, type ScoreFormula } from "@/lib/results";
+import { excludedDimensionLabels, formatScore, scopeDetails, scopeYear, speakerCountLine, type AnalysisScope, type RecapDefinitions, type ScoreFormula } from "@/lib/results";
 
 /** Top-of-page notice: which year was analysed, how much of the file, and what was left out (owner report 2026-12-10). */
 export function ScopeNotice({ scope }: { scope: AnalysisScope }) {
   return <section className="flow-scope-notice" aria-label="분석 범위">
     <b>{scopeYear(scope)}년 대화만 분석했어요</b>
     <p>{scopeDetails(scope).join(" · ")}</p>
+    {speakerCountLine(scope) && <p>화자별 메시지: {speakerCountLine(scope)}</p>}
   </section>;
 }
 

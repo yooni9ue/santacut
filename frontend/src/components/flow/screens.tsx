@@ -17,7 +17,7 @@ import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
 import { ResultExtras } from "./result-extras";
 import { LowConfidenceNote } from "./result-disclosure";
-import { getRankings, rankingError, type RankingRow } from "@/lib/rankings";
+import { getRankings, rankingBasis, rankingError, type RankingRow } from "@/lib/rankings";
 import { useRecapStream } from "@/lib/use-recap-stream";
 
 export function StartScreen() {
@@ -110,6 +110,7 @@ function LiveReviewScreen() {
   const [progress, setProgress] = useState(0);
   const [sending, setSending] = useState(false);
   const router = useRouter();
+  const client = useQueryClient();
   useEffect(() => { let active = true; getParticipant().then(value => { if (active) { setParticipant(value); setLoadedParticipant(true); } }).catch(() => { if (active) setParticipantCheckError(true); }); return () => { active = false; }; }, []);
   const ready = Boolean(participant && data.file && data.speaker && data.uploadKey && agreed && consent && !sending);
   async function submit() {
@@ -117,6 +118,8 @@ function LiveReviewScreen() {
     setSending(true); setError(""); setProgress(0);
     try {
       const result = await uploadAnalysis({ file: data.file, source: data.source, speaker: data.speaker, key: data.uploadKey }, { onProgress: setProgress });
+      // A new submission (maybe under another nickname) must never show the previous participant's recap (#217).
+      client.removeQueries({ queryKey: ["me", "recap"] });
       update({ analysisId: result.id, file: null, speakers: [], speaker: "" });
       router.push("/analysis");
     } catch (failure) { setError(analysisError(failure)); setSending(false); }
@@ -318,13 +321,14 @@ function LiveRankingScreen() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
-  useEffect(() => { const controller = new AbortController(); getRankings(undefined, controller.signal).then(page => { setRows(page.rows); setCursor(page.next_cursor); }).catch(failure => { if (!controller.signal.aborted) setError(rankingError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); getMyResult(controller.signal).then(value => { if (!controller.signal.aborted) { setMine(value); setMineStatus(value ? "ready" : "none"); } }).catch(failure => { if (!controller.signal.aborted) setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error"); }); return () => controller.abort(); }, []);
+  const [basis, setBasis] = useState("");
+  useEffect(() => { const controller = new AbortController(); getRankings(undefined, controller.signal).then(page => { setRows(page.rows); setBasis(rankingBasis(page)); setCursor(page.next_cursor); }).catch(failure => { if (!controller.signal.aborted) setError(rankingError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); getMyResult(controller.signal).then(value => { if (!controller.signal.aborted) { setMine(value); setMineStatus(value ? "ready" : "none"); } }).catch(failure => { if (!controller.signal.aborted) setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error"); }); return () => controller.abort(); }, []);
   async function loadMore() { if (!cursor) return; try { const page = await getRankings(cursor); setRows(previous => [...previous, ...page.rows]); setCursor(page.next_cursor); } catch (failure) { setError(rankingError(failure)); } }
   return <FlowFrame back="/result" title={<>착한 사람들,<br />왜 이렇게 많아.</>} description="실제 참가자 기준 산타컷 통합 랭킹" action={mineStatus === "session-missing" ? <NextLink href="/start">참가 시작하기</NextLink> : <NextLink href="/result">내 결과 보기</NextLink>}>
     {mineStatus === "session-missing" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>참가하면 내 순위를 확인할 수 있어요.</p><Link className="flow-ranking-join" href="/start">참가 시작하기 ↗</Link></section> : mineStatus === "none" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>분석이 끝나면 여기에 내 순위가 표시돼요.</p><Link className="flow-ranking-join" href="/analysis">심사 상태 확인하기 ↗</Link></section> : mineStatus === "error" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>내 순위를 불러오지 못했어요.</p><button className="flow-ranking-join" onClick={() => { setMineStatus("loading"); getMyResult().then(value => { setMine(value); setMineStatus(value ? "ready" : "none"); }).catch(failure => setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error")); }}>다시 확인하기 ↻</button></section> : <section className="flow-ranking-me" aria-label="나의 순위"><span>{mineStatus === "loading" || mine?.rank == null ? "내 순위 계산 중" : "나의 순위"}</span><div><strong>{mine?.rank == null ? "—" : `${mine.tied ? "공동 " : ""}${mine.rank}`}<small>{mine?.rank == null ? "" : "위"}</small></strong><p>{mineStatus === "loading" ? "확인 중" : data.nickname || "참가자"}{mine && <b>{formatScore(mine.score_hundredths)}점</b>}</p><i>↗</i></div></section>}
     {loading && <p role="status">랭킹을 불러오는 중이에요.</p>}
     {error && <p className="flow-error" role="alert">{error}</p>}
     {!loading && !error && rows.length === 0 && <InfoNote>아직 계산된 랭킹이 없어요. 첫 순위 계산을 기다려 주세요.</InfoNote>}
-    {rows.length > 0 && <><div className="flow-ranking-caption"><b>전체 랭킹</b><span>실제 참가자 · 서버 계산</span></div><ol className="flow-ranking-list">{rows.slice(0, expanded ? undefined : 5).map((entry, index) => <li key={`${entry.rank}-${entry.nickname}-${index}`}><span className={index === 0 ? "is-first" : ""}>{entry.tied ? `공동 ${entry.rank}` : entry.rank}</span><b>{entry.nickname}</b><strong>{formatScore(entry.score_hundredths)}<small>점</small></strong></li>)}</ol>{!expanded && (rows.length > 5 || cursor) && <button className="flow-load-more" onClick={() => { setExpanded(true); if (rows.length <= 5) void loadMore(); }}>랭킹 더 보기 ＋</button>}{expanded && cursor && <button className="flow-load-more" onClick={() => void loadMore()}>다음 랭킹 불러오기 ＋</button>}</>}
+    {rows.length > 0 && <><div className="flow-ranking-caption"><b>전체 랭킹</b><span>{basis || "실제 참가자 · 서버 계산"}</span></div><ol className="flow-ranking-list">{rows.slice(0, expanded ? undefined : 5).map((entry, index) => <li key={`${entry.rank}-${entry.nickname}-${index}`}><span className={index === 0 ? "is-first" : ""}>{entry.tied ? `공동 ${entry.rank}` : entry.rank}</span><b>{entry.nickname}</b><strong>{formatScore(entry.score_hundredths)}<small>점</small></strong></li>)}</ol>{!expanded && (rows.length > 5 || cursor) && <button className="flow-load-more" onClick={() => { setExpanded(true); if (rows.length <= 5) void loadMore(); }}>랭킹 더 보기 ＋</button>}{expanded && cursor && <button className="flow-load-more" onClick={() => void loadMore()}>다음 랭킹 불러오기 ＋</button>}</>}
   </FlowFrame>;
 }
