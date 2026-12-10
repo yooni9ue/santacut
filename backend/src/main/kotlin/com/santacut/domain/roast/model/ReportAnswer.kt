@@ -156,6 +156,7 @@ data class ReportAnswer(
 
         private fun problemIn(sentence: String, refs: Set<Int>): String? = when {
             SensitiveText.revealsInSentence(sentence) -> SENSITIVE
+            INPUT_FIELD.containsMatchIn(sentence) -> INPUT_FIELD_NAME
             grounds.partnerCopyIn(sentence) != null -> PARTNER_COPY
             grounds.partnerNameIn(sentence) != null -> PARTNER_NAME
             grounds.unbackedComparisonIn(sentence) != null -> COMPARISON
@@ -180,6 +181,10 @@ data class ReportAnswer(
         private const val COMPARISON = "comparison"
         private const val NUMBER = "number"
         private const val COUNT = "count"
+        private const val INPUT_FIELD_NAME = "input_field"
+
+        /** 작가 입력의 필드 이름(`low_confidence`)이나 JSON 값(`true`·`false`·`null`). 생각 수준을 낮추자 문장에 그대로 옮겨 쓴 일이 있었다(#226). */
+        private val INPUT_FIELD = Regex("[A-Za-z]+_[A-Za-z_]+|(?<![A-Za-z])(?:true|false|null)(?![A-Za-z])")
 
         /** 작가 제목을 쓸 수 없을 때 붙이는 서버 제목. */
         const val FALLBACK_TITLE = "산타 분석관의 착한 짓·나쁜 짓 판결문"
