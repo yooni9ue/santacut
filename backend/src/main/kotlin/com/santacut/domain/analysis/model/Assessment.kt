@@ -26,6 +26,8 @@ import java.util.UUID
  * @property quote 본인 근거 줄에서 고른 20자 이하 한마디. 본인 결과에만 보이고 공유 카드에는 본인이 고를 때만 싣는다.
  * @property badges 본인 말에서 받은 배지([EarnedBadges]). 이 값이 생기기 전 평가는 null이다.
  * @property rawComponents 수축 전 항목별 평균을 담은 JSON 배열. 유형을 고를 때만 쓴다. 이 값이 생기기 전 평가는 null이다.
+ * @property scoreBeforeHundredths 근거 부족 항목을 총점에서 빼는 공식([ScoreFormulaVersion.EXCLUDE_LOW_CONFIDENCE])으로 매겼을 때 옛 공식(모든 항목 가중 합)으로 낸 합계.
+ *   옛 공식으로 매긴 평가(점수 규칙 8판 전, 공식을 끈 평가)는 null이고 [scoreHundredths]가 곧 옛 공식 합계다. 옛 평가의 점수와 순위는 다시 계산하지 않는다.
  */
 @Entity
 @Table(name = "assessments", indexes = [Index(name = "assessments_user", columnList = "user_id, created_at DESC")])
@@ -47,6 +49,7 @@ class Assessment(
     quote: String? = null,
     badges: String? = null,
     rawComponents: String? = null,
+    scoreBeforeHundredths: Int? = null,
 ) {
     @Id
     @Column(name = "id")
@@ -111,6 +114,10 @@ class Assessment(
     var rawComponents: String? = rawComponents
         protected set
 
+    @Column(name = "score_before_hundredths")
+    var scoreBeforeHundredths: Int? = scoreBeforeHundredths
+        protected set
+
     /** 저장한 항목 점수. [ScoreDimension] 순서다. */
     fun dimensionScores(): ScoreComponents = ScoreComponents.fromColumn(components)
 
@@ -124,6 +131,12 @@ class Assessment(
     /** 근거가 부족해 사전값(중립 점수 55와 근거 있는 다른 항목 평균들의 평균)을 준 항목 키 목록. */
     fun lowConfidenceKeys(): List<String> = LowConfidenceDimensions.fromColumn(lowConfidence).toKeys()
 
+    /** 근거가 부족해 사전값을 준 항목. */
+    fun lowConfidenceDimensions(): LowConfidenceDimensions = LowConfidenceDimensions.fromColumn(lowConfidence)
+
+    /** 총점을 낸 공식과 공식을 바꾼 전후 값. */
+    fun scoreFormula(): ScoreFormula = ScoreFormula.of(scoreHundredths, scoreBeforeHundredths, LowConfidenceDimensions.fromColumn(lowConfidence))
+
     companion object {
         /** [componentsJson]은 수축한 항목 점수, [rawComponentsJson]은 수축 전 평균의 JSON 배열이다. */
         fun record(job: AnalysisJob, scored: ScoredAssessment, componentsJson: String, rawComponentsJson: String, recordedAt: Instant): Assessment {
@@ -132,7 +145,7 @@ class Assessment(
             return Assessment(
                 UUID.randomUUID().toString(), job.userId, job.source, score.hundredths,
                 verdict.title, verdict.comment, componentsJson, recordedAt, scored.promptVersion, score.lowConfidence.toColumn(),
-                score.playfulness, Score.RULE_VERSION, scored.quote, scored.badges.toColumn(), rawComponentsJson,
+                score.playfulness, Score.RULE_VERSION, scored.quote, scored.badges.toColumn(), rawComponentsJson, score.hundredthsBefore,
             )
         }
 
@@ -140,7 +153,7 @@ class Assessment(
         fun reuse(job: AnalysisJob, previous: Assessment, recordedAt: Instant): Assessment = Assessment(
             UUID.randomUUID().toString(), job.userId, job.source, previous.scoreHundredths,
             previous.verdict, previous.comment, previous.components, recordedAt, previous.promptVersion, previous.lowConfidence,
-            previous.playfulness, previous.scoreRuleVersion, previous.quote, previous.badges, previous.rawComponents,
+            previous.playfulness, previous.scoreRuleVersion, previous.quote, previous.badges, previous.rawComponents, previous.scoreBeforeHundredths,
         )
     }
 }

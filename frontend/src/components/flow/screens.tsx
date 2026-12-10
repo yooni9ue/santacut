@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
 import { ResultExtras } from "./result-extras";
+import { LowConfidenceNote } from "./result-disclosure";
 import { getRankings, rankingError, type RankingRow } from "@/lib/rankings";
 import { useRecapStream } from "@/lib/use-recap-stream";
 
@@ -246,7 +247,7 @@ function SampleResultScreen() {
   const shareButton = useRef<HTMLButtonElement>(null);
   const nickname = data.nickname || "루돌프인턴";
   return <FlowFrame back="/analysis" title={<>산타의 판정이<br />도착했습니다.</>} description={`${nickname} 님, 마음의 준비 됐죠?`} action={<button ref={shareButton} className="flow-primary" onClick={() => shareRef.current?.showModal()}>공유 카드 보기 <span aria-hidden="true">↗</span></button>}>
-    <div className="flow-result-card"><span className="flow-status-pill">가상 결과</span><span className="flow-result-face" aria-hidden="true">◉‿◉</span><h2>산타 친자 의혹</h2><p className="flow-score">97.82<span>점</span></p><p className="flow-verdict">“이 정도면 선물 말고<br />상속을 기다려라.”</p><div className="flow-result-stats"><div><small>통합 순위</small><b>12<span>위</span></b></div><div><small>선물 도착 예정</small><b className="flow-eta">12월 26일<span>오전 03:24</span></b></div></div><p className="flow-fine-print">점수·순위·도착일 모두 화면 확인용 예시입니다.</p></div>
+    <div className="flow-result-card"><span className="flow-status-pill">가상 결과</span><span className="flow-result-face" aria-hidden="true">◉‿◉</span><h2>산타 친자 의혹</h2><p className="flow-score">97.82<span>점</span></p><p className="flow-verdict">“이 정도면 선물 말고<br />상속을 기다려라.”</p><div className="flow-result-stats"><div><small>통합 순위</small><b>12<span>위</span></b></div><div><small>선물 도착 예정</small><b className="flow-eta">12월 26일<span>새벽</span></b></div></div><p className="flow-fine-print">점수·순위·도착일 모두 화면 확인용 예시입니다.</p></div>
     <details className="flow-breakdown"><summary>산타가 본 네 가지 항목 <span>＋</span></summary><dl>{[["배려·공감", "98.40"], ["긍정·응원", "97.20"], ["존중하는 소통", "98.00"], ["나눔·협력", "97.50"]].map(([name, score]) => <div key={name}><dt>{name}</dt><dd>{score}<span>점 · 예시</span></dd></div>)}</dl><p>실제 평가가 아닌 화면 확인용 점수입니다.</p></details>
     <NextLink href="/ranking" secondary>전체 랭킹 둘러보기</NextLink><Link className="flow-text-link" href="/start">다른 기록으로 다시 시작 ↗</Link>
     <InfoNote>출발 전에는 참가자와 순위에 따라 도착 예정일이 바뀔 수 있어요. 실제 선물은 오지 않습니다.</InfoNote>
@@ -279,10 +280,11 @@ function LiveResultScreen() {
   if (!result) return <FlowFrame back="/" step={2} title={<>아직 결과가<br />없어요.</>} description="분석이 끝나면 점수와 판정을 확인할 수 있어요." action={<Link className="flow-primary" href="/analysis">심사 상태 확인하기 ↗</Link>}><InfoNote>결과가 준비되기 전에는 새로운 파일을 자동으로 제출하지 않아요.</InfoNote></FlowFrame>;
   const rank = result.rank == null ? "계산 중" : `${result.tied ? "공동 " : ""}${result.rank}위`;
   return <FlowFrame back="/" live holiday={result.recap_available} title={result.recap_available ? "산타가 읽었어." : <>산타의 판정이<br />도착했습니다.</>} description={result.recap_available ? undefined : `${data.nickname || "참가자"} 님, 마음의 준비 됐죠?`} action={result.recap_available ? undefined : <NextLink href="/ranking">전체 랭킹 보기</NextLink>}>
+    <InfoNote>실제 선물은 배송되지 않아요. 점수와 배송 시각은 재미용 시뮬레이션이에요.</InfoNote>
     <ResultExtras recapAvailable={result.recap_available} ranked={result.rank != null} streaming={streaming} />
     {result.recap_available === false && result.stage !== "FINAL" && <InfoNote>대화를 다시 올리면 팩폭 산타 카드를 받을 수 있어요.</InfoNote>}
     <details className="flow-legacy-result" open={!result.recap_available}><summary>점수·유형 자세히 보기 <span>↗</span></summary><div className="flow-result-card"><span className="flow-status-pill">{result.stage === "FINAL" ? "시즌 확정" : "실제 결과"}</span><span className="flow-result-face" aria-hidden="true">◉‿◉</span><h2>{result.archetype?.name || "산타의 판정"}</h2><p className="flow-score">{formatScore(result.score_hundredths)}<span>점</span></p><p className="flow-verdict">“{result.comment || result.verdict}”</p><div className="flow-result-stats"><div><small>{result.ranking_pending ? "순위 반영" : "통합 순위"}</small><b>{rank}</b></div><div><small>선물 도착 예정</small><b className="flow-eta">{formatKoreanDate(result.eta)}</b></div></div>{result.ranking_pending && <p className="flow-fine-print">새 심사의 점수는 확정됐고 순위는 반영 중이에요.</p>}</div></details>
-    {result.dimension_scores && result.dimension_scores.length > 0 && <details className="flow-breakdown"><summary>산타가 본 네 가지 항목 <span>＋</span></summary><dl>{result.dimension_scores.map(dimension => <div key={dimension.key}><dt>{dimension.label}{result.low_confidence_dimensions?.includes(dimension.key) && <small> 대화에서 판단할 근거가 적어요</small>}</dt><dd>{dimension.score.toFixed(2)}<span>점</span></dd></div>)}</dl>{result.top_percent != null && <p>전체 참가자 중 상위 {result.top_percent}%예요.</p>}</details>}
+    {result.dimension_scores && result.dimension_scores.length > 0 && <details className="flow-breakdown"><summary>산타가 본 네 가지 항목 <span>＋</span></summary><dl>{result.dimension_scores.map(dimension => <div key={dimension.key}><dt>{dimension.label}{result.low_confidence_dimensions?.includes(dimension.key) && <small> 대화에서 판단할 근거가 적어요</small>}</dt><dd>{dimension.score.toFixed(2)}<span>점</span></dd></div>)}</dl><LowConfidenceNote formula={result.score_formula} />{result.top_percent != null && <p>전체 참가자 중 상위 {result.top_percent}%예요.</p>}</details>}
     {!result.recap_available && <ResultShare ranked={result.rank != null} />}
     {result.recap_available && <NextLink href="/ranking" secondary>전체 랭킹 보기</NextLink>}
     <Link className="flow-text-link" href="/start">다른 기록으로 다시 시작 ↗</Link>

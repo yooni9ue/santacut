@@ -20,7 +20,19 @@ export interface AnalysisResult {
   top_percent?: number | null;
   recap_available?: boolean;
   low_confidence_dimensions?: string[];
+  /** How the total was computed (2026-12-10); older servers omit it. */
+  score_formula?: ScoreFormula | null;
 }
+/** Scored total and the formula behind it. EXCLUDE_LOW_CONFIDENCE drops no-evidence dimensions and keeps the old total in total_before_hundredths. */
+export interface ScoreFormula { version: "ALL_DIMENSIONS" | "EXCLUDE_LOW_CONFIDENCE"; total_hundredths: number; total_before_hundredths: number | null; excluded_dimensions: string[] }
+/** Which part of the uploaded file was analysed (2026-12-10). Dates are Seoul dates (YYYY-MM-DD). Older results and event submissions have none. */
+export interface AnalysisScope {
+  file_message_count: number; file_first_date: string | null; file_last_date: string | null; period_start: string; period_end: string;
+  analyzed_message_count: number; analyzed_self_count: number; sampled: boolean; sampled_message_count: number; sampled_self_count: number;
+}
+export interface RecapDefinition { key: string; title: string; text: string }
+/** "점수와 지표 기준" (2026-12-10): server-written definitions plus the score formula. */
+export interface RecapDefinitions { items: RecapDefinition[]; score_formula: ScoreFormula }
 
 export async function getMyResult(signal?: AbortSignal) {
   try { return (await api.get<AnalysisResult>("/me/result", { signal })).data; }
@@ -61,9 +73,14 @@ export interface RecapResponse {
   report?: RecapReport | null;
   /** Report section keys still being written (2026-12-09), in report order; empty once the report is done. Older servers omit it. */
   report_sections_pending?: string[];
+  /** Analysed part of the uploaded file (2026-12-10); absent for older results. */
+  scope?: AnalysisScope | null;
+  /** Score and metric definitions (2026-12-10); absent on older servers. */
+  definitions?: RecapDefinitions | null;
   cards: RecapCard[];
 }
-export interface RecapReportQuote { text: string; note: string | null }
+/** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
+export interface RecapReportQuote { text: string; note: string | null; masked?: boolean }
 /** Section keys (prompt v6, 2026-12-09): ruling, nice, naughty, scenes, scores, advice; reports saved up to v5 keep overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
 /** headline and facts arrived with report prompt v4 (2026-12-08); older reports omit them or send null and []. */
 export interface RecapReportSection { key: string; heading: string; headline?: string | null; facts?: string[]; paragraphs: string[]; quotes: RecapReportQuote[] }
@@ -170,4 +187,38 @@ export async function createShare() {
 
 export function resultError(error: unknown) { return getApiErrorMessage(error); }
 export const formatScore = (value: number) => (value / 100).toFixed(2);
-export const formatKoreanDate = (value: string | null) => value ? new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "계산 중";
+/** Rough time of day for the simulated delivery: 0-5 새벽, 6-11 오전, 12-17 오후, 18-20 저녁, 21-23 밤 (same bands as the server's delivery_label). */
+const dayPeriod = (hour: number) => hour <= 5 ? "새벽" : hour < 12 ? "오전" : hour < 18 ? "오후" : hour < 21 ? "저녁" : "밤";
+/**
+ * Simulated delivery time as a Seoul date and rough time of day ("12월 26일 새벽"). Minutes are left out so the fun simulation
+ * does not read like a real delivery schedule (owner report 2026-12-10).
+ */
+export function formatDeliveryDate(value: string) {
+  const parts = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", hourCycle: "h23" }).formatToParts(new Date(value));
+  const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
+  return `${part("month")}월 ${part("day")}일 ${dayPeriod(part("hour") % 24)}`;
+}
+export const formatKoreanDate = (value: string | null) => value ? formatDeliveryDate(value) : "계산 중";
+const DIMENSION_LABELS: Record<string, string> = { care_empathy: "공감", positivity_support: "응원", respectful_communication: "존중", cooperation_sharing: "협력" };
+/** Korean labels of the dimensions the formula left out of the total; empty for the old formula. */
+export const excludedDimensionLabels = (formula: ScoreFormula | null | undefined) =>
+  formula?.version === "EXCLUDE_LOW_CONFIDENCE" ? formula.excluded_dimensions.map(key => DIMENSION_LABELS[key] ?? key) : [];
+const dotted = (date: string) => date.replaceAll("-", ".");
+const count = (value: number) => value.toLocaleString("ko-KR");
+/** The day before a YYYY-MM-DD date, as YYYY-MM-DD. */
+const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+/** Year the analysis covered ("2026"), from period_start. */
+export const scopeYear = (scope: AnalysisScope) => scope.period_start.slice(0, 4);
+/** One-line scope under each report heading ("2026년 대화 기준"). */
+export const scopeLine = (scope: AnalysisScope) => `${scopeYear(scope)}년 대화 기준`;
+/**
+ * Scope notice lines: what was analysed out of the whole file, the file's date range, the dropped range before the period,
+ * and a sampling note when only part of the period was scored.
+ */
+export function scopeDetails(scope: AnalysisScope) {
+  const details = [`분석 메시지 ${count(scope.analyzed_message_count)}개(전체 ${count(scope.file_message_count)}개 중)`];
+  if (scope.file_first_date && scope.file_last_date) details.push(`파일 기간 ${dotted(scope.file_first_date)}~${dotted(scope.file_last_date)}`);
+  if (scope.file_first_date && scope.file_first_date < scope.period_start) details.push(`${dotted(scope.file_first_date)}~${dotted(dayBefore(scope.period_start))}은 제외`);
+  if (scope.sampled) details.push(`메시지가 많아 일부만 골라 분석(${count(scope.sampled_message_count)}개)`);
+  return details;
+}

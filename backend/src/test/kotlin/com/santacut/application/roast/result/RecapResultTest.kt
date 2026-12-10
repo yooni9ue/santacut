@@ -348,12 +348,12 @@ class RecapResultTest {
 
         assertEquals(GiftVerdict(GIFT).stamp(), verdict.stamp)
         assertEquals(AT, verdict.deliveryEta)
-        assertEquals("11월 1일 오전 9:00", verdict.deliveryLabel)
+        assertEquals("11월 1일 오전", verdict.deliveryLabel)
         assertEquals("참가자 ${result.top.total}명 중 3등", result.top.rankLabel())
         assertEquals("참가자 4명 중 2등", RecapTopResult(2, null, 4L, false).rankLabel())
-        assertEquals("전국 3등", RecapTopResult(RANK, null, null, false).rankLabel())
-        assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).rankLabel())
-        assertEquals("전국 48,213등 · 상위 38%", RecapTopResult(48_213, 38, 126_000L, false).rankLabel())
+        assertEquals("참가자 중 3등", RecapTopResult(RANK, null, null, false).rankLabel())
+        assertEquals("참가자 100명 중 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).rankLabel())
+        assertEquals("참가자 126,000명 중 48,213등 · 상위 38%", RecapTopResult(48_213, 38, 126_000L, false).rankLabel(), "모집단(점수를 받은 산타컷 참가자 수)을 늘 밝힌다")
         assertNull(RecapTopResult(null, null, null, true).rankLabel())
     }
 
@@ -372,7 +372,7 @@ class RecapResultTest {
         assertTrue(ranked.all { card -> card.rankLabel == "참가자 ${PARTICIPANTS}명 중 ${RANK}등" }, ranked.toString())
         assertTrue(pending.toDeck().cards.convertEach { card -> card.rankLabel }.all { label -> label == RecapTopResult.PENDING_RANK })
         assertEquals(RecapTopResult.PENDING_RANK, RecapTopResult(null, null, null, true).cardLabel())
-        assertEquals("전국 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).cardLabel())
+        assertEquals("참가자 100명 중 3등 · 상위 12%", RecapTopResult(RANK, 12, 100L, false).cardLabel())
     }
 
     @Test
@@ -405,7 +405,7 @@ class RecapResultTest {
 
         assertEquals("참가자 4명 중 2등", small.top.rankLabel())
         assertEquals("'고마워' 남발로 참가자 4명 중 2등 확정.", finalLineOf(small))
-        assertEquals("'고마워' 남발로 전국 2등 확정.", finalLineOf(large))
+        assertEquals("'고마워' 남발로 참가자 중 2등 확정.", finalLineOf(large), "참가자가 많으면 마지막 한 줄 길이 안에 들게 수를 뺀다")
         assertEquals("'고마워' 남발로 곧 나올 등수 확정.", finalLineOf(pending))
         listOf(small, large, pending).forEach { result ->
             val shared = result.toDeck().cards.convertEach { card -> card.finalLine }.filterNotNull()

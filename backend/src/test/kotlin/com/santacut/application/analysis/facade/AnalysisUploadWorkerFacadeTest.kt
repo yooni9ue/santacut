@@ -35,6 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -113,6 +114,11 @@ class AnalysisUploadWorkerFacadeTest @Autowired constructor(
         val dossier = assertNotNull(submission.dossier)
         assertEquals(AnalysisEvents.MAX_EVENTS + EXTRA_OWN_COUNT, dossier.stats.messageCount())
         assertEquals(DossierStats.VERSION, dossier.stats.version)
+        val scope = assertNotNull(dossier.stats.scope)
+        assertTrue(scope.sampled)
+        assertEquals(AnalysisEvents.MAX_EVENTS + EXTRA_OWN_COUNT, scope.analyzedSelfCount)
+        assertEquals(AnalysisEvents.MAX_EVENTS, scope.sampledSelfCount)
+        assertEquals(LocalDate.of(2099, 1, 1), scope.periodStart)
         assertEquals(requestHash, stored.requestHash)
     }
 

@@ -25,7 +25,6 @@ object DossierFormat {
     private const val MASK = "█"
     private const val TENTHS = 10L
     private const val ONE_DECIMAL = "%,.1f"
-    private const val TWO_DIGITS = "%02d"
 
     /** 1,234번 */
     fun times(count: Int): String = grouped(count.toLong()) + TIMES_UNIT
@@ -75,29 +74,21 @@ object DossierFormat {
     /** 숫자를 가린다. 티저에 쓴다. ██,███개 */
     fun masked(text: String): String = text.replace(DIGIT, MASK)
 
-    /** 배송 도착 시각(한국 시각). 12월 25일 오전 6시 12분 */
-    fun eta(eta: Instant): String {
-        val local = eta.atZone(SeoulTime.ZONE)
-        val period = if (local.hour < NOON) "오전" else "오후"
-        val hour = if (local.hour % NOON == 0) NOON else local.hour % NOON
-        return "${local.monthValue}월 ${local.dayOfMonth}일 $period ${hour}시 ${local.minute}분"
-    }
-
     /**
-     * 선물 도착 표시(한국 시각). 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분이다.
-     * 리캡 판정 카드가 날짜와 시각을 따로 다듬지 않고 그대로 찍는다. 예: 12월 25일 새벽 2:24, 12월 25일 밤 12:05, 12월 25일 오후 12:30
+     * 선물 도착 표시(한국 시각). 날짜와 대략의 때(0~5시 새벽, 6~11시 오전, 12~17시 오후, 18~20시 저녁, 21~23시 밤)만 쓴다.
+     * 도착 시각은 재미용 시뮬레이션이라 분 단위로 찍으면 실제 배송 예정처럼 읽혀(2026-12-10 오너 보고) 시·분을 빼고 '12월 26일 새벽'처럼 쓴다.
+     * 리캡 판정 카드와 조서 판결 장이 그대로 찍는다.
      */
     fun deliveryLabel(eta: Instant): String {
         val local = eta.atZone(SeoulTime.ZONE)
         val period = when {
-            local.hour == 0 -> "밤"
             local.hour <= DAWN_END -> "새벽"
             local.hour < NOON -> "오전"
             local.hour < EVENING_START -> "오후"
+            local.hour < NIGHT_START -> "저녁"
             else -> "밤"
         }
-        val hour = if (local.hour % NOON == 0) NOON else local.hour % NOON
-        return "${local.monthValue}월 ${local.dayOfMonth}일 $period $hour:${String.format(Locale.ROOT, TWO_DIGITS, local.minute)}"
+        return "${local.monthValue}월 ${local.dayOfMonth}일 $period"
     }
 
     private fun grouped(value: Long): String = String.format(Locale.ROOT, "%,d", value)

@@ -13,6 +13,7 @@ import com.santacut.domain.analysis.model.ScoringChunkAnswers
 import com.santacut.domain.analysis.model.ScoringChunks
 import com.santacut.domain.analysis.model.ScoringDigest
 import com.santacut.domain.global.config.ScoreSamplingProperties
+import com.santacut.domain.global.config.ScoreFormulaProperties
 import com.santacut.domain.global.config.ScoreShrinkageProperties
 import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.exception.SantaCutException
@@ -31,8 +32,10 @@ class AnalysisScoringService(
     private val objectMapper: ObjectMapper,
     shrinkageProperties: ScoreShrinkageProperties,
     samplingProperties: ScoreSamplingProperties,
+    formulaProperties: ScoreFormulaProperties,
 ) {
     private val shrinkage = shrinkageProperties.toShrinkage()
+    private val excludeLowConfidence = formulaProperties.excludeLowConfidence
     private val samples = samplingProperties.samples
     private val chunkConcurrency = samplingProperties.chunkConcurrency
     private val logger = LoggerFactory.getLogger(AnalysisScoringService::class.java)
@@ -121,7 +124,7 @@ class AnalysisScoringService(
     }
 
     /** 구간 답을 합치고 설정한 수축 규칙으로 점수를 낸다. */
-    fun score(answers: ScoringChunkAnswers): Score = answers.toScore(shrinkage)
+    fun score(answers: ScoringChunkAnswers): Score = answers.toScore(shrinkage, excludeLowConfidence)
 
     /** 본인 말에서 받은 배지. 점수에 영향을 주지 않는다. */
     fun badges(digest: ScoringDigest): EarnedBadges = EarnedBadges.countedIn(digest.turns)

@@ -48,14 +48,14 @@ data class VerdictCardResponse(
     @field:Schema(description = "AI 한 줄. 작가 프롬프트 20판부터 28자 이하(그 전에는 24자 이하)이고, 19판부터 올해를 축하하는 한 줄 평입니다. 옛 결과는 더 길 수 있습니다.")
     val verdictLine: String,
     @field:JsonProperty("delivery_eta")
-    @field:Schema(description = "선물 도착 예정 시각(UTC). 컷 아래이거나 순위 계산 전이면 null입니다.", format = "date-time", nullable = true)
+    @field:Schema(description = "재미용으로 시뮬레이션한 선물 도착 예정 시각(UTC). 실제 선물은 배송되지 않습니다. 화면에는 분 단위로 찍지 말고 delivery_label을 씁니다. 컷 아래이거나 순위 계산 전이면 null입니다.", format = "date-time", nullable = true)
     val deliveryEta: String?,
     @field:JsonProperty("delivery_label")
     @field:Schema(
-        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 날짜와 때(1~5시 새벽, 6~11시 오전, 12~17시 오후, 18~23시와 0시 밤), 12시간제 시:분입니다. " +
-            "그대로 찍습니다. delivery_eta가 null이면 null입니다.",
+        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 2026-12-10부터 날짜와 대략의 때(0~5시 새벽, 6~11시 오전, 12~17시 오후, 18~20시 저녁, 21~23시 밤)만 쓰고 시·분은 뺍니다. " +
+            "도착 시각은 재미용 시뮬레이션이라 실제 배송 예정처럼 읽히지 않게 하려는 것입니다. 그대로 찍습니다. delivery_eta가 null이면 null입니다.",
         nullable = true,
-        example = "12월 25일 새벽 2:24",
+        example = "12월 25일 새벽",
     )
     val deliveryLabel: String?,
     @field:JsonProperty("rank_label")

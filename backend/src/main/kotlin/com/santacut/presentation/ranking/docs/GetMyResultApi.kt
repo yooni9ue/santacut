@@ -21,7 +21,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         "score_hundredths는 100으로 나눠 표시하는 정수이고, eta와 computed_at은 ISO-8601 UTC 시각입니다. " +
         "재미용 필드도 함께 줍니다. archetype은 크리스마스 유형 10종 중 하나, badges는 본인 말의 낱말 횟수로 받은 배지(없으면 빈 배열), " +
         "quote는 본인 말에서 고른 20자 이하 한마디(없으면 null), dimension_scores는 공감·응원·존중·협력 막대 4개, weakest_dimension은 가장 낮은 항목입니다. " +
-        "low_confidence_dimensions에 든 항목은 근거가 부족해 사전값을 준 항목입니다. " +
+        "low_confidence_dimensions에 든 항목은 근거가 부족해 사전값을 준 항목입니다. 새 결과는 이 항목을 총점에서 빼고 남은 가중치로 다시 나누며, score_formula에 공식 판과 옛 공식 합계가 있습니다. " +
         "top_percent는 순위 계산 참가자가 100명 이상일 때만, archetype_share_percent는 점수를 받은 참가자가 30명 이상일 때만 값이 있고 아니면 null입니다. " +
         "dossier_available은 최신 결과에 산타 조서(GET /v1/me/dossier)가 있는지 알려 줍니다(순위 반영 대기 중에도 최신 평가 기준). " +
         "false면 조서 대신, 시즌 마감 전에는 재업로드 안내를, 마감 뒤에는 조서가 없다는 안내만 띄웁니다. " +

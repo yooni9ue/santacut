@@ -22,6 +22,7 @@ function ReportQuote({ quote }: { quote: RecapReportQuote }) {
     <span className="flow-recap-report-quote-label" aria-hidden="true">대화 속 장면</span>
     <blockquote className="flow-recap-bubble">{quote.text}</blockquote>
     {quote.note && <figcaption className="flow-recap-chip-note">{quote.note}</figcaption>}
+    {quote.masked && <small className="flow-recap-chip-note">이름은 가렸어요</small>}
   </figure>;
 }
 
@@ -43,11 +44,12 @@ function ReportSummary({ report }: { report: RecapReport }) {
   return report.lead ? <p className="flow-recap-report-lead">{report.lead}</p> : null;
 }
 
-/** One section: heading, the one-line verdict, number chips, then short paragraphs with their quotes. */
-function ReportSection({ section }: { section: RecapReportSection }) {
+/** One section: heading, its analysis scope ("2026년 대화 기준"), the one-line verdict, number chips, then short paragraphs with their quotes. */
+function ReportSection({ section, scopeLabel }: { section: RecapReportSection; scopeLabel?: string | null }) {
   const facts = section.facts ?? [];
   return <section className={`flow-recap-report-section is-${section.key.replace(/[^a-z0-9-]/gi, "")}`} aria-label={section.heading}>
     <h4>{section.heading}</h4>
+    {scopeLabel && <p className="flow-recap-report-scope">{scopeLabel}</p>}
     {section.headline && <p className="flow-recap-report-headline">{section.headline}</p>}
     {facts.length > 0 && <div className="flow-recap-chips flow-recap-report-facts">{facts.map((fact, index) => <span key={index}>{fact}</span>)}</div>}
     {section.key === "scenes"
@@ -69,7 +71,7 @@ const skinClass = (skin: string) => skin === "COAL" ? "is-coal" : "";
  * In `scenes` each quote comes right before the paragraph it belongs to; other sections put their quotes after the paragraphs.
  * It is drawn only once the whole report is done; until then the page shows RecapReportSkeleton.
  */
-export function RecapReportView({ report, cards, skin, pending }: { report: RecapReport; cards: RecapCard[]; skin: string; pending: boolean }) {
+export function RecapReportView({ report, cards, skin, pending, scopeLabel }: { report: RecapReport; cards: RecapCard[]; skin: string; pending: boolean; scopeLabel?: string | null }) {
   return <article className={`flow-recap-card flow-recap-report ${skinClass(skin)}`} aria-label={report.title}>
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
@@ -79,7 +81,7 @@ export function RecapReportView({ report, cards, skin, pending }: { report: Reca
         <ReportChips cards={cards} />
         <ReportSummary report={report} />
       </header>
-      <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} />)}</div>
+      <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} scopeLabel={scopeLabel} />)}</div>
     </div>
     <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
   </article>;

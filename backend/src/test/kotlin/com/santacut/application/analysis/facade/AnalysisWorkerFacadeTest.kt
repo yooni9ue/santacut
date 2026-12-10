@@ -1057,7 +1057,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         )
 
         /** 합성 보고서 문단 꼬리(마침표 없는 한 문장). 문단 하나가 짧은 문단 기준과 전체 길이 하한을 넘게 길게 둔다. */
-        private const val REPORT_FILLER = "이분의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 보통 사람과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
+        private const val REPORT_FILLER = "이분의 말풍선과 서버가 센 기록을 차례로 읽고 그 습관이 대화방에서 어떤 뜻이었는지와 방의 다른 사람들과 어떻게 달랐는지를 관찰과 근거와 해석과 비교의 순서로 길게 풀어 적었다고 기록한다."
         private const val ROAST_MODEL = "gemini-3.5-flash"
         private const val VALID_TITLE = "고마움 수다꾼"
         private val EVIDENCE_LABELS = listOf("감사연타상", "힘보탬상", "인사발사상", "고마움상", "말풍선상")

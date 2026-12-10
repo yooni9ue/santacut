@@ -20,12 +20,12 @@ test("every v2 card kind draws its kicker, the rank bar and every server line", 
     ["산타 픽 · 인정 부문", ["○○이는 언제 가능?", "내 최다 입버릇", "약속발사상"]],
     ["산타 픽 · 뻔뻔 부문", ["'고마워' 0번", "감사품절상"]],
     ["올해의 단톡 캐릭터", ["약속 발사대", "설명은 길게 하고 답장은 짧게 닫는 사람.", "최고 17연타", "평균 11자", "호들갑 원탑", "이 유형 12%"]],
-    ["최종 판정", ["그래서 산타의 올해 판정은…", "착한 아이", "겨우 실었다", "물음표 들고 겨우 통과한 한 해", "12월 25일 새벽 2:24 굴뚝 도착"]],
-    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "새벽 2:24", "#산타컷 #걸쳐서통과"]],
+    ["최종 판정", ["그래서 산타의 올해 판정은…", "착한 아이", "겨우 실었다", "물음표 들고 겨우 통과한 한 해", "12월 25일 새벽 굴뚝 도착"]],
+    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "새벽", "#산타컷 #걸쳐서통과"]],
   ];
   for (const [index, [kicker, texts]] of expectations.entries()) {
     const face = renderFace(cards[index]);
-    expect(face.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
+    expect(face.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
     expect(face.querySelector(".flow-recap-kicker")).toHaveTextContent(kicker);
     for (const text of texts) expect(within(face).getAllByText(text).length).toBeGreaterThan(0);
     expect(face).not.toHaveTextContent(/GIFT|COAL/);
@@ -34,9 +34,9 @@ test("every v2 card kind draws its kicker, the rank bar and every server line", 
 });
 
 test("supporting facts draw as a dot list and the catchphrase TOP 5 as a numbered chart", () => {
-  const numbers = { ...cards[0], details: ["이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"] } as RecapCard;
+  const numbers = { ...cards[0], details: ["이 방 참여자 5명 중 1위", "제일 바쁜 달 8월 · 40개"] } as RecapCard;
   expect(renderFace(numbers)).toHaveClass("is-dense");
-  expect(within(screen.getByRole("list", { name: "보조 기록" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["이 방 5명 중 1위", "제일 바쁜 달 8월 · 40개"]);
+  expect(within(screen.getByRole("list", { name: "보조 기록" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["이 방 참여자 5명 중 1위", "제일 바쁜 달 8월 · 40개"]);
   const habit = { ...cards[2], ranking: ["'ㄱ?' 19번", "'진짜' 12번", "'ㅇㅋ' 9번", "'헐' 7번", "'빨리' 5번"], details: ["ㅋㅎ 4,210개", "최고 17연타"] } as RecapCard;
   const face = renderFace(habit);
   const rows = within(within(face).getByRole("list", { name: "입버릇 TOP 5" })).getAllByRole("listitem");
@@ -85,7 +85,7 @@ test("the verdict mini table lights only the current band", () => {
   expect(current[0]).toHaveTextContent("굴뚝에 걸쳐서 통과");
   expect(current[0]).toHaveTextContent("나 72.40점");
   expect(screen.getByText("선물 컷 65")).toBeInTheDocument();
-  expect(face.querySelector(".flow-recap-rank-chip.is-big")).toHaveTextContent("전국 48,213등 · 상위 38%");
+  expect(face.querySelector(".flow-recap-rank-chip.is-big")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
 });
 
 test("the below-cut deck keeps the server words and never draws the delivery chip", () => {
@@ -107,7 +107,7 @@ test("the below-cut deck keeps the server words and never draws the delivery chi
 test("the conclusion card shows the verdict delivery, or the server note when there is no delivery time", () => {
   const face = renderFace(cards[7]);
   expect(face.querySelector(".flow-arrival-date")).toHaveTextContent("12월 25일");
-  expect(face.querySelector(".flow-arrival-time")).toHaveTextContent("새벽 2:24");
+  expect(face.querySelector(".flow-arrival-time")).toHaveTextContent("새벽");
   expect(face.querySelector(".flow-arrival-gift")).toBeInTheDocument();
   const verdict = { ...cards[6], delivery_eta: null, delivery_label: null, delivery_note: "선물은 내년 크리스마스로 예약됨" } as RecapCard;
   const deferred = renderFace(cards[7], [verdict, cards[7]], { skin: "COAL" });

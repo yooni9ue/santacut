@@ -30,6 +30,12 @@ object QuoteText {
 
     private const val MIN_SHORT_LENGTH = 2
 
+    /**
+     * 말풍선 표시 [text]에서 이름을 가렸는지([NAME_MASK]가 있는지). 응답의 가림 표시(보고서 인용 `masked`, 근거 카드 `quote_masked`)에 쓴다.
+     * 저장한 글만으로 알 수 있어 옛 결과에도 맞다. 본인이 ○○를 직접 친 말풍선만 가리지 않았는데도 참이 된다.
+     */
+    fun isMasked(text: String): Boolean = NAME_MASK in text
+
     /** 원문 [original]을 말풍선 표시로 바꾼다. [names]는 ○○로 가릴 이름 패턴이고 없으면 null이다. 지우고 나서 비면 빈 문자열이다. */
     fun render(original: String, names: MaskPattern?): String {
         val stripped = PHONE.replace(ACCOUNT.replace(LINK.replace(original, ""), ""), "")

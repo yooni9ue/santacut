@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import type { RecapBand, RecapCard, RecapChart, RecapHighlight } from "@/lib/results";
+import { formatDeliveryDate, type RecapBand, type RecapCard, type RecapChart, type RecapHighlight } from "@/lib/results";
 
 /** Kicker printed on the card. Server kickers win; a missing one falls back to a generic name. */
 export function recapCardName(card: RecapCard) {
@@ -43,9 +43,7 @@ export type DeliveryReveal = { kind: "scheduled"; date: string; time: string } |
 export function deckDelivery(cards: RecapCard[]): DeliveryReveal | null {
   const verdict = cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
   if (!verdict) return null;
-  const label = verdict.delivery_label || (verdict.delivery_eta ? new Date(verdict.delivery_eta).toLocaleString("ko-KR", {
-    timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
-  }) : "");
+  const label = verdict.delivery_label || (verdict.delivery_eta ? formatDeliveryDate(verdict.delivery_eta) : "");
   if (label) {
     const parts = /^(.*?일)\s+(.+)$/.exec(label.trim());
     return { kind: "scheduled", date: parts?.[1] ?? "선물 도착 예정", time: parts?.[2] ?? label };

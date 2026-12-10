@@ -37,7 +37,7 @@ test("a ready report is drawn as a long-form page with a summary list and per-se
   expect(page).toHaveClass("flow-recap-card", "flow-recap-report", "is-coal");
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
   expect(screen.queryByText("지금 카드")).toBeNull();
-  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
+  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
   expect(within(page).getByRole("heading", { level: 3 })).toHaveTextContent(report.title);
   expect(within(within(page).getByRole("list", { name: "분석 요약" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(report.summary_points);
   expect(within(page).queryByText(report.lead)).toBeNull();
@@ -71,13 +71,27 @@ test("an older report without summary_points, headline or facts keeps its lead p
   expect(page.querySelector(".flow-recap-report-facts")).toBeNull();
 });
 
+test("a quote the server masked a name in carries the 이름은 가렸어요 note; an unmasked quote does not", async () => {
+  const masked: RecapReport = { title: "가림 보고서", lead: "요약입니다.", sections: [{ key: "scenes", heading: "4. 결정적 증거", paragraphs: ["첫 장면.", "둘째 장면."], quotes: [
+    { text: "○○ 언제 와", note: "모임 직전", masked: true },
+    { text: "일정 픽스된거아님ㅍ", note: null, masked: false },
+  ] }] };
+  renderDeck({ ...recap, report: masked, report_pending: false });
+  const page = await screen.findByRole("article", { name: masked.title });
+  const figures = page.querySelectorAll(".flow-recap-report-quote");
+  expect(figures).toHaveLength(2);
+  expect(within(figures[0] as HTMLElement).getByText("이름은 가렸어요")).toHaveClass("flow-recap-chip-note");
+  expect(within(figures[1] as HTMLElement).queryByText("이름은 가렸어요")).toBeNull();
+  expect(figures[1]).toHaveTextContent("일정 픽스된거아님ㅍ");
+});
+
 test("while the report is being written the same report page shows a skeleton of its seven sections, never the carousel", async () => {
   renderDeck({ ...recap, ranking_pending: true, report: null, report_pending: true, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const page = within(region).getByRole("article", { name: "산타 분석 보고서 작성 중" });
   expect(page).toHaveClass("flow-recap-card", "flow-recap-report");
   expect(page).toHaveAttribute("aria-busy", "true");
-  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("전국 48,213등 · 상위 38%");
+  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
   expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getByRole("status")).toHaveClass("flow-status-pill");
   expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
