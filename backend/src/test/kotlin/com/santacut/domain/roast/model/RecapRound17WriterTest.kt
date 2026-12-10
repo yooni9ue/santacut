@@ -29,8 +29,8 @@ class RecapRound17WriterTest {
     @Test
     fun `작가 입력 장면은 가운데 말풍선을 지금 줄로 끼우고 검증 창은 그대로다`() {
         val scene = brief.input().contexts.getValue("1")
-        assertEquals("지금 [본인]|텐트 하나 남는데 빨리 가져갈 사람", scene.first(), scene.toString())
-        assertTrue(scene[1].startsWith("뒤1 [다른 사람] +1분|"), scene.toString())
+        assertEquals("지금 [본인] 06-12 07:00|텐트 하나 남는데 빨리 가져갈 사람", scene.first(), scene.toString())
+        assertTrue(scene[1].startsWith("뒤1 [다른 사람] 06-12 07:01 +1분|"), scene.toString())
         assertTrue(brief.contextTextsOf(1).none { text -> "텐트" in text }, "가운데 말풍선은 검증 창에 넣지 않는다")
     }
 

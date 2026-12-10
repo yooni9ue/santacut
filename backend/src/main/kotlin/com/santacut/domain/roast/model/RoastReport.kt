@@ -20,6 +20,14 @@ data class RoastReport(val title: String, val summary: String, val sections: Lis
     fun toJson(objectMapper: ObjectMapper): String = objectMapper.writeValueAsString(this)
 
     /**
+     * 절 [REPEATED_SECTIONS]개 이상(한 줄 판정, 칩, 문단, 인용 설명)에 되풀이된 두 자리 이상 숫자(13판, 로그용). 오너 지적: 여섯 절이 같은 숫자 넷(협력·공감·ㄱㄱ·물음표)을
+     * 되풀이했다. 절을 따로 쓰므로 떨어뜨리지 않고 로그로만 잰다.
+     */
+    fun repeatedNumbers(): List<String> = sections
+        .flatMap { section -> (section.texts() + section.facts).flatMap(ReportGrounds::numbersIn).filter { number -> number.length >= MIN_COUNTED_DIGITS }.distinct() }
+        .groupingBy { number -> number }.eachCount().filterValues { count -> count >= REPEATED_SECTIONS }.keys.sorted()
+
+    /**
      * 이 보고서(먼저 저장한 묶음들)에 새로 끝난 묶음 [part]를 합친 보고서. 절은 [ReportSectionKind] 순서로 놓고, 제목과 요약은 [part]에 있을 때만 바꾼다.
      * 묶음을 따로 쓰므로 묶음끼리 같은 문장이나 같은 인용이 겹칠 수 있다. 이미 보이는 글을 바꾸지 않도록 [part] 쪽에서 겹친 문장만 빼고(떨어뜨리지 않는다),
      * 문장을 빼서 빈 문단은 문단째, 겹친 인용은 인용만 뺀다(주요 장면 절은 장면 문단과 인용을 함께 뺀다). 겹친 한 줄 판정은 판정 없이 둔다.
@@ -34,6 +42,12 @@ data class RoastReport(val title: String, val summary: String, val sections: Lis
     }
 
     companion object {
+        /** 되풀이로 로그에 남기는 절 수 하한. */
+        private const val REPEATED_SECTIONS = 4
+
+        /** 되풀이를 세는 숫자 자릿수 하한(셈말·순번 같은 한 자리 수는 세지 않는다). */
+        private const val MIN_COUNTED_DIGITS = 2
+
         /** 합칠 때 되풀이로 보는 문장들(되풀이 검사와 같은 경계·길이 하한). */
         private fun sentencesOf(text: String): List<String> =
             ReportAnswer.SENTENCE_END.split(text).map(String::trim).filter { sentence -> sentence.length >= ReportAnswer.MIN_REPEAT_LENGTH }
