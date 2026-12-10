@@ -50,7 +50,7 @@ class AssessmentsTest {
         val earlier = assessment("earlier", 6926)
         val later = Assessment("assessment-later", "later", DataSource.KAKAO, 7063, "판정", "한마디", "[]", assessedAt.plusSeconds(60))
         val other = assessment("other", 8000)
-        val digests = AssessmentDigests(listOf(AssessmentDigest(earlier.id, SAME_FILE), AssessmentDigest(later.id, SAME_FILE)))
+        val digests = AssessmentDigests(listOf(AssessmentDigest(earlier.id, SAME_FILE, "요청1"), AssessmentDigest(later.id, SAME_FILE, "요청2")))
 
         val entries = Assessments(listOf(earlier, later, other)).withoutRepeatedSubmissions(digests).toRankingEntries(
             Participants(listOf(participant("earlier", region.code), participant("later", region.code), participant("other", region.code))),
@@ -59,6 +59,46 @@ class AssessmentsTest {
 
         assertEquals(listOf("other", "later"), userIdsOf(entries))
     }
+
+    @Test
+    fun `파서 판이 바뀌어 채점 입력 해시가 달라도 같은 원본 요청 해시면 닉네임이 달라도 가장 최근 하나만 순위 후보로 남는다`() {
+        val beforeParserFix = assessment("현시기", 6926)
+        val afterParserFix = Assessment("assessment-현시기1", "현시기1", DataSource.KAKAO, 7063, "판정", "한마디", "[]", assessedAt.plusSeconds(60))
+        val other = assessment("other", 8000)
+        val digests = AssessmentDigests(
+            listOf(
+                AssessmentDigest(beforeParserFix.id, "파서 고치기 전 채점 입력", SAME_UPLOAD),
+                AssessmentDigest(afterParserFix.id, "파서 고친 뒤 채점 입력", SAME_UPLOAD),
+                AssessmentDigest(other.id, "다른 채점 입력", "다른 원본"),
+            ),
+        )
+
+        val kept = Assessments(listOf(beforeParserFix, afterParserFix, other)).withoutRepeatedSubmissions(digests)
+        val repeated = Assessments(listOf(beforeParserFix, afterParserFix, other)).repeatedSubmissions(digests).toList()
+
+        assertEquals(listOf("other", "현시기1"), userIdsOf(kept.toRankingEntries(participantsOf("현시기", "현시기1", "other"), Regions(listOf(region)))))
+        assertEquals(listOf(RepeatedSubmission("현시기", beforeParserFix.id, afterParserFix.id)), repeated)
+    }
+
+    @Test
+    fun `요청 해시로 이어진 평가와 채점 입력 해시로 이어진 평가는 한 제출로 묶고 채점 입력 해시가 없는 평가도 요청 해시로 묶는다`() {
+        val first = assessment("first", 6000)
+        val second = Assessment("assessment-second", "second", DataSource.KAKAO, 6100, "판정", "한마디", "[]", assessedAt.plusSeconds(60))
+        val third = Assessment("assessment-third", "third", DataSource.KAKAO, 6200, "판정", "한마디", "[]", assessedAt.plusSeconds(120))
+        val digests = AssessmentDigests(
+            listOf(
+                AssessmentDigest(first.id, null, SAME_UPLOAD),
+                AssessmentDigest(second.id, SAME_FILE, SAME_UPLOAD),
+                AssessmentDigest(third.id, SAME_FILE, "다시 내보낸 같은 대화"),
+            ),
+        )
+
+        val keys = listOf(first, second, third).map(digests::submissionKeyOf).toSet()
+
+        assertEquals(1, keys.size)
+    }
+
+    private fun participantsOf(vararg userIds: String): Participants = Participants(userIds.map { userId -> participant(userId, region.code) })
 
     private fun userIdsOf(entries: RankingEntries): List<String> =
         entries.toSnapshots(origin, deliveryStart, assessedAt, DELIVERY_DAYS).toList().map { it.userId }
@@ -72,5 +112,6 @@ class AssessmentsTest {
     companion object {
         private const val DELIVERY_DAYS = 7
         private const val SAME_FILE = "같은 파일·같은 본인 이름"
+        private const val SAME_UPLOAD = "같은 원본 바이트·같은 본인 이름"
     }
 }

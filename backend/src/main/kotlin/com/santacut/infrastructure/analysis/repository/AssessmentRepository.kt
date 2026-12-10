@@ -57,12 +57,14 @@ interface AssessmentRepository : JpaRepository<Assessment, String> {
         limit: Limit,
     ): Assessment?
 
-    /** [status] 작업이 남긴 평가마다 그 채점 입력 해시. 해시가 없는 작업(이벤트 JSON 제출 전 결과 등)은 빠진다. */
+    /**
+     * [status] 작업이 남긴 평가마다 그 채점 입력 해시(없으면 null)와 요청 해시. 순위에서 같은 제출을 합칠 때 쓴다(이슈 #226: 판과 상관없는 요청 해시로도 묶는다).
+     */
     @Query(
         """
-        select new com.santacut.domain.analysis.model.AssessmentDigest(j.assessmentId, j.digestHash)
+        select new com.santacut.domain.analysis.model.AssessmentDigest(j.assessmentId, j.digestHash, j.requestHash)
         from AnalysisJob j
-        where j.status = :status and j.assessmentId is not null and j.digestHash is not null
+        where j.status = :status and j.assessmentId is not null
         """,
     )
     fun findDigests(@Param("status") status: AnalysisJobStatus): List<AssessmentDigest>
