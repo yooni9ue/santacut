@@ -38,6 +38,7 @@ import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.CompletableFuture
@@ -50,7 +51,8 @@ import kotlin.test.assertTrue
 
 /**
  * 장문 보고서 실행기의 다시 부르기: 첫 호출이 떨어지거나 실패하면 같은 입력으로 전체를 한 번 더 부르고, 그때도 비용을 따로 예약한다.
- * 통과한 보고서의 윤문: 윤문본이 검증을 통과하면 바꿔 쓰고, 떨어지거나 실패하면 원본을 쓴다. 다시 부르기 테스트는 윤문을 끄고 본다.
+ * 통과한 보고서의 윤문: 윤문본이 검증을 통과하면 바꿔 쓰고, 떨어지거나 실패하거나 윤문 상한을 넘기면 원본을 쓴다. 기본 설정은 검증이 문장을 뺀 몫만 윤문한다.
+ * 다시 부르기 테스트는 윤문을 끄고 본다.
  * 채팅 모델 경계를 정해 둔 답(합성 보고서 픽스처)으로 바꿔 끼워 본다. 위 흐름은 나눠 쓰기를 끈 한 번 쓰기로 본다.
  * 나눠 쓰기: 세 묶음을 같은 입력(쓸 절만 다르다)으로 부르고 끝난 묶음을 넘기며, 한 묶음이 실패해도 다른 묶음은 넘긴다. 묶음마다 비용을 묶음 몫으로 예약한다.
  */
@@ -168,6 +170,43 @@ class RecapReportRunnerTest {
     }
 
     @Test
+    fun `기본 설정은 검증이 문장을 빼지 않은 몫을 윤문 없이 원본으로 쓴다`() {
+        val model = ScriptedChatModel(listOf(Files.readString(FIXTURE)))
+
+        assertEquals(TITLE, assertNotNull(run(runnerOf(model, RoastModelProperties(reportParallelEnabled = false)))).title)
+
+        assertEquals(1, model.userTexts.size)
+        assertEquals(1, bookings)
+    }
+
+    @Test
+    fun `기본 설정은 검증이 문장을 뺀 몫만 윤문한다`() {
+        val answer = Files.readString(FIXTURE).replace(RULING_LAST_SENTENCE, "$RULING_LAST_SENTENCE $UNGROUNDED_SENTENCE")
+        val model = ScriptedChatModel(listOf(answer, answer.replace(TITLE, POLISHED_TITLE)))
+
+        val report = assertNotNull(run(runnerOf(model, RoastModelProperties(reportParallelEnabled = false))))
+
+        assertEquals(POLISHED_TITLE, report.title)
+        assertEquals(2, model.userTexts.size)
+        assertFalse(UNGROUNDED_SENTENCE in report.toString(), "윤문본에서도 입력에 없는 숫자 문장은 빠진다")
+    }
+
+    @Test
+    fun `윤문이 윤문 상한 안에 끝나지 않으면 기다리지 않고 원본을 쓴다`() {
+        val answer = Files.readString(FIXTURE)
+        val model = RoutedChatModel { text ->
+            if (WRITE_SECTIONS.containsMatchIn(text)) answer else answer.replace(TITLE, POLISHED_TITLE).also { Thread.sleep(SLOW_POLISH_MILLIS) }
+        }
+        val properties = WHOLE.copy(reportPolishTimeout = Duration.ofMillis(200))
+
+        val started = System.nanoTime()
+        val report = assertNotNull(run(runnerOf(model, properties)))
+
+        assertEquals(TITLE, report.title)
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofMillis(SLOW_POLISH_MILLIS), "윤문 상한만큼만 기다린다")
+    }
+
+    @Test
     fun `윤문이 꺼져 있으면 윤문 호출 없이 원본을 쓴다`() {
         val model = ScriptedChatModel(listOf(Files.readString(FIXTURE)))
 
@@ -262,7 +301,7 @@ class RecapReportRunnerTest {
     fun `나눠 쓰기의 윤문은 묶음마다 그 묶음만 보내고 윤문본을 쓴다`() {
         val model = RoutedChatModel { text -> if (WRITE_SECTIONS.containsMatchIn(text)) groupAnswer(text) else text.replace(TITLE, POLISHED_TITLE) }
 
-        val parts = runParts(runnerOf(model, RoastModelProperties()))
+        val parts = runParts(runnerOf(model, RoastModelProperties(reportPolishOnlyWhenTrimmed = false)))
 
         assertEquals(POLISHED_TITLE, assertNotNull(parts.single { part -> part.group == ReportSectionGroup.RULING }.report).title)
         val polishTexts = model.userTexts.filterNot(WRITE_SECTIONS::containsMatchIn)
@@ -290,13 +329,16 @@ class RecapReportRunnerTest {
 
     companion object {
         private val NO_POLISH = RoastModelProperties(reportPolishEnabled = false, reportParallelEnabled = false)
-        private val WHOLE = RoastModelProperties(reportParallelEnabled = false)
+        private val WHOLE = RoastModelProperties(reportParallelEnabled = false, reportPolishOnlyWhenTrimmed = false)
         private val PARALLEL = RoastModelProperties(reportPolishEnabled = false)
         private val WRITE_SECTIONS = Regex("\"write_sections\":\\[([^\\]]*)]")
         private val SLANG_POOL = Regex("\"slang_pool\":\\[([^\\]]*)]")
         private const val TITLE = "'고마워' 장인의 밤 11시 소집 판결문"
         private const val POLISHED_TITLE = "밤 11시 소집령 상습 발령자 판결문"
         private val FIXTURE: Path = Path.of("src/test/resources/fixtures/recap-report/answer.json")
+        private const val RULING_LAST_SENTENCE = "산타는 이분 이름 옆에 선물 도장을 큼직하게 찍었습니다."
+        private const val UNGROUNDED_SENTENCE = "그해 방에 쌓인 말풍선은 987,654개였습니다."
+        private const val SLOW_POLISH_MILLIS = 3_000L
         private const val REJECTED = "{\"title\":\"짧음\",\"summary\":\"\",\"sections\":[]}"
         private val STAT_CARDS = StatCardHints(
             listOf(

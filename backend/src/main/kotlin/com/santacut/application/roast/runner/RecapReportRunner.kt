@@ -39,7 +39,7 @@ import java.util.concurrent.TimeoutException
  *
  * 첫 호출이 실패하거나(제공자 오류, 응답 읽지 못함) 검증에 떨어지면 같은 입력으로 한 번 더 부른다(많아야 [RecapReportService.maxAttempts]번).
  * 다시 부를 때도 비용을 따로 예약하고, 시작부터 걸린 시간에 앞 시도 시간을 더해도 리캡 대기([Roast.RECAP_WAIT]) 안일 때만 부른다. 예산 막힘은 다시 부르지 않는다.
- * 통과한 몫은 윤문 호출로 한 번 더 다듬는다([polishOrKeep]). 남은 시간([ReportPolishWindow])이 모자라면 건너뛰고,
+ * 통과한 몫 가운데 윤문할 몫(기본은 검증이 문장을 뺀 몫)만 윤문 호출로 한 번 더 다듬는다([polishOrKeep]). 남은 시간([ReportPolishWindow])이 모자라면 건너뛰고,
  * 윤문이 실패하거나 떨어지거나 남은 시간 안에 끝나지 않으면 원본을 쓴다.
  * 무슨 이유로 실패하든(꺼짐, 재료 부족, 프롬프트 없음, 예산 막힘, 제공자 오류, 검증 탈락, 시간 초과, 끊김) 예외를 내지 않고 그 몫을 보고서 없음(null)으로 넘기거나 넘기지 않는다.
  * AI 비용 예약은 호출하는 쪽이 넘긴 spending(보고서 여유 예산을 따지는 비용 가드 함수)으로 호출마다 하고, 카드 작가가 먼저 예약할 때까지([start]의 writerReserved) 기다린 뒤 한다.
@@ -182,15 +182,16 @@ class RecapReportRunner(
     }
 
     /**
-     * 검증을 통과한 몫을 윤문 호출로 한 번 다듬는다. 윤문이 꺼졌거나, 리캡 대기 안에 남은 시간이 모자라면 건너뛴다.
-     * 비용 예약은 보고서 호출과 같은 spending으로 한다. 윤문은 남은 시간 안에서만 기다리고, 무슨 이유로든 윤문본이 없으면 원본을 쓴다.
+     * 검증을 통과한 몫을 윤문 호출로 한 번 다듬는다. 윤문이 꺼졌거나 그 몫이 윤문할 몫이 아니면([RecapReportService.needsPolish], 기본은 검증이 문장을 뺀 몫만),
+     * 또는 리캡 대기 안에 남은 시간이 모자라면 건너뛴다. 비용 예약은 보고서 호출과 같은 spending으로 한다.
+     * 윤문은 남은 시간과 윤문 상한([RecapReportService.polishTimeout]) 중 짧은 쪽까지만 기다리고, 무슨 이유로든 윤문본이 없으면 원본을 쓴다.
      */
     private fun polishOrKeep(polishing: Polishing, reportTook: Duration): RoastReport {
         val original = polishing.draft.report
-        if (!recapReportService.isPolishEnabled()) return original
+        if (!recapReportService.needsPolish(polishing.draft)) return original
         val writing = polishing.writing
         val label = polishing.group?.name ?: WHOLE
-        val window = ReportPolishWindow.of(writing.spender.elapsed(), reportTook)
+        val window = ReportPolishWindow.of(writing.spender.elapsed(), reportTook)?.coerceAtMost(recapReportService.polishTimeout())
             ?: return original.also { logger.info("분석 작업 {} 장문 보고서 {} 윤문을 시간이 모자라 건너뛴다(보고서 호출 {}ms)", writing.jobId, label, reportTook.toMillis()) }
         val started = System.nanoTime()
         val polished = awaitPolish(writing.jobId, window) {

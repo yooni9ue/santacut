@@ -13,13 +13,14 @@ data class KakaoTalkReading(
 ) {
     /**
      * 한 줄을 읽는다. 날짜 구분선은 날짜만 바꾸고, 메시지 줄은 앞 메시지를 끝내고 새 메시지를 연다.
-     * 모바일 날짜 구분선과 시스템 줄은 버리고, 그 밖의 줄은 앞 메시지 본문에 잇는다. 첫 메시지 전 줄은 버린다.
+     * 모바일 날짜 구분선과 시스템 줄은 본문에 잇지 않고 물음표만 앞 메시지에 남긴다(이슈 #226: 기준 셈은 이런 줄도 앞 본문으로 보고 물음표를 찾는다).
+     * 그 밖의 줄은 앞 메시지 본문에 잇는다. 첫 메시지 전 줄은 버린다.
      */
     fun read(line: KakaoTalkLine, emit: (ChatMessage) -> Unit): KakaoTalkReading {
         if (format != ChatFileFormat.KAKAO_MOBILE_TXT) line.pcDate()?.let { return copy(date = it) }
         pcMessage(line)?.let { return startMessage(ChatFileFormat.KAKAO_PC_TXT, it, emit) }
         mobileMessage(line)?.let { return startMessage(ChatFileFormat.KAKAO_MOBILE_TXT, it, emit) }
-        if (format != ChatFileFormat.KAKAO_PC_TXT && line.isMobileNonMessage()) return this
+        if (format != ChatFileFormat.KAKAO_PC_TXT && line.isMobileNonMessage()) return copy(pending = pending?.let(line::markQuestionIn))
         return copy(pending = pending?.let(line::appendTo))
     }
 

@@ -126,7 +126,7 @@
   {
    "key": "question_ratio",
    "label": "물음표 비율",
-   "unit": "ratio",
+   "unit": "ratio_tenth",
    "p10": 0.05,
    "p50": 0.12,
    "p90": 0.22,

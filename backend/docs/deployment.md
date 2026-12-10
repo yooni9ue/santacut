@@ -136,6 +136,9 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | `santacut.ai.poll-delay-ms` | `1000` | 분석 작업자가 다음 작업을 찾기 전에 쉬는 시간 |
 | `santacut.upload.poll-delay-ms` | `1000` | 원본 파일 검증 작업자가 다음 원본을 찾기 전에 쉬는 시간 |
 | `santacut.analysis.reuse-same-digest` (`ANALYSIS_REUSE_SAME_DIGEST`) | `false` | 같은 참가자가 같은 채점 입력으로 다시 내면 AI 없이 지난 결과를 옮겨 적을지. 기본은 꺼서 다시 올릴 때마다 채점·팩폭 작가·장문 보고서를 새로 부르고, 그만큼 비용이 든다 |
+| `santacut.ai.roast.report-thinking-level` (`ROAST_REPORT_THINKING_LEVEL`) | `LOW` | 장문 보고서 절 호출의 생각 수준. 2026-12-10(#226)에 `MEDIUM`에서 내렸다. 절 하나가 20~25초에서 3~6초로 줄 것으로 본다. 글이 눈에 띄게 나빠지면 `MEDIUM`을 넣고 앱을 다시 띄운다 |
+| `santacut.ai.roast.report-polish-only-when-trimmed` (`RECAP_REPORT_POLISH_ONLY_WHEN_TRIMMED`) | `true` | 검증이 문장을 뺀 절만 윤문한다. `false`면 예전처럼 모든 절을 윤문한다(절마다 3~4초 더 걸린다) |
+| `santacut.ai.roast.report-polish-timeout` (`RECAP_REPORT_POLISH_TIMEOUT`) | `8s` | 윤문을 기다리는 최대 시간. 넘으면 원본을 쓴다. 넣지 않아도 된다 |
 | `santacut.ai.worker.concurrency` (`ANALYSIS_WORKER_CONCURRENCY`) | `3` | 동시에 채점하는 분석 작업 수. 작업 하나가 Gemini를 보통 3번 동시에 부르므로 동시 호출은 이 값의 3~6배다 |
 | `spring.ai.google.genai.api-key` (`GEMINI_API_KEY`) | 없음 | Gemini Developer API 키. 없으면 앱이 뜨지 않는다 |
 | `spring.ai.google.genai.chat.model` (`GEMINI_MODEL`) | `gemini-3.5-flash-lite` | 채점 모델. 비우면 AI 분석을 끈다 |

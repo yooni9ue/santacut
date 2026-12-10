@@ -16,6 +16,8 @@ import kotlin.math.roundToLong
  * - 날짜(`N월 N일`, `MM-dd`): 가리킨 줄과 그 창 메시지의 날이거나 서버 사실의 날([ReportGrounds.factDates])이어야 하고, 분석한 메시지가 있는 날이어야 한다
  *   ([ReportGrounds.isTalkDay], 이슈 #217: 메시지 없는 1월 9일을 첫 ㄱㄱ 날로 썼다). 서버 사실에 있는 마지막 대화 뒤 날(선물 도착 예정일)만 예외다.
  * - 제안 말(제안했, 먼저 꺼냈, 하자고 했, 추진했): 그 문장의 낱말이 가리킨 줄 창에서 다른 사람이 먼저 꺼낸 낱말이면 뺀다(다른 사람을 주어로 쓴 문장은 받는다).
+ * - 장면 날짜(이슈 #226, [SCENE_DATE]): 가리킨 줄 장면에 날짜 표현([SceneFact.mentionedDates])이 있으면 그 장면의 일정·약속·날짜를 말하는 문장([SCHEDULE_WORD])은
+ *   그 날짜를 하나 이상 적어야 한다. 문장이 `N일`로 적은 날은 그 장면 말풍선의 날짜 표현이나 보낸 날, 서버 사실의 날 가운데 있어야 한다. 가리킨 줄에 장면 사실이 없으면 따지지 않는다.
  */
 class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Collection<Int>) {
     private val facts: List<SceneFact> by lazy { refs.distinct().mapNotNull(grounds.sceneOf) }
@@ -38,6 +40,7 @@ class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Col
         !gapsHold(sentence) -> TIME_GAP
         !burstHolds(sentence) -> BURST
         !datesHold(sentence) -> DATE
+        !sceneDatesHold(sentence) -> SCENE_DATE
         creditsPartnerProposal(sentence) -> PROPOSAL
         else -> null
     }
@@ -72,6 +75,15 @@ class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Col
         }
     }
 
+    private fun sceneDatesHold(sentence: String): Boolean {
+        if (facts.isEmpty()) return true
+        val mentioned = facts.flatMap(SceneFact::mentionedDates)
+        val knownDays = mentioned.mapNotNull(SceneDate::day) + facts.flatMap(SceneFact::dates).map(MonthDay::getDayOfMonth) +
+            grounds.factDates.map(MonthDay::getDayOfMonth)
+        if (!knownDays.containsAll(SceneDate.daysIn(sentence))) return false
+        return mentioned.isEmpty() || !SCHEDULE_WORD.containsMatchIn(sentence) || mentioned.any { date -> date.isWrittenIn(sentence) }
+    }
+
     private fun creditsPartnerProposal(sentence: String): Boolean {
         if (!PROPOSAL_VERB.containsMatchIn(sentence) || PARTNER_SUBJECTS.any(sentence::contains)) return false
         val partnerFirst = refs.distinct().flatMap(grounds.partnerFirstStems).toSet()
@@ -83,6 +95,10 @@ class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Col
         const val BURST = "burst"
         const val DATE = "date"
         const val PROPOSAL = "proposal"
+        const val SCENE_DATE = "scene_date"
+
+        /** 일정·약속·날짜를 말하는 낱말. 이 말이 든 문장은 장면의 날짜 표현을 하나 이상 적어야 한다(이슈 #226). */
+        private val SCHEDULE_WORD = Regex("일정|날짜|약속|언제|며칠|당일|날을 정|날로 정|가능한 날|시간을 맞")
 
         private const val HOUR = "시간"
         private const val SOME = "몇"

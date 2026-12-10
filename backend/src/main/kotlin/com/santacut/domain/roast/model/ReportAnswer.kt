@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 보고서는 얇은 카드 내용을 채우려는 것이라 되도록 살린다. 문장 하나의 문제는 그 문장만 빼고, 빼고 나서 절이 하한을 못 채울 때만 떨어뜨린다.
  *
  * 문장만 빼는 경우: 건강·돈 사정이 드러나는 문장, 입력에 없는 큰 숫자를 쓴 문장, 다른 사람 말을 그대로 옮긴 문장(요약 줄, 문단, 인용 설명 모두),
- * 서버 사실이 받치지 않는 비교 말('전체 평균', '보통 사람') 문장, 가리킨 줄의 장면 사실과 어긋난 시간 간격·연달아·날짜·제안 말 문장(13판, [ReportSceneGuard]),
+ * 서버 사실이 받치지 않는 비교 말('전체 평균', '보통 사람') 문장, 가리킨 줄의 장면 사실과 어긋난 시간 간격·연달아·날짜·제안 말 문장(13판, [ReportSceneGuard])과 장면 날짜를 빼거나 지어낸 일정 문장(이슈 #226),
  * 참여자가 아닌 사람 이름 꼴 낱말을 쓴 문장, 서버 사실에 없는 횟수·개수·백분율을 쓴 문장, 대화가 없던 날을 쓴 문장(이슈 #217, [ReportGrounds.unbackedCountIn]).
  * 가리킨 줄은 절의 인용 줄과 line_ids이고(주요 장면 절 문단은 짝 인용 줄과 line_ids), 제목과 요약 줄은 이 응답의 모든 절이 가리킨 줄이다.
  * 그런 문장을 빼서 짧아진 문단은 하한보다 짧으면 문단째 뺀다. 제목이 비었거나 길이 밖이거나 그런 문장이면 서버 제목([FALLBACK_TITLE])으로 바꾼다.
@@ -156,6 +156,8 @@ data class ReportAnswer(
 
         private fun problemIn(sentence: String, refs: Set<Int>): String? = when {
             SensitiveText.revealsInSentence(sentence) -> SENSITIVE
+            INPUT_FIELD.containsMatchIn(sentence) -> INPUT_FIELD_NAME
+            ClockGapClaim.misstatedIn(sentence) -> CLOCK_GAP
             grounds.partnerCopyIn(sentence) != null -> PARTNER_COPY
             grounds.partnerNameIn(sentence) != null -> PARTNER_NAME
             grounds.unbackedComparisonIn(sentence) != null -> COMPARISON
@@ -180,6 +182,11 @@ data class ReportAnswer(
         private const val COMPARISON = "comparison"
         private const val NUMBER = "number"
         private const val COUNT = "count"
+        private const val INPUT_FIELD_NAME = "input_field"
+        private const val CLOCK_GAP = "clock_gap"
+
+        /** 작가 입력의 필드 이름(`low_confidence`)이나 JSON 값(`true`·`false`·`null`). 생각 수준을 낮추자 문장에 그대로 옮겨 쓴 일이 있었다(#226). */
+        private val INPUT_FIELD = Regex("[A-Za-z]+_[A-Za-z_]+|(?<![A-Za-z])(?:true|false|null)(?![A-Za-z])")
 
         /** 작가 제목을 쓸 수 없을 때 붙이는 서버 제목. */
         const val FALLBACK_TITLE = "산타 분석관의 착한 짓·나쁜 짓 판결문"

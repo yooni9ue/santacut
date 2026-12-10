@@ -1,6 +1,7 @@
 package com.santacut.domain.dossier.model
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import java.time.LocalDateTime
 import kotlin.math.ln
 
 /**
@@ -41,17 +42,22 @@ data class PhraseEntry(
 
     /**
      * [count]번 쓴 이 말의 저장 값. 표면형마다의 횟수 [formCounts]를 주면 가장 많이 친 표면형(같으면 앞 표면형)과 그 횟수를 함께 담는다.
+     * 표면형마다 처음 쓴 때 [formFirsts]를 주면 그 표면형을 처음 쓴 때(표면형을 못 고르면 가장 이른 때)도 담는다(이슈 #226).
      * '고마워' 55번과 '땡큐' 15번을 70번으로 묶어 세도 카드에는 본인이 실제로 친 꼴 '고마워' 55번을 찍으려는 것이다.
      */
-    fun tally(count: Int, formCounts: IntArray? = null): PhraseTally {
+    fun tally(count: Int, formCounts: IntArray? = null, formFirsts: List<LocalDateTime?>? = null): PhraseTally {
         val top = formCounts?.indices?.filter { index -> formCounts[index] > 0 }?.maxByOrNull { index -> formCounts[index] }
-        return PhraseTally(key, display, category, count, top?.let(forms::get), top?.let { index -> formCounts[index] })
+        val firstAt = top?.let { index -> formFirsts?.getOrNull(index) } ?: formFirsts?.filterNotNull()?.minOrNull()
+        return PhraseTally(key, display, category, count, top?.let(forms::get), top?.let { index -> formCounts[index] }, firstAt)
     }
 
-    /** 저장한 표면형 [surface]가 지금 사전 표면형에 있으면 그대로 둔 저장 값. 사전에서 빠진 꼴이면 표면형을 비워 대표 표기로 돌아간다. */
-    fun tally(count: Int, surface: String?, surfaceCount: Int?): PhraseTally {
+    /**
+     * 저장한 표면형 [surface]가 지금 사전 표면형에 있으면 그대로 둔 저장 값. 사전에서 빠진 꼴이면 표면형을 비워 대표 표기로 돌아간다.
+     * 처음 쓴 때 [firstAt]은 표면형을 그대로 둘 때(표면형 없이 저장한 값이면 늘)만 남긴다.
+     */
+    fun tally(count: Int, surface: String?, surfaceCount: Int?, firstAt: LocalDateTime? = null): PhraseTally {
         val kept = surface?.takeIf { form -> form in forms.toList() }
-        return PhraseTally(key, display, category, count, kept, surfaceCount?.takeIf { kept != null })
+        return PhraseTally(key, display, category, count, kept, surfaceCount?.takeIf { kept != null }, firstAt?.takeIf { kept != null || surface == null })
     }
 
     companion object {

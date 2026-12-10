@@ -127,6 +127,34 @@ class DossierMessagesTest {
     }
 
     @Test
+    fun `물음표 말풍선은 남긴 본문 뒤로 잘린 물음표도 세고 본문이 빈 말풍선은 분모에만 든다`() {
+        val start = at(3, 2, 10)
+        val messages = listOf(
+            ScoringMessage(start, "가".repeat(LONG_TEXT), hiddenQuestion = true), self(start.plusMinutes(10), "갈래?"),
+            self(start.plusMinutes(20), ""), self(start.plusMinutes(30), "응"),
+        )
+
+        val style = tally(messages).stats.style
+
+        assertEquals(2, style.questionCount)
+        assertEquals(0.5, style.questionRatio)
+    }
+
+    @Test
+    fun `입버릇마다 실제로 친 꼴을 처음 쓴 때를 담는다`() {
+        val real = TestDossiers.readReal()
+        val messages = listOf(
+            self(LocalDateTime.of(2026, 1, 16, 21, 13), "방탈출 ㅇㅋ"), self(LocalDateTime.of(2026, 3, 16, 13, 56), "4월첫재쭈 ㄱㄱㅍ"),
+            self(LocalDateTime.of(2026, 3, 16, 15, 9), "그럼 금토 ㄱㄱ?"),
+        )
+
+        val counted = assertNotNull(tally(messages, real).stats.words.phrasesCounted).toList().associateBy(PhraseTally::key)
+
+        assertEquals(LocalDateTime.of(2026, 3, 16, 13, 56), counted.getValue("gogo").firstAt)
+        assertEquals(LocalDateTime.of(2026, 1, 16, 21, 13), counted.getValue("ok").firstAt)
+    }
+
+    @Test
     fun `입버릇은 허용 어휘만 많이 쓴 순서와 특이도 순서로 고르고 한 글자 말은 낱말일 때만 센다`() {
         val messages = selves(List(10) { "진짜 ㅇㅋ" } + List(5) { "헐 그래" } + listOf("헐랭"))
 
@@ -231,7 +259,7 @@ class DossierMessagesTest {
         val words = tally(selves(List(5) { "고마워" } + List(2) { "땡큐" } + List(3) { "아님" }), TestDossiers.readReal()).stats.words
         val byKey = words.phrasesFrequent.toList().associateBy(PhraseTally::key)
 
-        assertEquals(PhraseTally("gomawo", "고마워", "polite", 7, "고마워", 5), byKey["gomawo"])
+        assertEquals(PhraseTally("gomawo", "고마워", "polite", 7, "고마워", 5, LocalDateTime.of(2026, 3, 2, 10, 0)), byKey["gomawo"])
         assertEquals("아님" to 3, byKey.getValue("anya").let { tally -> tally.shownPhrase() to tally.shownCount() }, "한 번도 안 친 '아냐'로 찍지 않는다")
     }
 
@@ -332,5 +360,6 @@ class DossierMessagesTest {
         private const val DECEMBER = 11
         private const val LONG_PREFIX = 400
         private const val SLOW_REPLY_MINUTES = 20L
+        private const val LONG_TEXT = 2000
     }
 }

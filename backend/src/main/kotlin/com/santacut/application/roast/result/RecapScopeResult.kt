@@ -2,6 +2,7 @@ package com.santacut.application.roast.result
 
 import com.santacut.domain.analysis.model.AnalysisScope
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * 원본 파일 가운데 실제로 분석한 범위([AnalysisScope]). 날짜는 한국 시각 날짜다.
@@ -17,6 +18,8 @@ import java.time.LocalDate
  * @property sampledMessageCount 채점에 넘긴 메시지 수
  * @property sampledSelfCount 채점에 넘긴 본인 메시지 수
  * @property speakerCounts 분석 기간 안 화자별 메시지 수(합은 [analyzedMessageCount]). 이 값을 세기 전 결과는 null이다.
+ * @property firstMessageAt 분석 기간 첫 메시지를 보낸 때(한국 시각, 분 단위). 이 값을 세기 전 결과는 null이다.
+ * @property lastMessageAt 분석 기간 마지막 메시지를 보낸 때(한국 시각, 분 단위). 이 값을 세기 전 결과는 null이다.
  */
 data class RecapScopeResult(
     val fileMessageCount: Int,
@@ -30,12 +33,14 @@ data class RecapScopeResult(
     val sampledMessageCount: Int,
     val sampledSelfCount: Int,
     val speakerCounts: RecapSpeakerCountResults? = null,
+    val firstMessageAt: LocalDateTime? = null,
+    val lastMessageAt: LocalDateTime? = null,
 ) {
     companion object {
         fun from(scope: AnalysisScope): RecapScopeResult = RecapScopeResult(
             scope.fileMessageCount, scope.fileFirstDate, scope.fileLastDate, scope.periodStart, scope.periodEnd,
             scope.analyzedMessageCount, scope.analyzedSelfCount, scope.sampled, scope.sampledMessageCount, scope.sampledSelfCount,
-            scope.speakerCounts?.let(RecapSpeakerCountResults::from),
+            scope.speakerCounts?.let(RecapSpeakerCountResults::from), scope.firstMessageAt, scope.lastMessageAt,
         )
     }
 }

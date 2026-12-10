@@ -28,9 +28,9 @@ class ReportGroundsTest {
     }
 
     @Test
-    fun `백분율은 서버 사실을 쓴 자릿수로 반올림해 같으면 받는다`() {
+    fun `백분율은 서버 사실 그대로이거나 소수 첫째 자리 반올림만 받고 정수로 다시 반올림한 값은 뺀다`() {
         assertNull(grounds.unbackedCountIn("물음표 비율은 33.6%다."))
-        assertNull(grounds.unbackedCountIn("물음표가 34% 말풍선에 붙었다."))
+        assertEquals("34%", grounds.unbackedCountIn("물음표가 34% 말풍선에 붙었다."))
         assertEquals("40%", grounds.unbackedCountIn("물음표가 40% 말풍선에 붙었다."))
         assertEquals("33.7%", grounds.unbackedCountIn("물음표 비율은 33.7%다."))
     }

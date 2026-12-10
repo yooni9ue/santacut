@@ -1,6 +1,6 @@
 "use client";
 
-import { excludedDimensionLabels, formatScore, scopeDetails, scopeYear, speakerCountLine, type AnalysisScope, type RecapDefinitions, type ScoreFormula } from "@/lib/results";
+import { excludedDimensionLabels, formatScore, phraseFactLine, scopeDetails, scopeYear, speakerCountLine, type AnalysisScope, type PhraseFact, type RecapDefinitions, type ScoreFormula } from "@/lib/results";
 
 /** Top-of-page notice: which year was analysed, how much of the file, and what was left out (owner report 2026-12-10). */
 export function ScopeNotice({ scope }: { scope: AnalysisScope }) {
@@ -8,6 +8,16 @@ export function ScopeNotice({ scope }: { scope: AnalysisScope }) {
     <b>{scopeYear(scope)}년 대화만 분석했어요</b>
     <p>{scopeDetails(scope).join(" · ")}</p>
     {speakerCountLine(scope) && <p>화자별 메시지: {speakerCountLine(scope)}</p>}
+  </section>;
+}
+
+/** "입버릇 기록" (#226): server-counted phrases with their first use, so the user can check them against the file; nothing when the server sent none. */
+export function PhraseRecord({ facts }: { facts: PhraseFact[] | null | undefined }) {
+  if (!facts?.length) return null;
+  return <section className="flow-scope-notice flow-phrase-record" aria-label="입버릇 기록">
+    <b>입버릇 기록</b>
+    <ul>{facts.map(fact => <li key={fact.phrase}>{phraseFactLine(fact)}</li>)}</ul>
+    <p>{"내 말풍선 전부에서 나온 자리를 모두 셌어요. 'ㅇㅋㅇㅋ'는 'ㅇㅋ' 2번으로도 세요."}</p>
   </section>;
 }
 

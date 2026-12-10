@@ -223,6 +223,17 @@ class ReportAnswerTest {
     }
 
     @Test
+    fun `작가 입력의 필드 이름이나 JSON 값을 옮긴 문장은 그 문장만 뺀다`() {
+        val leaked = answer.withSection(ReportSectionKind.SCORES) { section ->
+            section.copy(paragraphs = listOf(section.paragraphs.first() + " 존중 항목은 low_confidence가 true로 지정됐어요.") + section.paragraphs.drop(1))
+        }
+
+        val report = assertNotNull(leaked.review(grounds).report, leaked.review(grounds).reason)
+        val paragraphs = report.sections.flatMap(RoastReportSection::paragraphs)
+        assertFalse(paragraphs.any { paragraph -> "low_confidence" in paragraph || "true" in paragraph })
+    }
+
+    @Test
     fun `전체 길이가 범위보다 짧으면 떨어진다`() {
         val short = answer.copy(sections = answer.sections.map { section -> section.copy(paragraphs = section.paragraphs.mapIndexed { index, _ -> "${section.key} 절 ${index + 1}번째 문단입니다. $SHORT_FILLER" }) })
 

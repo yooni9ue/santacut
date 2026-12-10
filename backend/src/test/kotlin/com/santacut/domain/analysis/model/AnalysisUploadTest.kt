@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,6 +77,8 @@ class AnalysisUploadTest {
         assertEquals(MIN_EVENTS, scope.analyzedSelfCount)
         assertFalse(scope.sampled)
         assertEquals(MIN_EVENTS + 1, scope.sampledMessageCount)
+        assertEquals(LocalDateTime.ofInstant(yesterday, SeoulTime.ZONE), scope.firstMessageAt)
+        assertEquals(LocalDateTime.ofInstant(yesterday.plusSeconds((MIN_EVENTS - 1) * MINUTE_SECONDS), SeoulTime.ZONE), scope.lastMessageAt)
     }
 
     @Test

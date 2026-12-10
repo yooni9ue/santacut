@@ -28,6 +28,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
 import java.time.Clock
+import java.time.Duration
 
 /**
  * 리캡 장문 보고서 쓰기와 반영. 채점 뒤 팩폭 작가와 나란히 한 번 부르고(recap-report 프롬프트), 응답은 도메인 모델([ReportAnswer])이 검증한다.
@@ -63,8 +64,14 @@ class RecapReportService(
     /** 보고서 호출을 많아야 몇 번 하는지([RoastModelProperties.reportMaxAttempts]). 둘째 호출부터는 앞 호출이 떨어졌을 때만 한다. */
     fun maxAttempts(): Int = properties.reportMaxAttempts
 
-    /** 검증을 통과한 보고서를 윤문 호출로 한 번 더 다듬는지([RoastModelProperties.reportPolishEnabled]). */
-    fun isPolishEnabled(): Boolean = properties.reportPolishEnabled
+    /**
+     * 검증을 통과한 몫 [draft]를 윤문 호출로 한 번 더 다듬을지. 윤문이 켜져 있어야 하고([RoastModelProperties.reportPolishEnabled]), 뺀 문장이 있는 몫만 윤문하게 했으면([RoastModelProperties.reportPolishOnlyWhenTrimmed])
+     * 검증이 문장을 뺀 몫이어야 한다.
+     */
+    fun needsPolish(draft: ReportDraft): Boolean = properties.reportPolishEnabled && (!properties.reportPolishOnlyWhenTrimmed || draft.isTrimmed())
+
+    /** 윤문 호출을 기다리는 최대 시간([RoastModelProperties.reportPolishTimeout]). 리캡 대기 안에 남은 시간이 더 길어도 이만큼만 기다린다. */
+    fun polishTimeout(): Duration = properties.reportPolishTimeout
 
     /** 보고서를 묶음으로 나눠 동시에 부르는지([RoastModelProperties.reportParallelEnabled]). 거짓이면 전체를 한 번에 부른다. */
     fun isParallel(): Boolean = properties.reportParallelEnabled
@@ -106,7 +113,7 @@ class RecapReportService(
             jobId, part, attempt, prompt.version, report.length(), report.sections.size, report.sections.sumOf { section -> section.quotes.size }, check.dropped,
             check.dropReasons, answer.usage.outputTokens, answer.usage.thoughtTokens,
         )
-        return ReportDraft(parsed, report)
+        return ReportDraft(parsed, report, check.dropped)
     }
 
     /** 윤문 호출 한 번의 어림 사용량. 출력은 보고서 호출과 같은 어림 출력 토큰 수(묶음 [group]이면 그 몫)로 잡는다(윤문본도 원본만큼 길다). */

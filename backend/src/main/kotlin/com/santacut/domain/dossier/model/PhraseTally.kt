@@ -2,6 +2,7 @@ package com.santacut.domain.dossier.model
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
+import java.time.LocalDateTime
 
 /**
  * 저장하는 입버릇 횟수 하나. 허용 어휘의 key, 표기, 분류, 그 사전 표면형 가운데 본인이 가장 많이 친 꼴과 그 횟수만 담고 원문은 담지 않는다.
@@ -9,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  *
  * @property surface 본인이 가장 많이 친 사전 표면형('아님', '미쳤'). 이 값을 세기 전 집계면 null이라 대표 표기 [display]를 쓴다.
  * @property surfaceCount [surface]를 친 횟수. [surface]가 없으면 null이다.
+ * @property firstAt 분석 기간에 [shownPhrase]를 처음 쓴 때(한국 시각). 이 값을 세기 전 집계면 null이다(이슈 #226, 새 필드라 집계 판을 올리지 않는다).
  */
 data class PhraseTally(
     val key: String,
@@ -19,6 +21,8 @@ data class PhraseTally(
     @JsonProperty("surface") val surface: String? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("surface_count") val surfaceCount: Int? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("first_at") val firstAt: LocalDateTime? = null,
 ) {
     /** 화면에 찍는 말. 본인이 가장 많이 친 꼴이고, 그 값을 세기 전 집계면 대표 표기다. */
     fun shownPhrase(): String = surface ?: display
