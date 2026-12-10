@@ -91,15 +91,22 @@ class RoastBrief(
 
     /**
      * 장문 보고서 작가 입력([RecapReportInput]). 팩폭 작가와 같은 가린 재료(사실, 칩, 기록 카드 사실, 본인 말풍선, 앞뒤 창)에 항목 점수와 판정 값,
-     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]를 더한다. 근거 부족 항목 [lowConfidence]는 항목 점수에 표시해 작가가 근거 있는 평가처럼 쓰지 않게 한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이다.
+     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]를 더한다. 근거 부족 항목 [lowConfidence]는 항목 점수에 표시해 작가가 근거 있는 평가처럼 쓰지 않게 한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이고, 같은 줄마다 장면 사실(scene_facts, 13판)을 싣는다.
      */
     fun reportInput(extraFacts: List<String>, lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE): RecapReportInput {
         val writer = input()
+        val windowed = sceneLineIds() + hintedLineIds()
         return RecapReportInput(
             ReportVerdict.of(verdict), ReportDimension.allOf(dimensions, lowConfidence), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
-            contexts.sceneInput(sceneLineIds() + hintedLineIds()), writer.contradictions, writer.chatType, writer.participantCount,
+            contexts.sceneInput(windowed), writer.contradictions, writer.chatType, writer.participantCount, sceneFacts = contexts.sceneFactsFor(windowed),
         )
     }
+
+    /** 장문 보고서 검증이 줄 번호 [lineId]의 시각·장면·연달아 묶음을 볼 장면 사실(recap-report 13판). 창을 만들지 않은 줄이면 null이다. */
+    fun reportSceneOf(lineId: Int): SceneFact? = contexts.sceneOf(lineId)
+
+    /** 줄 번호 [lineId] 창에서 다른 사람이 본인보다 먼저 꺼낸 낱말 줄기([LineContexts.partnerFirstStems]). 보고서의 제안 말 검사(13판)에 쓴다. */
+    fun reportPartnerFirstStemsOf(lineId: Int): Set<String> = contexts.partnerFirstStems(lineId)
 
     /** 장문 보고서가 줄 번호 [lineId]로 고른 인용의 말풍선 표시(근거 카드와 같은 가린 글). 보여 줄 수 없는 줄이거나 건강·돈 사정이 드러나면 null이다. */
     fun reportQuoteOf(lineId: Int): String? =

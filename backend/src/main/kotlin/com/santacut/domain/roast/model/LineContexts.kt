@@ -13,7 +13,15 @@ class LineContexts(
     private val hiddenNames: Set<String> = emptySet(),
     private val glosses: Map<Int, List<String>> = emptyMap(),
     private val centers: Map<Int, ContextLine> = emptyMap(),
+    private val scenes: Map<Int, SceneFact> = emptyMap(),
 ) {
+    /** [lineId]번 줄의 장면 사실([SceneFact], recap-report 13판). 창을 만들지 않은 줄이면 null이다. */
+    fun sceneOf(lineId: Int): SceneFact? = scenes[lineId]
+
+    /** 작가 입력에 싣는 장면 사실(scene_facts). 줄 [lineIds] 가운데 장면 사실이 있는 것만 `줄번호 → 사실`로 싣는다. */
+    fun sceneFactsFor(lineIds: Collection<Int>): Map<String, SceneFact> =
+        lineIds.distinct().mapNotNull { id -> scenes[id]?.let { fact -> id.toString() to fact } }.toMap()
+
     /**
      * [lineId]번 줄 말풍선과 앞뒤 창의 헷갈리는 짧은 말 풀이(21판, [RoastRules.glossesIn]). `말풍선: 풀이`, `뒤1: 풀이`처럼 어느 메시지의 말인지 붙인다. 없으면 빈 목록이다.
      */
@@ -174,7 +182,9 @@ class LineContexts(
             val centers = numbers.mapNotNull { number ->
                 selfIndices.getOrNull(number - 1)?.let { center -> number to lineOf(messages[center], messages[center], ContextLine.CENTER, rules, names, ownText, Collected(masked, learned, hidden)) }
             }.toMap()
-            return LineContexts(values, hidden, glosses, centers)
+            val timeline = SceneTimeline.of(messages, selfIndices)
+            val scenes = numbers.mapNotNull { number -> selfIndices.getOrNull(number - 1)?.let { center -> number to timeline.factAt(center, windowAt(messages, center)) } }.toMap()
+            return LineContexts(values, hidden, glosses, centers, scenes)
         }
 
         /**
@@ -183,12 +193,17 @@ class LineContexts(
          */
         private fun glossesAt(messages: List<ScoringMessage>, center: Int, rules: RoastRules): List<String>? {
             val own = rules.glossesIn(messages[center].normalizedText()).map { note -> "$QUOTE_TAG$note" }
-            val before = neighbors(messages, center, BACKWARD).mapIndexed { order, index -> -(order + 1) to index }
-            val after = neighbors(messages, center, FORWARD).mapIndexed { order, index -> order + 1 to index }
-            val window = (before + after).sortedBy { (offset, _) -> offset }.flatMap { (offset, index) ->
+            val window = windowAt(messages, center).flatMap { (offset, index) ->
                 rules.glossesIn(messages[index].normalizedText()).map { note -> "${ContextLine.orderTagOf(offset)}: $note" }
             }
             return (own + window).distinct().takeIf(List<String>::isNotEmpty)
+        }
+
+        /** 가운데 메시지 [center]의 앞뒤 창 자리(앞은 음수, 뒤는 양수)와 메시지 순번 짝. 자리 순서다. */
+        private fun windowAt(messages: List<ScoringMessage>, center: Int): List<Pair<Int, Int>> {
+            val before = neighbors(messages, center, BACKWARD).mapIndexed { order, index -> -(order + 1) to index }
+            val after = neighbors(messages, center, FORWARD).mapIndexed { order, index -> order + 1 to index }
+            return (before + after).sortedBy { (offset, _) -> offset }
         }
 
         /**
@@ -281,7 +296,7 @@ class LineContexts(
         }
 
         /** 두 메시지 [first], [second] 사이에서 장면이 끊기는지: [MAX_GAP]보다 벌어졌거나, 날짜가 바뀌었고 [MIN_DATE_GAP] 이상 벌어졌다(자정을 넘긴 한 대화는 잇는다). */
-        private fun breaksScene(first: ScoringMessage, second: ScoringMessage): Boolean {
+        internal fun breaksScene(first: ScoringMessage, second: ScoringMessage): Boolean {
             val gap = Duration.between(first.localTime, second.localTime).abs()
             return gap > MAX_GAP || (first.localTime.toLocalDate() != second.localTime.toLocalDate() && gap >= MIN_DATE_GAP)
         }
@@ -304,7 +319,7 @@ class LineContexts(
             val givenNames = if (message.isSelf()) emptyList() else rules.bareGivenNamesIn(renamed, common)
             collected.hidden += fullNames
             val text = rules.namePattern(fullNames + givenNames)?.maskIn(renamed, mutableListOf()) ?: renamed
-            return ContextLine(message.isSelf(), offset, Duration.between(center.localTime, message.localTime).toMinutes(), ContextLine.clipped(text))
+            return ContextLine(message.isSelf(), offset, Duration.between(center.localTime, message.localTime).toMinutes(), ContextLine.clipped(text), message.localTime)
         }
     }
 }

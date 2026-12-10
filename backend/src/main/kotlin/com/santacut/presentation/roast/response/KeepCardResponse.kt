@@ -34,6 +34,9 @@ data class KeepCardResponse(
     val ordinal: Int,
     @field:Schema(description = "본인 말풍선. 서버가 원문에서 이름을 ○○로 가리고 전화번호·링크를 지운 뒤 20자에서 자른 것입니다. null이면 말풍선 없이 칩을 크게 찍는 통계 카드입니다.", nullable = true)
     val quote: String?,
+    @field:JsonProperty("quote_masked")
+    @field:Schema(description = "말풍선에서 이름을 ○○로 가렸는지. 참이면 화면이 '이름은 가렸어요'를 붙일 수 있습니다. 말풍선이 없으면 false입니다.", example = "false")
+    val quoteMasked: Boolean,
     @field:JsonProperty("chip_text")
     @field:Schema(description = "서버 칩 글자. 숫자는 서버가 센 값입니다.", example = "물음표 살포율 34%")
     val chipText: String,
@@ -60,7 +63,7 @@ data class KeepCardResponse(
 
         fun from(card: RecapEvidenceCard, top: RecapTopResult, scoreText: String): KeepCardResponse = KeepCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.ordinal,
-            card.quote, card.chipText, card.chipNote, card.label, card.line, card.dimTag, card.kicker,
+            card.quote, card.quoteMasked(), card.chipText, card.chipNote, card.label, card.line, card.dimTag, card.kicker,
         )
     }
 }

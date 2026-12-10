@@ -79,7 +79,8 @@ export interface RecapResponse {
   definitions?: RecapDefinitions | null;
   cards: RecapCard[];
 }
-export interface RecapReportQuote { text: string; note: string | null }
+/** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
+export interface RecapReportQuote { text: string; note: string | null; masked?: boolean }
 /** Section keys (prompt v6, 2026-12-09): ruling, nice, naughty, scenes, scores, advice; reports saved up to v5 keep overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
 /** headline and facts arrived with report prompt v4 (2026-12-08); older reports omit them or send null and []. */
 export interface RecapReportSection { key: string; heading: string; headline?: string | null; facts?: string[]; paragraphs: string[]; quotes: RecapReportQuote[] }

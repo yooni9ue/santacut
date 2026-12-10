@@ -37,7 +37,7 @@ class RecapRound13Test {
         val contexts = LineContexts.of(messages, setOf(1), rules, null, "이번 주만 세 번째 지각 아님?", masked, learned)
 
         assertFalse("번째" in learned, learned.toString())
-        assertEquals(listOf("뒤1 [다른 사람] +1분|아니 두 번째야"), contexts.toInput(listOf(1)).getValue("1"))
+        assertEquals(listOf("뒤1 [다른 사람] 06-12 20:01 +1분|아니 두 번째야"), contexts.toInput(listOf(1)).getValue("1"))
     }
 
     @Test

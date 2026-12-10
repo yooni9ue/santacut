@@ -66,7 +66,7 @@ class RecapRound16Test {
     fun `앞뒤 창 줄은 순서 표시를 달고 헷갈리는 짧은 말 풀이를 작가와 편집 입력에 싣는다`() {
         val brief = TestRoasts.brief(tent)
         val input = mapper.writeValueAsString(brief.input())
-        assertTrue("\"뒤1 [다른 사람] +1분|" in input, input.substringAfter("\"contexts\"", "contexts 없음").take(200))
+        assertTrue("\"뒤1 [다른 사람] 06-12 07:01 +1분|" in input, input.substringAfter("\"contexts\"", "contexts 없음").take(200))
         val glosses = brief.input().glosses.getValue("1")
         assertTrue(glosses.any { note -> note.startsWith("뒤1: ") && "사양" in note }, glosses.toString())
         assertTrue(glosses.any { note -> note.startsWith("뒤2: ") && "오라는 말" in note }, glosses.toString())

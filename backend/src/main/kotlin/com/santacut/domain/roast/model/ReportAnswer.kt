@@ -9,7 +9,9 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 검사에 떨어지면 보고서 없이 두고(프론트는 카드로 보여 준다) 떨어진 사유만 로그에 남긴다. 고쳐 쓰기 호출은 하지 않는다.
  * 보고서는 얇은 카드 내용을 채우려는 것이라 되도록 살린다. 문장 하나의 문제는 그 문장만 빼고, 빼고 나서 절이 하한을 못 채울 때만 떨어뜨린다.
  *
- * 문장만 빼는 경우: 건강·돈 사정이 드러나는 문장, 입력에 없는 큰 숫자를 쓴 문장, 다른 사람 말을 그대로 옮긴 문장(요약 줄, 문단, 인용 설명 모두).
+ * 문장만 빼는 경우: 건강·돈 사정이 드러나는 문장, 입력에 없는 큰 숫자를 쓴 문장, 다른 사람 말을 그대로 옮긴 문장(요약 줄, 문단, 인용 설명 모두),
+ * 서버 사실이 받치지 않는 비교 말('전체 평균', '보통 사람') 문장, 가리킨 줄의 장면 사실과 어긋난 시간 간격·연달아·날짜·제안 말 문장(13판, [ReportSceneGuard]).
+ * 가리킨 줄은 절의 인용 줄과 line_ids이고(주요 장면 절 문단은 짝 인용 줄과 line_ids), 제목과 요약 줄은 이 응답의 모든 절이 가리킨 줄이다.
  * 그런 문장을 빼서 짧아진 문단은 하한보다 짧으면 문단째 뺀다. 제목이 비었거나 길이 밖이거나 그런 문장이면 서버 제목([FALLBACK_TITLE])으로 바꾼다.
  * 한 줄 판정이 길이 밖이거나 그런 문장이면 판정 없이 두고, 근거 칩은 길이 밖이거나 그런 칩만 하나씩 뺀다(칩도 숫자 검사를 문단처럼 한다).
  * 떨어지는 경우: 절이 빠지거나 겹침, 쓸 수 있는 요약 줄이 [MIN_SUMMARY_POINTS]개보다 적음, 절 문단이 두 개보다 적거나 짧음, 주요 장면 인용이 두 개보다 적음,
@@ -37,63 +39,67 @@ data class ReportAnswer(
     private fun reviewOf(grounds: ReportGrounds, kinds: List<ReportSectionKind>, withHead: Boolean, length: IntRange): ReportCheck {
         if (sections.map(ReportAnswerSection::key).sorted() != kinds.map(ReportSectionKind::key).sorted()) return ReportCheck.rejected("section_keys")
         val sentences = Sentences(grounds)
-        val points = if (withHead) pointsOf(sentences) else emptyList()
+        val allRefs = sections.flatMap(ReportAnswerSection::refs).toSet()
+        val points = if (withHead) pointsOf(sentences, allRefs) else emptyList()
         if (withHead && points.size < MIN_SUMMARY_POINTS) return ReportCheck.rejected("summary_points")
         val built = kinds.map { kind -> sectionOf(kind, grounds, sentences) }
         built.firstNotNullOfOrNull(SectionResult::problem)?.let { problem -> return ReportCheck.rejected(problem) }
-        val title = if (withHead) titleOf(grounds, sentences) else ""
+        val title = if (withHead) titleOf(grounds, sentences, allRefs) else ""
         val report = RoastReport(title, points.joinToString(" "), built.map(SectionResult::section), points)
-        return bodyProblem(report, length)?.let(ReportCheck::rejected) ?: ReportCheck.passed(report, sentences.dropped)
+        return bodyProblem(report, length)?.let(ReportCheck::rejected) ?: ReportCheck.passed(report, sentences.dropped, sentences.reasons())
     }
 
-    private fun pointsOf(sentences: Sentences): List<String> = summaryPoints.map { point -> sentences.clean(point) }
+    private fun pointsOf(sentences: Sentences, refs: Set<Int>): List<String> = summaryPoints.map { point -> sentences.clean(point, refs) }
         .filter { point -> point.isNotEmpty() && point.length <= MAX_SUMMARY_POINT_LENGTH && MARKERS.none(point::contains) }
         .distinct().take(MAX_SUMMARY_POINTS)
 
     /**
-     * 윤문본이 원본 [original]의 짜임(절 순서와 key, 절마다 문단 수·근거 칩 수·인용 줄 번호)을 그대로 지켰는지.
+     * 윤문본이 원본 [original]의 짜임(절 순서와 key, 절마다 문단 수·근거 칩 수·인용 줄 번호·가리킨 줄 번호)을 그대로 지켰는지.
      * 윤문 호출(recap-report-polish)은 문장만 고쳐야 하므로, 짜임이 다르면 검증 전에 윤문본을 버린다.
      */
     fun keepsShapeOf(original: ReportAnswer): Boolean = shape() == original.shape()
 
     private fun shape(): List<String> = sections.map { section ->
-        "${section.key}:${section.paragraphs.size}:${section.facts.size}:${section.quotes.map(ReportAnswerQuote::lineId)}"
+        "${section.key}:${section.paragraphs.size}:${section.facts.size}:${section.quotes.map(ReportAnswerQuote::lineId)}:${section.lineIds}"
     }
 
     /** 작가 제목. 비었거나 길이 밖이거나, 빼야 할 문장이거나 상대 이름 꼴·가림 표시가 있으면 서버 제목이다. */
-    private fun titleOf(grounds: ReportGrounds, sentences: Sentences): String {
+    private fun titleOf(grounds: ReportGrounds, sentences: Sentences, refs: Set<Int>): String {
         val written = title.trim()
-        val usable = written.length in TITLE_LENGTH && sentences.isClean(written) && grounds.partnerNameIn(written) == null && MARKERS.none(written::contains)
+        val usable = written.length in TITLE_LENGTH && sentences.isClean(written, refs) && grounds.partnerNameIn(written) == null && MARKERS.none(written::contains)
         return if (usable) written else FALLBACK_TITLE
     }
 
     private fun sectionOf(kind: ReportSectionKind, grounds: ReportGrounds, sentences: Sentences): SectionResult {
         val answer = sections.first { section -> section.key == kind.key }
-        val paragraphs = answer.paragraphs.map { paragraph -> paragraphOf(paragraph, sentences) }
-        val headline = answer.headline?.trim()?.takeIf { written -> written.isNotEmpty() && written.length <= MAX_HEADLINE_LENGTH && isUsableLine(written, sentences) }
-        val facts = answer.facts.map(String::trim).filter { fact -> fact.isNotEmpty() && fact.length <= MAX_FACT_LENGTH && isUsableLine(fact, sentences) }
+        val refs = answer.refs()
+        val paragraphs = answer.paragraphs.mapIndexed { index, paragraph ->
+            paragraphOf(paragraph, sentences, if (kind == ReportSectionKind.SCENES) answer.refsOfScene(index) else refs)
+        }
+        val headline = answer.headline?.trim()?.takeIf { written -> written.isNotEmpty() && written.length <= MAX_HEADLINE_LENGTH && isUsableLine(written, sentences, refs) }
+        val facts = answer.facts.map(String::trim).filter { fact -> fact.isNotEmpty() && fact.length <= MAX_FACT_LENGTH && isUsableLine(fact, sentences, refs) }
             .distinct().take(MAX_FACTS)
         val section = if (kind == ReportSectionKind.SCENES) {
             val scenes = paragraphs.mapIndexedNotNull { index, paragraph ->
                 val chosen = answer.quotes.getOrNull(index)
-                val quote = chosen?.let { picked -> quoteOf(picked, grounds, sentences) }
+                val quote = chosen?.let { picked -> quoteOf(picked, grounds, sentences, answer.refsOfScene(index)) }
                 if (paragraph == null || quote == null) null else Scene(chosen.lineId, paragraph, quote)
             }.distinctBy(Scene::lineId).take(MAX_SCENES)
             RoastReportSection(kind.key, kind.heading, scenes.map(Scene::paragraph), scenes.map(Scene::quote), headline, facts)
         } else {
-            val quotes = answer.quotes.distinctBy(ReportAnswerQuote::lineId).mapNotNull { quote -> quoteOf(quote, grounds, sentences) }
+            val quotes = answer.quotes.distinctBy(ReportAnswerQuote::lineId).mapNotNull { quote -> quoteOf(quote, grounds, sentences, refs) }
             RoastReportSection(kind.key, kind.heading, paragraphs.filterNotNull().take(MAX_PARAGRAPHS), quotes, headline, facts)
         }
         return SectionResult(section, sectionProblem(kind, section))
     }
 
     /** 한 줄 판정·근거 칩으로 쓸 수 있는지. 빼야 할 문장(뺀 수로 센다)이거나 가림 표시가 있으면 쓰지 않는다. */
-    private fun isUsableLine(line: String, sentences: Sentences): Boolean = MARKERS.none(line::contains) && sentences.clean(line) == line
+    private fun isUsableLine(line: String, sentences: Sentences, refs: Set<Int>): Boolean = MARKERS.none(line::contains) && sentences.clean(line, refs) == line
 
     /** 빼야 할 문장을 뺀 문단. 남은 게 없거나, 문장을 빼서 [MIN_PARAGRAPH_LENGTH]보다 짧아졌으면 null(문단째 뺀다)이다. */
-    private fun paragraphOf(paragraph: String, sentences: Sentences): String? {
+    private fun paragraphOf(paragraph: String, sentences: Sentences, refs: Set<Int>): String? {
         val written = paragraph.trim()
-        val cleaned = sentences.clean(written)
+        val cleaned = sentences.clean(written, refs)
         return when {
             cleaned.isEmpty() -> null
             cleaned != written && cleaned.length < MIN_PARAGRAPH_LENGTH -> null
@@ -121,27 +127,40 @@ data class ReportAnswer(
         }
     }
 
-    private fun quoteOf(quote: ReportAnswerQuote, grounds: ReportGrounds, sentences: Sentences): RoastReportQuote? {
+    private fun quoteOf(quote: ReportAnswerQuote, grounds: ReportGrounds, sentences: Sentences, refs: Set<Int>): RoastReportQuote? {
         val text = quote.lineId?.let(grounds.quoteOf) ?: return null
-        return RoastReportQuote(text, quote.note?.trim()?.takeIf { note -> note.isNotEmpty() && note.length <= MAX_NOTE_LENGTH && sentences.isClean(note) })
+        return RoastReportQuote(text, quote.note?.trim()?.takeIf { note -> note.isNotEmpty() && note.length <= MAX_NOTE_LENGTH && sentences.isClean(note, refs) })
     }
 
-    /** 문장 단위 거르개. 빼야 할 문장(민감한 사정, 입력에 없는 큰 숫자, 다른 사람 말 옮김, 상대 이름 꼴 낱말)을 빼고 뺀 수를 센다. */
+    /**
+     * 문장 단위 거르개. 빼야 할 문장(민감한 사정, 입력에 없는 큰 숫자, 다른 사람 말 옮김, 상대 이름 꼴 낱말, 받치지 않는 비교 말, 장면 사실과 어긋난 말)을 빼고
+     * 뺀 수를 사유별로 센다(로그용, 문장 원문은 남기지 않는다).
+     */
     private class Sentences(private val grounds: ReportGrounds) {
-        var dropped: Int = 0
-            private set
+        private val counts = mutableMapOf<String, Int>()
 
-        /** [text]에서 빼야 할 문장을 뺀 글. */
-        fun clean(text: String): String {
+        val dropped: Int
+            get() = counts.values.sum()
+
+        fun reasons(): Map<String, Int> = counts.toSortedMap()
+
+        /** [text]에서 빼야 할 문장을 뺀 글. 장면 검사는 줄 [refs]를 가리킨 것으로 본다. */
+        fun clean(text: String, refs: Set<Int>): String {
             val all = SENTENCE_END.split(text.trim()).filter(String::isNotBlank)
-            val kept = all.filter(::isClean)
-            dropped += all.size - kept.size
+            val kept = all.filter { sentence -> problemIn(sentence, refs)?.also { reason -> counts.merge(reason, 1, Int::plus) } == null }
             return kept.joinToString(" ").trim()
         }
 
-        fun isClean(sentence: String): Boolean =
-            !SensitiveText.revealsInSentence(sentence) && grounds.inventedNumberIn(sentence) == null && grounds.partnerCopyIn(sentence) == null &&
-                grounds.partnerNameIn(sentence) == null
+        fun isClean(sentence: String, refs: Set<Int>): Boolean = problemIn(sentence, refs) == null
+
+        private fun problemIn(sentence: String, refs: Set<Int>): String? = when {
+            SensitiveText.revealsInSentence(sentence) -> SENSITIVE
+            grounds.partnerCopyIn(sentence) != null -> PARTNER_COPY
+            grounds.partnerNameIn(sentence) != null -> PARTNER_NAME
+            grounds.unbackedComparisonIn(sentence) != null -> COMPARISON
+            else -> ReportSceneGuard(grounds, refs).problemIn(sentence)
+                ?: NUMBER.takeIf { grounds.inventedNumberIn(ReportSceneGuard.withoutGaps(sentence)) != null }
+        }
     }
 
     private class Scene(val lineId: Int?, val paragraph: String, val quote: RoastReportQuote)
@@ -149,6 +168,12 @@ data class ReportAnswer(
     private class SectionResult(val section: RoastReportSection, val problem: String?)
 
     companion object {
+        private const val SENSITIVE = "sensitive"
+        private const val PARTNER_COPY = "partner_copy"
+        private const val PARTNER_NAME = "partner_name"
+        private const val COMPARISON = "comparison"
+        private const val NUMBER = "number"
+
         /** 작가 제목을 쓸 수 없을 때 붙이는 서버 제목. */
         const val FALLBACK_TITLE = "산타 분석관의 착한 짓·나쁜 짓 판결문"
 

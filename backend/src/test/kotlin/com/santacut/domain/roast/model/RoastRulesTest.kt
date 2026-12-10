@@ -91,11 +91,11 @@ class RoastRulesTest {
     }
 
     @Test
-    fun `호칭 패턴은 사람 부르는 말을 (이름)으로 바꾸고 원래 낱말을 차단 목록에 넣는다`() {
+    fun `호칭 패턴은 이름 줄기에 붙은 호칭만 (이름)으로 바꾸고 원래 낱말을 차단 목록에 넣는다 - 호칭만 홀로 쓴 말은 그대로다`() {
         val scrubbed = rules.scrub("현규형 행님들 모여")
 
-        assertEquals("(이름) (이름)들 모여", scrubbed.text)
-        assertEquals(listOf("현규형", "행님"), scrubbed.masked)
+        assertEquals("(이름) 행님들 모여", scrubbed.text)
+        assertEquals(listOf("현규형"), scrubbed.masked)
     }
 
     @Test
