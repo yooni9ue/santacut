@@ -8,7 +8,7 @@ import { getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultEr
 import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, type DeliveryReveal } from "./recap-cards";
 import { RecapReportSkeleton, RecapReportView, reportFromCards } from "./recap-report";
 import { ResultLinkShare } from "./result-link-share";
-import { ScopeNotice, ScoreDefinitions } from "./result-disclosure";
+import { PhraseRecord, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 
 // Saved PNGs are drawn from a static 9:16 copy at this width, then scaled to 1080 x 1920.
 const EXPORT_WIDTH = 340;
@@ -117,6 +117,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
       {recap.scope && <ScopeNotice scope={recap.scope} />}
+      <PhraseRecord facts={recap.phrase_facts} />
       {timingLine(recap.timing) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing)}</p>}
       <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 보고서</h2></div><span>{report ? `${report.sections.length}개 항목의 판정` : "작성 중"}</span></div>
       {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} />

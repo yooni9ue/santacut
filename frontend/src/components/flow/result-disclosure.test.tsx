@@ -3,10 +3,10 @@ import { render, screen, within } from "@testing-library/react";
 import { type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { formatDeliveryDate, formatKoreanDate, scopeDetails, speakerCountLine, timingLine, type AnalysisScope, type RecapDefinitions, type RecapReport, type RecapResponse, type ScoreFormula } from "@/lib/results";
+import { formatDeliveryDate, formatKoreanDate, phraseFactLine, scopeDetails, speakerCountLine, timingLine, type AnalysisScope, type RecapDefinitions, type RecapReport, type RecapResponse, type ScoreFormula } from "@/lib/results";
 import { rankingBasis } from "@/lib/rankings";
 import { recap } from "@/test/recap-deck";
-import { LowConfidenceNote, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
+import { LowConfidenceNote, PhraseRecord, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 import { ResultExtras } from "./result-extras";
 
 const original = api.defaults.adapter;
@@ -103,6 +103,25 @@ test("the scope notice lists messages per speaker with the server labels, and hi
   rerender(<ScopeNotice scope={{ ...scope, speaker_counts: null }} />);
   expect(screen.getByRole("region", { name: "분석 범위" })).not.toHaveTextContent("화자별");
   expect(speakerCountLine(scope)).toBeNull();
+});
+
+test("the scope notice shows the first message of the analysed period and leaves it out for older results (#226)", () => {
+  expect(scopeDetails({ ...scope, first_message_at: "2026-01-16 21:13" })).toContain("2026년 첫 메시지 2026.01.16 21:13");
+  expect(scopeDetails({ ...scope, first_message_at: null }).join(" ")).not.toContain("첫 메시지");
+  expect(scopeDetails(scope).join(" ")).not.toContain("첫 메시지");
+});
+
+test("the phrase record lists counts with first use and renders nothing without facts (#226)", () => {
+  const facts = [{ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56" }, { phrase: "ㅇㅋ", count: 21, first_at: null }];
+  expect(phraseFactLine(facts[0])).toBe("ㄱㄱ 24번 · 첫 03.16 13:56");
+  expect(phraseFactLine(facts[1])).toBe("ㅇㅋ 21번");
+  const { container, rerender } = render(<PhraseRecord facts={facts} />);
+  const record = screen.getByRole("region", { name: "입버릇 기록" });
+  expect(within(record).getAllByRole("listitem").map(item => item.textContent)).toEqual(["ㄱㄱ 24번 · 첫 03.16 13:56", "ㅇㅋ 21번"]);
+  rerender(<PhraseRecord facts={[]} />);
+  expect(container).toBeEmptyDOMElement();
+  rerender(<PhraseRecord facts={undefined} />);
+  expect(container).toBeEmptyDOMElement();
 });
 
 test("the new counting definitions show in the collapsible criteria in server order", () => {
