@@ -151,6 +151,14 @@ test("a finished wait without a report still reads as a report, each card laid o
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
 });
 
+test("a fallback report marks an evidence quote whose name the server masked", async () => {
+  const maskedCards = cards.map(card => card.kind === "REASON" ? { ...card, quote_masked: true } : card);
+  renderDeck({ ...recap, cards: maskedCards, report: null, report_pending: false });
+  const page = await screen.findByRole("article", { name: "약속 발사대" });
+  const quote = page.querySelector(".flow-recap-report-quote");
+  expect(quote).toHaveTextContent("이름은 가렸어요");
+});
+
 test("a partly written report is never drawn: the whole-report skeleton stays until the report is done", async () => {
   const lead: RecapReport = { ...report, sections: [report.sections[0], { ...report.sections[0], key: "scores", heading: "5. 항목별 채점", quotes: [] }] };
   renderDeck({ ...recap, ranking_pending: true, report: lead, report_pending: true, recap_pending: false, report_sections_pending: ["nice", "naughty", "scenes", "advice"] });
