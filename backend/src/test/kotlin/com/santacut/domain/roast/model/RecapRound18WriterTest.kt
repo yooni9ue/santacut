@@ -36,7 +36,7 @@ class RecapRound18WriterTest {
         val hooks = LineContexts.hooksOf(chat, rules.hookMarks)
         assertTrue(HookFlag.SELF_CONTRADICTION in hooks.flagsOf(SAID_LINE), hooks.flagsOf(SAID_LINE).toString())
         assertEquals(listOf(SAID_LINE), hooks.linesWith(HookFlag.SELF_CONTRADICTION))
-        assertEquals("지금 [본인]|빨리 자야 돼서 야식 안 먹음 → 뒤2 [본인] +2분|근데 떡볶이는 분식이라 괜찮음", brief.contradictions()[SAID_LINE.toString()])
+        assertEquals("지금 [본인] 03-09 21:00|빨리 자야 돼서 야식 안 먹음 → 뒤2 [본인] 03-09 21:02 +2분|근데 떡볶이는 분식이라 괜찮음", brief.contradictions()[SAID_LINE.toString()])
         assertEquals(SAID_LINE, brief.mustUse().first(), brief.mustUse().toString())
         assertTrue(SAID_LINE in brief.mustFlips(), brief.mustFlips().toString())
         val json = mapper.writeValueAsString(brief.input())

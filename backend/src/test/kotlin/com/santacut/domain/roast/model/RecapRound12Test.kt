@@ -168,7 +168,7 @@ class RecapRound12Test {
         )
         val contexts = LineContexts.of(messages, setOf(1), rules, null, "", mutableListOf(), mutableListOf())
 
-        assertEquals(listOf("뒤1 [다른 사람] +5분|ㅇㅋ 간다"), contexts.toInput(listOf(1)).getValue("1"))
+        assertEquals(listOf("뒤1 [다른 사람] 05-09 10:45 +5분|ㅇㅋ 간다"), contexts.toInput(listOf(1)).getValue("1"))
     }
 
     @Test

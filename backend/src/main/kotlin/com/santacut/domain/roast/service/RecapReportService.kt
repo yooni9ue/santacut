@@ -91,12 +91,12 @@ class RecapReportService(
         val part = group?.name ?: WHOLE
         val text = answer.text ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 시도 {} 호출 실패(끝 사유 {})", jobId, part, attempt, answer.usage.finishReason) }
         val parsed = parse(text) ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 시도 {} 응답을 읽지 못함(끝 사유 {})", jobId, part, attempt, answer.usage.finishReason) }
-        val check = reviewOf(parsed, groundsOf(brief, userText), group)
+        val check = reviewOf(parsed, groundsOf(brief, userText, input), group)
         val report = check.report ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 시도 {} 떨어짐: {}", jobId, part, attempt, check.reason) }
         logger.info(
-            "분석 작업 {} 장문 보고서 {}(시도 {}): 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 뺀 문장 {}개, 출력 토큰 {}, 생각 토큰 {}",
+            "분석 작업 {} 장문 보고서 {}(시도 {}): 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 뺀 문장 {}개(사유 {}), 출력 토큰 {}, 생각 토큰 {}",
             jobId, part, attempt, prompt.version, report.length(), report.sections.size, report.sections.sumOf { section -> section.quotes.size }, check.dropped,
-            answer.usage.outputTokens, answer.usage.thoughtTokens,
+            check.dropReasons, answer.usage.outputTokens, answer.usage.thoughtTokens,
         )
         return ReportDraft(parsed, report)
     }
@@ -124,11 +124,11 @@ class RecapReportService(
         val text = answer.text ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 윤문 호출 실패(끝 사유 {})", jobId, part, answer.usage.finishReason) }
         val parsed = parse(text) ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 윤문 응답을 읽지 못함(끝 사유 {})", jobId, part, answer.usage.finishReason) }
         if (!parsed.keepsShapeOf(draft.answer)) return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 윤문 떨어짐: shape", jobId, part) }
-        val check = reviewOf(parsed, groundsOf(brief, objectMapper.writeValueAsString(input)), group)
+        val check = reviewOf(parsed, groundsOf(brief, objectMapper.writeValueAsString(input), input), group)
         val report = check.report ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 윤문 떨어짐: {}", jobId, part, check.reason) }
         logger.info(
-            "분석 작업 {} 장문 보고서 {} 윤문: 프롬프트 {}판, {}자 → {}자, 뺀 문장 {}개, 출력 토큰 {}, 생각 토큰 {}",
-            jobId, part, prompt.version, draft.report.length(), report.length(), check.dropped, answer.usage.outputTokens, answer.usage.thoughtTokens,
+            "분석 작업 {} 장문 보고서 {} 윤문: 프롬프트 {}판, {}자 → {}자, 뺀 문장 {}개(사유 {}), 출력 토큰 {}, 생각 토큰 {}",
+            jobId, part, prompt.version, draft.report.length(), report.length(), check.dropped, check.dropReasons, answer.usage.outputTokens, answer.usage.thoughtTokens,
         )
         return ReportDraft(parsed, report)
     }
@@ -151,6 +151,7 @@ class RecapReportService(
         if (part.dropsReport()) return roast.completeReport(null)
         val saved = RoastReport.read(roast.reportJson, objectMapper)
         val merged = part.report?.let { report -> (saved ?: EMPTY_REPORT).mergedWith(report) } ?: saved
+        merged?.repeatedNumbers()?.takeIf(List<String>::isNotEmpty)?.let { numbers -> logger.info("평가 {} 장문 보고서 절 넷 이상에 되풀이된 숫자: {}", assessmentId, numbers) }
         return roast.applyReportPart(group.keys(), merged?.toJson(objectMapper))
     }
 
@@ -166,9 +167,14 @@ class RecapReportService(
     private fun reviewOf(answer: ReportAnswer, grounds: ReportGrounds, group: ReportSectionGroup?) =
         if (group == null) answer.review(grounds) else answer.review(grounds, group)
 
-    /** 인용 줄·상대 이름·다른 사람 말 검사는 작가 입력 [brief]에, 숫자 검사는 보고서 입력 글 [userText]에 기댄 검증 근거. */
-    private fun groundsOf(brief: RoastBrief, userText: String): ReportGrounds =
-        ReportGrounds(brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText), brief::partnerCopyIn)
+    /**
+     * 인용 줄·상대 이름·다른 사람 말·장면 사실 검사는 작가 입력 [brief]에, 숫자 검사는 보고서 입력 글 [userText]에, 날짜·비교 말 검사는 대화 글을 뺀 서버 사실
+     * ([RecapReportInput.withoutChat])에 기댄 검증 근거.
+     */
+    private fun groundsOf(brief: RoastBrief, userText: String, input: RecapReportInput): ReportGrounds = ReportGrounds(
+        brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText),
+        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief::partnerCopyIn,
+    )
 
     private fun parse(text: String): ReportAnswer? = try {
         objectMapper.readValue(text, ReportAnswer::class.java)

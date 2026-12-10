@@ -31,12 +31,12 @@ class RoastLine(
     fun sentDate(): LocalDate = localTime.toLocalDate()
 
     /**
-     * `줄번호|월-일 요일 시|본문`. 연달아 보낸 묶음 안의 줄이면 시 뒤에 [BURST_MARK]를 붙인다. 예: `12|01-16 금 21시|내일 ㄱ?`, `13|01-16 금 21시 연달아|빨리`.
-     * 요일과 연달아 표시는 작가가 주말·연달아 보내기 칩에 맞는 말풍선을 고르게 하려는 것이다.
+     * `줄번호|월-일 요일 시:분|본문`. 연달아 보낸 묶음 안의 줄이면 시각 뒤에 [BURST_MARK]를 붙인다. 예: `12|01-16 금 21:05|내일 ㄱ?`, `13|01-16 금 21:06 연달아|빨리`.
+     * 요일과 연달아 표시는 작가가 주말·연달아 보내기 칩에 맞는 말풍선을 고르게 하려는 것이다. 보고서 13판부터 분까지 싣는다(시만 보고 11분을 '1분 만'으로 썼다).
      */
     fun toInputLine(): String {
         val burstMark = if (burst) " $BURST_MARK" else ""
-        return "$number$SEPARATOR${localTime.format(MONTH_DAY_WEEKDAY)} ${localTime.hour}$HOUR_UNIT$burstMark$SEPARATOR$text"
+        return "$number$SEPARATOR${localTime.format(MONTH_DAY_WEEKDAY_TIME)}$burstMark$SEPARATOR$text"
     }
 
     fun inputLength(): Int = toInputLine().length
@@ -56,9 +56,8 @@ class RoastLine(
 
     companion object {
         private const val SEPARATOR = "|"
-        private const val HOUR_UNIT = "시"
         private const val BURST_MARK = "연달아"
-        private val MONTH_DAY_WEEKDAY = DateTimeFormatter.ofPattern("MM-dd E", Locale.KOREAN)
+        private val MONTH_DAY_WEEKDAY_TIME = DateTimeFormatter.ofPattern("MM-dd E HH:mm", Locale.KOREAN)
         private val HANGUL = Regex("[가-힣]")
 
         /** 본인 메시지 [message]를 [number]번 줄로 만든다. [burst]는 연달아 보낸 묶음 안인지다. 빈 본문이면 null이다. */
