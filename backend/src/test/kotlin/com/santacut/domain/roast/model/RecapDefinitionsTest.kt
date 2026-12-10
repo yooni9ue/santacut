@@ -60,5 +60,14 @@ class RecapDefinitionsTest {
         assertNull(bare["service_rank"])
     }
 
+    @Test
+    fun `메시지 수·입버릇 횟수·물음표 비율을 세는 규칙을 밝힌다`() {
+        val definitions = textsOf(RecapDefinitions.of(respectMissing, null, null, null))
+
+        assertTrue(definitions.getValue("message_count").contains("사진·동영상·이모티콘·삭제된 메시지도"))
+        assertTrue(definitions.getValue("phrase_count").contains("'ㅇㅋㅇㅋ'는 'ㅇㅋ' 2번으로 세고 'ㅇㅋㅇㅋ'로도 따로 1번 세요."))
+        assertTrue(definitions.getValue("question_ratio").contains("물음표(? 또는 ？)가 하나라도 든 내 말풍선 수를 분석 기간 내 말풍선 전부(사진·이모티콘 포함)로 나눈 값"))
+    }
+
     private fun textsOf(definitions: RecapDefinitions): Map<String, String> = definitions.toList().associate { definition -> definition.key to definition.text }
 }

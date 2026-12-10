@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -99,7 +100,30 @@ class DossierMessagesTest {
 
         val style = tally(messages).stats.style
 
-        assertEquals(MessageStyle(2.8, 0.75, 1.3, 2, 0.25, 0.25, 6), style)
+        assertEquals(MessageStyle(2.8, 0.75, 1.3, 2, 0.25, 0.25, 6, 1), style)
+    }
+
+    @Test
+    fun `물음표 비율은 반각·전각 물음표가 든 말풍선 수를 사진까지 포함한 본인 말풍선 전부로 나눈다`() {
+        val messages = selves(listOf("밥 ㄱ?", "언제 와？", "몰라??", "응", "사진", "이모티콘"))
+
+        val style = tally(messages).stats.style
+
+        assertEquals(3, style.questionCount)
+        assertEquals(0.5, style.questionRatio)
+    }
+
+    @Test
+    fun `입버릇은 말풍선 안에 나온 자리를 모두 세고 ㅇㅋㅇㅋ는 ㅇㅋ 2번과 ㅇㅋㅇㅋ 1번으로 센다`() {
+        val real = TestDossiers.readReal()
+        val messages = selves(listOf("4월첫재쭈 ㄱㄱㅍ", "ㄱㄱ?", "롤ㄱ?", "ㅇㅋㅇㅋ", "ㅇㅋ", "ㄱㄱ ㄱㄱ"))
+
+        val counted = assertNotNull(tally(messages, real).stats.words.phrasesCounted).toList().associate { tally -> tally.key to tally.count }
+
+        assertEquals(4, counted["gogo"])
+        assertEquals(2, counted["giyeok_q"])
+        assertEquals(3, counted["ok"])
+        assertEquals(1, counted["okok"])
     }
 
     @Test

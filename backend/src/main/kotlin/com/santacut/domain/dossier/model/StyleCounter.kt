@@ -4,7 +4,7 @@ import com.santacut.domain.analysis.model.ScoringMessage
 import java.time.Duration
 
 /**
- * 본인 메시지 모양을 쌓는다. 길이와 비율은 글 메시지의 코드 포인트로, 연속 묶음은 모든 본인 메시지로 센다.
+ * 본인 메시지 모양을 쌓는다. 길이와 비율은 글 메시지의 코드 포인트로, 연속 묶음과 물음표 비율의 분모는 모든 본인 메시지로 센다.
  * 상대 메시지가 끼거나 앞 본인 메시지와 [BURST_GAP]보다 벌어지면 새 묶음이다.
  */
 class StyleCounter {
@@ -32,7 +32,7 @@ class StyleCounter {
         textCount++
         totalLength += length
         if (length <= SHORT_LENGTH) shortCount++
-        if (QUESTION in text) questionCount++
+        if (QUESTION_MARKS.any(text::contains)) questionCount++
         if (EXCLAIM in text) exclaimCount++
         longest = maxOf(longest, length)
     }
@@ -43,7 +43,7 @@ class StyleCounter {
     fun stats(): MessageStyle = MessageStyle(
         DossierRatios.average(totalLength, textCount), DossierRatios.ratio(shortCount, textCount),
         DossierRatios.average(burstTotal.toLong(), burstCount), longestBurst,
-        DossierRatios.ratio(questionCount, textCount), DossierRatios.ratio(exclaimCount, textCount), longest,
+        DossierRatios.ratio(questionCount, burstTotal), DossierRatios.ratio(exclaimCount, textCount), longest, questionCount,
     )
 
     private fun startBurst() {
@@ -56,7 +56,11 @@ class StyleCounter {
 
     companion object {
         const val SHORT_LENGTH = 5
-        private const val QUESTION = '?'
+        /**
+         * 물음표 말풍선으로 보는 부호(반각 ?, 전각 ？). 한 말풍선에 여러 번 나와도 하나로 센다. 물음표 비율의 분모는 분석 기간 본인 말풍선 전부(사진·이모티콘 포함)다
+         * (이슈 #217: 사용자가 손으로 센 82/244와 같은 정의). 결과 화면 정의([com.santacut.domain.roast.model.RecapDefinitions])에도 이 규칙을 밝힌다.
+         */
+        val QUESTION_MARKS = listOf('?', '？')
         private const val EXCLAIM = '!'
         /** 앞 본인 메시지와 이 간격 안이면 같은 연타 묶음이다. 결과 화면의 지표 기준([com.santacut.domain.roast.model.RecapDefinitions])에도 이 값을 밝힌다. */
         val BURST_GAP: Duration = Duration.ofMinutes(3)
