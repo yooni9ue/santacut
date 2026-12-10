@@ -3,7 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import { type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { formatDeliveryDate, formatKoreanDate, scopeDetails, type AnalysisScope, type RecapDefinitions, type RecapReport, type RecapResponse, type ScoreFormula } from "@/lib/results";
+import { formatDeliveryDate, formatKoreanDate, scopeDetails, speakerCountLine, timingLine, type AnalysisScope, type RecapDefinitions, type RecapReport, type RecapResponse, type ScoreFormula } from "@/lib/results";
+import { rankingBasis } from "@/lib/rankings";
 import { recap } from "@/test/recap-deck";
 import { LowConfidenceNote, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 import { ResultExtras } from "./result-extras";
@@ -92,4 +93,41 @@ test("the simulated delivery time shows a Seoul date and rough time of day, neve
   expect(formatDeliveryDate("2026-12-25T14:59:00Z")).toBe("12월 25일 밤");
   expect(formatKoreanDate("2026-12-25T15:31:00Z")).not.toMatch(/\d+:\d{2}|분/);
   expect(formatKoreanDate(null)).toBe("계산 중");
+});
+
+test("the scope notice lists messages per speaker with the server labels, and hides the line for older results (#217)", () => {
+  const counts = { ...scope, speaker_counts: [{ speaker: "본인", count: 412 }, { speaker: "상대1", count: 300 }, { speaker: "상대2", count: 168 }] };
+  expect(speakerCountLine(counts)).toBe("본인 412개 · 상대1 300개 · 상대2 168개");
+  const { rerender } = render(<ScopeNotice scope={counts} />);
+  expect(screen.getByRole("region", { name: "분석 범위" })).toHaveTextContent("화자별 메시지: 본인 412개 · 상대1 300개 · 상대2 168개");
+  rerender(<ScopeNotice scope={{ ...scope, speaker_counts: null }} />);
+  expect(screen.getByRole("region", { name: "분석 범위" })).not.toHaveTextContent("화자별");
+  expect(speakerCountLine(scope)).toBeNull();
+});
+
+test("the new counting definitions show in the collapsible criteria in server order", () => {
+  const items = [{ key: "message_count", title: "메시지 수", text: "말풍선 하나가 하나예요." }, { key: "phrase_count", title: "입버릇 횟수", text: "나온 자리를 모두 세요." }, { key: "question_ratio", title: "물음표 비율", text: "물음표가 든 내 말풍선 수예요." }];
+  const { container } = render(<ScoreDefinitions definitions={{ ...definitions, items }} />);
+  expect([...container.querySelectorAll("dt")].map(node => node.textContent)).toEqual(["메시지 수", "입버릇 횟수", "물음표 비율"]);
+});
+
+test("generation time shows in seconds with one decimal and drops what the server has not measured (#217)", async () => {
+  expect(timingLine({ scored_ms: 6420, report_ms: 12_345 })).toBe("점수 6.4초 · 보고서 생성 12.3초");
+  expect(timingLine({ scored_ms: 6420, report_ms: null })).toBe("점수 6.4초");
+  expect(timingLine(null)).toBeNull();
+  expect(timingLine(undefined)).toBeNull();
+  renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, timing: { scored_ms: 6420, report_ms: 48_210 } });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(region.querySelector(".flow-recap-timing")).toHaveTextContent("생성 시간 점수 6.4초 · 보고서 생성 48.2초");
+});
+
+test("older recaps without timing show no generation time", async () => {
+  renderDeck({ ...recap, report, report_pending: false, recap_pending: false });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(region.querySelector(".flow-recap-timing")).toBeNull();
+});
+
+test("the ranking basis shows the participant count and the Seoul time it was computed (#217)", () => {
+  expect(rankingBasis({ participant_count: 1280, computed_at: "2026-12-10T05:03:00Z" })).toBe("참가자 1,280명 · 12월 10일 14:03 기준");
+  expect(rankingBasis({ participant_count: 0, computed_at: null })).toBe("참가자 0명");
 });
