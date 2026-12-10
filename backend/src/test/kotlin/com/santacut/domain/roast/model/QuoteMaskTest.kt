@@ -33,6 +33,12 @@ class QuoteMaskTest {
     }
 
     @Test
+    fun `직함에 붙은 호칭은 이름이 아니라 가리지 않는다`() {
+        assertEquals("기사님 오셨어", quoteOf("기사님 오셨어"))
+        assertEquals("작가님 사인 받음", quoteOf("작가님 사인 받음"))
+    }
+
+    @Test
     fun `참여자 이름에 붙은 호칭은 가린다`() {
         assertEquals("○○ 언제 와", quoteOf("민지님 언제 와", listOf("김민지")))
     }
