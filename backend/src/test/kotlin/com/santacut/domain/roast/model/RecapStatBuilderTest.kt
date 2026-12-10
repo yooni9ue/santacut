@@ -29,13 +29,13 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `시간대 카드는 가장 많이 보낸 시를 크게 찍고 비교는 그 비율과 같은 줄에 배수로 둔다`() {
+    fun `시간대 카드는 가장 많이 보낸 시를 크게 찍고 방 집계가 없으면 덧붙는 비율에 기준 분포 비교를 붙이지 않는다`() {
         val time = cardOf(TestRecapStats.heavy, RecapStatKind.TIME)
 
         assertEquals("올해 가장 자주 출몰한 시간은…", time.teaser)
         assertEquals("밤 11시", time.bigValue)
         assertNull(time.comparison)
-        assertEquals("새벽 비율 31% · 보통 사람의 5.2배", time.secondaryLine)
+        assertEquals("새벽 비율 31%", time.secondaryLine)
         assertEquals("night_ratio", time.secondaryMetricKey)
         assertEquals(RecapStatChart("bar24", TestRecapStats.heavy.clock.hourly, 23), time.chart)
         assertEquals(RecapReveal.SLOT, time.reveal())
@@ -59,8 +59,8 @@ class RecapStatBuilderTest {
 
         assertEquals("올해 제일 많이 친 입버릇은…", habit.teaser)
         assertEquals("'ㄱㄱ' 141번", habit.bigValue)
-        assertEquals(ChipNote.ofPhrase(false, 141, 3_300, GOGO_BASELINE), habit.comparison, "근거 칩과 같은 분모(글 메시지 수)로 계산한다")
-        assertEquals("보통 사람의 5.3배", habit.comparison)
+        assertEquals(ChipNote.ofPhrase(false, 141, 3_300), habit.comparison, "근거 칩과 같은 분모(글 메시지 수)로 계산한다")
+        assertEquals("말풍선 23개 중 1개꼴", habit.comparison, "보통 사람과 견주지 않는다(2026-12-10)")
         assertEquals("2위 '진짜' 31번", habit.secondaryLine)
         assertTrue(isVariant(habit, RecapStatKeys.HABIT_TOP_GAP), habit.santaAside)
         assertEquals("phrase_gogo", habit.metricKey)
@@ -72,7 +72,7 @@ class RecapStatBuilderTest {
 
         assertEquals("올해의 시그니처 멘트는…", habit.teaser)
         assertEquals("'ㄱ?' 12번", habit.bigValue)
-        assertEquals("보통 사람의 4.7배", habit.comparison)
+        assertFalse(habit.comparison.orEmpty().contains("보통 사람"), habit.comparison)
         assertEquals("입버릇 1위는 '진짜' 40번", habit.secondaryLine)
     }
 
@@ -92,7 +92,7 @@ class RecapStatBuilderTest {
 
         assertEquals("올해 제일 많이 친 입버릇은…", habit.teaser)
         assertEquals("'빨리' 38번", habit.bigValue)
-        assertEquals("보통 사람의 4.4배", habit.comparison)
+        assertEquals("말풍선 23개 중 1개꼴", habit.comparison, "보통 사람과 견주지 않고 본인 값만 쓴다(2026-12-10)")
         assertEquals("2위 '진짜' 20번", habit.secondaryLine)
     }
 
@@ -107,7 +107,7 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `13차 - 시간대 카드의 덧붙는 비교는 방 집계가 있으면 같은 방 남들과 개수로 견준다`() {
+    fun `13차 - 시간대 카드의 덧붙는 비교는 같은 방 남들과만 견주고 분모를 밝히며 길이 상한에 넘치면 싣지 않는다`() {
         val heavy = TestRecapStats.heavy
         val night = heavy.clock.hourly.slice(0..4).sum()
         val others = RoomBuckets(night * OTHERS_PER_NIGHT, night, 0, 0, 0)
@@ -115,7 +115,8 @@ class RecapStatBuilderTest {
 
         val time = cardOf(withRoom, RecapStatKind.TIME)
 
-        assertTrue(time.secondaryLine.orEmpty().contains("방 평균의 "), time.secondaryLine)
+        val line = time.secondaryLine.orEmpty()
+        assertTrue("방 평균" !in line && ("배" !in line || "나를 뺀 4명 비율의 " in line), line)
         assertFalse(time.secondaryLine.orEmpty().contains("보통 사람의"), time.secondaryLine)
     }
 
@@ -140,19 +141,19 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `입버릇이 길어 횟수와 함께 열 자를 넘으면 입버릇만 크게 찍고 횟수는 덧붙는 사실로 옮기며 큰 배수는 묶어 말한다`() {
+    fun `입버릇이 길어 횟수와 함께 열 자를 넘으면 입버릇만 크게 찍고 횟수는 덧붙는 사실로 옮긴다`() {
         val habit = cardOf(withPhrases(TestRecapStats.heavy, listOf(tally("merikeuriseumaseu", "메리크리스마스", 1_234))), RecapStatKind.HABIT)
 
         assertEquals("'메리크리스마스'", habit.bigValue)
         assertEquals("올해 1,234번 침", habit.secondaryLine)
-        assertEquals("보통 사람의 10배 이상", habit.comparison)
+        assertEquals("말풍선 3개 중 1개꼴", habit.comparison)
     }
 
     @Test
-    fun `둘이 나눈 대화는 남들 대신 보통 사람과 견주고 여럿이어야 맞는 문구를 쓰지 않는다`() {
+    fun `둘이 나눈 대화는 방 집계가 없으면 기준 분포와 견주지 않고 여럿이어야 맞는 문구를 쓰지 않는다`() {
         val stats = TestRecapStats.builderOf(TestRecapStats.average).cards(false, SEED, LIMIT).toList()
 
-        assertEquals("보통 사람의 4.7배", stats.single { stat -> stat.kind == RecapStatKind.HABIT }.comparison)
+        assertFalse(stats.single { stat -> stat.kind == RecapStatKind.HABIT }.comparison.orEmpty().contains("보통 사람"))
         PERSONAS.forEach { persona ->
             SEEDS.flatMap { seed -> TestRecapStats.builderOf(persona).cards(false, seed, LIMIT).toList() }.flatMap(::textsOf).forEach { text ->
                 PAIR_BANNED.forEach { word -> assertFalse(word in text, text) }
@@ -205,7 +206,7 @@ class RecapStatBuilderTest {
     }
 
     @Test
-    fun `따뜻한 말이 튀면 스타일 카드로 배수를 싣고 고맙다는 말풍선이 없으면 그 줄을 비운다`() {
+    fun `따뜻한 말이 튀면 스타일 카드로 싣되 기준 분포 배수는 싣지 않고 고맙다는 말풍선이 없으면 그 줄을 비운다`() {
         val kind = TestRecapStats.heavy.copy(words = TestRecapStats.heavy.words.copy(kindWords = KindCounts(mapOf("gomawo" to 500)), thanksCount = 0))
         val style = TestRecapStats.builderOf(kind).cards(true, SEED, LIMIT).toList().single { stat -> stat.kind == RecapStatKind.STYLE }
         val thanked = TestRecapStats.builderOf(kind.copy(words = kind.words.copy(thanksCount = 12))).cards(true, SEED, LIMIT).toList()
@@ -213,7 +214,7 @@ class RecapStatBuilderTest {
 
         assertEquals("kind_words_density", style.metricKey)
         assertEquals("500번", style.bigValue)
-        assertEquals("보통 사람의 6.1배", style.comparison)
+        assertNull(style.comparison)
         assertNull(style.secondaryLine)
         assertEquals("고맙다는 말풍선 12개", thanked.secondaryLine)
     }
@@ -243,7 +244,7 @@ class RecapStatBuilderTest {
         assertTrue(isVariant(mid, RecapStatKeys.HABIT_LAUGH_MID), mid.santaAside)
         assertNull(mid.comparison)
         assertTrue(isVariant(high, RecapStatKeys.HABIT_LAUGH), high.santaAside)
-        assertEquals("보통 사람의 4.6배", high.comparison)
+        assertNull(high.comparison, "기준 분포와 견주지 않는다(2026-12-10)")
     }
 
     @Test
@@ -374,7 +375,6 @@ class RecapStatBuilderTest {
     companion object {
         private const val SEED = 7
         private const val LIMIT = 4
-        private const val GOGO_BASELINE = 0.8
 
         /** 남들 말풍선을 본인 새벽 말풍선의 이 배로 두어 남들 새벽 비율을 10%로 만든다. */
         private const val OTHERS_PER_NIGHT = 10

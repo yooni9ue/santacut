@@ -126,7 +126,10 @@ object RecapHabitRule {
         return laughStrong && topMultiple < STRONG_PHRASE_MULTIPLE
     }
 
-    /** ㅋ·ㅎ 카드. 기준 분포로 읽을 수 없으면(말풍선이 모자람) 많은지 적은지 말할 수 없어 만들지 않는다. 무난한 쪽은 비교를 싣지 않는다. */
+    /**
+     * ㅋ·ㅎ 카드. 기준 분포로 읽을 수 없으면(말풍선이 모자람) 많은지 적은지 말할 수 없어 만들지 않는다. 기준 분포는 손으로 정한 값이라
+     * 카드를 고르는 데만 쓰고 비교 문구로 싣지 않는다(2026-12-10 오너 규칙: 검증하지 않은 비교 집단 금지).
+     */
     private fun laughDraft(context: RecapStatContext): RecapStatDraft? {
         val laugh = context.stats.laugh
         val reading = context.reading(DossierMetric.LAUGH_DENSITY)?.takeIf { laugh.laughCount > 0 } ?: return null
@@ -137,12 +140,7 @@ object RecapHabitRule {
             RecapSlot.RUN to run?.length?.toString(), RecapSlot.RUN_MONTH to run?.month?.let(DossierFormat::month),
             RecapSlot.RUN_HOUR to run?.hour?.let(RecapTimeRule::hourLabel),
         )
-        val comparison = when {
-            percentile <= LAUGH_LOW_PERCENTILE -> context.comparisonOf(reading)
-            percentile < LAUGH_HIGH_PERCENTILE -> null
-            else -> context.highComparisonOf(reading)
-        }
-        return RecapStatDraft(RecapStatKind.HABIT, laughKeyOf(percentile), DossierMetric.LAUGH_DENSITY.key, slots, comparison, null)
+        return RecapStatDraft(RecapStatKind.HABIT, laughKeyOf(percentile), DossierMetric.LAUGH_DENSITY.key, slots, null, null)
     }
 
     private fun laughKeyOf(percentile: Double): String = when {

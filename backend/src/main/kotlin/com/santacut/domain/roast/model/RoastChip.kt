@@ -5,18 +5,21 @@ import com.fasterxml.jackson.annotation.JsonInclude
 /**
  * 근거 카드에 찍는 서버 숫자 칩. 숫자는 늘 서버가 센 값이다. 예: "'고마워'" / "0번".
  *
- * @property note 칩 아래에 붙는 남들과의 비교 문구([ChipNote], 예: "상위 8%급"). 견줄 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
+ * @property note 칩 아래에 붙는 비교 문구([ChipNote], 예: "나를 뺀 4명 평균의 2.1배"). 견줄 근거가 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
+ *   2026-12-10 전 결과에는 손으로 정한 기준 분포와 견준 문구("상위 8%급", "보통 사람의 2.4배")가 남아 있을 수 있다.
+ * @property low 칩 값이 기준 분포의 가운데보다 적은 쪽인지. 비교 문구를 싣지 않게 된 뒤에도 대체 칭호·버릇 이름의 방향을 맞추려고 남긴다([isLowSide]). 참일 때만 저장한다.
  */
 data class RoastChip(
     val label: String,
     val value: String,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val note: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_DEFAULT) val low: Boolean = false,
 ) {
     /** 카드에 찍는 칩 글자. 이름과 값을 한 칸 띄워 잇는다(예: `'고마워' 0번`). */
     fun text(): String = "$label $value"
 
-    /** 칩 값이 보통보다 적은 쪽인지(비교 문구가 하위·N분의 1·드문 정도, [ChipNote.isLowSide]). 대체 칭호·버릇 이름을 적은 쪽 문구로 고를 때 쓴다. */
-    fun isLowSide(): Boolean = ChipNote.isLowSide(note)
+    /** 칩 값이 보통보다 적은 쪽인지([low], 예전 결과는 비교 문구로 판단, [ChipNote.isLowSide]). 대체 칭호·버릇 이름을 적은 쪽 문구로 고를 때 쓴다. */
+    fun isLowSide(): Boolean = low || ChipNote.isLowSide(note)
 
     /** 칩 이름에 작은따옴표로 든 말(입버릇 칩 `'수고'`의 수고). 없으면 null이다. */
     fun quotedPhrase(): String? = QUOTED.find(label)?.groupValues?.get(PHRASE_GROUP)
