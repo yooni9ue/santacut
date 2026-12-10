@@ -7,6 +7,7 @@ import com.santacut.TestParticipants.uniqueNickname
 import com.santacut.application.participant.command.RegisterParticipantCommand
 import com.santacut.application.participant.facade.ParticipantFacade
 import com.santacut.domain.analysis.model.AnalysisEvents
+import com.santacut.domain.analysis.model.AnalysisScope
 import com.santacut.domain.analysis.model.AnalysisJob
 import com.santacut.domain.analysis.model.AnalysisPayload
 import com.santacut.domain.analysis.model.AnalysisSubmission
@@ -16,6 +17,7 @@ import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.analysis.model.IdempotencyKey
 import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.Score
+import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.analysis.model.ScoredAssessment
 import com.santacut.domain.analysis.service.AssessmentService
 import com.santacut.domain.dossier.model.DossierDraft
@@ -35,6 +37,7 @@ import jakarta.servlet.http.Cookie
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.anyOf
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.everyItem
 import org.hamcrest.Matchers.greaterThanOrEqualTo
@@ -57,6 +60,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -222,7 +226,7 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[0].message_count").value(BUSY_MESSAGES))
             .andExpect(jsonPath("$.cards[0].big_value").value("2,000개"))
             .andExpect(jsonPath("$.cards[0].teaser").value(endsWith("에 보낸 말풍선은…")))
-            .andExpect(jsonPath("$.cards[0].comparison").value(startsWith("보통 사람의 ")))
+            .andExpect(jsonPath("$.cards[0].comparison").doesNotExist())
             .andExpect(jsonPath("$.cards[0].longest_streak_days").value(greaterThanOrEqualTo(MIN_BUSY_STREAK_DAYS)))
             .andExpect(jsonPath("$.cards[0].streak_line").value(endsWith(" 개근상")))
             .andExpect(jsonPath("$.cards[0].santa_aside").isString)
@@ -446,6 +450,54 @@ class RecapApiTest @Autowired constructor(
      * [recapPending]이면 팩폭 결과를 작가 문장을 기다리는 대체 문장 결과로 저장한다. [reportPlanned]면 장문 보고서도 기다리게 저장하고,
      * 그때 작가 문장은 반영해 둔다(보고서만 남은 상태). [report]가 있으면 그 보고서를 반영하고, [part]가 있으면 그 묶음만 반영한다.
      */
+    @Test
+    fun `2026-12-10 - 분석 범위와 점수·지표 기준을 싣고 근거 부족 항목을 뺀 총점의 바꾼 전후와 순위 모집단을 밝힌다`() {
+        val tally = TestDossiers.tally(TestDossiers.selves(DOSSIER_TEXTS)).withScope(SCOPE)
+        val session = participantWithResult(
+            listOf(80, 90, 55, 60), withRoast = true, withDossier = true, dossier = tally.toDraft(objectMapper.writeValueAsString(tally.stats)),
+            lowConfidence = LowConfidenceDimensions(listOf(ScoreDimension.RESPECTFUL_COMMUNICATION)), excludeLowConfidence = true,
+        )
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.scope.file_message_count").value(10_909))
+            .andExpect(jsonPath("$.scope.file_first_date").value("2019-04-01"))
+            .andExpect(jsonPath("$.scope.file_last_date").value("2026-12-07"))
+            .andExpect(jsonPath("$.scope.period_start").value("2026-01-01"))
+            .andExpect(jsonPath("$.scope.analyzed_message_count").value(880))
+            .andExpect(jsonPath("$.scope.sampled").value(false))
+            .andExpect(jsonPath("$.definitions.score_formula.version").value("EXCLUDE_LOW_CONFIDENCE"))
+            .andExpect(jsonPath("$.definitions.score_formula.total_hundredths").value(7800))
+            .andExpect(jsonPath("$.definitions.score_formula.total_before_hundredths").value(7225))
+            .andExpect(jsonPath("$.definitions.score_formula.excluded_dimensions", contains("respectful_communication")))
+            .andExpect(jsonPath("$.definitions.items[*].key", hasItems("weights", "score_formula", "cut_line", "burst", "service_rank", "comparison", "delivery")))
+            .andExpect(jsonPath("$.definitions.items[?(@.key == 'weights')].text", contains(startsWith("공감 30% · 응원 25% · 존중 25% · 협력 20%. 가중치는 산타컷이 정한 값"))))
+            .andExpect(jsonPath("$.definitions.items[?(@.key == 'score_formula')].text", contains(startsWith("근거 부족으로 총점에서 뺀 항목: 존중."))))
+            .andExpect(jsonPath("$.definitions.items[?(@.key == 'burst')].text", contains(containsString("3분 안에"))))
+            .andExpect(jsonPath("$.definitions.items[?(@.key == 'service_rank')].text", contains(containsString("점수를 받은 참가자"))))
+            .andExpect(jsonPath("$.cards[*].rank_label", everyItem(startsWith("참가자 "))))
+        mockMvc.perform(get(RESULT_PATH).cookie(session))
+            .andExpect(jsonPath("$.score_hundredths").value(7800))
+            .andExpect(jsonPath("$.score_formula.version").value("EXCLUDE_LOW_CONFIDENCE"))
+            .andExpect(jsonPath("$.score_formula.total_before_hundredths").value(7225))
+            .andExpect(jsonPath("$.low_confidence_dimensions", contains("respectful_communication")))
+    }
+
+    @Test
+    fun `2026-12-10 - 분석 범위를 세기 전 결과는 scope가 없고 옛 공식으로 낸 총점이라 밝힌다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.scope").doesNotExist())
+            .andExpect(jsonPath("$.definitions.score_formula.version").value("ALL_DIMENSIONS"))
+            .andExpect(jsonPath("$.definitions.score_formula.total_before_hundredths").doesNotExist())
+            .andExpect(jsonPath("$.definitions.items[?(@.key == 'score_formula')].text", contains(startsWith("이 결과는 네 항목을 모두 합산한 예전 공식"))))
+        mockMvc.perform(get(RESULT_PATH).cookie(session))
+            .andExpect(jsonPath("$.score_formula.version").value("ALL_DIMENSIONS"))
+            .andExpect(jsonPath("$.score_formula.excluded_dimensions", hasSize<Any>(0)))
+    }
+
     private fun participantWithResult(
         scores: List<Int>,
         withRoast: Boolean,
@@ -457,11 +509,13 @@ class RecapApiTest @Autowired constructor(
         reportPlanned: Boolean = false,
         report: RoastReport? = null,
         part: ReportPart? = null,
+        lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE,
+        excludeLowConfidence: Boolean = false,
     ): Cookie {
         val participant = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
         val now = clock.instant()
         val job = AnalysisJob.enqueue(participant.id, IdempotencyKey.from("key-" + UUID.randomUUID()), EMPTY_SUBMISSION, AnalysisPayload("{}"), now)
-        val score = Score.shrunk(scores.map { BigDecimal(it) }, LowConfidenceDimensions.NONE, null)
+        val score = Score.shrunk(scores.map { BigDecimal(it) }, lowConfidence, null, excludeLowConfidence = excludeLowConfidence)
         transactionTemplate.executeWithoutResult {
             val assessment = assessmentService.record(job, ScoredAssessment(score, 1, null, EarnedBadges(emptyList())), now)
             val fallback = roastService.fallbackDraft(score.hundredths, score.components, dossier, 0)
@@ -485,10 +539,15 @@ class RecapApiTest @Autowired constructor(
         private val COAL_SCORES = listOf(5, 5, 5, 5)
         private val EMPTY_SUBMISSION = AnalysisSubmission(DataSource.KAKAO, AnalysisEvents(emptyList()))
         private val DOSSIER_TEXTS = List(40) { "진짜 ㅋㅋㅋ 고마워" }
+
+        /** 오너 보고 파일(2019~2026 카카오톡)과 같은 모양의 분석 범위(합성 값). */
+        private val SCOPE = AnalysisScope(
+            10_909, LocalDate.of(2019, 4, 1), LocalDate.of(2026, 12, 7), LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 7), 880, 412, false, 880, 412,
+        )
         private const val BUSY_MESSAGES = 2_000
         private const val MAX_DECK_CARDS = 9
 
-        /** 30분 간격 2,000개는 3월 2일부터 40일 넘게 하루도 빠짐없이 이어져 개근상 줄이 나온다. 기준 분포 중앙값(1,500개) 위라 비교 문구가 붙는다. */
+        /** 30분 간격 2,000개는 3월 2일부터 40일 넘게 하루도 빠짐없이 이어져 개근상 줄이 나온다. 방 집계가 없어 비교 문구는 없다(기준 분포와 견주지 않는다, 2026-12-10). */
         private const val MIN_BUSY_STREAK_DAYS = 30
         private const val BUSY_INTERVAL_MINUTES = 30L
         private val BUSY_DOSSIER = TestDossiers.draft(TestDossiers.selves(List(BUSY_MESSAGES) { "진짜 ㅋㅋㅋ 고마워" }, BUSY_INTERVAL_MINUTES))
