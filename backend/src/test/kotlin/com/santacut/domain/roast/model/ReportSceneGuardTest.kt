@@ -99,6 +99,19 @@ class ReportSceneGuardTest {
     }
 
     @Test
+    fun `메시지가 없던 날을 쓴 문장은 서버 사실에 그 날이 있어도 빼고 마지막 대화 뒤 선물 도착일만 받는다`() {
+        val talked = ReportGrounds(
+            { null }, { null }, emptySet(), factText = "{\"facts\":[\"첫 ㄱㄱ 1월 9일\",\"선물 도착 12월 26일 새벽\"]}",
+            sceneOf = contexts::sceneOf, messageDays = contexts.messageDays(),
+        )
+        val guard = ReportSceneGuard(talked, setOf(SEOSAN_LINE))
+        assertEquals(ReportSceneGuard.DATE, guard.problemIn("첫 ㄱㄱ는 2026년 1월 9일 14:18이었어요."))
+        assertEquals(ReportSceneGuard.DATE, guard.problemIn("01-09에 처음 ㄱㄱ를 외쳤어요."))
+        assertNull(guard.problemIn("선물은 12월 26일 새벽에 도착해요."))
+        assertNull(guard.problemIn("3월 17일 오전에 서산을 물었어요."))
+    }
+
+    @Test
     fun `서버 사실에 없는 전체 평균이나 보통 사람 비교는 빼고 사실에 같은 말과 숫자가 있으면 받는다`() {
         val facts = ReportGrounds({ null }, { null }, setOf("72", "4"), factText = "{\"comparison\":\"전체 평균 72점\"}")
         assertEquals("보통 사람", facts.unbackedComparisonIn("보통 사람의 4배예요."))

@@ -2,6 +2,7 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.analysis.model.ScoringMessage
 import java.time.Duration
+import java.time.MonthDay
 
 /**
  * 작가에게 앞뒤 창을 보내는 본인 줄마다 그 줄 앞 [RADIUS]개, 뒤 [FORWARD_RADIUS]개 메시지(본인·상대, 가린 뒤). 리캡 12차(작가 프롬프트 16판)에서 더했다.
@@ -14,7 +15,14 @@ class LineContexts(
     private val glosses: Map<Int, List<String>> = emptyMap(),
     private val centers: Map<Int, ContextLine> = emptyMap(),
     private val scenes: Map<Int, SceneFact> = emptyMap(),
+    private val days: Set<MonthDay> = emptySet(),
 ) {
+    /**
+     * 분석한 메시지(본인·상대, 자리표시 포함)가 하나라도 있는 날(월·일, 한국 시각, 자정 경계). 보고서 문장의 날짜가 대화가 없던 날을 가리키는지 볼 때 쓴다(이슈 #217:
+     * 메시지가 없는 '1월 9일'을 첫 ㄱㄱ 날로 썼다). 창을 만들지 않았으면 비었고, 그때는 날짜를 따지지 않는다.
+     */
+    fun messageDays(): Set<MonthDay> = days
+
     /** [lineId]번 줄의 장면 사실([SceneFact], recap-report 13판). 창을 만들지 않은 줄이면 null이다. */
     fun sceneOf(lineId: Int): SceneFact? = scenes[lineId]
 
@@ -184,7 +192,7 @@ class LineContexts(
             }.toMap()
             val timeline = SceneTimeline.of(messages, selfIndices)
             val scenes = numbers.mapNotNull { number -> selfIndices.getOrNull(number - 1)?.let { center -> number to timeline.factAt(center, windowAt(messages, center)) } }.toMap()
-            return LineContexts(values, hidden, glosses, centers, scenes)
+            return LineContexts(values, hidden, glosses, centers, scenes, messages.map { message -> MonthDay.from(message.localTime) }.toSet())
         }
 
         /**

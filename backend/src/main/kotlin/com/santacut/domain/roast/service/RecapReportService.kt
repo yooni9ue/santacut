@@ -10,6 +10,7 @@ import com.santacut.domain.roast.model.RecapReportInput
 import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RecapStatCopy
 import com.santacut.domain.roast.model.ReportAnswer
+import com.santacut.domain.roast.model.ReportCounts
 import com.santacut.domain.roast.model.ReportDraft
 import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportGrounds
@@ -50,9 +51,12 @@ class RecapReportService(
     /** 보고서 호출이 켜져 있고([RoastModelProperties.reportEnabled]) 작가 모델이 설정돼 있는지. */
     fun isEnabled(): Boolean = properties.reportEnabled && roastClient.isEnabled()
 
-    /** 작가 입력 [brief]와 조서 [dossier], 근거 부족 항목 [lowConfidence]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이다. */
+    /**
+     * 작가 입력 [brief]와 조서 [dossier], 근거 부족 항목 [lowConfidence]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이고,
+     * 분석 기간 전체로 센 숫자([ReportCounts])도 조서 집계에서 함께 싣는다(이슈 #217).
+     */
     fun input(brief: RoastBrief, dossier: DossierDraft?, lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE): RecapReportInput =
-        brief.reportInput(extraFactsOf(dossier), lowConfidence)
+        brief.reportInput(extraFactsOf(dossier), lowConfidence, ReportCounts.of(dossier?.let(::statsOf)))
 
     /** 보고서 호출을 많아야 몇 번 하는지([RoastModelProperties.reportMaxAttempts]). 둘째 호출부터는 앞 호출이 떨어졌을 때만 한다. */
     fun maxAttempts(): Int = properties.reportMaxAttempts
@@ -170,12 +174,12 @@ class RecapReportService(
         if (group == null) answer.review(grounds) else answer.review(grounds, group)
 
     /**
-     * 인용 줄·상대 이름·다른 사람 말·장면 사실 검사는 작가 입력 [brief]에, 숫자 검사는 보고서 입력 글 [userText]에, 날짜·비교 말 검사는 대화 글을 뺀 서버 사실
+     * 인용 줄·사람 이름·다른 사람 말·장면 사실·대화 있는 날 검사는 작가 입력 [brief]에, 숫자 검사는 보고서 입력 글 [userText]에, 날짜·비교 말·횟수 검사는 대화 글을 뺀 서버 사실
      * ([RecapReportInput.withoutChat])에 기댄 검증 근거.
      */
     private fun groundsOf(brief: RoastBrief, userText: String, input: RecapReportInput): ReportGrounds = ReportGrounds(
-        brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText),
-        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief::partnerCopyIn,
+        brief::reportQuoteOf, { sentence -> brief.reportNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText),
+        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief.reportMessageDays(), brief::partnerCopyIn,
     )
 
     private fun parse(text: String): ReportAnswer? = try {
