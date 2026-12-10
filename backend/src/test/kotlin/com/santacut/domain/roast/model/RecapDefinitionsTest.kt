@@ -67,6 +67,7 @@ class RecapDefinitionsTest {
         assertTrue(definitions.getValue("message_count").contains("사진·동영상·이모티콘·삭제된 메시지도"))
         assertTrue(definitions.getValue("phrase_count").contains("'ㅇㅋㅇㅋ'는 'ㅇㅋ' 2번으로 세고 'ㅇㅋㅇㅋ'로도 따로 1번 세요."))
         assertTrue(definitions.getValue("question_ratio").contains("물음표(? 또는 ？)가 하나라도 든 내 말풍선 수를 분석 기간 내 말풍선 전부(사진·이모티콘 포함)로 나눈 값"))
+        assertTrue(definitions.getValue("question_ratio").contains("백분율은 소수 둘째 자리에서 반올림해 소수 첫째 자리까지 써요(예: 82개 ÷ 244개 = 33.6%)"))
     }
 
     private fun textsOf(definitions: RecapDefinitions): Map<String, String> = definitions.toList().associate { definition -> definition.key to definition.text }

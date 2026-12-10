@@ -52,7 +52,8 @@ class RecapDefinitions(private val values: List<RecapDefinition>) {
         /** 물음표 비율을 세는 법. */
         private fun questionRatio(): RecapDefinition = RecapDefinition(
             "question_ratio", "물음표 비율",
-            "물음표(? 또는 ？)가 하나라도 든 내 말풍선 수를 분석 기간 내 말풍선 전부(사진·이모티콘 포함)로 나눈 값이에요. 한 말풍선에 물음표가 여러 개여도 하나로 세요.",
+            "물음표(? 또는 ？)가 하나라도 든 내 말풍선 수를 분석 기간 내 말풍선 전부(사진·이모티콘 포함)로 나눈 값이에요. 한 말풍선에 물음표가 여러 개여도 하나로 세고, " +
+                "여러 줄로 쓴 말풍선은 모든 줄에서 찾아요. 백분율은 소수 둘째 자리에서 반올림해 소수 첫째 자리까지 써요(예: 82개 ÷ 244개 = 33.6%).",
         )
 
         private fun weights(): RecapDefinition = RecapDefinition(

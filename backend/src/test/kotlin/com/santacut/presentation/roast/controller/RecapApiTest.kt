@@ -63,6 +63,7 @@ import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -472,6 +473,10 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.scope.speaker_counts[2].speaker").value("상대2"))
             .andExpect(jsonPath("$.scope.speaker_counts[2].count").value(184))
             .andExpect(jsonPath("$.scope.sampled").value(false))
+            .andExpect(jsonPath("$.scope.first_message_at").value("2026-01-16 21:13"))
+            .andExpect(jsonPath("$.scope.last_message_at").value("2026-12-07 14:38"))
+            .andExpect(jsonPath("$.phrase_facts[?(@.phrase == '진짜')].count", contains(40)))
+            .andExpect(jsonPath("$.phrase_facts[?(@.phrase == '진짜')].first_at", contains("03-02 10:00")))
             .andExpect(jsonPath("$.definitions.score_formula.version").value("EXCLUDE_LOW_CONFIDENCE"))
             .andExpect(jsonPath("$.definitions.score_formula.total_hundredths").value(7800))
             .andExpect(jsonPath("$.definitions.score_formula.total_before_hundredths").value(7225))
@@ -550,6 +555,7 @@ class RecapApiTest @Autowired constructor(
         private val SCOPE = AnalysisScope(
             10_909, LocalDate.of(2019, 4, 1), LocalDate.of(2026, 12, 7), LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 7), 880, 244, false, 880, 244,
             SpeakerCounts(listOf(SpeakerCount("본인", 244), SpeakerCount("상대1", 452), SpeakerCount("상대2", 184))),
+            LocalDateTime.of(2026, 1, 16, 21, 13), LocalDateTime.of(2026, 12, 7, 14, 38),
         )
         private const val BUSY_MESSAGES = 2_000
         private const val MAX_DECK_CARDS = 9

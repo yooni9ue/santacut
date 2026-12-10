@@ -34,6 +34,7 @@ import java.math.BigDecimal
  * @property definitions 결과 화면 '점수와 지표 기준'에 싣는 정의 목록
  * @property scoreFormula 총점을 낸 공식과 바꾼 전후 값
  * @property timing 서버가 잰 생성 시간. 받은 시각을 모르는 옛 결과면 null이다.
+ * @property phraseFacts 본인 입버릇 기록(횟수와 처음 쓴 때, 이슈 #226). 조서 집계가 없거나 이 값을 세기 전 결과면 빈 목록이다.
  */
 data class RecapResult(
     val assessmentId: String,
@@ -51,6 +52,7 @@ data class RecapResult(
     val definitions: RecapDefinitionResults,
     val scoreFormula: ScoreFormulaResult,
     val timing: RecapTimingResult? = null,
+    val phraseFacts: RecapPhraseFactResults = RecapPhraseFactResults.EMPTY,
 ) {
     /**
      * 다시 조회해야 하는지. 순위가 아직이거나 작가 문장이나 장문 보고서를 기다리는 중이면 참이다. 지금 프론트는 이 값(`ranking_pending`)이 참인 동안만 다시 부르므로,
@@ -88,7 +90,7 @@ data class RecapResult(
          * 작가 문장을 기다리는 중이면([recapPending]) 덱을 숫자·기록 카드만으로 줄인다([RecapCards.pendingPart]). 저장한 장문 보고서 [report]가 있으면 싣는다.
          * 장문 보고서만 기다리는 중이면([reportPending]) 다 쓴 덱은 그대로 싣고 다시 조회만 하게 한다. 아직 쓰는 보고서 절 [reportSectionsPending]도 싣는다.
          * 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 싣고, 최신 평가가 아직 순위에 반영되지 않았을 때만 null이다.
-         * 생성 시간 [timing]이 있으면 싣는다. 조서 집계 [dossier]가 있으면 분석 범위([RecapScopeResult])와 방 정의를 싣는다. 정의 목록과 총점 공식은 늘 싣는다([RecapDefinitions]).
+         * 생성 시간 [timing]이 있으면 싣는다. 조서 집계 [dossier]가 있으면 분석 범위([RecapScopeResult]), 입버릇 기록([RecapPhraseFactResults]), 방 정의를 싣는다. 정의 목록과 총점 공식은 늘 싣는다([RecapDefinitions]).
          * 상위 비율은 참가자가 [ResultProfile.MIN_PARTICIPANTS_FOR_TOP_PERCENT]명 아래면 null이다(작은 모집단의 '상위 100%'는 꼴찌로 읽힌다).
          * 결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 순위로 채운다([RecapTopResult.rankWording]). 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구와 숫자·기록 카드 문구를 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
          */
@@ -119,7 +121,7 @@ data class RecapResult(
                 top, if (recapPending) cards.pendingPart() else cards, recapPending, report?.let(RecapReport::from), reportPending,
                 reportSectionsPending, dossier?.scope?.let(RecapScopeResult::from),
                 RecapDefinitionResults.from(RecapDefinitions.of(latest.scoreFormula(), dossier?.room, top.total, snapshot?.computedAt)),
-                ScoreFormulaResult.from(latest.scoreFormula()), timing?.let(RecapTimingResult::from),
+                ScoreFormulaResult.from(latest.scoreFormula()), timing?.let(RecapTimingResult::from), RecapPhraseFactResults.from(dossier),
             )
         }
     }

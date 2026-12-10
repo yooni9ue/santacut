@@ -1,6 +1,6 @@
 package com.santacut.domain.roast.model
 
-import com.santacut.domain.dossier.model.DossierRatios
+import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.PhraseTally
 
@@ -17,7 +17,8 @@ data class ReportCounts(val facts: List<String>, val rule: String = RULE) {
     companion object {
         const val RULE = "횟수·비율·메시지 수는 facts와 stat_cards·extra_facts·count_facts에 있는 값만 그대로 쓴다. transcript와 contexts는 일부만 뽑은 말풍선이라 " +
             "거기서 세거나 '처음 쓴 날'을 짐작하지 않는다. 입버릇 횟수는 말풍선 안에 나온 자리를 모두 센 값이다(ㅇㅋㅇㅋ는 ㅇㅋ 2번이고 ㅇㅋㅇㅋ로도 따로 1번 센다). " +
-            "물음표 비율은 물음표(? 또는 ？)가 든 본인 말풍선 수를 분석 기간 본인 말풍선 전부(사진·이모티콘 포함)로 나눈 값이다. 사람 이름은 쓰지 않고 다른 사람은 '상대'로만 부른다."
+            "물음표 비율은 물음표(? 또는 ？)가 든 본인 말풍선 수를 분석 기간 본인 말풍선 전부(사진·이모티콘 포함)로 나눈 값이고, " +
+            "백분율은 소수 둘째 자리에서 반올림한 소수 첫째 자리 값을 count_facts 그대로 쓴다(정수로 다시 반올림하지 않는다). 사람 이름은 쓰지 않고 다른 사람은 '상대'로만 부른다."
 
         private const val PERCENT = 100.0
         private const val SELF = "본인"
@@ -31,13 +32,11 @@ data class ReportCounts(val facts: List<String>, val rule: String = RULE) {
                 scope?.let { range -> "분석 기간 전체 말풍선 ${range.analyzedMessageCount}개" },
                 "$SELF 말풍선 ${stats.messageCount()}개(사진·이모티콘 포함)",
                 "$SELF 글 말풍선 ${stats.textCount()}개(사진·이모티콘 제외)",
-                stats.style.questionCount?.let { count -> "물음표 든 $SELF 말풍선 ${count}개(${percentOf(stats.style.questionRatio)}%)" },
+                stats.style.questionCount?.let { count -> "물음표 든 $SELF 말풍선 ${count}개(${DossierFormat.percentTenth(stats.style.questionRatio * PERCENT)})" },
             )
             val phrases = stats.words.phrasesCounted?.toList().orEmpty().map(::phraseFact)
             return ReportCounts(volume + speakers + phrases)
         }
-
-        private fun percentOf(ratio: Double): String = DossierRatios.tenth(ratio * PERCENT).toString()
 
         /** `'ㄱㄱ' 24번`. 묶어 센 표면형이 여럿이라 묶음 횟수가 다르면 묶음 횟수도 붙인다. */
         private fun phraseFact(tally: PhraseTally): String {

@@ -67,7 +67,7 @@ object StatSlots {
         "short_ratio" to DossierFormat.percent(stats.style.shortRatio * PERCENT),
         "burst_avg" to DossierFormat.decimal(stats.style.burstAvg, PIECES),
         "burst_max" to DossierFormat.amount(stats.style.burstMax.toDouble(), PIECES),
-        "question_ratio" to DossierFormat.percent(stats.style.questionRatio * PERCENT),
+        "question_ratio" to DossierFormat.percentTenth(stats.style.questionRatio * PERCENT),
         "exclaim_ratio" to DossierFormat.percent(stats.style.exclaimRatio * PERCENT),
         "longest_message_length" to DossierFormat.amount(stats.style.longestMessageLength.toDouble(), CHARACTERS),
     )

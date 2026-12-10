@@ -15,12 +15,16 @@ import java.time.ZoneId
  * @property partner 다른 참여자가 보낸 메시지면 `상대`, `상대1` 같은 화자 표시, 본인 메시지면 null이다.
  * 원본 파일 제출에서만 채운다. null이면 JSON에 쓰지 않아 이벤트 제출의 요청 해시가 바뀌지 않는다.
  * 상대 메시지는 작업 페이로드에만 있으므로 작업이 끝나면 함께 지워진다.
+ * @property hiddenQuestion 원본 파일의 말풍선 본문에 물음표가 있었지만 [text]로 남긴 앞부분에는 없으면 참이다(긴 본문을 자른 경우 등, 이슈 #226).
+ * 물음표 말풍선 수를 본문 전체 기준으로 세게 한다. 그 밖에는 null이라 JSON에 쓰지 않고 요청 해시도 바뀌지 않는다.
  */
 data class AnalysisEvent(
     val occurredAt: Instant,
     val text: String,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val partner: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val hiddenQuestion: Boolean? = null,
 ) {
     fun isSelf(): Boolean = partner == null
 
@@ -34,7 +38,7 @@ data class AnalysisEvent(
 
     /** [zone] 시각으로 바꾼 채점용 메시지. */
     fun toScoringMessage(zone: ZoneId): ScoringMessage =
-        ScoringMessage(LocalDateTime.ofInstant(occurredAt, zone), text, partner ?: ScoringMessage.SELF)
+        ScoringMessage(LocalDateTime.ofInstant(occurredAt, zone), text, partner ?: ScoringMessage.SELF, hiddenQuestion == true)
 
     companion object {
         /** 이벤트 본문 하나의 최대 글자 수. 원본 파일에서 읽은 더 긴 메시지는 이 길이로 자른다. */

@@ -2,6 +2,7 @@ package com.santacut.domain.dossier.model
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
+import java.time.LocalDateTime
 
 /**
  * 입버릇 허용 어휘 사전(phrases.json의 phrases). JSON에서는 배열 하나로 읽는다.
@@ -31,18 +32,22 @@ class PhraseEntries @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
         values.forEachIndexed { index, entry -> counts.add(index, entry.countIn(text)) }
     }
 
-    /** 본인 메시지 본문 [text]에서 어휘마다 센 횟수를 [counts]에, 표면형별 횟수를 [forms]에 더한다. */
-    fun addCountsIn(text: String, counts: EntryCounts, forms: FormCounts) {
+    /** 표면형마다 처음 쓴 때를 적을 빈 칸. */
+    fun emptyFormFirstTimes(): FormFirstTimes = FormFirstTimes.ofSizes(values.map { entry -> entry.forms.size() })
+
+    /** [time]에 보낸 본인 메시지 본문 [text]에서 어휘마다 센 횟수를 [counts]에, 표면형별 횟수를 [forms]에 더하고, 처음 나온 표면형의 때를 [firsts]에 적는다. */
+    fun addCountsIn(text: String, counts: EntryCounts, forms: FormCounts, firsts: FormFirstTimes, time: LocalDateTime) {
         values.forEachIndexed { index, entry ->
             val perForm = entry.countsIn(text)
             counts.add(index, perForm.sum())
             forms.add(index, perForm)
+            firsts.noteAt(index, perForm, time)
         }
     }
 
-    /** [counts]로 쌓은 횟수 중 한 번 이상 나온 어휘. 표면형별 횟수 [forms]로 가장 많이 친 꼴을 함께 담는다. */
-    fun hitsOf(counts: EntryCounts, forms: FormCounts? = null): PhraseHits =
-        PhraseHits(values.mapIndexed { index, entry -> PhraseHit(entry, counts[index], forms?.get(index)) }.filter { hit -> hit.count > 0 })
+    /** [counts]로 쌓은 횟수 중 한 번 이상 나온 어휘. 표면형별 횟수 [forms]로 가장 많이 친 꼴을, [firsts]로 그 꼴을 처음 쓴 때를 함께 담는다. */
+    fun hitsOf(counts: EntryCounts, forms: FormCounts? = null, firsts: FormFirstTimes? = null): PhraseHits =
+        PhraseHits(values.mapIndexed { index, entry -> PhraseHit(entry, counts[index], forms?.get(index), firsts?.get(index)) }.filter { hit -> hit.count > 0 })
 
     /** [counts]로 쌓은 횟수를 key별로. 한 번도 나오지 않은 어휘도 0으로 담는다. */
     fun countsOf(counts: EntryCounts): Map<String, Int> = values.mapIndexed { index, entry -> entry.key to counts[index] }.toMap()
