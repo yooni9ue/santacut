@@ -25,13 +25,16 @@ class ParticipantFacade(
     private val rankingService: RankingService,
     private val clock: Clock,
 ) {
-    /** 닉네임과 지역을 확인해 참가자를 등록하고 바로 로그인 세션을 연다. */
+    /**
+     * 닉네임과 지역을 확인해 참가자를 등록하고 바로 로그인 세션을 연다. 지금 세션의 참가자가 이미 그 닉네임이면 새로 등록하지 않고 그 참가자로 새 세션을 연다
+     * (같은 닉네임으로 다시 분석하려다 NICKNAME_TAKEN에 막히지 않게). 이때 지역은 바꾸지 않는다.
+     */
     @Transactional
     fun register(command: RegisterParticipantCommand): RegisteredParticipantResult {
         val nickname = Nickname.from(command.nickname)
         regionService.verifySupported(command.regionCode)
         val now = clock.instant()
-        val participant = participantService.register(nickname, command.regionCode, now, command.clientIp)
+        val participant = participantService.registerOrResume(nickname, command.regionCode, now, command.clientIp, command.currentParticipantId)
         val sessionToken = sessionService.open(participant, now)
         return RegisteredParticipantResult.from(participant, sessionToken)
     }
