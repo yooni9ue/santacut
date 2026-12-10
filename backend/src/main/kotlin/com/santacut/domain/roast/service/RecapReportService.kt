@@ -188,7 +188,8 @@ class RecapReportService(
      */
     private fun groundsOf(brief: RoastBrief, userText: String, input: RecapReportInput): ReportGrounds = ReportGrounds(
         brief::reportQuoteOf, { sentence -> brief.reportNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText),
-        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief.reportMessageDays(), brief::partnerCopyIn,
+        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief.reportMessageDays(), brief::reportSentAtOf,
+        brief::partnerCopyIn,
     )
 
     private fun parse(text: String): ReportAnswer? = try {

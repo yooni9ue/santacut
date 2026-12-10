@@ -32,6 +32,18 @@ class QuoteTextTest {
     }
 
     @Test
+    fun `보고서 인용은 같은 규칙으로 지우고 80자까지 남긴다`() {
+        val sentence = "어제 말한 거 그대로 하자 https://example.com 내일 일곱 시에 역 앞에서 보고 끝나면 같이 저녁 먹으러 가자"
+        val long = "가".repeat(QuoteText.REPORT_MAX_LENGTH + 5)
+
+        assertEquals("어제 말한 거 그대로 하자 내일 일곱 시에 역 앞에서 보고 끝나면 같이 저녁 먹으러 가자", QuoteText.render(sentence, null, QuoteText.REPORT_MAX_LENGTH))
+        assertTrue(QuoteText.render(sentence, null).endsWith("…"), "근거 카드는 20자에서 자른다")
+        val cut = QuoteText.render(long, null, QuoteText.REPORT_MAX_LENGTH)
+        assertEquals(QuoteText.REPORT_MAX_LENGTH, cut.codePointCount(0, cut.length))
+        assertTrue(cut.endsWith("…"))
+    }
+
+    @Test
     fun `참여자 이름과 호칭으로 부른 이름은 모든 줄의 말풍선에서 ○○로 가린다`() {
         val participants = TestRoasts.catalog.rules.participantNames(listOf("김가람", "이하늘"))
         val messages = listOf(
@@ -49,5 +61,19 @@ class QuoteTextTest {
             val quote = brief.quoteOf(lineId).orEmpty()
             listOf("가람", "하늘", "보람").forEach { name -> assertFalse(quote.contains(name), "$lineId: $quote") }
         }
+    }
+
+    @Test
+    fun `보고서 인용은 근거 카드 말풍선과 같이 이름을 가리되 자르지 않은 글과 보낸 시각을 준다`() {
+        val participants = TestRoasts.catalog.rules.participantNames(listOf("김가람", "이하늘"))
+        val messages = listOf(TestDossiers.self(TestDossiers.START, "가람아 내일 몇 시에 역 앞에서 볼지 정해서 알려 줘 늦지 말고"))
+        val brief = RoastBrief.compose(
+            messages, TestDossiers.tally(messages, TestRoasts.dossier).stats, GiftVerdict(TestRoasts.GIFT_SCORE),
+            TestRoasts.MIXED, TestRoasts.catalog, TestRoasts.dossier, participants,
+        )
+
+        assertTrue(brief.quoteOf(1).orEmpty().endsWith("…"))
+        assertEquals("○○아 내일 몇 시에 역 앞에서 볼지 정해서 알려 줘 늦지 말고", brief.reportQuoteOf(1))
+        assertEquals(TestDossiers.START, brief.reportSentAtOf(1))
     }
 }

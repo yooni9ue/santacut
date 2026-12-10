@@ -115,6 +115,36 @@ class RoastPendingTest {
     }
 
     @Test
+    fun `카드 문장을 아직 기다려도 보고서를 반영한 시각을 보고서 완성 시각으로 따로 남긴다`() {
+        val roast = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
+        val reported = SAVED_AT.plusSeconds(8)
+
+        assertNull(roast.reportSettledAt)
+        assertTrue(roast.completeReport(REPORT_JSON, reported))
+
+        assertEquals(reported, roast.reportSettledAt)
+        assertNull(roast.settledAt, "카드 문장이 남았으면 리캡 완성은 아니다")
+        assertTrue(roast.isPendingAt(reported))
+    }
+
+    @Test
+    fun `보고서를 부르지 않은 결과는 저장 시각이 보고서 완성 시각이고 부르면 반영 전까지 없다`() {
+        assertEquals(SAVED_AT, Roast.pending(assessment(), FALLBACK, SAVED_AT).reportSettledAt)
+        assertEquals(SAVED_AT, Roast.record(assessment(), WRITTEN, SAVED_AT).reportSettledAt)
+        assertEquals(SAVED_AT, Roast.record(assessment(), WRITTEN, SAVED_AT).copyFor(assessment(), SAVED_AT).reportSettledAt)
+        assertNull(Roast.record(assessment(), WRITTEN, SAVED_AT, reportPlanned = true).reportSettledAt)
+        assertNull(Roast.record(assessment(), WRITTEN, SAVED_AT).copyFor(assessment(), SAVED_AT, reportPlanned = true).reportSettledAt)
+    }
+
+    @Test
+    fun `보고서 대기 시간이 지나 끝나면 보고서 완성 시각이 없다`() {
+        val roast = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
+
+        assertFalse(roast.completeReport(REPORT_JSON, SAVED_AT.plus(Roast.RECAP_WAIT)))
+        assertNull(roast.reportSettledAt)
+    }
+
+    @Test
     fun `바로 저장한 결과는 작가 문장을 기다리지 않는다`() {
         val roast = Roast.record(assessment(), WRITTEN, SAVED_AT)
 
