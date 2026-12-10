@@ -118,7 +118,8 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
       {recap.scope && <ScopeNotice scope={recap.scope} />}
       <PhraseRecord facts={recap.phrase_facts} />
-      {timingLine(recap.timing) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing)}</p>}
+      {timingLine(recap.timing, recap.report_pending) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing, recap.report_pending)}</p>}
+      <p className="flow-recap-snapshot">리포트 본문(총점·카운트·컷)은 생성 시점에 고정돼 새로고침해도 바뀌지 않아요. 순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요.</p>
       <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 보고서</h2></div><span>{report ? `${report.sections.length}개 항목의 판정` : "작성 중"}</span></div>
       {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} />
         : <RecapReportSkeleton cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />}

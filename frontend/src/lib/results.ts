@@ -38,6 +38,7 @@ export interface AnalysisScope {
 /** One of the user's tracked phrases (#226): count over every own bubble in the period and first use ("MM-dd HH:mm", null for older results). */
 export interface PhraseFact { phrase: string; count: number; first_at: string | null }
 /** Server-measured generation time (#217): scored_ms until the score, report_ms (null while writing or after the wait cap) until cards and report were written. */
+/** report_ms: accepted → long-form report finished; null while the report is writing or when its wait timed out. */
 export interface RecapTiming { scored_ms: number; report_ms: number | null }
 export interface RecapDefinition { key: string; title: string; text: string }
 /** "점수와 지표 기준" (2026-12-10): server-written definitions plus the score formula. */
@@ -93,7 +94,8 @@ export interface RecapResponse {
   cards: RecapCard[];
 }
 /** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
-export interface RecapReportQuote { text: string; note: string | null; masked?: boolean }
+/** speaker is "본인" (names are masked); sent_at is Seoul "YYYY-MM-DD HH:mm". Older servers omit both. */
+export interface RecapReportQuote { text: string; note: string | null; masked?: boolean; speaker?: string | null; sent_at?: string | null }
 /** Section keys (prompt v6, 2026-12-09): ruling, nice, naughty, scenes, scores, advice; reports saved up to v5 keep overview, habits, role, scenes, scores, verdict, advice. In `scenes`, quotes[i] belongs with paragraphs[i]. */
 /** headline and facts arrived with report prompt v4 (2026-12-08); older reports omit them or send null and []. */
 export interface RecapReportSection { key: string; heading: string; headline?: string | null; facts?: string[]; paragraphs: string[]; quotes: RecapReportQuote[] }
@@ -243,6 +245,12 @@ export const phraseFactLine = (fact: PhraseFact) =>
 export const speakerCountLine = (scope: AnalysisScope) =>
   scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
-/** "점수 6.4초 · 보고서 생성 48.2초"; the report part is left out while report_ms is null, and the whole line when timing is missing. */
-export const timingLine = (timing: RecapTiming | null | undefined) =>
-  timing ? [`점수 ${seconds(timing.scored_ms)}`, ...(timing.report_ms != null ? [`보고서 생성 ${seconds(timing.report_ms)}`] : [])].join(" · ") : null;
+/** "점수 6.4초 · 보고서 생성 48.2초"; the report part says "보고서 생성 중" while it is writing and admits a missing record otherwise. No line without timing. */
+export function timingLine(timing: RecapTiming | null | undefined, reportPending = false) {
+  if (!timing) return null;
+  const report = timing.report_ms != null ? `보고서 생성 ${seconds(timing.report_ms)}` : reportPending ? "보고서 생성 중" : "보고서 생성 시간 기록 없음";
+  return `점수 ${seconds(timing.scored_ms)} · ${report}`;
+}
+/** "본인 · 2026.11.23 14:05" from a report quote's speaker and Seoul sent_at; null when the server sent neither. */
+export const quoteAttribution = (quote: RecapReportQuote) =>
+  [quote.speaker?.trim(), quote.sent_at?.trim() ? dotted(quote.sent_at.trim()) : null].filter(Boolean).join(" · ") || null;

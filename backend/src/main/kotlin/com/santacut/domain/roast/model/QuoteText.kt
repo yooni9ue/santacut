@@ -3,10 +3,14 @@ package com.santacut.domain.roast.model
 /**
  * 근거 카드 말풍선에 싣는 본인 말 표시. 서버가 원문에서 만든다.
  * 링크·전화번호·계좌번호처럼 보이는 숫자열을 지우고, 사람 이름과 사는 곳 이름을 ○○로 가린 뒤 [MAX_LENGTH]자에서 자르고 …을 붙인다.
+ * 장문 보고서 인용은 원문을 다 보여 주려고 같은 규칙으로 [REPORT_MAX_LENGTH]자까지 남긴다(이슈 #231).
  */
 object QuoteText {
     /** 말풍선 글자 수 상한(…포함, 코드 포인트). */
     const val MAX_LENGTH = 20
+
+    /** 장문 보고서 인용 글자 수 상한(…포함, 코드 포인트). 카톡 한 말풍선은 대개 이 안에 든다. */
+    const val REPORT_MAX_LENGTH = 80
 
     /** 가린 이름 자리 표시. */
     const val NAME_MASK = "○○"
@@ -36,15 +40,18 @@ object QuoteText {
      */
     fun isMasked(text: String): Boolean = NAME_MASK in text
 
-    /** 원문 [original]을 말풍선 표시로 바꾼다. [names]는 ○○로 가릴 이름 패턴이고 없으면 null이다. 지우고 나서 비면 빈 문자열이다. */
-    fun render(original: String, names: MaskPattern?): String {
+    /**
+     * 원문 [original]을 말풍선 표시로 바꾼다. [names]는 ○○로 가릴 이름 패턴이고 없으면 null이다. [maxLength]자를 넘으면 자른다(근거 카드 [MAX_LENGTH], 보고서 인용 [REPORT_MAX_LENGTH]).
+     * 지우고 나서 비면 빈 문자열이다.
+     */
+    fun render(original: String, names: MaskPattern?, maxLength: Int = MAX_LENGTH): String {
         val stripped = PHONE.replace(ACCOUNT.replace(LINK.replace(original, ""), ""), "")
         val masked = names?.maskIn(stripped, mutableListOf()) ?: stripped
-        return truncated(SPACES.replace(masked, SPACE).trim())
+        return truncated(SPACES.replace(masked, SPACE).trim(), maxLength)
     }
 
-    private fun truncated(text: String): String {
-        if (text.codePointCount(0, text.length) <= MAX_LENGTH) return text
-        return text.substring(0, text.offsetByCodePoints(0, MAX_LENGTH - ELLIPSIS.length)).trimEnd() + ELLIPSIS
+    private fun truncated(text: String, maxLength: Int): String {
+        if (text.codePointCount(0, text.length) <= maxLength) return text
+        return text.substring(0, text.offsetByCodePoints(0, maxLength - ELLIPSIS.length)).trimEnd() + ELLIPSIS
     }
 }

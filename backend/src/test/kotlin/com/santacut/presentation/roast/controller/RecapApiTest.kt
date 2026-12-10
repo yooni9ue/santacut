@@ -374,6 +374,10 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.report.sections[3].paragraphs.length()").value(2))
             .andExpect(jsonPath("$.report.sections[3].quotes[0].text").value(SCENE_QUOTE))
             .andExpect(jsonPath("$.report.sections[3].quotes[0].note").value(SCENE_NOTE))
+            .andExpect(jsonPath("$.report.sections[3].quotes[0].speaker").value(RoastReportQuote.SELF_SPEAKER))
+            .andExpect(jsonPath("$.report.sections[3].quotes[0].sent_at").value(SCENE_SENT_AT))
+            .andExpect(jsonPath("$.report.sections[3].quotes[1].speaker").value(nullValue()))
+            .andExpect(jsonPath("$.report.sections[3].quotes[1].sent_at").value(nullValue()))
             .andExpect(jsonPath("$.report.sections[0].quotes.length()").value(0))
             .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
     }
@@ -576,6 +580,7 @@ class RecapApiTest @Autowired constructor(
         private const val LEGACY_PROMPT_VERSION = 4
         private const val LEGACY_MODEL = "legacy-model"
         private const val SCENE_QUOTE = "이번 주 금요일 다 모여"
+        private const val SCENE_SENT_AT = "2026-03-14 21:05"
         private const val SCENE_NOTE = "3월, 모임 날짜를 정하던 중"
         private const val REPORT_HEADLINE = "이분은 밤 11시에 방을 깨웁니다"
         private const val REPORT_FACT = "밤 11시 말풍선 349개"
@@ -584,7 +589,7 @@ class RecapApiTest @Autowired constructor(
         private val REPORT = RoastReport(
             "밤 11시의 소집 담당자 분석 보고서", "총점 99.00점입니다. 밤 11시에 가장 많이 말합니다.",
             ReportSectionKind.entries.map { kind ->
-                val quotes = if (kind == ReportSectionKind.SCENES) listOf(RoastReportQuote(SCENE_QUOTE, SCENE_NOTE), RoastReportQuote("고마워 진짜", null)) else emptyList()
+                val quotes = if (kind == ReportSectionKind.SCENES) listOf(RoastReportQuote(SCENE_QUOTE, SCENE_NOTE, RoastReportQuote.SELF_SPEAKER, SCENE_SENT_AT), RoastReportQuote("고마워 진짜", null)) else emptyList()
                 RoastReportSection(kind.key, kind.heading, listOf("${kind.key} 첫 문단.", "${kind.key} 둘째 문단."), quotes, REPORT_HEADLINE, listOf(REPORT_FACT))
             },
             listOf("총점 99.00점입니다.", "밤 11시에 가장 많이 말합니다."),

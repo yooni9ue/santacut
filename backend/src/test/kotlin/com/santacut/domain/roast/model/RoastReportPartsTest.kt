@@ -70,6 +70,30 @@ class RoastReportPartsTest {
     }
 
     @Test
+    fun `마지막 묶음이 끝나야 보고서 완성 시각을 남기고 카드 문장이 남았으면 리캡 완성 시각은 없다`() {
+        val partDone = SAVED_AT.plusSeconds(5)
+        val lastDone = SAVED_AT.plusSeconds(9)
+
+        roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON, partDone)
+        assertNull(roast.reportSettledAt, "남은 묶음이 있으면 아직이다")
+        roast.applyReportPart(ReportSectionGroup.DEEDS.keys(), MERGED_JSON, lastDone)
+        roast.applyReportPart(ReportSectionGroup.EVIDENCE.keys(), MERGED_JSON, lastDone)
+
+        assertFalse(roast.isReportPendingAt(lastDone))
+        assertEquals(lastDone, roast.reportSettledAt)
+        assertNull(roast.settledAt)
+    }
+
+    @Test
+    fun `남은 묶음 없이 끝내도 보고서 완성 시각을 남긴다`() {
+        val finished = SAVED_AT.plusSeconds(20)
+
+        assertTrue(roast.finishReport(finished))
+
+        assertEquals(finished, roast.reportSettledAt)
+    }
+
+    @Test
     fun `판결 묶음이 실패하면 보고서 없이 대기를 끝내고 뒤에 온 묶음은 반영하지 않는다`() {
         assertTrue(ReportPart(ReportSectionGroup.LEAD, null).dropsReport())
         assertFalse(ReportPart(ReportSectionGroup.DEEDS, null).dropsReport())

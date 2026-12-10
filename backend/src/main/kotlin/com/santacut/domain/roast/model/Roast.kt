@@ -30,6 +30,8 @@ import java.util.UUID
  * @property reportSectionsPending 보고서를 묶음([ReportSectionGroup])으로 나눠 쓸 때 아직 끝나지 않은 절 key(쉼표로 잇는다). 보고서를 기다리는데 null이면
  *   아직 아무 묶음도 끝나지 않은 것(모든 절을 쓰는 중)이고, 기다리지 않으면 늘 null이다. [reportJson]은 그때까지 끝난 묶음을 합친 보고서다.
  * @property settledAt 카드 문장과 장문 보고서를 더 기다리지 않게 된 시각(리캡 완성 시각). 대기 시간이 지나 끝났거나 이 값이 생기기 전 결과면 null이다.
+ * @property reportSettledAt 장문 보고서를 더 기다리지 않게 된 시각(결과 반영, 실패 포함). 카드 문장 대기와 따로 남기며, 보고서를 부르지 않았으면 저장 시각이다.
+ *   보고서 대기 시간이 지나 끝났거나 이 값이 생기기 전 결과면 null이다(이슈 #231).
  *
  * 리캡은 완성되면 고정이다. 대기 시간([RECAP_WAIT])이 지나 조회가 이미 완성본으로 보여 준 뒤에 도착한 작가·보고서 결과는 반영하지 않는다.
  * 그래서 새로 고침해도 카드·보고서의 숫자가 바뀌지 않는다.
@@ -49,6 +51,7 @@ class Roast(
     reportPendingSince: Instant? = null,
     reportSectionsPending: String? = null,
     settledAt: Instant? = null,
+    reportSettledAt: Instant? = null,
 ) {
     @Id
     @Column(name = "id")
@@ -107,6 +110,11 @@ class Roast(
     var settledAt: Instant? = settledAt
         protected set
 
+    @Convert(converter = UtcInstantConverter::class)
+    @Column(name = "report_settled_at")
+    var reportSettledAt: Instant? = reportSettledAt
+        protected set
+
     fun isPendingAt(now: Instant): Boolean = pendingSince?.let { since -> now.isBefore(since.plus(RECAP_WAIT)) } == true
 
     /** [now]에 아직 장문 보고서를 기다리는 중인지. 대기 표시가 없거나 [RECAP_WAIT]가 지났으면 거짓이고, 그때 보고서가 없으면 카드만 보여 준다. */
@@ -121,6 +129,7 @@ class Roast(
         reportJson = json
         reportPendingSince = null
         reportSectionsPending = null
+        reportSettledAt = now
         settleIfDone(now)
         return true
     }
@@ -141,7 +150,10 @@ class Roast(
         reportJson = json
         val left = pending - keys.toSet()
         reportSectionsPending = left.joinToString(KEY_SEPARATOR).ifEmpty { null }
-        if (left.isEmpty()) reportPendingSince = null
+        if (left.isEmpty()) {
+            reportPendingSince = null
+            reportSettledAt = now
+        }
         settleIfDone(now)
         return true
     }
@@ -186,7 +198,7 @@ class Roast(
     fun copyFor(assessment: Assessment, copiedAt: Instant, reportPlanned: Boolean = false): Roast = Roast(
         UUID.randomUUID().toString(), assessment.id, assessment.userId, contentJson, promptVersion, model, copiedAt,
         reportJson = visibleReportJson().takeUnless { reportPlanned }, reportPendingSince = copiedAt.takeIf { reportPlanned },
-        settledAt = copiedAt.takeUnless { reportPlanned },
+        settledAt = copiedAt.takeUnless { reportPlanned }, reportSettledAt = copiedAt.takeUnless { reportPlanned },
     )
 
     companion object {
@@ -204,7 +216,7 @@ class Roast(
          */
         fun pending(assessment: Assessment, fallback: RoastDraft, recordedAt: Instant, reportPlanned: Boolean = false): Roast = Roast(
             UUID.randomUUID().toString(), assessment.id, assessment.userId, fallback.contentJson, fallback.promptVersion, fallback.model, recordedAt, recordedAt,
-            reportPendingSince = recordedAt.takeIf { reportPlanned },
+            reportPendingSince = recordedAt.takeIf { reportPlanned }, reportSettledAt = recordedAt.takeUnless { reportPlanned },
         )
 
         /**
@@ -214,6 +226,7 @@ class Roast(
         fun record(assessment: Assessment, draft: RoastDraft, recordedAt: Instant, reportJson: String? = null, reportPlanned: Boolean = false): Roast = Roast(
             UUID.randomUUID().toString(), assessment.id, assessment.userId, draft.contentJson, draft.promptVersion, draft.model, recordedAt,
             reportJson = reportJson, reportPendingSince = recordedAt.takeIf { reportPlanned }, settledAt = recordedAt.takeUnless { reportPlanned },
+            reportSettledAt = recordedAt.takeUnless { reportPlanned },
         )
     }
 }

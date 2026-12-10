@@ -16,6 +16,14 @@ class RecapTimingTest {
     }
 
     @Test
+    fun `보고서 완성 시각이 있으면 카드 문장을 기다리지 않고 보고서까지 걸린 밀리초를 잰다`() {
+        val timing = RecapTiming.of(assessment(ACCEPTED_AT), null, ACCEPTED_AT.plusMillis(REPORT_MILLIS))
+
+        assertEquals(RecapTiming(SCORED_MILLIS, REPORT_MILLIS), timing)
+        assertEquals(REPORT_MILLIS, RecapTiming.of(assessment(ACCEPTED_AT), ACCEPTED_AT.plusMillis(SETTLED_MILLIS), ACCEPTED_AT.plusMillis(REPORT_MILLIS))?.reportMillis)
+    }
+
+    @Test
     fun `리캡이 아직이면 완성 시간은 없고 받은 시각을 모르는 옛 평가는 재지 않는다`() {
         assertNull(RecapTiming.of(assessment(ACCEPTED_AT), null)?.reportMillis)
         assertNull(RecapTiming.of(assessment(null), ACCEPTED_AT))
@@ -29,6 +37,7 @@ class RecapTimingTest {
         private val ACCEPTED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
         private const val SCORED_MILLIS = 6_420L
         private const val SETTLED_MILLIS = 48_210L
+        private const val REPORT_MILLIS = 9_870L
         private const val SCORE = 7063
     }
 }

@@ -4,6 +4,7 @@ import com.santacut.TestRoasts
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -154,6 +155,28 @@ class ReportAnswerTest {
     }
 
     @Test
+    fun `인용에는 화자 본인과 보낸 한국 시각을 싣고 시각을 모르는 줄은 시각 없이 싣는다`() {
+        val timed = ReportGrounds(LINES::get, { null }, grounds.numbers, sentAtOf = { id -> SENT_AT.takeIf { id == 1 } })
+
+        val report = assertNotNull(answer.review(timed).report, answer.review(timed).reason)
+        val quotes = report.sections.single { section -> section.key == ReportSectionKind.SCENES.key }.quotes
+
+        assertEquals(listOf(RoastReportQuote.SELF_SPEAKER, RoastReportQuote.SELF_SPEAKER), quotes.map(RoastReportQuote::speaker))
+        assertEquals(listOf("2026-03-14 21:05", null), quotes.map(RoastReportQuote::sentAt))
+    }
+
+    @Test
+    fun `화자와 보낸 시각이 생기기 전에 저장한 인용은 둘 다 없이 읽힌다`() {
+        val stored = "{\"title\":\"보고서\",\"summary\":\"요약\",\"sections\":[{\"key\":\"scenes\",\"heading\":\"장면\",\"paragraphs\":[],\"quotes\":[{\"text\":\"고마워 진짜\"}]}]}"
+
+        val quote = assertNotNull(RoastReport.read(stored, TestRoasts.mapper)).sections.single().quotes.single()
+
+        assertEquals(RoastReportQuote("고마워 진짜"), quote)
+        assertNull(quote.speaker)
+        assertNull(quote.sentAt)
+    }
+
+    @Test
     fun `5판까지 저장한 옛 절 key와 제목의 보고서도 저장한 그대로 읽힌다`() {
         val report = assertNotNull(RoastReport.read(V5_STORED, TestRoasts.mapper))
 
@@ -250,6 +273,7 @@ class ReportAnswerTest {
             5 to "다들 조심히 들어가 오늘 즐거웠다",
         )
         private const val UNKNOWN_LINE = 99
+        private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 3, 14, 21, 5)
 
         /** 픽스처 보고서가 쓰는 숫자가 모두 든 입력 글(합성). */
         private const val INPUT_NUMBERS = "3,412개 23일 349개 73.90 65 +8.90 '고마워' 53번 '화이팅' 18번 82 76 70 64 30 25 20"

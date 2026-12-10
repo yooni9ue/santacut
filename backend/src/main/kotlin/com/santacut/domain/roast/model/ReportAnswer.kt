@@ -3,6 +3,7 @@ package com.santacut.domain.roast.model
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
+import java.time.format.DateTimeFormatter
 
 /**
  * 장문 보고서 작가(recap-report 프롬프트 4판부터, 6판은 착한 짓·나쁜 짓 장부 절) 응답. [review]가 서버 규칙으로 검사해 저장할 보고서([RoastReport])를 만든다.
@@ -129,8 +130,10 @@ data class ReportAnswer(
     }
 
     private fun quoteOf(quote: ReportAnswerQuote, grounds: ReportGrounds, sentences: Sentences, refs: Set<Int>): RoastReportQuote? {
-        val text = quote.lineId?.let(grounds.quoteOf) ?: return null
-        return RoastReportQuote(text, quote.note?.trim()?.takeIf { note -> note.isNotEmpty() && note.length <= MAX_NOTE_LENGTH && sentences.isClean(note, refs) })
+        val lineId = quote.lineId ?: return null
+        val text = grounds.quoteOf(lineId) ?: return null
+        val note = quote.note?.trim()?.takeIf { note -> note.isNotEmpty() && note.length <= MAX_NOTE_LENGTH && sentences.isClean(note, refs) }
+        return RoastReportQuote(text, note, RoastReportQuote.SELF_SPEAKER, grounds.sentAtOf(lineId)?.format(SENT_AT))
     }
 
     /**
@@ -214,6 +217,9 @@ data class ReportAnswer(
         private const val MAX_PARAGRAPHS = 4
         private const val MIN_PARAGRAPH_LENGTH = 80
         private const val MAX_NOTE_LENGTH = 40
+
+        /** 인용 줄을 보낸 한국 시각 표시 꼴([RoastReportQuote.sentAt]). */
+        private val SENT_AT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         /** 되풀이로 보는 문장 길이 하한. 묶음을 합칠 때([RoastReport.mergedWith])도 같은 기준으로 겹친 문장을 뺀다. */
         internal const val MIN_REPEAT_LENGTH = 10
         private val DIGIT = Regex("\\d")

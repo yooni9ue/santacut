@@ -52,7 +52,8 @@ class RoastLine(
     fun quoteWords(): List<String> = masked.filter { word -> HANGUL.containsMatchIn(word) } + names
 
     /** 이름 패턴 [names]로 가린 이 줄의 말풍선 표시. */
-    fun quoteBy(names: MaskPattern?): LineQuote = LineQuote(number, QuoteText.render(original, names), localTime, burst)
+    fun quoteBy(names: MaskPattern?): LineQuote =
+        LineQuote(number, QuoteText.render(original, names), localTime, burst, QuoteText.render(original, names, QuoteText.REPORT_MAX_LENGTH))
 
     companion object {
         private const val SEPARATOR = "|"
