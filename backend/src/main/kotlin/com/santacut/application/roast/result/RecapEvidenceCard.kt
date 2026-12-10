@@ -1,6 +1,7 @@
 package com.santacut.application.roast.result
 
 import com.santacut.domain.roast.model.EvidenceKind
+import com.santacut.domain.roast.model.QuoteText
 import com.santacut.domain.roast.model.RoastEvidence
 import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
@@ -32,6 +33,9 @@ data class RecapEvidenceCard(
     val kicker: String,
 ) : RecapCard {
     override fun at(index: Int): RecapCard = copy(index = index)
+
+    /** 말풍선에서 이름을 ○○로 가렸는지([QuoteText.isMasked]). 통계 카드(말풍선 없음)면 거짓이다. */
+    fun quoteMasked(): Boolean = quote?.let(QuoteText::isMasked) == true
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.valueOf(kind.name), scoreText, top.rank, top.topPercent, top.cardLabel(), ordinal = ordinal, quote = quote, chipText = chipText, chipNote = chipNote,
