@@ -48,6 +48,15 @@ object DossierFormat {
     /** 반올림한 정수 %. 23% */
     fun percent(value: Double): String = value.roundToInt().toString() + PERCENT_UNIT
 
+    /**
+     * 소수 둘째 자리에서 반올림(half-up)해 소수 첫째 자리까지 쓴 %. 끝이 0이어도 남긴다. 33.6%, 25.0%
+     * 물음표 비율처럼 사용자가 손으로 센 값(82/244 = 33.6%)과 대조하는 비율에 쓴다(이슈 #226).
+     */
+    fun percentTenth(value: Double): String {
+        val tenths = (value * TENTHS).roundToLong()
+        return "${tenths / TENTHS}.${tenths % TENTHS}$PERCENT_UNIT"
+    }
+
     /** 분을 10분 단위 시간대로 뭉갠다. 7분, 40분대, 2시간대, 2시간 40분대 */
     fun minutes(minutes: Int): String {
         if (minutes < MINUTE_BAND) return "${minutes}분"

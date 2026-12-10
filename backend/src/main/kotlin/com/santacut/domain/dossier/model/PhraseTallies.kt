@@ -19,7 +19,7 @@ class PhraseTallies @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructor
      * 문제가 된 어휘를 사전에서 지우면 배포만으로 모든 조서에서 사라지게 하려는 것이다.
      */
     fun refreshedBy(entries: PhraseEntries): PhraseTallies =
-        PhraseTallies(values.mapNotNull { tally -> entries.find(tally.key)?.tally(tally.count, tally.surface, tally.surfaceCount) })
+        PhraseTallies(values.mapNotNull { tally -> entries.find(tally.key)?.tally(tally.count, tally.surface, tally.surfaceCount, tally.firstAt) })
 
     /**
      * 카드에 찍는 횟수([PhraseTally.shownCount], 본인이 가장 많이 친 꼴의 횟수) 순으로 다시 늘어놓은 목록. 같으면 원래 순서다.

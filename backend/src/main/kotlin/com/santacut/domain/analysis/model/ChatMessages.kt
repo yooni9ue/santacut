@@ -24,13 +24,14 @@ class ChatMessages(private val values: List<ChatMessage>) {
 
     /**
      * 본인([selfSpeaker])과 다른 참여자의 메시지를 이벤트로 바꾼다. 다른 참여자는 화자 표시만 남긴다.
-     * 본인 메시지가 하나도 없으면 [ErrorCode.SPEAKER_NOT_IDENTIFIED]이고, 빈 본문은 버린다.
+     * 본인 메시지가 하나도 없으면 [ErrorCode.SPEAKER_NOT_IDENTIFIED]다. 본문이 빈 메시지(`이름 : `)도 그 사람이 보낸 말풍선이라 버리지 않는다
+     * (이슈 #226: 버리면 파일 메시지 수가 기준 셈보다 적었다). 글로 세는 집계와 대화문은 빈 본문을 자리표시처럼 뺀다([ScoringMessage.isPlaceholder]).
      */
     fun eventsFor(selfSpeaker: String): AnalysisEvents {
         val self = SpeakerName.of(selfSpeaker)
         if (values.none { it.isWrittenBy(self) }) throw SantaCutException(ErrorCode.SPEAKER_NOT_IDENTIFIED)
         val partners = values.filterNot { it.isWrittenBy(self) }.map { it.speaker }.distinct()
-        return AnalysisEvents(values.filter { it.hasText() }.map { it.toEvent(partnerLabel(it, self, partners)) })
+        return AnalysisEvents(values.map { it.toEvent(partnerLabel(it, self, partners)) })
     }
 
     /** 본인이면 null, 다른 참여자가 한 명이면 `상대`, 여럿이면 처음 나온 순서대로 `상대1`, `상대2`다. */

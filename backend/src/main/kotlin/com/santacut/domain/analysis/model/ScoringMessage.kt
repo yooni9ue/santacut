@@ -6,16 +6,24 @@ import java.time.LocalDateTime
  * 채점 대화문을 만들 때 쓰는 메시지 하나. [localTime]은 한국 시각이다.
  *
  * @property speaker 화자 표시. 본인은 [SELF], 다른 참여자는 `상대`나 `상대1`, `상대2`다. 실제 이름은 담지 않는다.
+ * @property hiddenQuestion 남긴 [text]에는 없지만 원래 말풍선 본문에 물음표가 있었는지([AnalysisEvent.hiddenQuestion])
  */
 data class ScoringMessage(
     val localTime: LocalDateTime,
     val text: String,
     val speaker: String = SELF,
+    val hiddenQuestion: Boolean = false,
 ) {
     fun isSelf(): Boolean = speaker == SELF
 
-    /** 사진·동영상·이모티콘·파일 첨부나 삭제 안내처럼 본문이 없는 메시지. 대화문에서 뺀다. */
-    fun isPlaceholder(): Boolean = PLACEHOLDER.matches(text.trim())
+    /**
+     * 물음표 말풍선인지. 여러 줄 본문 어디든 물음표(? 또는 ？)가 하나라도 있으면 참이고, 여러 개여도 하나로 센다(이슈 #226: 기준 셈과 같은 규칙).
+     * 사진·이모티콘 같은 자리표시도 같은 규칙으로 본다.
+     */
+    fun asksQuestion(): Boolean = hiddenQuestion || asks(text)
+
+    /** 사진·동영상·이모티콘·파일 첨부나 삭제 안내처럼 본문이 없는 메시지, 또는 본문이 빈 메시지(이슈 #226). 대화문과 글 집계에서 뺀다. */
+    fun isPlaceholder(): Boolean = text.isBlank() || PLACEHOLDER.matches(text.trim())
 
     /**
      * 뜻을 잃지 않게 줄인 본문. 링크는 `(링크)`로 바꾸고, 줄바꿈과 겹친 공백을 공백 하나로 바꾸고, ㅋ·ㅎ는 세 개,
@@ -47,6 +55,10 @@ data class ScoringMessage(
         const val SELF = "나"
 
         private const val SPACE = " "
+        private val QUESTION_MARK = Regex("[?？]")
+
+        /** [text]에 물음표(반각 ?, 전각 ？)가 하나라도 있는지. */
+        fun asks(text: String): Boolean = QUESTION_MARK.containsMatchIn(text)
         private val PLACEHOLDER = Regex("""사진( \d+장)?|동영상|이모티콘|파일(: .*)?|음성메시지|삭제된 메시지입니다\.|메시지가 삭제되었습니다\.""")
         private val WHITESPACE = Regex("""\s+""")
         private val REPEATED_LAUGH = Regex("""([ㅋㅎ])\1{3,}""")

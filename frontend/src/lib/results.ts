@@ -31,7 +31,12 @@ export interface AnalysisScope {
   analyzed_message_count: number; analyzed_self_count: number; sampled: boolean; sampled_message_count: number; sampled_self_count: number;
   /** Messages per speaker in the analysed period (#217): "본인" first, then "상대" or "상대1", "상대2"…; counts sum to analyzed_message_count. Older results omit it or send null. */
   speaker_counts?: Array<{ speaker: string; count: number }> | null;
+  /** First and last message in the analysed period (#226), Seoul time "YYYY-MM-DD HH:mm". Older results omit them or send null. */
+  first_message_at?: string | null;
+  last_message_at?: string | null;
 }
+/** One of the user's tracked phrases (#226): count over every own bubble in the period and first use ("MM-dd HH:mm", null for older results). */
+export interface PhraseFact { phrase: string; count: number; first_at: string | null }
 /** Server-measured generation time (#217): scored_ms until the score, report_ms (null while writing or after the wait cap) until cards and report were written. */
 export interface RecapTiming { scored_ms: number; report_ms: number | null }
 export interface RecapDefinition { key: string; title: string; text: string }
@@ -83,6 +88,8 @@ export interface RecapResponse {
   definitions?: RecapDefinitions | null;
   /** Generation time (2026-12-10, #217); null or absent for older results. */
   timing?: RecapTiming | null;
+  /** The user's phrase record (#226), most used first, up to 10; empty or absent for older results. */
+  phrase_facts?: PhraseFact[];
   cards: RecapCard[];
 }
 /** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
@@ -225,9 +232,13 @@ export function scopeDetails(scope: AnalysisScope) {
   const details = [`분석 메시지 ${count(scope.analyzed_message_count)}개(전체 ${count(scope.file_message_count)}개 중)`];
   if (scope.file_first_date && scope.file_last_date) details.push(`파일 기간 ${dotted(scope.file_first_date)}~${dotted(scope.file_last_date)}`);
   if (scope.file_first_date && scope.file_first_date < scope.period_start) details.push(`${dotted(scope.file_first_date)}~${dotted(dayBefore(scope.period_start))}은 제외`);
+  if (scope.first_message_at) details.push(`${scopeYear(scope)}년 첫 메시지 ${dotted(scope.first_message_at)}`);
   if (scope.sampled) details.push(`메시지가 많아 일부만 골라 분석(${count(scope.sampled_message_count)}개)`);
   return details;
 }
+/** "ㄱㄱ 24번 · 첫 03.16 13:56"; the first-use part is left out when the server has none. */
+export const phraseFactLine = (fact: PhraseFact) =>
+  `${fact.phrase} ${count(fact.count)}번${fact.first_at ? ` · 첫 ${dotted(fact.first_at)}` : ""}`;
 /** "본인 244개 · 상대1 452개" from scope.speaker_counts, with the server's speaker labels; null when the result has none. */
 export const speakerCountLine = (scope: AnalysisScope) =>
   scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;

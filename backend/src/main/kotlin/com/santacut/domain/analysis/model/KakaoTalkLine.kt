@@ -40,6 +40,9 @@ class KakaoTalkLine(private val text: String) {
         MOBILE_DATE_HEADER.matches(text) || ANDROID_TIME_HEADER.matches(text) ||
             IOS_PREFIX.containsMatchIn(text) || ANDROID_PREFIX.containsMatchIn(text)
 
+    /** 본문에 잇지 않는 시스템 꼴 줄에 물음표가 있으면 앞 메시지 [message]의 물음표 표시만 켠다. */
+    fun markQuestionIn(message: ChatMessage): ChatMessage = message.withQuestionFrom(text)
+
     /** 메시지 줄이 아닌 줄은 바로 앞 메시지 본문의 다음 줄이다. */
     fun appendTo(message: ChatMessage): ChatMessage = message.continuedWith(text)
 
@@ -79,11 +82,19 @@ class KakaoTalkLine(private val text: String) {
         private const val SPEAKER = "(.{1,$MAX_SPEAKER_LENGTH}?)"
 
         private val PC_DATE_HEADER = Regex("""-{5,} (\d{4})년 (\d{1,2})월 (\d{1,2})일 \S요일 -{5,}""")
-        private val PC_MESSAGE = Regex("""\[$SPEAKER] \[$MERIDIEM (\d{1,2}):(\d{2})] (.*)""")
+        /**
+         * 메시지 줄 정규식의 `.`가 U+0085·U+2028·U+2029도 맞게 한다. 줄은 이미 `
+`·`
+`로 나눴으므로 이 문자들만 해당한다.
+         * Java 정규식의 `.`는 이 문자들을 줄 끝으로 보아, 본문에 U+2028이 든 메시지 줄 전체를 시스템 줄로 버렸다(이슈 #226: 기준 셈은 이런 말풍선도 센다).
+         */
+        private val ANY_CHARACTER = RegexOption.DOT_MATCHES_ALL
+
+        private val PC_MESSAGE = Regex("""\[$SPEAKER] \[$MERIDIEM (\d{1,2}):(\d{2})] (.*)""", ANY_CHARACTER)
         private val IOS_MESSAGE =
-            Regex("""(\d{4})\. (\d{1,2})\. (\d{1,2})\. (?:$MERIDIEM )?(\d{1,2}):(\d{2}), $SPEAKER : (.*)""")
+            Regex("""(\d{4})\. (\d{1,2})\. (\d{1,2})\. (?:$MERIDIEM )?(\d{1,2}):(\d{2}), $SPEAKER : (.*)""", ANY_CHARACTER)
         private val ANDROID_MESSAGE =
-            Regex("""(\d{4})년 (\d{1,2})월 (\d{1,2})일 (?:$MERIDIEM )?(\d{1,2}):(\d{2}), $SPEAKER : (.*)""")
+            Regex("""(\d{4})년 (\d{1,2})월 (\d{1,2})일 (?:$MERIDIEM )?(\d{1,2}):(\d{2}), $SPEAKER : (.*)""", ANY_CHARACTER)
         private val MOBILE_DATE_HEADER = Regex("""\d{4}년 \d{1,2}월 \d{1,2}일 \S요일""")
         private val ANDROID_TIME_HEADER = Regex("""\d{4}년 \d{1,2}월 \d{1,2}일 (?:$MERIDIEM )?\d{1,2}:\d{2}""")
         private val IOS_PREFIX = Regex("""^\d{4}\. \d{1,2}\. \d{1,2}\. (?:$MERIDIEM )?\d{1,2}:\d{2}, """)

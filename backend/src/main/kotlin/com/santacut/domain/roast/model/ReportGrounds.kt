@@ -44,7 +44,7 @@ class ReportGrounds(
     /**
      * [text]에서 서버 사실이 받치지 않는 횟수·개수·백분율(`N개`, `N번`, `N회`, `N%`, `N.N%`) 첫 표현(이슈 #217: 지어낸 '김윤아 113개', 일부 말풍선에서 센 'ㄱ? 10번').
      * 작은 수도 따진다. 개수·횟수는 서버 사실([factText], 대화 글을 뺀 입력)에 같은 수가 있어야 하고, 백분율은 서버 사실의 수(0~1 비율이면 100을 곱한 값)를
-     * 문장에 쓴 자릿수(정수나 소수 첫째 자리)로 반올림해 같으면 받는다. `N번째`, `N번 줄`, `N개월`, `N회차`는 셈이 아니라 보지 않는다. 없거나 서버 사실을 모르면 null이다.
+     * 소수 첫째 자리로 반올림해 같으면 받는다(정수로 다시 반올림한 값은 받지 않는다, 이슈 #226). `N번째`, `N번 줄`, `N개월`, `N회차`는 셈이 아니라 보지 않는다. 없거나 서버 사실을 모르면 null이다.
      */
     fun unbackedCountIn(text: String): String? = if (factText.isBlank()) null else COUNTED.findAll(text).firstOrNull { match ->
         val number = match.groupValues[1].replace(",", "")
@@ -53,11 +53,14 @@ class ReportGrounds(
 
     private fun isBackedCount(value: BigDecimal): Boolean = factValues.any { fact -> fact.compareTo(value) == 0 }
 
+    /**
+     * 백분율 [number]가 서버 사실로 받쳐지는지. 서버 사실의 수(0~1 비율이면 100을 곱한 값)와 같거나, 문장이 소수 첫째 자리로 썼을 때 그 수를 소수 둘째 자리에서
+     * 반올림(half-up)한 값과 같아야 한다. 정수로 다시 반올림한 값(33.6%를 34%로)은 받지 않는다(이슈 #226: 82/244를 '34%'로 써 손으로 센 33.6%와 어긋났다).
+     */
     private fun isBackedPercent(number: String): Boolean {
         val value = number.toBigDecimalOrNull() ?: return true
-        val scale = maxOf(value.scale(), 0)
         return factValues.flatMap { fact -> listOf(fact, fact.multiply(HUNDRED)) }
-            .any { fact -> fact.compareTo(value) == 0 || fact.setScale(scale, RoundingMode.HALF_UP).compareTo(value) == 0 }
+            .any { fact -> fact.compareTo(value) == 0 || (value.scale() == PERCENT_SCALE && fact.setScale(PERCENT_SCALE, RoundingMode.HALF_UP).compareTo(value) == 0) }
     }
 
     /**
@@ -94,6 +97,9 @@ class ReportGrounds(
         private val COUNTED = Regex("(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)\\s*(개(?!월)|번(?!째|지|\\s*줄)|회(?!차)|%|퍼센트)")
         private val PERCENT_UNITS = setOf("%", "퍼센트")
         private val HUNDRED = BigDecimal(100)
+
+        /** 보고서 백분율이 쓸 수 있는 반올림 자릿수(소수 첫째 자리). */
+        private const val PERCENT_SCALE = 1
 
         /** [text]에 `N월 N일`이나 `MM-dd`로 적힌 날. 없는 날짜(13월, 2월 30일)는 뺀다. */
         fun datesIn(text: String): Set<MonthDay> = DATE.findAll(text).mapNotNull { match ->

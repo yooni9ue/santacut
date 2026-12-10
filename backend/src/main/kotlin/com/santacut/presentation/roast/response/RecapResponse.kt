@@ -95,13 +95,22 @@ data class RecapResponse(
         nullable = true,
     )
     val timing: TimingResponse?,
+    @field:JsonProperty("phrase_facts")
+    @field:ArraySchema(
+        arraySchema = Schema(
+            description = "본인 입버릇 기록(2026-12-10 추가, 이슈 #226). 분석 기간 본인 말풍선 전부로 센 입버릇과 처음 쓴 때를 실제로 친 꼴의 횟수가 많은 순으로 10개까지 싣습니다. " +
+                "결과 화면 '입버릇 기록'에서 원본과 대조하게 합니다. 조서 집계가 없거나 이 기능 전 결과면 빈 배열입니다.",
+        ),
+        schema = Schema(implementation = PhraseFactResponse::class),
+    )
+    val phraseFacts: PhraseFactResponses,
 ) {
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
             result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
             result.refetchNeeded(), result.recapPending, result.reportPending, result.reportSectionsPending, RecapCardResponses.from(result),
             result.report?.let(ReportResponse::from), result.scope?.let(ScopeResponse::from), DefinitionsResponse.from(result),
-            result.timing?.let(TimingResponse::from),
+            result.timing?.let(TimingResponse::from), PhraseFactResponses.from(result.phraseFacts),
         )
     }
 }

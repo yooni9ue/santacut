@@ -14,6 +14,13 @@ class DossierFormatTest {
     }
 
     @Test
+    fun `소수 첫째 자리 백분율은 둘째 자리에서 반올림하고 끝의 0도 남긴다`() {
+        assertEquals("33.6%", DossierFormat.percentTenth(82 * 100.0 / 244))
+        assertEquals("33.2%", DossierFormat.percentTenth(81 * 100.0 / 244))
+        assertEquals("25.0%", DossierFormat.percentTenth(25.0))
+    }
+
+    @Test
     fun `소수는 첫째 자리까지 쓰고 끝의 0은 뗀다`() {
         assertEquals("3.8개", DossierFormat.decimal(3.84, "개"))
         assertEquals("7배", DossierFormat.decimal(7.0, "배"))
