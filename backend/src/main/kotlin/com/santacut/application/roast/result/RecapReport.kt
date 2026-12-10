@@ -1,7 +1,6 @@
 package com.santacut.application.roast.result
 
 import com.santacut.domain.roast.model.RoastReport
-import com.santacut.domain.roast.model.RoastReportQuote
 import com.santacut.domain.roast.model.RoastReportSection
 
 /**
@@ -17,7 +16,7 @@ data class RecapReport(val title: String, val lead: String, val sections: List<R
         fun from(report: RoastReport): RecapReport = RecapReport(report.title, report.summary, report.sections.map(::sectionOf), report.summaryPoints)
 
         private fun sectionOf(section: RoastReportSection): RecapReportSection = RecapReportSection(
-            section.key, section.heading, section.paragraphs, section.quotes.map { quote: RoastReportQuote -> RecapReportQuote(quote.text, quote.note) },
+            section.key, section.heading, section.paragraphs, section.quotes.map(RecapReportQuote::from),
             section.headline, section.facts,
         )
     }
