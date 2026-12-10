@@ -157,6 +157,7 @@ data class ReportAnswer(
         private fun problemIn(sentence: String, refs: Set<Int>): String? = when {
             SensitiveText.revealsInSentence(sentence) -> SENSITIVE
             INPUT_FIELD.containsMatchIn(sentence) -> INPUT_FIELD_NAME
+            ClockGapClaim.misstatedIn(sentence) -> CLOCK_GAP
             grounds.partnerCopyIn(sentence) != null -> PARTNER_COPY
             grounds.partnerNameIn(sentence) != null -> PARTNER_NAME
             grounds.unbackedComparisonIn(sentence) != null -> COMPARISON
@@ -182,6 +183,7 @@ data class ReportAnswer(
         private const val NUMBER = "number"
         private const val COUNT = "count"
         private const val INPUT_FIELD_NAME = "input_field"
+        private const val CLOCK_GAP = "clock_gap"
 
         /** 작가 입력의 필드 이름(`low_confidence`)이나 JSON 값(`true`·`false`·`null`). 생각 수준을 낮추자 문장에 그대로 옮겨 쓴 일이 있었다(#226). */
         private val INPUT_FIELD = Regex("[A-Za-z]+_[A-Za-z_]+|(?<![A-Za-z])(?:true|false|null)(?![A-Za-z])")
