@@ -85,6 +85,19 @@ test("a quote the server masked a name in carries the 이름은 가렸어요 not
   expect(figures[1]).toHaveTextContent("일정 픽스된거아님ㅍ");
 });
 
+test("a quote with speaker and sent_at shows a 본인 · date attribution, and the report notes once that names are swapped (#231)", async () => {
+  const attributed: RecapReport = { title: "출처 보고서", lead: "요약입니다.", sections: [{ key: "scenes", heading: "4. 결정적 증거", paragraphs: ["첫 장면.", "둘째 장면."], quotes: [
+    { text: "이번 주 금요일 다 모여 ㄱㄱ 늦으면 커피 쏘기로 한 거 잊지 마", note: null, speaker: "본인", sent_at: "2026-11-23 14:05" },
+    { text: "고마워", note: null },
+  ] }] };
+  renderDeck({ ...recap, report: attributed, report_pending: false });
+  const page = await screen.findByRole("article", { name: attributed.title });
+  const figures = page.querySelectorAll(".flow-recap-report-quote");
+  expect(figures[0].querySelector(".flow-recap-report-quote-meta")).toHaveTextContent("본인 · 2026.11.23 14:05");
+  expect(figures[1].querySelector(".flow-recap-report-quote-meta")).toBeNull();
+  expect(within(page).getAllByText("화자 이름은 개인정보 보호를 위해 본인·상대로 바꿔 적어요.")).toHaveLength(1);
+});
+
 test("while the report is being written the same report page shows a skeleton of its seven sections, never the carousel", async () => {
   renderDeck({ ...recap, ranking_pending: true, report: null, report_pending: true, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });

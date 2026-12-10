@@ -88,7 +88,7 @@ export function RegistrationScreen() {
     {me.isPending ? <p role="status">참가 정보를 확인하고 있어요…</p> : me.isError ? <div role="alert"><p>{participantError(me.error)}</p><button className="flow-secondary" onClick={() => void me.refetch()}>참가 정보 다시 확인</button></div> : me.data ? <>
       <InfoNote>이미 참가 중이에요. 저장된 정보로 계속할 수 있어요.</InfoNote>
       <dl className="flow-summary"><div><dt>닉네임</dt><dd>{me.data.nickname}</dd></div><div><dt>등록 지역</dt><dd>{savedProvince?.name} {districts.data?.find(region => region.code === me.data?.regionCode)?.name ?? (!savedProvince?.selectable ? me.data.regionCode : "")}</dd></div></dl>
-      <p className="flow-fine-print">새로고침해도 세션 쿠키로 참가 정보를 불러옵니다. 닉네임은 등록 후 변경할 수 없어요.</p>
+      <p className="flow-fine-print">새로고침해도 세션 쿠키로 참가 정보를 불러옵니다. 닉네임은 랭킹에서 한 사람이 여러 이름으로 중복 등록되지 않도록 등록 후 바꿀 수 없어요. 다시 분석하려면 “이 정보로 계속”을 눌러 같은 닉네임으로 파일을 다시 올리면 돼요. 닉네임이 같아도 재분석은 막히지 않아요. 총점은 닉네임과 관계없이 파일 내용으로만 정해져서 같은 파일이면 같은 점수가 나와요.</p>
       <div className="flow-action"><button className="flow-primary" disabled={provinces.isPending || Boolean(savedProvince && !savedProvince.selectable && districts.isPending)} onClick={() => continueWith(me.data!)}>이 정보로 계속 <span aria-hidden="true">↗</span></button></div>
     </> : created ? <div role={pending ? "status" : "alert"}><p>{pending ? "참가 등록을 마쳤어요. 세션을 확인하고 있어요…" : "참가 등록은 완료됐지만 세션을 확인하지 못했어요. 다시 등록하지 말고 쿠키 허용 설정을 확인한 뒤 참가 정보를 다시 불러와 주세요."}</p>{!pending && <button disabled={me.isFetching} className="flow-secondary" onClick={() => void me.refetch()}>참가 정보 다시 확인</button>}</div> : <form onSubmit={submit}>
       <fieldset disabled={pending} className="flow-registration-fields">

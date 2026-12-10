@@ -134,6 +134,9 @@
 .flow-scope-notice > b { display: block; font-size: 14px; font-weight: 800; letter-spacing: -.3px; }
 .flow-scope-notice > p { margin-top: 6px !important; font-size: 12px; line-height: 1.7; color: #77513d; word-break: keep-all; }
 .flow-recap-timing { margin: -8px 0 16px; font-size: 12px; color: #77513d; }
+.flow-recap-snapshot { margin: -10px 0 16px; font-size: 11px; line-height: 1.6; color: #8c7a68; word-break: keep-all; }
+.flow-recap-report-quote-meta { display: block; margin-bottom: 6px; color: var(--report-muted, #8c7a68); font-size: 11px; }
+.flow-recap-report .flow-recap-copy .flow-recap-report-privacy { margin-top: 14px; color: var(--report-muted, #8c7a68); font-size: 11px; line-height: 1.5; }
 .flow-recap-report .flow-recap-copy .flow-recap-report-scope { margin: -6px 0 0; color: var(--report-muted, #8c7a68); font-size: 11px; line-height: 1.5; }
 .flow-recap-report .flow-recap-copy .flow-recap-report-section.is-verdict .flow-recap-report-scope { color: #ffe9d6; }
 .flow-low-confidence-note { margin: 4px 0 12px !important; font-size: 12px; line-height: 1.7; color: #8c4937; word-break: keep-all; }
