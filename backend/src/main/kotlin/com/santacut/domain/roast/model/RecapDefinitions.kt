@@ -30,8 +30,29 @@ class RecapDefinitions(private val values: List<RecapDefinition>) {
          */
         fun of(formula: ScoreFormula, room: RoomStats?, rankTotal: Long?, computedAt: Instant?): RecapDefinitions = RecapDefinitions(
             listOfNotNull(
-                weights(), formula(formula), cutLine(), burst(), roomAverage(room), roomRank(room), serviceRank(rankTotal, computedAt), comparison(), delivery(),
+                weights(), formula(formula), cutLine(), messageCount(), phraseCount(), questionRatio(), burst(), roomAverage(room), roomRank(room),
+                serviceRank(rankTotal, computedAt), comparison(), delivery(),
             ),
+        )
+
+        /** 메시지 수를 세는 법(이슈 #217: 사진·이모티콘을 버려 파일 수와 화자별 수가 실제보다 적었다). */
+        private fun messageCount(): RecapDefinition = RecapDefinition(
+            "message_count", "메시지 수",
+            "말풍선 하나를 메시지 하나로 세요. 사진·동영상·이모티콘·삭제된 메시지도 보낸 사람의 말풍선으로 세고, 여러 줄로 쓴 메시지는 하나로 세요. " +
+                "날짜 줄과 입장·퇴장 같은 안내 줄은 세지 않아요. 사람별 메시지 수를 더하면 분석한 메시지 수와 같아요.",
+        )
+
+        /** 입버릇 횟수를 세는 법. */
+        private fun phraseCount(): RecapDefinition = RecapDefinition(
+            "phrase_count", "입버릇 횟수",
+            "분석 기간의 내 말풍선 전부에서 그 말이 나온 자리를 모두 세요. 한 말풍선에 두 번 나오면 2번이에요. " +
+                "'ㅇㅋㅇㅋ'는 'ㅇㅋ' 2번으로 세고 'ㅇㅋㅇㅋ'로도 따로 1번 세요. 'ㄱㄱ?'는 'ㄱㄱ' 1번, 'ㄱ?' 1번이에요. 일부만 골라 세지 않아요.",
+        )
+
+        /** 물음표 비율을 세는 법. */
+        private fun questionRatio(): RecapDefinition = RecapDefinition(
+            "question_ratio", "물음표 비율",
+            "물음표(? 또는 ？)가 하나라도 든 내 말풍선 수를 분석 기간 내 말풍선 전부(사진·이모티콘 포함)로 나눈 값이에요. 한 말풍선에 물음표가 여러 개여도 하나로 세요.",
         )
 
         private fun weights(): RecapDefinition = RecapDefinition(

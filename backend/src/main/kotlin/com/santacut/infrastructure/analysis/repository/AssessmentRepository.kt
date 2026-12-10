@@ -1,9 +1,13 @@
 package com.santacut.infrastructure.analysis.repository
 
+import com.santacut.domain.analysis.model.AnalysisJobStatus
 import com.santacut.domain.analysis.model.Assessment
+import com.santacut.domain.analysis.model.AssessmentDigest
 import com.santacut.domain.ranking.model.FirstAssessment
+import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 
 interface AssessmentRepository : JpaRepository<Assessment, String> {
     /** 참가자의 가장 최근 평가. 같은 시각이면 ID가 큰 쪽을 최신으로 본다. */
@@ -35,4 +39,31 @@ interface AssessmentRepository : JpaRepository<Assessment, String> {
         """,
     )
     fun findFirstForEachUser(): List<FirstAssessment>
+
+    /**
+     * 채점 입력 해시 [digestHash]로 [status] 작업이 남긴 평가 가운데 가장 최근 것([limit]으로 한 행만 읽는다). 참가자와 상관없이 찾는다.
+     * 같은 파일·같은 본인 이름이면 닉네임이 달라도 같은 점수를 주려고 쓴다.
+     */
+    @Query(
+        """
+        select a from Assessment a, AnalysisJob j
+        where j.assessmentId = a.id and j.digestHash = :digestHash and j.status = :status
+        order by a.createdAt desc, a.id desc
+        """,
+    )
+    fun findScoredWithDigest(
+        @Param("digestHash") digestHash: String,
+        @Param("status") status: AnalysisJobStatus,
+        limit: Limit,
+    ): Assessment?
+
+    /** [status] 작업이 남긴 평가마다 그 채점 입력 해시. 해시가 없는 작업(이벤트 JSON 제출 전 결과 등)은 빠진다. */
+    @Query(
+        """
+        select new com.santacut.domain.analysis.model.AssessmentDigest(j.assessmentId, j.digestHash)
+        from AnalysisJob j
+        where j.status = :status and j.assessmentId is not null and j.digestHash is not null
+        """,
+    )
+    fun findDigests(@Param("status") status: AnalysisJobStatus): List<AssessmentDigest>
 }

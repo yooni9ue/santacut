@@ -1,0 +1,196 @@
+name: 자동 수정 루프 (auto-fix)
+
+# 목적: 이슈(auto-fix 라벨) -> 수정자 인계 -> 테스트 -> dev 배포(기존 워크플로) -> dev 스모크 -> 실패 시 후속 이슈.
+# 이 워크플로는 코드를 직접 고치지 않는다. GitHub Actions는 클라우드 러너에서 돌고,
+# 사용자의 로컬 오르카 코딩 에이전트를 실행할 수 없다. 코드 수정은 사람, 로컬 오르카,
+# 또는 별도로 설정된 클라우드 수정자가 한다. 이 워크플로는 그 인계를 만들고,
+# 검증·스모크·후속 이슈만 자동화한다. 자세한 내용은 docs/development/auto-fix-loop.md를 본다.
+#
+# 운영 배포는 하지 않는다. main 운영 배포는 backend.yml의 수동 workflow_dispatch(deploy=true)만 한다.
+
+on:
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [closed]
+    branches: [develop, main]
+  push:
+    branches: [develop]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/auto-fix.yml'
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: '검증·인계할 이슈 번호 (예: 217)'
+        type: number
+        required: false
+      run_verification:
+        description: '검증 스크립트 자체 테스트를 실행한다'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: auto-fix-${{ github.event.issue.number || inputs.issue_number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  DEV_API_SMOKE_URL: https://api-dev.santacut.me/v3/api-docs
+  DEV_WEB_SMOKE_URL: https://dev.santacut.me/
+
+jobs:
+  triage:
+    # auto-fix 라벨이 붙은 이슈에만 반응한다. needs-fixer 등 다른 라벨 추가로는 다시 돌지 않는다.
+    if: >-
+      github.event_name == 'issues' &&
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'auto-fix'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 이슈 인계 준비
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          # 라벨이 없으면 만든다. 이미 있으면 422를 무시한다.
+          gh api "repos/${GITHUB_REPOSITORY}/labels" -f name='needs-fixer' -f color='d93f0b' -f description='Actions가 코드를 고치지 못해 수정자 인계가 필요한 이슈' >/dev/null 2>&1 || true
+          gh api "repos/${GITHUB_REPOSITORY}/labels" -f name='auto-fix' -f color='0e8a16' -f description='자동 수정 루프 대상 이슈' >/dev/null 2>&1 || true
+          # 이미 needs-fixer가 붙어 있으면 중복 인계를 남기지 않는다.
+          if gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/labels" --jq '.[].name' | grep -qx 'needs-fixer'; then
+            echo "needs-fixer already present, skipping duplicate handoff"
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: 수정자 인계 남기기 (코드 미작성)
+        if: env.SKIP != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          # 클라우드 수정자용 비밀값이 설정돼 있는지만 확인한다. 값은 절대 출력하지 않는다.
+          # 이 비밀값이 무엇을 부르는지는 이 PR에서 증명되지 않았으므로, 있어도 자동 실행하지 않는다.
+          FIXER_CONFIGURED: ${{ secrets.AUTO_FIXER_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/handoff.md <<'EOF'
+          ## auto-fix 인계 (Actions가 코드를 고치지 않았습니다)
+
+          이 이슈에는 `auto-fix` 라벨이 붙었지만, GitHub Actions는 이 저장소의 코드를
+          자동으로 고치지 않습니다. Actions는 클라우드 러너에서 돌고, 사용자의 로컬
+          오르카 코딩 에이전트를 실행할 수 없습니다. 코드 수정은 아래 중 하나가 해야 합니다.
+
+          - 로컬 오르카: 저장소를 받아 이 이슈를 보고 고친 뒤 PR을 연다.
+          - Muse 정기 확인: 이 이슈를 보고 고친 뒤 PR을 연다.
+          - 클라우드 수정자: 아직 증명되지 않았다. `AUTO_FIXER_TOKEN`이 설정돼 있어도
+            이 워크플로는 그것을 자동 실행하지 않는다. 설정 방법은
+            `docs/development/auto-fix-loop.md`를 본다.
+
+          ### 고칠 때 볼 코드 경로 (이슈 #217 기준, 실제 파일)
+
+          - 점수 가중치: `backend/src/main/kotlin/com/santacut/domain/analysis/model/ScoreDimension.kt`
+            (공감 30, 응원 25, 존중 25, 협력 20)
+          - 총점 공식: `backend/src/main/kotlin/com/santacut/domain/analysis/model/Score.kt`
+            (`RULE_VERSION = 8`, 근거 부족 항목 제외 시 남은 가중치로 다시 나눔)
+          - 가중 합산: `backend/src/main/kotlin/com/santacut/domain/analysis/model/ScoreComponents.kt`
+          - 공식 판: `backend/src/main/kotlin/com/santacut/domain/analysis/model/ScoreFormulaVersion.kt`
+          - 시스템: `backend/docs/system-architecture.md` §5
+            (결과 캐시 키에 파일 hash·본인 화자·parser/prompt/model/score 버전 포함,
+            `request_sequence` 없음 — 늦게 끝난 이전 제출이 최신 결과를 덮을 수 있음)
+
+          ### 재현 검증 (원본 대화 파일은 커밋하지 않는다)
+
+          ```bash
+          python3 scripts/auto-fix/verify-report-counts.py --self-test
+          python3 scripts/auto-fix/verify-report-counts.py \
+            --file <카카오톡 내보내기 txt> \
+            --expected scripts/auto-fix/expected-issue-217.json
+          ```
+
+          ### 이 워크플로가 한 일
+
+          - `needs-fixer` 라벨을 붙이고 이 인계를 남겼다.
+          - 코드를 바꾸지 않았고, 배포하지 않았고, 이슈를 닫지 않았다.
+          EOF
+          echo "FIXER_CONFIGURED=${FIXER_CONFIGURED}" >> /tmp/handoff.md
+          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label 'needs-fixer'
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/handoff.md
+
+  verify:
+    # 수동 실행, 또는 auto-fix 이슈에 대한 검증 요청 때만 돈다. 비밀값이 필요 없다.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.run_verification == true || inputs.run_verification == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: 검증 스크립트 자체 테스트
+        run: python3 scripts/auto-fix/verify-report-counts.py --self-test
+      - name: 검증 결과 저장
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: auto-fix-verification
+          path: scripts/auto-fix/
+          retention-days: 7
+          if-no-files-found: error
+
+  smoke-dev:
+    # develop에 머지된 뒤, 기존 backend.yml / frontend.yml이 dev 배포를 끝낼 시간을 주고
+    # dev만 스모크 테스트한다. 운영(santacut.me, api.santacut.me)은 건드리지 않는다.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: dev 배포 대기 및 스모크
+        id: smoke
+        run: |
+          set -uo pipefail
+          ok_api=0
+          ok_web=0
+          for _ in $(seq 1 20); do
+            if curl -fsS --max-time 10 -o /dev/null "$DEV_API_SMOKE_URL"; then ok_api=1; fi
+            if curl -fsS --max-time 10 -o /dev/null "$DEV_WEB_SMOKE_URL"; then ok_web=1; fi
+            if [ "$ok_api" = 1 ] && [ "$ok_web" = 1 ]; then break; fi
+            sleep 30
+          done
+          {
+            echo "api=$ok_api"
+            echo "web=$ok_web"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$ok_api" != 1 ] || [ "$ok_web" != 1 ]; then
+            echo "::error::dev smoke failed (api=$ok_api web=$ok_web) for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "dev smoke passed for $GITHUB_SHA"
+
+      - name: 실패 시 후속 이슈 열기 (중복 방지)
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="[auto-fix] dev 스모크 실패: ${GITHUB_SHA}"
+          # 같은 커밋의 열린 후속 이슈가 이미 있으면 새로 열지 않고 댓글만 남긴다.
+          existing=$(gh search issues --repo "$GITHUB_REPOSITORY" --state open --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1 || true)
+          body="dev 스모크가 실패했다. 커밋: ${GITHUB_SHA}, 실행: ${RUN_URL}
+          - API: ${DEV_API_SMOKE_URL}
+          - Web: ${DEV_WEB_SMOKE_URL}
+          이 이슈는 자동 수정 루프의 후속 이슈이다. 수정자는 로컬 오르카 또는 Muse 정기 확인이다. Actions는 코드를 고치지 않는다."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "dev 스모크가 다시 실패했다. 실행: ${RUN_URL}"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label 'auto-fix'

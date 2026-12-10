@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 data class DefinitionResponse(
     @field:Schema(
         description = "정의 key",
-        allowableValues = ["weights", "score_formula", "cut_line", "burst", "room_average", "room_rank", "service_rank", "comparison", "delivery"],
+        allowableValues = ["weights", "score_formula", "cut_line", "message_count", "phrase_count", "question_ratio", "burst", "room_average", "room_rank", "service_rank", "comparison", "delivery"],
     )
     val key: String,
     @field:Schema(description = "정의 제목", example = "총점 공식")

@@ -168,7 +168,7 @@ class RoastService(
      * [assessmentId] 평가가 기다리던 작가 결과 [draft]를 반영한다([Roast.complete]). 반영했으면 참이고, 결과가 없거나(평가가 지워짐) 이미 반영했으면 거짓이다.
      */
     fun complete(assessmentId: String, draft: RoastDraft): Boolean =
-        roastRepository.findByAssessmentId(assessmentId)?.complete(draft) == true
+        roastRepository.findByAssessmentId(assessmentId)?.complete(draft, clock.instant()) == true
 
     /**
      * [assessmentId] 평가의 리캡 진행 상태(카드·보고서를 기다리는 중인지와 저장한 장문 보고서)를 한 번 읽어 돌려준다([RecapProgress]). 결과가 없으면 [RecapProgress.NONE]이다.
@@ -178,7 +178,7 @@ class RoastService(
         val roast = roastRepository.findByAssessmentId(assessmentId) ?: return RecapProgress.NONE
         val now = clock.instant()
         return RecapProgress(
-            roast.isPendingAt(now), roast.isReportPendingAt(now), RoastReport.read(roast.visibleReportJson(), objectMapper), roast.pendingReportSectionsAt(now),
+            roast.isPendingAt(now), roast.isReportPendingAt(now), RoastReport.read(roast.visibleReportJson(), objectMapper), roast.pendingReportSectionsAt(now), roast.settledAt,
         )
     }
 

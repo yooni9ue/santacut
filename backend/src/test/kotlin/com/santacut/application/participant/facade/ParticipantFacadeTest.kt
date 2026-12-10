@@ -50,6 +50,28 @@ class ParticipantFacadeTest @Autowired constructor(
     }
 
     @Test
+    fun `지금 세션의 참가자가 같은 닉네임으로 다시 등록하면 막지 않고 그 참가자로 새 세션을 연다`() {
+        val nickname = uniqueNickname()
+        val first = participantFacade.register(RegisterParticipantCommand(nickname, REGION_CODE))
+
+        val again = participantFacade.register(RegisterParticipantCommand(nickname.uppercase(), REGION_CODE, currentParticipantId = first.id))
+
+        assertEquals(first.id, again.id)
+        assertEquals(first.id, sessionFacade.authenticate(SessionAuthenticationCommand(again.sessionToken))?.participantId)
+    }
+
+    @Test
+    fun `다른 참가자의 세션으로는 이미 쓰는 닉네임을 가져갈 수 없다`() {
+        val nickname = uniqueNickname()
+        participantFacade.register(RegisterParticipantCommand(nickname, REGION_CODE))
+        val other = participantFacade.register(RegisterParticipantCommand(uniqueNickname(), REGION_CODE))
+
+        assertErrorCode(ErrorCode.NICKNAME_TAKEN) {
+            participantFacade.register(RegisterParticipantCommand(nickname, REGION_CODE, currentParticipantId = other.id))
+        }
+    }
+
+    @Test
     fun `등록된 닉네임은 대소문자와 상관없이 쓸 수 없고 새 닉네임은 쓸 수 있다`() {
         val nickname = uniqueNickname()
         assertTrue(participantFacade.checkNicknameAvailability(NicknameAvailabilityCommand(nickname)).available)

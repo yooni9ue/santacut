@@ -10,6 +10,7 @@ import com.santacut.domain.roast.model.RecapReportInput
 import com.santacut.domain.roast.model.RecapStatBuilder
 import com.santacut.domain.roast.model.RecapStatCopy
 import com.santacut.domain.roast.model.ReportAnswer
+import com.santacut.domain.roast.model.ReportCounts
 import com.santacut.domain.roast.model.ReportDraft
 import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportGrounds
@@ -26,6 +27,7 @@ import com.santacut.infrastructure.roast.repository.RoastRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
+import java.time.Clock
 
 /**
  * 리캡 장문 보고서 쓰기와 반영. 채점 뒤 팩폭 작가와 나란히 한 번 부르고(recap-report 프롬프트), 응답은 도메인 모델([ReportAnswer])이 검증한다.
@@ -44,15 +46,19 @@ class RecapReportService(
     private val statCopy: RecapStatCopy,
     private val objectMapper: ObjectMapper,
     private val properties: RoastModelProperties,
+    private val clock: Clock,
 ) {
     private val logger = LoggerFactory.getLogger(RecapReportService::class.java)
 
     /** 보고서 호출이 켜져 있고([RoastModelProperties.reportEnabled]) 작가 모델이 설정돼 있는지. */
     fun isEnabled(): Boolean = properties.reportEnabled && roastClient.isEnabled()
 
-    /** 작가 입력 [brief]와 조서 [dossier], 근거 부족 항목 [lowConfidence]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이다. */
+    /**
+     * 작가 입력 [brief]와 조서 [dossier], 근거 부족 항목 [lowConfidence]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이고,
+     * 분석 기간 전체로 센 숫자([ReportCounts])도 조서 집계에서 함께 싣는다(이슈 #217).
+     */
     fun input(brief: RoastBrief, dossier: DossierDraft?, lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE): RecapReportInput =
-        brief.reportInput(extraFactsOf(dossier), lowConfidence)
+        brief.reportInput(extraFactsOf(dossier), lowConfidence, ReportCounts.of(dossier?.let(::statsOf)))
 
     /** 보고서 호출을 많아야 몇 번 하는지([RoastModelProperties.reportMaxAttempts]). 둘째 호출부터는 앞 호출이 떨어졌을 때만 한다. */
     fun maxAttempts(): Int = properties.reportMaxAttempts
@@ -140,7 +146,7 @@ class RecapReportService(
      * 반영했으면 참이고, 결과가 없거나 보고서를 기다리지 않았으면 거짓이다.
      */
     fun complete(assessmentId: String, report: RoastReport?): Boolean =
-        roastRepository.findByAssessmentId(assessmentId)?.completeReport(report?.toJson(objectMapper)) == true
+        roastRepository.findByAssessmentId(assessmentId)?.completeReport(report?.toJson(objectMapper), clock.instant()) == true
 
     /**
      * [assessmentId] 평가가 기다리던 보고서 몫 [part]를 반영한다. 한 번에 쓴 보고서면 [complete]와 같고, 판결 묶음이 실패했으면 보고서 없이 대기를 끝낸다.
@@ -150,17 +156,17 @@ class RecapReportService(
     fun applyPart(assessmentId: String, part: ReportPart): Boolean {
         val group = part.group ?: return complete(assessmentId, part.report)
         val roast = roastRepository.findByAssessmentId(assessmentId) ?: return false
-        if (part.dropsReport()) return roast.completeReport(null)
+        if (part.dropsReport()) return roast.completeReport(null, clock.instant())
         val saved = RoastReport.read(roast.reportJson, objectMapper)
         val merged = part.report?.let { report -> (saved ?: EMPTY_REPORT).mergedWith(report) } ?: saved
         merged?.repeatedNumbers()?.takeIf(List<String>::isNotEmpty)?.let { numbers -> logger.info("평가 {} 장문 보고서 절 넷 이상에 되풀이된 숫자: {}", assessmentId, numbers) }
-        return roast.applyReportPart(group.keys(), merged?.toJson(objectMapper))
+        return roast.applyReportPart(group.keys(), merged?.toJson(objectMapper), clock.instant())
     }
 
     /**
      * [assessmentId] 평가의 보고서 대기를 남은 묶음 없이 끝낸다([com.santacut.domain.roast.model.Roast.finishReport]). 끝냈으면 참이고, 이미 끝났거나 결과가 없으면 거짓이다.
      */
-    fun finish(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.finishReport() == true
+    fun finish(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.finishReport(clock.instant()) == true
 
     private fun schemaOf(group: ReportSectionGroup?): String = group?.let(RecapReportSchema::of) ?: RecapReportSchema.JSON
 
@@ -170,12 +176,12 @@ class RecapReportService(
         if (group == null) answer.review(grounds) else answer.review(grounds, group)
 
     /**
-     * 인용 줄·상대 이름·다른 사람 말·장면 사실 검사는 작가 입력 [brief]에, 숫자 검사는 보고서 입력 글 [userText]에, 날짜·비교 말 검사는 대화 글을 뺀 서버 사실
+     * 인용 줄·사람 이름·다른 사람 말·장면 사실·대화 있는 날 검사는 작가 입력 [brief]에, 숫자 검사는 보고서 입력 글 [userText]에, 날짜·비교 말·횟수 검사는 대화 글을 뺀 서버 사실
      * ([RecapReportInput.withoutChat])에 기댄 검증 근거.
      */
     private fun groundsOf(brief: RoastBrief, userText: String, input: RecapReportInput): ReportGrounds = ReportGrounds(
-        brief::reportQuoteOf, { sentence -> brief.partnerNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText),
-        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief::partnerCopyIn,
+        brief::reportQuoteOf, { sentence -> brief.reportNameIn(sentence, catalog.rules) }, ReportGrounds.numbersIn(userText),
+        objectMapper.writeValueAsString(input.withoutChat()), brief::reportSceneOf, brief::reportPartnerFirstStemsOf, brief.reportMessageDays(), brief::partnerCopyIn,
     )
 
     private fun parse(text: String): ReportAnswer? = try {

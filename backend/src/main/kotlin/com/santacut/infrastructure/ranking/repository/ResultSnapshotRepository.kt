@@ -36,14 +36,15 @@ interface ResultSnapshotRepository : JpaRepository<ResultSnapshot, String> {
     )
     fun findRankedAssessmentTimes(@Param("userIds") userIds: Collection<String>): List<RankedAssessmentTime>
 
-    fun countByComputedAt(computedAt: Instant): Long
+    /** 한 번의 순위 계산에서 순위표에 오른 참가자 수. 같은 제출로 합쳐져 숨은 스냅숏([ResultSnapshot.mergedInto])은 세지 않는다. */
+    fun countByComputedAtAndMergedIntoIsNull(computedAt: Instant): Long
 
     /** 공유 링크가 붙잡지 않은 스냅숏을 한 문장으로 지운다. 지운 행 수를 돌려준다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from ResultSnapshot s where s.id not in (select sh.snapshotId from Share sh)")
     fun deleteUnshared(): Int
 
-    /** 한 번의 순위 계산 결과를 배송 순서가 afterSequence보다 뒤인 줄부터 limit줄 읽는다. */
+    /** 한 번의 순위 계산 결과를 배송 순서가 afterSequence보다 뒤인 줄부터 limit줄 읽는다. 같은 제출로 합쳐져 숨은 스냅숏은 뺀다. */
     @Query(
         """
         select new com.santacut.domain.ranking.model.RankingRow(
@@ -51,7 +52,7 @@ interface ResultSnapshotRepository : JpaRepository<ResultSnapshot, String> {
         )
         from ResultSnapshot s, Participant p, Assessment a
         where p.id = s.userId and a.id = s.assessmentId
-          and s.computedAt = :computedAt and s.deliverySequence > :afterSequence
+          and s.computedAt = :computedAt and s.deliverySequence > :afterSequence and s.mergedInto is null
         order by s.deliverySequence asc
         limit :limit
         """,

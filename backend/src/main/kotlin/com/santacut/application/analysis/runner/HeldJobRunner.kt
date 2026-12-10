@@ -129,11 +129,36 @@ class HeldJobRunner(
      * 장문 보고서도 부르면([reportPlanned]) 리캡 조회는 보고서까지 기다린다.
      * 저장한 평가의 ID를 돌려주고, 리스를 잃었거나 시즌이 마감돼 저장하지 않았으면 null이다(작가를 부를 필요가 없다).
      */
-    fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, fallback: RoastDraft, reportPlanned: Boolean = false): String? = transaction.call {
+    fun complete(attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?, fallback: RoastDraft, reportPlanned: Boolean = false): String? =
+        completeWith(attempt, dossier, fallback, reportPlanned) { job, completedAt -> assessmentService.record(job, scored, completedAt) }
+
+    /**
+     * 같은 채점 입력으로 이미 점수를 받은 평가 [earlier](다른 닉네임의 것일 수 있다)의 총점·항목 점수·점수 규칙 판을 그대로 옮겨 이 작업의 평가로 저장하고,
+     * 나머지(이번 조서, 대체 문장 리캡, 작업 성공, 순위 다시 계산 요청)는 [complete]와 같이 한다. 채점 AI는 부르지 않는다. 팩폭 작가와 장문 보고서는 호출하는 쪽이 새로 부른다.
+     */
+    fun completeWithScoreOf(attempt: ScoringAttempt, earlier: Assessment, dossier: DossierDraft?, fallback: RoastDraft, reportPlanned: Boolean = false): String? =
+        completeWith(attempt, dossier, fallback, reportPlanned) { job, completedAt ->
+            logger.info("분석 작업 {} 채점 입력이 평가 {}와 같아 그 점수를 다시 쓴다", job.id, earlier.id)
+            assessmentService.reuse(job, earlier.id, completedAt)
+        }
+
+    /**
+     * 같은 파일·같은 본인 이름으로 이미 점수를 받은 가장 최근 평가. 참가자(닉네임)와 상관없이 찾고, 없으면 null이다(새로 채점한다).
+     * 같은 입력의 점수가 AI 표본에 따라 흔들리지 않게, 리캡 문장은 새로 쓰더라도 점수는 이 평가 것을 쓴다.
+     */
+    fun assessmentScoredAlike(attempt: ScoringAttempt): Assessment? = transaction.call { assessmentService.findScoredAlike(attempt.digestHash) }
+
+    private fun completeWith(
+        attempt: ScoringAttempt,
+        dossier: DossierDraft?,
+        fallback: RoastDraft,
+        reportPlanned: Boolean,
+        recordAssessment: (AnalysisJob, Instant) -> Assessment,
+    ): String? = transaction.call {
         val job = analysisJobService.findHeld(attempt.job) ?: return@call null
         val completedAt = clock.instant()
         if (analysisJobService.freezeIfSeasonClosed(job, completedAt)) return@call null
-        val assessment = assessmentService.record(job, scored, completedAt)
+        val assessment = recordAssessment(job, completedAt)
         dossierService.record(assessment, dossier, completedAt)
         roastService.recordPending(assessment, fallback, completedAt, reportPlanned)
         analysisJobService.succeed(job, assessment.id, completedAt, attempt.digestHash)
