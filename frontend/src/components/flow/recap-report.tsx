@@ -22,6 +22,7 @@ function ReportQuote({ quote }: { quote: RecapReportQuote }) {
     <span className="flow-recap-report-quote-label" aria-hidden="true">대화 속 장면</span>
     <blockquote className="flow-recap-bubble">{quote.text}</blockquote>
     {quote.note && <figcaption className="flow-recap-chip-note">{quote.note}</figcaption>}
+    {quote.masked && <small className="flow-recap-chip-note">이름은 가렸어요</small>}
   </figure>;
 }
 

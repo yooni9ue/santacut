@@ -8,13 +8,13 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * 입력: 줄을 통째로 빼지는 않는다(사람 이름만 가린다는 결정). 영문 낱말은 (영문),
  * 숫자열은 (숫자), 사람 이름은 호칭([honorificSuffixes] 등) 패턴과 호칭 없이 부른 이름([NameStems]) 규칙으로 (이름), 아파트·빌라 같은
  * 사는 곳 이름([residenceSuffixes])은 (집)으로 바꾼다. 지명·가게·행사 이름은 가리지 않는다(사람 이름만 가린다는 결정).
- * 접미사 패턴은 오탐이 잦은 낱말([suffixExceptions])을 건너뛴다.
+ * 접미사 패턴은 오탐이 잦은 낱말([suffixExceptions]: '…아님', '아저씨', '정사각형' 등)을 건너뛴다. 자세한 가림 규칙은 [maskToken]에 적었다.
  * 출력: 숫자·셈말 표현([numberPatterns], 허용 [allowedNumberPhrases]), 금지어([bannedWords]), 옛말투·유행어·이모지·느낌표·ㅋㅋ([tonePatterns]),
  * 판정 방향([coalForbidden], [giftForbidden])과 칭찬 뒤집기 말([flipWords])을 막는다.
  *
  * @property residenceSuffixes 줄기 한 글자 이상에 붙으면 사는 곳(주소에 가까운 단지) 이름으로 보는 접미사(아파트, 빌라 등)
- * @property honorificSuffixes 붙으면 사람 이름으로 보는 호칭(누나, 언니 등). 호칭만 있어도 가린다.
- * @property honorificShortSuffixes 줄기 두 글자 이상에 붙으면 사람 이름으로 보는 한 글자 호칭(형, 님, 씨)
+ * @property honorificSuffixes 이름 줄기([NameStems.accepts]) 뒤에 붙으면 사람 이름으로 보는 호칭(누나, 언니 등). 호칭만 홀로 쓰면 가리지 않는다.
+ * @property honorificShortSuffixes 이름 줄기([NameStems.accepts]) 뒤에 붙으면 사람 이름으로 보는 한 글자 호칭(형, 님, 씨)
  * @property particles 낱말 뒤에 붙어도 같은 낱말로 보는 조사
  * @property nameSurnames 세 글자 이름 줄기로 볼 첫 글자(흔한 성)
  * @property nameExceptions 이름 줄기로 보지 않는 흔한 말(친구, 얘들, 사람 등)
@@ -780,15 +780,24 @@ data class RoastRules(
         phraseKey !in unquotablePhrases && display.codePointCount(0, display.length) <= quotableMaxLength &&
             !hasLatin(display) && !DIGITS.containsMatchIn(display) && quotableBans.find(display) == null && numberIn(display) == null
 
-    /** 낱말 하나를 가린다. 이름 줄기를 모을 [names]가 없으면(출력 검사) 호칭 없이 부른 이름은 보지 않는다. */
+    /**
+     * 낱말 하나를 가린다. 이름 줄기를 모을 [names]가 없으면(출력 검사) 호칭 없이 부른 이름은 보지 않는다.
+     *
+     * 가림 규칙(리캡 인용 가림 수정): 사람 이름은 다음만 가린다. 아무 낱말이나 가리지 않는다(욕설도 인용에서 가리지 않는다).
+     * - 호칭이 붙은 낱말('현규형', '민지님', '지은언니')은 떼어 낸 줄기가 이름 줄기 검사([NameStems.accepts]: 두세 글자 한글, 세 글자면 흔한 성으로 시작, 흔한 말 [nameExceptions]이 아님)를
+     *   통과할 때만 이름으로 본다. 호칭만 홀로 쓴 말('형 뭐함', '언니')과 호칭 글자로 끝나는 흔한 말([suffixExceptions]: '…아님', '아저씨', '정사각형')은 그대로 둔다.
+     *   예전에는 '[가-힣]{2,}' + 형·님·씨를 통째로 이름으로 봐 '픽스된거아님'이 인용에서 '○○'로 가려졌다.
+     * - 실제 참여자 표시 이름([ParticipantNames])은 이 규칙과 따로 모든 줄에서 가린다([quotePattern]).
+     * - 사는 곳 이름(단지 접미사 '…아파트')은 따로 가린다.
+     */
     private fun maskToken(token: String, masked: MutableList<String>, names: MutableList<String>?): String {
         if (exceptions.matches(token)) return token
         val residence = residences.matchEntire(token)
-        val honorific = if (residence == null) honorifics.matchEntire(token) ?: shortHonorifics.matchEntire(token) else null
+        val honorific = if (residence == null) honorificOf(token) else null
         val match = residence ?: honorific
         if (match != null) {
             masked += match.groupValues[CORE]
-            honorific?.groupValues?.get(STEM)?.takeIf(nameStems::accepts)?.let { stem -> names?.add(stem) }
+            honorific?.groupValues?.get(STEM)?.let { stem -> names?.add(stem) }
             return (if (residence != null) RESIDENCE_LABEL else NAME_LABEL) + match.groupValues[PARTICLE]
         }
         if (names == null) return token
@@ -799,6 +808,10 @@ data class RoastRules(
         }
         return NAME_LABEL + suffix
     }
+
+    /** [token]이 이름 줄기([NameStems.accepts]) + 호칭(+조사)이면 그 맞춤, 아니면 null이다. 긴 호칭('형님')을 먼저 본다. */
+    private fun honorificOf(token: String): MatchResult? =
+        listOfNotNull(honorifics.matchEntire(token), shortHonorifics.matchEntire(token)).firstOrNull { match -> nameStems.accepts(match.groupValues[STEM]) }
 
     private fun tokenRegex(stem: String, suffixes: List<String>): Regex =
         Regex("(($stem)(?:${alternation(suffixes)}))((?:$particleGroup)?)")
