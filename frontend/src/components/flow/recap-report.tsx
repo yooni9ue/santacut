@@ -132,7 +132,7 @@ export function reportFromCards(cards: RecapCard[]): RecapReport {
     {
       key: "scenes", heading: "산타 픽 장면", facts: evidence.map(card => card.chip_text),
       paragraphs: [...quoted, ...evidence.filter(card => !card.quote)].map(card => `${card.label}: ${card.line}`),
-      quotes: quoted.map(card => ({ text: card.quote ?? "", note: card.chip_note ?? card.chip_text })),
+      quotes: quoted.map(card => ({ text: card.quote ?? "", note: card.chip_note ?? card.chip_text, masked: card.quote_masked })),
     },
     ...ofKind(cards, "PERSONA").map(card => ({
       key: "persona", heading: "캐릭터", headline: card.title, facts: [card.archetype_name, ...card.traits], paragraphs: present([card.persona_line]),
