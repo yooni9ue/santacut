@@ -128,3 +128,12 @@ python3 scripts/auto-fix/verify-report-counts.py \
 3. 수정자(로컬 오르카 또는 Muse)가 #217을 고쳐 `develop` 대상 PR을 연다.
    기대 결과: 기존 CI가 돌고, 머지 뒤 dev 배포와 이 워크플로의 dev 스모크가
    돈다. 스모크가 실패하면 같은 커밋의 후속 이슈가 하나만 열린다.
+
+## 워크플로 파일 추가 권한
+
+`.github/workflows/auto-fix.yml`은 GitHub API로 올릴 때 `workflow` 권한이
+필요하다. 이 권한이 없는 통합(예: Muse GitHub App의 현재 설치)으로는
+403 `Resource not accessible by integration`이 나며 파일이 올라가지 않는다.
+그럴 때는 워크플로 파일을 로컬에서 직접 커밋한다. 로컬 오르카나 사용자가
+저장소를 받아 같은 브랜치에 파일을 넣고 푸시하면 된다. 워크플로 내용은
+PR 본문에 그대로 붙여 두었다.
