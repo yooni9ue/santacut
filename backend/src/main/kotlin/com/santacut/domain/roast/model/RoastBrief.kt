@@ -101,9 +101,11 @@ class RoastBrief(
     ): RecapReportInput {
         val writer = input()
         val windowed = sceneLineIds() + hintedLineIds()
+        val sceneFacts = contexts.sceneFactsFor(windowed)
         return RecapReportInput(
             ReportVerdict.of(verdict), ReportDimension.allOf(dimensions, lowConfidence), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
-            contexts.sceneInput(windowed), writer.contradictions, writer.chatType, writer.participantCount, sceneFacts = contexts.sceneFactsFor(windowed), countFacts = counts,
+            contexts.sceneInput(windowed), writer.contradictions, writer.chatType, writer.participantCount, sceneFacts = sceneFacts, countFacts = counts,
+            sceneDateRule = SceneDate.RULE.takeIf { sceneFacts.values.any { fact -> fact.mentionedDates.isNotEmpty() } },
         )
     }
 

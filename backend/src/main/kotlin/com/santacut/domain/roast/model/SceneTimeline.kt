@@ -28,8 +28,14 @@ class SceneTimeline private constructor(
         }
         val burst = burstOf(center)
         val burstId = burst?.let { start -> (start..center).firstNotNullOf(lineNumbers::get) }
-        return SceneFact(minuteOf(center), scenes[center], burstId, burst?.let(burstSizes::getValue), neighbors, sceneTimesAround(center))
+        return SceneFact(minuteOf(center), scenes[center], burstId, burst?.let(burstSizes::getValue), neighbors, sceneTimesAround(center), datesAround(center, window))
     }
+
+    /** 가운데 줄 [center]와 창 [window] 메시지(보낸 순서)에 나온 날짜 표현([SceneDate]). 같은 사람의 같은 표현은 한 번만, [SceneDate.MAX_PER_SCENE]개까지다. */
+    private fun datesAround(center: Int, window: List<Pair<Int, Int>>): List<SceneDate> =
+        (window.map { (_, index) -> index } + center).sorted()
+            .flatMap { index -> SceneDate.allIn(messages[index].normalizedText(), messages[index].isSelf()) }
+            .distinct().take(SceneDate.MAX_PER_SCENE)
 
     /** [center]와 같은 장면에서 앞뒤 [SCENE_SPAN] 안에 보낸 메시지 시각(분 단위, 겹침 없음). */
     private fun sceneTimesAround(center: Int): List<LocalDateTime> {

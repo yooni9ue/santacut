@@ -25,6 +25,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property slangPool 이번 호출에서 쓸 수 있는 유행어(9판부터). 묶음으로 나눠 부르면 그 묶음 몫([ReportSectionGroup.slangPool])이라 묶음끼리 겹치지 않고,
  *   한 번에 부르면 팔레트 전부([ReportSectionGroup.SLANG_PALETTE])다. 비었으면 싣지 않는다.
  * @property sceneFacts [contexts]가 있는 줄마다의 서버 장면 사실([SceneFact], 13판부터). 시간 간격·순서·연달아 여부·장면 구분은 이 값만 쓰게 한다. 비었으면 싣지 않는다.
+ * @property sceneDateRule 장면 날짜 규칙([SceneDate.RULE], 이슈 #226). [sceneFacts]에 날짜 표현(mentioned_dates)이 있을 때만 싣는다.
  * @property countFacts 분석 기간 전체로 센 메시지 수·화자별 수·물음표·입버릇 횟수와 셈 규칙([ReportCounts], 이슈 #217). 서버 사실이라 [withoutChat]에도 남는다. 조서 집계가 없으면 싣지 않는다.
  */
 data class RecapReportInput(
@@ -45,6 +46,7 @@ data class RecapReportInput(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("slang_pool") val slangPool: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("scene_facts") val sceneFacts: Map<String, SceneFact> = emptyMap(),
     @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("count_facts") val countFacts: ReportCounts? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("scene_date_rule") val sceneDateRule: String? = null,
 ) {
     /**
      * 대화 글(입버릇, 화제, 말풍선, 앞뒤 창, 자기모순, 장면 사실)을 뺀 서버 사실만의 입력. 보고서 검증이 날짜·비교 말을 서버 사실에서만 찾게 할 때 쓴다

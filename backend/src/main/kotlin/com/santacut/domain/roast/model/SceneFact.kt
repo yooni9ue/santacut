@@ -19,6 +19,8 @@ import java.time.format.DateTimeFormatter
  * @property neighbors 앞뒤 창 메시지마다의 때·간격·끼어든 사람
  * @property sceneTimes 같은 장면에서 이 줄 앞뒤 [SceneTimeline.SCENE_SPAN] 안에 보낸 메시지 시각(분 단위, 겹침 없음). 검증만 쓰고 작가 입력에는 싣지 않는다.
  *   '거절에서 양보까지 11분'처럼 창 밖 메시지에서 이 줄까지 잰 간격을 맞춰 볼 때 쓴다.
+ * @property mentionedDates 가운데 줄과 앞뒤 창 말풍선에 나온 날짜 표현과 말한 사람([SceneDate], 이슈 #226). 작가가 일정 장면을 날짜 없이 뭉개지 않게 하고,
+ *   검증([ReportSceneGuard])이 일정 문장의 날짜를 맞춰 본다. 없으면 싣지 않는다.
  */
 data class SceneFact(
     @get:JsonIgnore val time: LocalDateTime,
@@ -27,6 +29,7 @@ data class SceneFact(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) @get:JsonProperty("burst_size") val burstSize: Int?,
     val neighbors: List<SceneNeighbor>,
     @get:JsonIgnore val sceneTimes: List<LocalDateTime> = emptyList(),
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) @get:JsonProperty("mentioned_dates") val mentionedDates: List<SceneDate> = emptyList(),
 ) {
     /** 작가 입력 꼴 보낸 때(`03-17 14:39`). */
     val at: String
