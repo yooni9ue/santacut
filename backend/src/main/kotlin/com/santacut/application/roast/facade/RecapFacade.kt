@@ -36,7 +36,7 @@ class RecapFacade(
         return RecapResult.of(
             result.latest, snapshot, rankingService.findProfile(result.latest, snapshot), content, roastService.numbersOf(stats),
             recapStatService.builderOf(stats), roastService.fallback(), roastService.punchFallbacks(), progress.pending, progress.report, progress.reportPending,
-            progress.reportSectionsPending, stats, RecapTiming.of(result.latest, progress.settledAt),
+            progress.reportSectionsPending, stats, RecapTiming.of(result.latest, progress.settledAt, progress.reportSettledAt),
         )
     }
 }

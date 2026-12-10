@@ -179,6 +179,7 @@ class RoastService(
         val now = clock.instant()
         return RecapProgress(
             roast.isPendingAt(now), roast.isReportPendingAt(now), RoastReport.read(roast.visibleReportJson(), objectMapper), roast.pendingReportSectionsAt(now), roast.settledAt,
+            roast.reportSettledAt,
         )
     }
 

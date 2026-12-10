@@ -10,6 +10,7 @@ import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.KindWords
 import com.santacut.domain.dossier.model.PhraseEntries
 import tools.jackson.databind.ObjectMapper
+import java.time.LocalDateTime
 import java.time.MonthDay
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -131,9 +132,15 @@ class RoastBrief(
     /** 줄 번호 [lineId] 창에서 다른 사람이 본인보다 먼저 꺼낸 낱말 줄기([LineContexts.partnerFirstStems]). 보고서의 제안 말 검사(13판)에 쓴다. */
     fun reportPartnerFirstStemsOf(lineId: Int): Set<String> = contexts.partnerFirstStems(lineId)
 
-    /** 장문 보고서가 줄 번호 [lineId]로 고른 인용의 말풍선 표시(근거 카드와 같은 가린 글). 보여 줄 수 없는 줄이거나 건강·돈 사정이 드러나면 null이다. */
+    /**
+     * 장문 보고서가 줄 번호 [lineId]로 고른 인용의 말풍선 표시(근거 카드와 같은 규칙으로 가린 덜 자른 글, [LineQuote.fullText]).
+     * 보여 줄 수 없는 줄이거나 건강·돈 사정이 드러나면 null이다.
+     */
     fun reportQuoteOf(lineId: Int): String? =
-        lineQuotes.find(lineId)?.takeIf { text -> QuoteText.isShowable(text) && !SensitiveText.reveals(text) }
+        lineQuotes.lineOf(lineId)?.fullText?.takeIf { text -> QuoteText.isShowable(text) && !SensitiveText.reveals(text) }
+
+    /** 장문 보고서 인용 줄 [lineId]를 보낸 한국 시각. 모르면 null이다(이슈 #231). */
+    fun reportSentAtOf(lineId: Int): LocalDateTime? = lineQuotes.lineOf(lineId)?.localTime
 
     /**
      * 장문 보고서를 부를 재료가 있는지. 보낸 본인 줄이 [MIN_REPORT_LINES]개 이상이고, 인용할 수 있는([reportQuoteOf]) 근거 줄([LineQuotes.usableIds])이

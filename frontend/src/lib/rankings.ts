@@ -7,9 +7,9 @@ export interface RankingPage { season_year: number; participant_count: number; c
 export async function getRankings(cursor?: string, signal?: AbortSignal) {
   return (await api.get<RankingPage>("/rankings", { params: cursor ? { cursor } : undefined, signal })).data;
 }
-/** "참가자 128명 · 12월 10일 14:03 기준" (Seoul time, #217); just the count before the first ranking. */
+/** "실시간 순위 · 참가자 128명 · 12월 10일 14:03 기준" (Seoul time, #217, #231); no time before the first ranking. */
 export function rankingBasis(page: Pick<RankingPage, "participant_count" | "computed_at">) {
-  const participants = `참가자 ${page.participant_count.toLocaleString("ko-KR")}명`;
+  const participants = `실시간 순위 · 참가자 ${page.participant_count.toLocaleString("ko-KR")}명`;
   if (!page.computed_at) return participants;
   const parts = Object.fromEntries(new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .formatToParts(new Date(page.computed_at)).map(part => [part.type, part.value]));

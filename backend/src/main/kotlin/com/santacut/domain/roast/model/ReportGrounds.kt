@@ -3,12 +3,14 @@ package com.santacut.domain.roast.model
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.DateTimeException
+import java.time.LocalDateTime
 import java.time.MonthDay
 
 /**
  * 장문 보고서 검증이 기대는 근거. 작가 입력 하나에서 만든다.
  *
  * @property quoteOf 줄 번호로 고른 인용의 말풍선 표시([RoastBrief.reportQuoteOf]). 보여 줄 수 없는 줄이면 null이다.
+ * @property sentAtOf 줄 번호로 고른 인용 줄을 보낸 한국 시각([RoastBrief.reportSentAtOf], 이슈 #231). 모르면 null이다.
  * @property partnerNameIn 글에 든 상대 이름 꼴 낱말([RoastBrief.partnerNameIn]). 없으면 null이다.
  * @property numbers 작가 입력 JSON에 나온 숫자(쉼표를 뗀 꼴). 보고서의 큰 숫자는 이 가운데 있어야 한다.
  * @property sceneOf 줄 번호의 장면 사실([RoastBrief.reportSceneOf], 13판). 시간 간격·연달아·날짜 검사([ReportSceneGuard])가 기댄다. 창이 없는 줄이면 null이다.
@@ -25,6 +27,7 @@ class ReportGrounds(
     val sceneOf: (Int) -> SceneFact? = { null },
     val partnerFirstStems: (Int) -> Set<String> = { emptySet() },
     private val messageDays: Set<MonthDay> = emptySet(),
+    val sentAtOf: (Int) -> LocalDateTime? = { null },
     val partnerCopyIn: (String) -> String? = { null },
 ) {
     /** 서버 사실에 `N월 N일`로 적힌 날(월·일). 보고서 문장의 날짜는 인용한 줄의 날이거나 이 가운데 있어야 한다. */

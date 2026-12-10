@@ -1,6 +1,6 @@
 "use client";
 
-import type { RecapCard, RecapReport, RecapReportQuote, RecapReportSection } from "@/lib/results";
+import { quoteAttribution, type RecapCard, type RecapReport, type RecapReportQuote, type RecapReportSection } from "@/lib/results";
 import { deckRankLabel, RankText } from "./recap-cards";
 
 type Card<K extends RecapCard["kind"]> = Extract<RecapCard, { kind: K }>;
@@ -18,8 +18,10 @@ function SkeletonSection({ heading }: { heading: string }) {
 }
 
 function ReportQuote({ quote }: { quote: RecapReportQuote }) {
+  const attribution = quoteAttribution(quote);
   return <figure className="flow-recap-report-quote">
     <span className="flow-recap-report-quote-label" aria-hidden="true">대화 속 장면</span>
+    {attribution && <span className="flow-recap-report-quote-meta">{attribution}</span>}
     <blockquote className="flow-recap-bubble">{quote.text}</blockquote>
     {quote.note && <figcaption className="flow-recap-chip-note">{quote.note}</figcaption>}
     {quote.masked && <small className="flow-recap-chip-note">이름은 가렸어요</small>}
@@ -82,6 +84,7 @@ export function RecapReportView({ report, cards, skin, pending, scopeLabel }: { 
         <ReportSummary report={report} />
       </header>
       <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} scopeLabel={scopeLabel} />)}</div>
+      {report.sections.some(section => section.quotes.length > 0) && <p className="flow-recap-report-privacy">화자 이름은 개인정보 보호를 위해 본인·상대로 바꿔 적어요.</p>}
     </div>
     <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
   </article>;
@@ -132,7 +135,7 @@ export function reportFromCards(cards: RecapCard[]): RecapReport {
     {
       key: "scenes", heading: "산타 픽 장면", facts: evidence.map(card => card.chip_text),
       paragraphs: [...quoted, ...evidence.filter(card => !card.quote)].map(card => `${card.label}: ${card.line}`),
-      quotes: quoted.map(card => ({ text: card.quote ?? "", note: card.chip_note ?? card.chip_text })),
+      quotes: quoted.map(card => ({ text: card.quote ?? "", note: card.chip_note ?? card.chip_text, masked: card.quote_masked })),
     },
     ...ofKind(cards, "PERSONA").map(card => ({
       key: "persona", heading: "캐릭터", headline: card.title, facts: [card.archetype_name, ...card.traits], paragraphs: present([card.persona_line]),
