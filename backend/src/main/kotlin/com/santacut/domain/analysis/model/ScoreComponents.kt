@@ -19,6 +19,21 @@ class ScoreComponents(private val values: List<BigDecimal>) {
         .setScale(0, RoundingMode.HALF_UP)
         .intValueExact()
 
+    /**
+     * 근거 부족 항목 [excluded]를 빼고 남은 항목의 가중치로 다시 나눈 100분의 1점 단위 합계. 남은 가중치 합이 100이 되게 늘려 곱한다:
+     * 합계 = Σ(점수 × 가중치) × [ScoreDimension.TOTAL_WEIGHT] ÷ 남은 가중치 합. 뺄 항목이 없거나 모든 항목을 빼야 하면 [weightedHundredths]와 같다.
+     */
+    fun weightedHundredthsWithout(excluded: LowConfidenceDimensions): Int {
+        val kept = ScoreDimension.entries.filterNot { dimension -> dimension in excluded }
+        if (kept.isEmpty() || kept.size == ScoreDimension.entries.size) return weightedHundredths()
+        val keptWeight = kept.sumOf { dimension -> dimension.weight }
+        return kept.fold(BigDecimal.ZERO) { sum, dimension -> sum + scoreOf(dimension) * BigDecimal(dimension.weight) }
+            .multiply(BigDecimal(ScoreDimension.TOTAL_WEIGHT))
+            .divide(BigDecimal(keptWeight), ScoreShrinkage.PRECISION)
+            .setScale(0, RoundingMode.HALF_UP)
+            .intValueExact()
+    }
+
     /** 저장용 JSON으로 쓸 항목 점수의 방어 복사본. */
     fun toList(): List<BigDecimal> = values.toList()
 

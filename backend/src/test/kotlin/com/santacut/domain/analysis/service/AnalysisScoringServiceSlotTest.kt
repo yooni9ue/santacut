@@ -7,6 +7,7 @@ import com.santacut.domain.analysis.model.ScoringDigest
 import com.santacut.domain.analysis.model.ScoringMessage
 import com.santacut.domain.analysis.model.TranscriptTurn
 import com.santacut.domain.analysis.model.TranscriptTurns
+import com.santacut.domain.global.config.ScoreFormulaProperties
 import com.santacut.domain.global.config.ScoreSamplingProperties
 import com.santacut.domain.global.config.ScoreShrinkageProperties
 import com.santacut.infrastructure.analysis.client.ScoreClient
@@ -35,7 +36,7 @@ class AnalysisScoringServiceSlotTest {
     fun `여러 작업이 동시에 물어도 한꺼번에 나가는 채점 호출은 앱 전체 자리 수를 넘지 않는다`() {
         val service = AnalysisScoringService(
             scoreClient, JsonMapper.builder().build(), ScoreShrinkageProperties(),
-            ScoreSamplingProperties(samples = SAMPLES, maxConcurrentCalls = SLOTS),
+            ScoreSamplingProperties(samples = SAMPLES, maxConcurrentCalls = SLOTS), ScoreFormulaProperties(),
         )
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willAnswer { slowAnswer() }
 

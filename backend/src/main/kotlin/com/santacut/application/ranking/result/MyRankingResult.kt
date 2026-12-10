@@ -22,6 +22,7 @@ import java.time.Instant
  * @property quote 본인 근거 줄의 20자 이하 한마디. 없으면 null이다.
  * @property dossierAvailable 최신 평가에 산타 조서가 있는지. 순위 반영 대기 중이어도 최신 평가 기준이다. 이 기능 전 평가면 거짓이다.
  * @property recapAvailable 최신 평가에 리캡 카드 문장(팩폭 결과)이 있는지. 순위 반영 대기 중이어도 최신 평가 기준이다. 이 기능 전 평가면 거짓이다.
+ * @property scoreFormula 총점을 낸 공식과 공식을 바꾼 전후 값
  */
 data class MyRankingResult(
     val rank: Int?,
@@ -45,6 +46,7 @@ data class MyRankingResult(
     val quote: String?,
     val dossierAvailable: Boolean,
     val recapAvailable: Boolean,
+    val scoreFormula: ScoreFormulaResult,
 ) {
     companion object {
         fun from(
@@ -61,6 +63,7 @@ data class MyRankingResult(
             profile.archetype.name, profile.archetype.koreanName, DimensionBarResults.from(profile.dimensionScores),
             DimensionBarResult.of(profile.weakestDimension(), profile.dimensionScores), profile.topPercent,
             profile.archetypeSharePercent, profile.badges, profile.quote, dossierAvailable, recapAvailable,
+            ScoreFormulaResult.from(result.assessment.scoreFormula()),
         )
     }
 }

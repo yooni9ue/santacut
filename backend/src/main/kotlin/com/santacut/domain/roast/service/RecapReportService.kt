@@ -1,5 +1,6 @@
 package com.santacut.domain.roast.service
 
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.ModelUsage
 import com.santacut.domain.dossier.model.DossierCatalog
 import com.santacut.domain.dossier.model.DossierDraft
@@ -49,8 +50,9 @@ class RecapReportService(
     /** 보고서 호출이 켜져 있고([RoastModelProperties.reportEnabled]) 작가 모델이 설정돼 있는지. */
     fun isEnabled(): Boolean = properties.reportEnabled && roastClient.isEnabled()
 
-    /** 작가 입력 [brief]와 조서 [dossier]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이다. */
-    fun input(brief: RoastBrief, dossier: DossierDraft?): RecapReportInput = brief.reportInput(extraFactsOf(dossier))
+    /** 작가 입력 [brief]와 조서 [dossier], 근거 부족 항목 [lowConfidence]로 보고서 입력을 만든다. 덧붙는 사실은 덱의 보조 사실과 덧붙는 사실을 `이름 값`으로 적은 것이다. */
+    fun input(brief: RoastBrief, dossier: DossierDraft?, lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE): RecapReportInput =
+        brief.reportInput(extraFactsOf(dossier), lowConfidence)
 
     /** 보고서 호출을 많아야 몇 번 하는지([RoastModelProperties.reportMaxAttempts]). 둘째 호출부터는 앞 호출이 떨어졌을 때만 한다. */
     fun maxAttempts(): Int = properties.reportMaxAttempts

@@ -98,7 +98,7 @@ class RecapReportRunner(
         val brief = plan.brief ?: return
         try {
             val prompt = promptService.latest(PromptName.RECAP_REPORT)
-            val writing = Writing(plan.jobId, brief, recapReportService.input(brief, dossier), prompt, spender)
+            val writing = Writing(plan.jobId, brief, recapReportService.input(brief, dossier, plan.lowConfidence), prompt, spender)
             waitForWriter(writerReserved)
             if (recapReportService.isParallel()) writeGroups(writing) else spender.deliver(ReportPart(null, writePart(writing, null)))
         } catch (exception: InterruptedException) {

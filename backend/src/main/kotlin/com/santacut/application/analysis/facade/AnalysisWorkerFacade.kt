@@ -99,7 +99,7 @@ class AnalysisWorkerFacade(
         val dossier = heldJobs.draftDossier(job)
         if (heldJobs.reusesSameDigest() && reuseSameDigest(job, attempt, dossier)) return
         val scored = score(attempt)
-        val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier)
+        val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier, scored.score.lowConfidence)
         val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))
         budget.recordSuccess()
         assessmentId ?: return
@@ -121,7 +121,7 @@ class AnalysisWorkerFacade(
         val needingRoast = heldJobs.assessmentNeedingRoast(attempt)
         val needingReport = heldJobs.assessmentNeedingReport(attempt)
         val previous = needingRoast ?: needingReport ?: return heldJobs.reuseIfSameDigest(attempt, dossier).handled
-        val plan = roasts.prepare(job, previous.scoreHundredths, previous.dimensionScores(), dossier)
+        val plan = roasts.prepare(job, previous.scoreHundredths, previous.dimensionScores(), dossier, previous.lowConfidenceDimensions())
         val reportPlanned = needingReport != null && reports.isPlanned(plan)
         val writerReserved = CompletableFuture<Unit>()
         val reused = CompletableFuture<String?>()
