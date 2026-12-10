@@ -48,10 +48,11 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 
 /**
- * 같은 입력 재사용(santacut.analysis.reuse-same-digest)이 기본값(끔)일 때, 같은 참가자가 같은 채점 입력으로 다시 내면
- * 지난 결과를 옮겨 적지 않고 AI를 새로 불러 새 평가를 저장하는지, 순위가 그 참가자를 한 번만 세고 새 점수를 쓰는지 확인한다.
+ * 같은 입력 재사용(santacut.analysis.reuse-same-digest)이 기본값(끔)일 때, 같은 채점 입력으로 다시 내면(다른 닉네임이어도)
+ * 지난 결과를 통째로 옮겨 적지 않고 새 평가를 저장하되 점수는 처음 받은 값을 쓰는지(채점 AI는 다시 부르지 않는다), 순위가 같은 제출을 한 줄로 세는지 확인한다.
  * 재사용을 켠 동작은 [AnalysisWorkerFacadeTest]가 본다. 대기열 전체를 보는 작업자라 `build/worker-fresh-test.db`를 따로 쓰고 테스트마다 비운다.
  */
 @SpringBootTest(
@@ -97,7 +98,7 @@ class AnalysisWorkerFreshScoringTest @Autowired constructor(
     }
 
     @Test
-    fun `재사용이 꺼져 있으면 같은 채점 입력으로 다시 내도 AI를 새로 불러 새 평가를 저장하고 순위는 새 점수로 한 번만 센다`() {
+    fun `재사용이 꺼져 있으면 같은 채점 입력으로 다시 내도 새 평가를 저장하되 점수는 처음 받은 값을 그대로 쓰고 순위는 한 번만 센다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(answerOf(FIRST_SCORE), answerOf(SECOND_SCORE))
         val participantId = registerParticipant()
         val first = submitAnalysis(participantId)
@@ -112,13 +113,32 @@ class AnalysisWorkerFreshScoringTest @Autowired constructor(
         val secondStatus = rankedStatus(second)
         assertEquals("SUCCEEDED", secondStatus.status)
         assertNotEquals(firstStatus.assessmentId, assertNotNull(secondStatus.assessmentId))
-        verify(scoreClient, times(2)).requestAnswer(anyChunk(), anyString())
+        verify(scoreClient, times(1)).requestAnswer(anyChunk(), anyString())
         assertEquals(storedDigest(first), storedDigest(second))
-        assertEquals(USAGE.inputTokens * 2, aiUsageDayRepository.findAll().single().inputTokens)
         val latest = resultFacade.getMyResult(MyResultCommand(participantId))
-        assertNotEquals(firstScore, latest.scoreHundredths)
+        assertEquals(firstScore, latest.scoreHundredths)
         assertEquals(1, latest.rank)
         assertEquals(1, assessmentRepository.findLatestForEachUser().count { assessment -> assessment.userId == participantId.toString() })
+    }
+
+    @Test
+    fun `다른 닉네임으로 같은 파일을 내도 점수는 처음 받은 값과 같고 순위표에는 가장 최근 한 줄만 남는다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(answerOf(FIRST_SCORE), answerOf(SECOND_SCORE))
+        val earlierNickname = registerParticipant()
+        rankedStatus(submitAnalysis(earlierNickname).also { analysisWorkerFacade.processNextJob() })
+        clock.moveTo(OPEN_TIME.plus(Duration.ofMinutes(1)))
+        val laterNickname = registerParticipant()
+        val later = submitAnalysis(laterNickname)
+
+        analysisWorkerFacade.processNextJob()
+
+        assertEquals("SUCCEEDED", rankedStatus(later).status)
+        verify(scoreClient, times(1)).requestAnswer(anyChunk(), anyString())
+        assertEquals(scoreOf(earlierNickname), scoreOf(laterNickname))
+        assertEquals(1, resultFacade.getMyResult(MyResultCommand(laterNickname)).rank)
+        val merged = resultFacade.getMyResult(MyResultCommand(earlierNickname))
+        assertEquals(1, merged.rank, "합쳐진 앞 닉네임은 순위표에는 없고 결과 화면에만 같은 순위를 받는다")
+        assertFalse(merged.rankingPending)
     }
 
     private fun scoreOf(participantId: UUID): Int = resultFacade.getMyResult(MyResultCommand(participantId)).scoreHundredths

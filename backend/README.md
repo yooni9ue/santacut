@@ -74,7 +74,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 - 작업자는 셋이다. 원본 검증과 AI 채점은 1초 간격으로 돌고, 채점은 작업 3개를 동시에 한다(`ANALYSIS_WORKER_CONCURRENCY`). 순위는 작업이 성공해 커밋되면 1초 기다려 그 사이 요청을 모아 바로 계산한다. 다만 지난 계산이 끝난 뒤 5초 안에는 다시 계산하지 않는다. 30초마다 도는 예약 작업이 놓친 요청을 처리한다.
 - AI 채점은 Spring AI와 Google Gemini 3.5 Flash-Lite(Gemini Developer API)다. 채점 뒤 「팩폭 산타」 작가는 따로 설정한 모델(기본 `gemini-3.5-flash`)을 부른다.
 - 채점 프롬프트(`score`)와 작가 프롬프트(`roast`)는 DB(`prompts`)에 판으로 쌓인다. AI를 부를 때마다 최신 판을 읽는다.
-- 같은 파일을 다시 올려도 기본으로는 AI 채점·팩폭 작가·장문 보고서를 새로 부른다(2026-12-09 오너 결정). 지난 결과를 다시 쓰는 같은 입력 재사용은 `ANALYSIS_REUSE_SAME_DIGEST=true`일 때만 켜진다.
+- 같은 파일을 다시 올려도 기본으로는 팩폭 작가·장문 보고서를 새로 부른다(2026-12-09 오너 결정). 점수는 2026-12-10(#217)부터 고정이다. 같은 채점 입력으로 이미 받은 평가가 있으면(닉네임이 달라도) 채점 AI를 다시 부르지 않고 그 총점·항목 점수·점수 규칙 판을 그대로 쓴다. 지난 결과를 통째로 다시 쓰는 같은 입력 재사용은 `ANALYSIS_REUSE_SAME_DIGEST=true`일 때만 켜진다.
 - 입구에서 먼저 거른다. 원본 접수는 서버 전체에서 동시에 2개까지다(넘으면 `503 UPLOAD_BUSY`). IP별 한도는 기본으로 꺼 둔다. 같은 와이파이나 통신사 CGNAT, Vercel 프록시 뒤에 있는 실제 사용자를 IP 때문에 막지 않기 위해서다. 비용 상한은 AI 비용 가드가 맡는다([클라이언트 IP와 IP별 한도](#클라이언트-ip와-ip별-한도)). 파일이 아닌 요청 본문은 2MB까지 받는다.
 - 운영 프로필은 `SESSION_SECURE=true`가 아니면 뜨지 않고 Swagger를 끈다. HTTPS에서는 CSRF 쿠키 이름이 `__Host-XSRF-TOKEN`이다.
 - 서버는 환경마다 Lightsail `micro_3_0`(1GB) 한 대다. Caddy가 Let's Encrypt 인증서로 HTTPS를 맡고, HTTP는 HTTPS로 넘기며 HSTS를 붙인다.
@@ -485,6 +485,10 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 작업은 이미 `SUCCEEDED`라 리스 만료 정리가 다시 잡지 않는다. 다시 채점하지 않는다는 뜻이다.
 - 공유(`POST /v1/shares`)는 대기 중이어도 반쪽 덱을 싣지 않고, 저장해 둔 대체 문장 완성 덱을 싣는다. 나중에 작가 문장이 와도 이미 만든 링크의 덱은 바뀌지 않는다.
 - 같은 입력 재사용(`santacut.analysis.reuse-same-digest`, 환경 변수 `ANALYSIS_REUSE_SAME_DIGEST`, 기본 `false`): 2026-12-09부터 기본으로 끈다. 오너가 "같은 파일 올리더라도 다시 AI 검사 태우게" 하라고 정했다. 그래서 같은 참가자가 같은 채점 입력(`analysis_jobs.digest_hash`)으로 다시 내도 지난 작업을 찾지 않고 채점·팩폭 작가·장문 보고서를 새로 부르며, 결과는 새 평가로 저장한다. 순위는 참가자마다 가장 최근 평가 하나만 쓰므로(`AssessmentRepository.findLatestForEachUser`) 두 번 세지 않고 새 점수가 들어간다. `digest_hash`에는 유일 인덱스가 없어 같은 해시로 두 번 성공해도 막히지 않는다. 다시 낼 때마다 AI 비용이 들고, 비용 가드가 그대로 센다. 지난 작업이 근거 부족이나 응답 오류로 끝났어도 같은 이유로 바로 끝내지 않고 다시 부른다. `true`로 켜면 예전처럼 지난 결과를 옮겨 적는다(`HeldJobRunner.reuseIfSameDigest`). 해시는 설정과 상관없이 늘 남긴다.
+- 점수 고정(2026-12-10, #217): 같은 파일을 닉네임만 바꿔 다시 올렸더니 총점이 69.26과 70.63으로 갈렸다. 같은 파일과 같은 본인 이름이면 닉네임과 상관없이 총점이 같아야 한다. 그래서 재사용을 끈 기본값에서도, 같은 채점 입력 해시(`analysis_jobs.digest_hash`. 대화문 전체와 본인/상대 표시, 모델·프롬프트 판·점수 규칙 판·반복 호출 수로 낸다)로 성공한 평가가 하나라도 있으면(참가자 상관없음, `AssessmentRepository.findScoredWithDigest`) 채점 AI를 부르지 않고 그 평가의 총점·항목 점수·근거 부족 항목·점수 규칙 판을 새 평가로 옮긴다(`HeldJobRunner.completeWithScoreOf`). 조서는 이번 파일로 새로 세고, 팩폭 작가와 장문 보고서는 새로 부른다. 대화 원문은 저장하지 않고 해시만 비교한다. 프롬프트나 점수 규칙 판이 바뀌면 해시가 달라져 새로 채점한다.
+- 채점 호출 설정: 채점 모델 온도는 이미 `0.1`(`spring.ai.google.genai.chat.temperature`)이다. Spring AI 2.0 `GoogleGenAiChatOptions`에는 seed 옵션이 없다. Gemini 3 계열은 온도를 1보다 낮추면 반복 같은 이상 동작이 날 수 있다고 안내하므로 `0`으로 더 내리지 않았다. 같은 입력의 점수 고정은 위 재사용이 맡는다.
+- 리캡 고정(2026-12-10, #217): 리캡은 카드 문장과 보고서를 더 기다리지 않게 되면 고정이다. 대기 시간(`Roast.RECAP_WAIT`, 100초)이 지나 조회가 이미 완성본으로 보여 준 뒤 도착한 작가 문장·보고서 묶음은 반영하지 않는다(`Roast.complete`, `Roast.applyReportPart`, `Roast.completeReport`가 거짓을 돌려준다). 예전에는 늦은 결과도 반영해서, 처음 본 화면과 새로 고침한 화면의 카드·보고서 숫자가 달랐다. GET과 SSE는 모두 같은 저장 값(`RecapFacade.getMyRecap`)으로 만든다.
+- 생성 시간 측정(2026-12-10, #217): `assessments.accepted_at`(작업을 받은 시각)과 `roasts.settled_at`(리캡 완성 시각)을 남겨 `GET /v1/me/recap`의 `timing.scored_ms`(받음 → 채점 끝), `timing.report_ms`(받음 → 리캡 완성)로 내보낸다. 목표는 클릭부터 보고서까지 10초 안이다. 두 컬럼과 `result_snapshots.merged_into`는 `ddl-auto: update`가 기존 DB에 null 허용 컬럼으로 더한다(마이그레이션 따로 없음). 그 전 결과는 `timing`이 `null`이다.
 - 진행 단계 `RECAP`은 같은 입력 재사용 전에 작가를 다시 부를 때(재사용을 켰고 지난 리캡이 대체 문장뿐일 때)만 나온다. 값과 `recap_started_at` 컬럼은 호환을 위해 남긴다.
 - 배포 순서: `RECAP`을 모르는 옛 프론트 번들은 이 값을 받으면 SSE를 끊는다. 그래서 이 단계를 내는 백엔드보다 프론트를 먼저 배포한다. 새 번들은 모르는 단계를 "아직 작업 중"으로 다룬다.
 - 평가·조서·대체 문장 리캡(`roasts`) 저장, 대화 내용 삭제, 작업 성공 표시는 한 트랜잭션이다. 그래서 작업이 `RANKING_PENDING`이 된 순간 `GET /v1/me/recap`은 적어도 숫자·기록 카드를 돌려준다. 리캡 시작 시각은 대기열로 되돌리거나 리스가 끝나 다시 잡을 때 지운다. 순위는 계산 요청만 표시해 두고, 커밋되면 1초(`santacut.ranking.rebuild-debounce`) 기다려 그 사이 들어온 요청을 모아 한 번 계산한다. 지난 계산이 끝난 지 5초(`santacut.ranking.rebuild-min-interval`)가 안 됐으면 남은 시간만큼 더 기다린다. 그동안 상태는 `RANKING_PENDING`이고, 계산이 끝나면 SSE로 `SUCCEEDED`가 간다. 보통 1~2초, 작업이 몰리면 최대 약 6초다.
@@ -548,6 +552,9 @@ sequenceDiagram
 | 지역 변경 | 24시간 2번, 시즌 5번까지다(`429 REGION_CHANGE_LIMITED`, `429 REGION_CHANGE_SEASON_LIMIT`). 같은 지역은 세지 않는다. 도착 시각 차이로 남의 지역을 좁혀 가지 못하게 막는다 |
 | 순위표 페이지 | 50줄씩 넘긴다. cursor에 계산 시각이 들어 있어, 페이지 사이에 다시 계산되면 `409 RANKING_SNAPSHOT_CHANGED`다. 첫 페이지는 30초 캐시한다 |
 | 표본 통계 | `top_percent`(1~100)는 순위 계산 참가자가 100명 이상일 때만, `archetype_share_percent`는 점수를 받은 참가자가 30명 이상일 때만 나온다 |
+| 같은 제출 합치기 | 같은 채점 입력 해시로 낸 평가는 닉네임(참가자)이 달라도 가장 최근 하나만 순위와 분포에 쓴다(`Assessments.withoutRepeatedSubmissions`, 2026-12-10 #217). 합쳐져 빠진 참가자는 남은 줄과 같은 순위·도착 시각의 숨은 스냅숏(`result_snapshots.merged_into`)을 받아 결과 화면에는 순위가 보이지만, 순위표 줄과 `participant_count`에는 세지 않는다. 해시가 없는 옛 평가는 합치지 않는다 |
+| 참가자 수와 계산 시각 | `GET /v1/rankings`는 `participant_count`와 `computed_at`을 늘 싣는다 |
+| 같은 닉네임 다시 등록 | 지금 세션의 참가자가 자기 닉네임으로 다시 등록하면 `409` 대신 같은 참가자로 새 세션을 연다(`ParticipantService.registerOrResume`). 남의 닉네임은 그대로 `409 NICKNAME_TAKEN`이다 |
 
 ## 토큰 최적화 / AI 입력 설계
 

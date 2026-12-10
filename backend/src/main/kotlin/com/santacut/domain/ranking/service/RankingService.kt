@@ -1,8 +1,10 @@
 package com.santacut.domain.ranking.service
 
 import com.santacut.domain.analysis.model.AnalysisJob
+import com.santacut.domain.analysis.model.AnalysisJobStatus
 import com.santacut.domain.analysis.model.AnalysisProgress
 import com.santacut.domain.analysis.model.Assessment
+import com.santacut.domain.analysis.model.AssessmentDigests
 import com.santacut.domain.analysis.model.Assessments
 import com.santacut.domain.global.config.AppProperties
 import com.santacut.domain.global.config.RankingProperties
@@ -95,11 +97,15 @@ class RankingService(
      * 참가자별 최신 평가로 순위와 배송 예정 시각을 새로 계산해 저장한다. 동시에 부르지 않는 것은 호출하는 facade가 맡는다.
      * 결과 화면이 쓰는 장난기 기준값과 유형 분포([ResultPopulation])도 같은 평가로 함께 센다.
      * 시즌 마감 뒤에 만든 스냅숏이 이미 있으면 확정 순위이므로 분포만 다시 센다.
+     * 같은 파일을 같은 본인 이름으로 여러 닉네임에서 냈으면 가장 최근 평가 하나만 순위와 분포에 세고([Assessments.withoutRepeatedSubmissions]),
+     * 합쳐진 앞 닉네임에는 그 줄과 같은 순위·도착 시각의 숨은 스냅숏([ResultSnapshot.mergedInto])을 준다. 순위표와 참가자 수에는 숨은 스냅숏을 세지 않는다.
      * 공유 링크가 붙잡은 스냅숏은 지우지 않는다. 지우기는 한 문장, 저장은 묶음 INSERT라 참가자가 많아도 DB 연결을 오래 쥐지 않는다.
      * @return 순위 스냅숏을 새로 만들었으면 참
      */
     fun rebuild(now: Instant): Boolean {
-        val latest = Assessments(assessmentRepository.findLatestForEachUser())
+        val all = latestAssessments()
+        val digests = submissionDigests()
+        val latest = all.withoutRepeatedSubmissions(digests)
         resultPopulationRepository.save(ResultPopulation.of(latest))
         if (isFinalized()) return false
         val entries = latest.toRankingEntries(
@@ -109,6 +115,7 @@ class RankingService(
         )
         val computedAt = now.truncatedTo(ChronoUnit.MILLIS)
         val snapshots = entries.toSnapshots(origin(), season().deliveryStart(), computedAt, rankingProperties.deliveryWindowDays)
+            .plusMerged(all.repeatedSubmissions(digests))
         pruneSnapshots()
         val rows = snapshots.toList()
         resultSnapshotRepository.saveAll(rows)
@@ -125,7 +132,7 @@ class RankingService(
      * 유형 규칙이 바뀐 배포 뒤의 분포도 맞춘다.
      */
     fun refreshPopulation() {
-        resultPopulationRepository.save(ResultPopulation.of(Assessments(assessmentRepository.findLatestForEachUser())))
+        resultPopulationRepository.save(ResultPopulation.of(latestAssessments().withoutRepeatedSubmissions(submissionDigests())))
     }
 
     fun findLatestSnapshot(participantId: UUID): ResultSnapshot? =
@@ -168,7 +175,7 @@ class RankingService(
      * 상위 비율은 그 순위 계산의 참가자 수로 낸다.
      */
     fun findProfile(assessment: Assessment, snapshot: ResultSnapshot?): ResultProfile {
-        val participantCount = snapshot?.let { resultSnapshotRepository.countByComputedAt(it.computedAt) } ?: 0
+        val participantCount = snapshot?.let { resultSnapshotRepository.countByComputedAtAndMergedIntoIsNull(it.computedAt) } ?: 0
         val population = resultPopulationRepository.findById(ResultPopulation.LATEST_ID).orElse(null) ?: ResultPopulation.EMPTY
         return ResultProfile.of(assessment, snapshot, population, participantCount)
     }
@@ -192,6 +199,12 @@ class RankingService(
     /** 지금 순위가 미리보기인지 확정인지. */
     fun stageAt(now: Instant): RankingStage = season().stageAt(now)
 
+    /** 참가자별 최신 평가 전부(같은 제출을 합치기 전). */
+    private fun latestAssessments(): Assessments = Assessments(assessmentRepository.findLatestForEachUser())
+
+    /** 평가별 채점 입력 해시. 같은 파일을 같은 본인 이름으로 낸 평가를 가린다. */
+    private fun submissionDigests(): AssessmentDigests = AssessmentDigests(assessmentRepository.findDigests(AnalysisJobStatus.SUCCEEDED))
+
     /**
      * 현재 순위와 공유 링크가 붙잡은 스냅숏만 남긴다.
      * 지우지 않으면 분석 한 번마다 전체 순위가 복사되어 저장 공간이 제곱으로 늘어난다.
@@ -204,7 +217,7 @@ class RankingService(
         val fetched = RankingRows(
             resultSnapshotRepository.findRankingRows(computedAt, cursor.afterSequence, cursor.fetchSize),
         )
-        val participantCount = resultSnapshotRepository.countByComputedAt(computedAt)
+        val participantCount = resultSnapshotRepository.countByComputedAtAndMergedIntoIsNull(computedAt)
         return RankingBoard.of(season, now, participantCount, computedAt, fetched, cursor)
     }
 

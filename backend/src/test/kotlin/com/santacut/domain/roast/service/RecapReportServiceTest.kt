@@ -24,6 +24,7 @@ import org.springframework.ai.chat.client.ChatClient
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,7 +46,7 @@ class RecapReportServiceTest {
 
     private fun serviceOf(model: ScriptedChatModel, properties: RoastModelProperties = RoastModelProperties()): RecapReportService = RecapReportService(
         mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier, TestRecapStats.copy,
-        TestRoasts.mapper, properties,
+        TestRoasts.mapper, properties, Clock.systemUTC(),
     )
 
     @Test

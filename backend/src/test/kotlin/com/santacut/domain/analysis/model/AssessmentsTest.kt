@@ -45,6 +45,21 @@ class AssessmentsTest {
         assertTrue(userIdsOf(entries).isEmpty())
     }
 
+    @Test
+    fun `같은 채점 입력의 평가는 닉네임이 달라도 가장 최근 하나만 순위 후보로 남고 해시를 모르는 평가는 그대로다`() {
+        val earlier = assessment("earlier", 6926)
+        val later = Assessment("assessment-later", "later", DataSource.KAKAO, 7063, "판정", "한마디", "[]", assessedAt.plusSeconds(60))
+        val other = assessment("other", 8000)
+        val digests = AssessmentDigests(listOf(AssessmentDigest(earlier.id, SAME_FILE), AssessmentDigest(later.id, SAME_FILE)))
+
+        val entries = Assessments(listOf(earlier, later, other)).withoutRepeatedSubmissions(digests).toRankingEntries(
+            Participants(listOf(participant("earlier", region.code), participant("later", region.code), participant("other", region.code))),
+            Regions(listOf(region)),
+        )
+
+        assertEquals(listOf("other", "later"), userIdsOf(entries))
+    }
+
     private fun userIdsOf(entries: RankingEntries): List<String> =
         entries.toSnapshots(origin, deliveryStart, assessedAt, DELIVERY_DAYS).toList().map { it.userId }
 
@@ -56,5 +71,6 @@ class AssessmentsTest {
 
     companion object {
         private const val DELIVERY_DAYS = 7
+        private const val SAME_FILE = "같은 파일·같은 본인 이름"
     }
 }

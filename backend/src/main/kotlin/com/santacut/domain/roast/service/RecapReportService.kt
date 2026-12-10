@@ -27,6 +27,7 @@ import com.santacut.infrastructure.roast.repository.RoastRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
+import java.time.Clock
 
 /**
  * 리캡 장문 보고서 쓰기와 반영. 채점 뒤 팩폭 작가와 나란히 한 번 부르고(recap-report 프롬프트), 응답은 도메인 모델([ReportAnswer])이 검증한다.
@@ -45,6 +46,7 @@ class RecapReportService(
     private val statCopy: RecapStatCopy,
     private val objectMapper: ObjectMapper,
     private val properties: RoastModelProperties,
+    private val clock: Clock,
 ) {
     private val logger = LoggerFactory.getLogger(RecapReportService::class.java)
 
@@ -144,7 +146,7 @@ class RecapReportService(
      * 반영했으면 참이고, 결과가 없거나 보고서를 기다리지 않았으면 거짓이다.
      */
     fun complete(assessmentId: String, report: RoastReport?): Boolean =
-        roastRepository.findByAssessmentId(assessmentId)?.completeReport(report?.toJson(objectMapper)) == true
+        roastRepository.findByAssessmentId(assessmentId)?.completeReport(report?.toJson(objectMapper), clock.instant()) == true
 
     /**
      * [assessmentId] 평가가 기다리던 보고서 몫 [part]를 반영한다. 한 번에 쓴 보고서면 [complete]와 같고, 판결 묶음이 실패했으면 보고서 없이 대기를 끝낸다.
@@ -154,17 +156,17 @@ class RecapReportService(
     fun applyPart(assessmentId: String, part: ReportPart): Boolean {
         val group = part.group ?: return complete(assessmentId, part.report)
         val roast = roastRepository.findByAssessmentId(assessmentId) ?: return false
-        if (part.dropsReport()) return roast.completeReport(null)
+        if (part.dropsReport()) return roast.completeReport(null, clock.instant())
         val saved = RoastReport.read(roast.reportJson, objectMapper)
         val merged = part.report?.let { report -> (saved ?: EMPTY_REPORT).mergedWith(report) } ?: saved
         merged?.repeatedNumbers()?.takeIf(List<String>::isNotEmpty)?.let { numbers -> logger.info("평가 {} 장문 보고서 절 넷 이상에 되풀이된 숫자: {}", assessmentId, numbers) }
-        return roast.applyReportPart(group.keys(), merged?.toJson(objectMapper))
+        return roast.applyReportPart(group.keys(), merged?.toJson(objectMapper), clock.instant())
     }
 
     /**
      * [assessmentId] 평가의 보고서 대기를 남은 묶음 없이 끝낸다([com.santacut.domain.roast.model.Roast.finishReport]). 끝냈으면 참이고, 이미 끝났거나 결과가 없으면 거짓이다.
      */
-    fun finish(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.finishReport() == true
+    fun finish(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.finishReport(clock.instant()) == true
 
     private fun schemaOf(group: ReportSectionGroup?): String = group?.let(RecapReportSchema::of) ?: RecapReportSchema.JSON
 

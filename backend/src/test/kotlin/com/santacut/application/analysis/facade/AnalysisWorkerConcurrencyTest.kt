@@ -92,7 +92,8 @@ class AnalysisWorkerConcurrencyTest @Autowired constructor(
         clock.moveTo(OPEN_TIME)
         aiBudgetService.recordSuccess()
         given(scoreClient.isEnabled()).willReturn(true)
-        given(scoreClient.cacheKey(anyDigest(), anyInt())).willReturn(CACHE_KEY)
+        // 작업마다 채점 입력이 달라야 같은 입력의 점수를 다시 쓰지 않고 작업마다 AI를 부른다.
+        given(scoreClient.cacheKey(anyDigest(), anyInt())).willAnswer { CACHE_KEY_PREFIX + UUID.randomUUID() }
         given(scoreClient.estimateUsage(anyChunk(), anyString())).willReturn(ESTIMATE)
     }
 
@@ -239,7 +240,7 @@ class AnalysisWorkerConcurrencyTest @Autowired constructor(
         private const val EVENT_COUNT = 20
         private const val EVENT_SPACING_HOURS = 4L
         private const val SAMPLE_TEXT = "오늘 정말 고마웠어 덕분에 힘이 났어"
-        private const val CACHE_KEY = "같은 채점 입력"
+        private const val CACHE_KEY_PREFIX = "작업마다 다른 채점 입력 "
         private val UNFINISHED = setOf("QUEUED", "ANALYZING", "RECAP")
         private const val PROMPT = "채점 프롬프트 1판"
         private const val DIMENSION_COUNT = 4
