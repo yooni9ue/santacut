@@ -3,6 +3,7 @@ package com.santacut.domain.dossier.model
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DossierFormatTest {
     @Test
@@ -39,17 +40,17 @@ class DossierFormatTest {
     @Test
     fun `티저 숫자는 가리고 도착 시각은 한국 시각으로 쓴다`() {
         assertEquals("██,███개", DossierFormat.masked("12,345개"))
-        assertEquals("12월 25일 오전 6시 12분", DossierFormat.eta(Instant.parse("2026-12-24T21:12:00Z")))
+        assertEquals("12월 25일 오전", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T21:12:00Z")))
     }
 
     @Test
-    fun `선물 도착 표시는 서울 시각의 날짜와 새벽·오전·오후·밤, 12시간제 시분이다`() {
-        assertEquals("12월 25일 새벽 2:24", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T17:24:00Z")))
-        assertEquals("12월 25일 새벽 1:00", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T16:00:00Z")))
-        assertEquals("12월 25일 밤 12:05", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T15:05:00Z")))
-        assertEquals("12월 25일 오전 6:00", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T21:00:00Z")))
-        assertEquals("12월 25일 오전 11:59", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T02:59:00Z")))
-        assertEquals("12월 25일 오후 12:30", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T03:30:00Z")))
-        assertEquals("12월 25일 밤 11:59", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T14:59:00Z")))
+    fun `선물 도착 표시는 서울 시각의 날짜와 대략의 때만 쓰고 시분은 빼서 분 단위 예정처럼 읽히지 않는다`() {
+        assertEquals("12월 25일 새벽", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T17:24:00Z")))
+        assertEquals("12월 25일 새벽", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T15:05:00Z")))
+        assertEquals("12월 25일 오전", DossierFormat.deliveryLabel(Instant.parse("2026-12-24T21:00:00Z")))
+        assertEquals("12월 25일 오후", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T03:30:00Z")))
+        assertEquals("12월 25일 저녁", DossierFormat.deliveryLabel(Instant.parse("2026-12-25T10:00:00Z")))
+        assertEquals("12월 26일 밤", DossierFormat.deliveryLabel(Instant.parse("2026-12-26T13:59:00Z")))
+        assertTrue(Regex("[0-9]+:[0-9]{2}|[0-9]+분").find(DossierFormat.deliveryLabel(Instant.parse("2026-12-25T15:31:00Z"))) == null)
     }
 }

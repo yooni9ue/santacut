@@ -2,6 +2,7 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.analysis.model.GiftGrade
 import com.santacut.domain.analysis.model.GiftVerdict
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.analysis.model.ScoringMessage
 import com.santacut.domain.dossier.model.DossierCatalog
@@ -90,13 +91,13 @@ class RoastBrief(
 
     /**
      * 장문 보고서 작가 입력([RecapReportInput]). 팩폭 작가와 같은 가린 재료(사실, 칩, 기록 카드 사실, 본인 말풍선, 앞뒤 창)에 항목 점수와 판정 값,
-     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]를 더한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이고, 같은 줄마다 장면 사실(scene_facts, 13판)을 싣는다.
+     * 덱이 싣지 못한 덧붙는 사실 [extraFacts]를 더한다. 근거 부족 항목 [lowConfidence]는 항목 점수에 표시해 작가가 근거 있는 평가처럼 쓰지 않게 한다. 앞뒤 창은 장면 줄과 칩 후보 줄 모두의 것이고, 같은 줄마다 장면 사실(scene_facts, 13판)을 싣는다.
      */
-    fun reportInput(extraFacts: List<String>): RecapReportInput {
+    fun reportInput(extraFacts: List<String>, lowConfidence: LowConfidenceDimensions = LowConfidenceDimensions.NONE): RecapReportInput {
         val writer = input()
         val windowed = sceneLineIds() + hintedLineIds()
         return RecapReportInput(
-            ReportVerdict.of(verdict), ReportDimension.allOf(dimensions), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
+            ReportVerdict.of(verdict), ReportDimension.allOf(dimensions, lowConfidence), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
             contexts.sceneInput(windowed), writer.contradictions, writer.chatType, writer.participantCount, sceneFacts = contexts.sceneFactsFor(windowed),
         )
     }

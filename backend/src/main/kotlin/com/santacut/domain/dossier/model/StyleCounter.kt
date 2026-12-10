@@ -58,6 +58,7 @@ class StyleCounter {
         const val SHORT_LENGTH = 5
         private const val QUESTION = '?'
         private const val EXCLAIM = '!'
-        private val BURST_GAP: Duration = Duration.ofMinutes(3)
+        /** 앞 본인 메시지와 이 간격 안이면 같은 연타 묶음이다. 결과 화면의 지표 기준([com.santacut.domain.roast.model.RecapDefinitions])에도 이 값을 밝힌다. */
+        val BURST_GAP: Duration = Duration.ofMinutes(3)
     }
 }

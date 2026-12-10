@@ -117,10 +117,13 @@ object RecapDetailFacts {
         )
     }
 
-    /** 방 순위(여럿이 나눈 대화). 둘이면 상대 말에서 나온 비교라 싣지 않는다. */
+    /**
+     * 방 순위(여럿이 나눈 대화). 둘이면 상대 말에서 나온 비교라 싣지 않는다. 모집단은 분석 기간에 이 방에서 한 번이라도 말한 사람([RoomStats.memberCount])이라
+     * "이 방 참여자 5명 중 1위"로 밝힌다.
+     */
     private fun room(room: RoomStats?, messageCount: Int): List<RecapDetail> {
         val group = room?.takeUnless(RoomStats::isPair)?.takeIf { messageCount > 0 } ?: return emptyList()
-        return listOf(detail(ROOM_RANK_KEY, "이 방", group.memberCount.toString() + "명 중 " + group.selfRank + "위", null))
+        return listOf(detail(ROOM_RANK_KEY, "이 방 참여자", group.memberCount.toString() + "명 중 " + group.selfRank + "위", null))
     }
 
     /** 비율 [ratio]를 글 메시지 [texts]개에 곱한 개수 사실. 0개면 null이다. */

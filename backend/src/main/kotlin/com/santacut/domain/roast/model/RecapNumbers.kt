@@ -10,13 +10,13 @@ import kotlin.math.roundToInt
 
 /**
  * 리캡 숫자 카드에 실을 서버 숫자와 고정문. 조서 집계에서 바로 만들고 AI를 부르지 않는다.
- * 큰 숫자 하나(올해 보낸 말풍선 수), 비교 하나(방 집계가 있으면 같은 방과, 없으면 보통 사람과), 최장 연속 일수 한 줄, 구간별 산타 혼잣말로 이뤄진다.
+ * 큰 숫자 하나(올해 보낸 말풍선 수), 비교 하나(방 집계가 있을 때 같은 방과만, 분모를 밝혀서), 최장 연속 일수 한 줄, 구간별 산타 혼잣말로 이뤄진다.
  *
  * @property messageCount 본인 말풍선 수(사진·이모티콘 자리표시 포함)
  * @property reading 말풍선 수 지표(message_count)의 기준 분포 읽기. 말풍선이 그 지표의 최소 메시지 수에 못 미칠 때만 null이다
  *   (사전에 message_count가 없으면 사전을 읽을 때 실패한다, [com.santacut.domain.dossier.model.MetricSpecs.violations]).
  * @property longestStreakDays 최장 연속 일수. 이 값을 세기 전에 저장한 집계면 null이다.
- * @property room 방 전체 집계(사람 수, 본인 순위, 방 말풍선 수). 이 값을 세기 전 집계거나 견줄 사람이 없으면 null이라 보통 사람과 견준다.
+ * @property room 방 전체 집계(사람 수, 본인 순위, 방 말풍선 수). 이 값을 세기 전 집계거나 견줄 사람이 없으면 null이라 비교를 싣지 않는다.
  *
  * 대화 종류(groupChat)는 여럿이면 true, 둘이면 false, 모르면 null이고 여럿으로 본다. 둘이면 단톡 대신 갠톡이라 쓴다. 방 집계가 있으면 그 사람 수(둘이면 둘이 나눈 대화)를 먼저 믿는다.
  */
@@ -37,34 +37,27 @@ data class RecapNumbers(
 
     /**
      * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선). 방 평균은 본인을 뺀 사람들의 한 사람 평균이다([RoomStats.averageMultipleOf]).
-     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다)이다. 여럿이면 방 순위("6명 중 2위")를 늘 붙인다(오너 규칙: 순위는 늘 보인다, 15차 리뷰).
-     * 방 평균의 [ChipNote.ofRoom] 배수가 되면 "방 평균의 2.4배 · 이 방 5명 중 1위", 방 평균 이상이면 "단톡 지분 41% · 이 방 6명 중 2위",
-     * 방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인 "이 방 6명 중 5위 · 말은 아껴 씀"이다. 방 순위는 "이 방"을 붙여 상단 바 참가자 순위와 가른다(16차).
-     * 방 집계가 없으면 보통 사람과 견준다([globalComparison]).
+     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다)이다. 여럿이면 방 순위("이 방 참여자 6명 중 2위")를 늘 붙인다(오너 규칙: 순위는 늘 보인다, 15차 리뷰).
+     * 방 평균의 [ChipNote.ofRoomAverage] 배수가 되면 분모를 밝힌 "나를 뺀 4명 평균의 2.4배 · 이 방 참여자 5명 중 1위", 방 평균 이상이면 "단톡 지분 41% · 이 방 참여자 6명 중 2위",
+     * 방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인 "이 방 참여자 6명 중 5위 · 말은 아껴 씀"이다. 방 순위의 모집단은 분석 기간에 한 번이라도 말한 사람([RoomStats.memberCount])이고
+     * "이 방 참여자"로 밝혀 상단 바의 산타컷 참가자 순위와 가른다. 방 집계가 없으면 견줄 실제 집단이 없어 null이다(손으로 정한 기준 분포와는 견주지 않는다).
      */
     fun comparison(): String? {
-        val found = room ?: return globalComparison()
+        val found = room ?: return null
         val share = sharePercent() ?: return null
         if (found.isPair()) return PAIR_SHARE_PREFIX + share + PERCENT_UNIT + PAIR_SHARE_SUFFIX
         val rank = ROOM_PREFIX + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
         val multiple = found.averageMultipleOf(messageCount) ?: return rank
         if (multiple < AT_AVERAGE) return rank + RANK_JOIN + QUIET_RANK_NOTE
-        ChipNote.ofRoom(multiple, false)?.let { note -> return note + RANK_JOIN + rank }
+        ChipNote.ofRoomAverage(multiple, found)?.let { note -> return note + RANK_JOIN + rank }
         return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + RANK_JOIN + rank
     }
 
     /**
-     * 공유 링크(남이 보는 화면)에 싣는 비교. 둘이 나눈 대화는 상대 말에서 나온 비교("대화의 58%가 내 말")를 남에게 보이지 않고 보통 사람과 견준 값을 쓴다.
+     * 공유 링크(남이 보는 화면)에 싣는 비교. 둘이 나눈 대화는 상대 말에서 나온 비교("대화의 58%가 내 말")를 남에게 보이지 않아 null이다.
      * 여럿이 나눈 대화는 [comparison]과 같다.
      */
-    fun publicComparison(): String? = if (room?.isPair() == true) globalComparison() else comparison()
-
-    /**
-     * 보통 사람과의 비교. 기록 카드와 같은 규칙([ChipNote.ofStat], 예: 보통 사람의 2.3배, 상위 20%급)이라 "상위 43%급" 같은 밋밋한 중간은 null이고,
-     * 리캡은 축하하는 자리라(오너 방향 2026-12-02) 보통보다 많이 보낸 쪽(백분위 [MIDDLE_PERCENTILE] 이상)만 견주며, 기준 분포로 읽을 수 없어도 null이다.
-     */
-    fun globalComparison(): String? = reading?.takeIf { read -> read.percentileRank() >= MIDDLE_PERCENTILE }
-        ?.let { read -> ChipNote.ofStat(read.percentileRank(), read.medianMultiple()) }
+    fun publicComparison(): String? = if (room?.isPair() == true) null else comparison()
 
     /**
      * 방 말풍선 가운데 본인 몫(%). 남이 있는 방이라 0%·100%로 읽히지 않게 [MIN_SHARE_PERCENT]~[MAX_SHARE_PERCENT]로 자른다. 방 집계가 없으면 null이다.
@@ -104,7 +97,10 @@ data class RecapNumbers(
      */
     fun santaAside(seed: Int, facts: DeckFacts = deckFacts()): String = bucket().asideOf(seed, asideSlots(), DirectionWord.acceptor(facts))
 
-    /** 혼잣말이 짚는 덱 값. 방 순위·지분·배수는 여럿이 나눈 대화에서 방 평균 이상일 때만, 최장 연속은 이틀 이상일 때만 싣는다. */
+    /**
+     * 혼잣말이 짚는 덱 값. 방 지분은 여럿이 나눈 대화에서 방 평균 이상일 때만, 최장 연속은 이틀 이상일 때만 싣는다.
+     * 방 평균 배수는 분모("나를 뺀 N명")를 밝힐 자리가 없어 혼잣말에 싣지 않는다(비교 한 줄 [comparison]이 분모와 함께 말한다).
+     */
     private fun asideSlots(): Slots {
         val group = room?.takeUnless(RoomStats::isPair)
         val multiple = group?.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE }
@@ -113,7 +109,6 @@ data class RecapNumbers(
             VolumeBucket.RANK to group?.let { found -> ROOM_PREFIX + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX },
             VolumeBucket.SHARE to sharePercent()?.takeIf { multiple != null }?.let { share -> share.toString() + PERCENT_UNIT },
             VolumeBucket.STREAK to streakValue(),
-            VolumeBucket.MULTIPLE to multiple?.let { value -> DossierFormat.decimal(value, TIMES) },
         )
     }
 
@@ -157,9 +152,6 @@ data class RecapNumbers(
     private fun roomWord(groupChat: Boolean?): String = if (groupChat == false) PAIR_ROOM else GROUP_ROOM
 
     companion object {
-        /** 이 백분위 아래(보통보다 적게 보냄)는 비교 문구를 싣지 않는다. */
-        private const val MIDDLE_PERCENTILE = 50.0
-
         /** 방 평균보다 적게 보낸 사람의 순위 뒤에 붙는 짝 문구. 순위를 깎아내리는 말로 읽히지 않게 한다. */
         private const val QUIET_RANK_NOTE = "말은 아껴 씀"
         private const val MIN_SHARE_PERCENT = 1
@@ -184,8 +176,11 @@ data class RecapNumbers(
         /** [text]가 둘이 나눈 대화의 내 말 지분("대화의 58%가 내 말", "내 말 지분 58%")을 품는지. 공유 링크에서 뺄 때 쓴다. */
         fun isPairShare(text: String): Boolean = PAIR_SHARE_SUFFIX in text || PAIR_SHARE_LABEL in text
         private const val RANK_JOIN = " · "
-        /** 방 순위 앞말. 상단 바의 참가자 순위('참가자 4명 중 4등')와 헷갈리지 않게 방 순위임을 밝힌다(16차 프론트 확인). */
-        private const val ROOM_PREFIX = "이 방 "
+        /**
+         * 방 순위 앞말. 상단 바의 산타컷 참가자 순위('참가자 4명 중 4등')와 헷갈리지 않게 방 순위임을 밝히고(16차 프론트 확인),
+         * 모집단이 분석 기간에 이 방에서 한 번이라도 말한 사람임을 밝힌다(2026-12-10).
+         */
+        private const val ROOM_PREFIX = "이 방 참여자 "
         private const val RANK_INFIX = "명 중 "
         private const val RANK_SUFFIX = "위"
 
@@ -214,7 +209,6 @@ data class RecapNumbers(
         private const val GROUP_ROOM_FULL = "단톡방"
         private const val PAIR_ROOM = "갠톡"
         private const val PIECES = "개"
-        private const val TIMES = "배"
         private const val DAYS = "일"
         private const val STREAK_PREFIX = "최장 "
         private const val COMMUTE_INFIX = " 연속 "

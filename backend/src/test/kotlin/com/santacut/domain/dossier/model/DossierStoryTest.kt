@@ -106,7 +106,7 @@ class DossierStoryTest {
         val gift = scene(write(richMessages(400), scoreHundredths = GiftVerdict.CUT_HUNDREDTHS), "verdict")
         val coal = scene(write(richMessages(400), scoreHundredths = GiftVerdict.CUT_HUNDREDTHS - 1), "verdict")
 
-        assertEquals("종로구 · 도착 예정 12월 25일 오전 6시 12분", gift.memo)
+        assertEquals("종로구 · 도착 예정 12월 25일 오전", gift.memo)
         assertEquals("종로구", coal.memo)
     }
 

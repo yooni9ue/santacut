@@ -129,3 +129,13 @@
   .flow-recap-tools { padding-inline: 14px; }
   .flow-recap-tools .flow-extra-actions button { font-size: 12px; }
 }
+/* Analysis scope, score/metric definitions and the no-real-gift notice (owner report 2026-12-10). */
+.flow-scope-notice { margin: 0 0 16px; padding: 14px 16px; border: 1px solid #e5d9c7; border-radius: 12px; background: #fffaf3; color: #4d453e; }
+.flow-scope-notice > b { display: block; font-size: 14px; font-weight: 800; letter-spacing: -.3px; }
+.flow-scope-notice > p { margin-top: 6px !important; font-size: 12px; line-height: 1.7; color: #77513d; word-break: keep-all; }
+.flow-recap-report .flow-recap-copy .flow-recap-report-scope { margin: -6px 0 0; color: var(--report-muted, #8c7a68); font-size: 11px; line-height: 1.5; }
+.flow-recap-report .flow-recap-copy .flow-recap-report-section.is-verdict .flow-recap-report-scope { color: #ffe9d6; }
+.flow-low-confidence-note { margin: 4px 0 12px !important; font-size: 12px; line-height: 1.7; color: #8c4937; word-break: keep-all; }
+.flow-definitions dl > div { flex-direction: column; gap: 4px; }
+.flow-definitions dt { font-weight: 700; }
+.flow-definitions dd { font-weight: 400 !important; color: #5d5750; line-height: 1.7; word-break: keep-all; }

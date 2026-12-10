@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class ScoreTest {
     @Test
@@ -34,6 +35,35 @@ class ScoreTest {
     @Test
     fun `합계 점수로 재미용 판정을 고른다`() {
         assertEquals(ScoreVerdict.GIFT_DEPARTED, Score.shrunk(scores("80", "90", "70", "60"), LowConfidenceDimensions.NONE, null).verdict())
+    }
+
+    @Test
+    fun `근거 부족 항목을 빼는 공식이면 그 항목을 총점에서 빼고 남은 가중치로 다시 나누고 옛 공식 합계를 남긴다`() {
+        val respectMissing = LowConfidenceDimensions(listOf(ScoreDimension.RESPECTFUL_COMMUNICATION))
+
+        val score = Score.shrunk(scores("80", "90", "55", "60"), respectMissing, null, excludeLowConfidence = true)
+
+        // 옛 공식: 80×30 + 90×25 + 55×25 + 60×20 = 7225, 새 공식: (80×30 + 90×25 + 60×20) × 100 ÷ 75 = 7800
+        assertEquals(7800, score.hundredths)
+        assertEquals(7225, score.hundredthsBefore)
+    }
+
+    @Test
+    fun `근거 부족 항목이 없으면 새 공식 총점은 옛 공식 합계와 같다`() {
+        val score = Score.shrunk(scores("80", "90", "70", "60"), LowConfidenceDimensions.NONE, null, excludeLowConfidence = true)
+
+        assertEquals(7600, score.hundredths)
+        assertEquals(7600, score.hundredthsBefore)
+    }
+
+    @Test
+    fun `공식을 끄면 근거 부족 항목도 총점에 넣고 옛 공식 합계는 남기지 않는다`() {
+        val respectMissing = LowConfidenceDimensions(listOf(ScoreDimension.RESPECTFUL_COMMUNICATION))
+
+        val score = Score.shrunk(scores("80", "90", "55", "60"), respectMissing, null)
+
+        assertEquals(7225, score.hundredths)
+        assertNull(score.hundredthsBefore)
     }
 
     private fun assertScoreRejected(components: List<BigDecimal>) {

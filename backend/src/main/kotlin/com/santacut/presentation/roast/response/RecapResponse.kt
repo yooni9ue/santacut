@@ -81,12 +81,20 @@ data class RecapResponse(
         nullable = true,
     )
     val report: ReportResponse?,
+    @field:Schema(
+        description = "올린 파일 가운데 실제로 분석한 범위(2026-12-10 추가). 결과 화면 맨 위에 '2026년 대화만 분석했어요 · 분석 메시지 880개(전체 10,909개 중) · " +
+            "파일 기간 2019.04.01~2026.12.07'처럼 밝히는 데 씁니다. 원본 파일로 올린 결과만 있고, 이벤트 JSON 제출이나 이 기능 전 결과면 필드가 없습니다(null).",
+        nullable = true,
+    )
+    val scope: ScopeResponse?,
+    @field:Schema(description = "점수와 지표 기준(2026-12-10 추가). 결과 화면의 접는 '점수와 지표 기준' 칸에 그대로 찍습니다.")
+    val definitions: DefinitionsResponse,
 ) {
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
             result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
             result.refetchNeeded(), result.recapPending, result.reportPending, result.reportSectionsPending, RecapCardResponses.from(result),
-            result.report?.let(ReportResponse::from),
+            result.report?.let(ReportResponse::from), result.scope?.let(ScopeResponse::from), DefinitionsResponse.from(result),
         )
     }
 }

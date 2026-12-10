@@ -10,6 +10,8 @@ import java.math.BigDecimal
  *
  * @property playfulness 순위에 쓰지 않는 장난기 성향(0~100). 모르면 null이다.
  * @property rawMeans 수축 전 항목별 평균(소수 둘째 자리 반올림). 순위에는 쓰지 않고 유형을 고를 때만 쓴다.
+ * @property hundredthsBefore 근거 부족 항목을 빼기 전 공식(모든 항목 가중 합)으로 낸 합계. 근거 부족 항목을 총점에서 빼는 공식([ScoreFormulaVersion.EXCLUDE_LOW_CONFIDENCE])을
+ *   썼을 때만 있고, 옛 공식으로 냈으면 null이다. 공식을 바꾼 전후를 결과 화면에 밝히는 데 쓴다.
  */
 class Score private constructor(
     val hundredths: Int,
@@ -17,6 +19,7 @@ class Score private constructor(
     val lowConfidence: LowConfidenceDimensions,
     val playfulness: Int?,
     val rawMeans: ScoreComponents,
+    val hundredthsBefore: Int? = null,
 ) {
     fun verdict(): ScoreVerdict = ScoreVerdict.of(hundredths)
 
@@ -28,24 +31,30 @@ class Score private constructor(
          * 5판은 근거 없는 항목에 중립 점수 대신 중립 점수와 본인의 다른 항목 평균을 함께 평균한 값을 준다.
          * 6판은 긴 대화를 더 잘게 나눈다(구간 6,700자, 최대 6구간).
          * 7판은 유형을 고르는 수축 전 평균에서도 근거 없는 항목에 표시 점수와 같은 본인 수준 사전값을 준다.
+         * 8판은 근거 부족 항목을 총점에서 빼고 남은 가중치로 다시 나눈다(santacut.score.formula.exclude-low-confidence, 기본 켬). 옛 공식 합계도 함께 저장한다.
          * 판이 바뀌면 같은 채점 입력도 다시 채점한다.
          */
-        const val RULE_VERSION = 7
+        const val RULE_VERSION = 8
 
         /**
          * 수축한 정밀 항목 점수 [precise]로 합계를 낸다. 합계는 정밀 값의 가중 합을 한 번만 반올림하고,
          * 저장·표시용 항목 점수는 소수 둘째 자리로 반올림한다. 수축 전 평균 [rawMeans]를 모르면 [precise]로 본다.
+         * [excludeLowConfidence]면 근거 부족 항목을 빼고 남은 가중치로 다시 나눈 합계를 총점으로 하고, 옛 공식 합계를 [hundredthsBefore]에 남긴다.
          */
         fun shrunk(
             precise: List<BigDecimal>,
             lowConfidence: LowConfidenceDimensions,
             playfulness: Int?,
             rawMeans: List<BigDecimal> = precise,
+            excludeLowConfidence: Boolean = false,
         ): Score {
             val scoreComponents = ScoreComponents(precise)
             if (!scoreComponents.isWithinBounds()) throw SantaCutException(ErrorCode.AI_SCORE_OUT_OF_RANGE)
             val rounded = scoreComponents.rounded()
-            return Score(scoreComponents.weightedHundredths(), rounded, lowConfidence, playfulness, ScoreComponents(rawMeans).rounded())
+            val before = scoreComponents.weightedHundredths()
+            val raw = ScoreComponents(rawMeans).rounded()
+            if (!excludeLowConfidence) return Score(before, rounded, lowConfidence, playfulness, raw)
+            return Score(scoreComponents.weightedHundredthsWithout(lowConfidence), rounded, lowConfidence, playfulness, raw, before)
         }
     }
 }

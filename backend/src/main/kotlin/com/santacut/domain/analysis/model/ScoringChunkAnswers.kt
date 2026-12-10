@@ -24,8 +24,11 @@ class ScoringChunkAnswers(private val values: List<ScoringChunkAnswer>) {
     /** 사용량이 잡힌 호출이 하나라도 있으면(이미 과금됐으면) 참. */
     fun isBilled(): Boolean = usage().isMeasured()
 
-    /** 구간 점수를 항목마다 합치고 [shrinkage]로 수축해 합계를 한 번만 반올림한다. */
-    fun toScore(shrinkage: ScoreShrinkage): Score {
+    /**
+     * 구간 점수를 항목마다 합치고 [shrinkage]로 수축해 합계를 한 번만 반올림한다.
+     * [excludeLowConfidence]면 근거 부족 항목을 총점에서 빼고 남은 가중치로 다시 나눈다([Score.shrunk]).
+     */
+    fun toScore(shrinkage: ScoreShrinkage, excludeLowConfidence: Boolean = false): Score {
         values.forEach { chunkAnswer -> chunkAnswer.answer.verifyAnswered() }
         val scored = values.filter { chunkAnswer -> chunkAnswer.answer.isScored() }
         if (scored.isEmpty()) throw SantaCutException(ErrorCode.INSUFFICIENT_EVIDENCE)
@@ -33,7 +36,9 @@ class ScoringChunkAnswers(private val values: List<ScoringChunkAnswer>) {
         val lowConfidence = readings.lowConfidence()
         verifyAnyEvidence(lowConfidence)
         val selfTurns = scored.sumOf { chunkAnswer -> chunkAnswer.chunk.selfTurnCount() }
-        return Score.shrunk(readings.shrunkScores(shrinkage, selfTurns), lowConfidence, playfulnessOf(scored), readings.meanScores(shrinkage))
+        return Score.shrunk(
+            readings.shrunkScores(shrinkage, selfTurns), lowConfidence, playfulnessOf(scored), readings.meanScores(shrinkage), excludeLowConfidence,
+        )
     }
 
     /**
