@@ -79,6 +79,20 @@ class AnalysisUploadTest {
     }
 
     @Test
+    fun `분석 범위의 화자별 메시지 수는 사진 말풍선까지 세고 합이 분석 메시지 수와 같다`() {
+        val partners = listOf(line(yesterday, OTHER_SPEAKER, "안녕"), line(yesterday, OTHER_SPEAKER, "사진"), line(yesterday, "평친동준", "이모티콘"))
+        val lines = partners + ownLines(yesterday, MIN_EVENTS) + line(yesterday, SELF_SPEAKER, "사진")
+        val tally = TestDossiers.tally(TestDossiers.selves(listOf("고마워")))
+
+        val scope = assertNotNull(upload(lines).normalize(now, noInstagram) { _, _ -> tally }.dossier?.stats?.scope)
+
+        val counts = assertNotNull(scope.speakerCounts)
+        assertEquals(listOf(SpeakerCount("본인", MIN_EVENTS + 1), SpeakerCount("상대1", 2), SpeakerCount("상대2", 1)), counts.toList())
+        assertEquals(scope.analyzedMessageCount, counts.total())
+        assertEquals(MIN_EVENTS + 1, scope.analyzedSelfCount)
+    }
+
+    @Test
     fun `본인 메시지가 제출 상한보다 많으면 분석 범위에 일부만 골랐다는 표시와 고른 수를 담는다`() {
         val tally = TestDossiers.tally(TestDossiers.selves(listOf("고마워")))
         val lines = ownLines(now.minus(Duration.ofDays(2)), AnalysisEvents.MAX_EVENTS + 1)

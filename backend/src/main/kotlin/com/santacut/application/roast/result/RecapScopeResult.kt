@@ -16,6 +16,7 @@ import java.time.LocalDate
  * @property sampled 제출 한도에 맞춰 일부만 골라 채점했는지
  * @property sampledMessageCount 채점에 넘긴 메시지 수
  * @property sampledSelfCount 채점에 넘긴 본인 메시지 수
+ * @property speakerCounts 분석 기간 안 화자별 메시지 수(합은 [analyzedMessageCount]). 이 값을 세기 전 결과는 null이다.
  */
 data class RecapScopeResult(
     val fileMessageCount: Int,
@@ -28,11 +29,13 @@ data class RecapScopeResult(
     val sampled: Boolean,
     val sampledMessageCount: Int,
     val sampledSelfCount: Int,
+    val speakerCounts: RecapSpeakerCountResults? = null,
 ) {
     companion object {
         fun from(scope: AnalysisScope): RecapScopeResult = RecapScopeResult(
             scope.fileMessageCount, scope.fileFirstDate, scope.fileLastDate, scope.periodStart, scope.periodEnd,
             scope.analyzedMessageCount, scope.analyzedSelfCount, scope.sampled, scope.sampledMessageCount, scope.sampledSelfCount,
+            scope.speakerCounts?.let(RecapSpeakerCountResults::from),
         )
     }
 }

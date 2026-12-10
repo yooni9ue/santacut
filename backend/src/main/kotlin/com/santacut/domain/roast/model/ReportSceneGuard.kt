@@ -13,7 +13,8 @@ import kotlin.math.roundToLong
  * - 시간 간격(`N분 만`, `N시간 뒤`, `한 시간 후`, `몇 분 만`): 가리킨 줄에서 같은 장면 메시지까지의 간격이나 그 줄 앞뒤 창 안 두 메시지 사이 간격 가운데 같은 값이 있어야 한다.
  *   12 이하 수도 따진다.
  * - 연달아 말(연달아, 연속으로, 연타, 잇달아, 몰아서 보냈): 가리킨 줄이 모두 한 연달아 묶음 안이어야 한다. `N연타`처럼 서버가 센 연타 수를 그대로 쓴 문장은 받는다.
- * - 날짜(`N월 N일`): 가리킨 줄과 그 창 메시지의 날이거나 서버 사실의 날([ReportGrounds.factDates])이어야 한다.
+ * - 날짜(`N월 N일`, `MM-dd`): 가리킨 줄과 그 창 메시지의 날이거나 서버 사실의 날([ReportGrounds.factDates])이어야 하고, 분석한 메시지가 있는 날이어야 한다
+ *   ([ReportGrounds.isTalkDay], 이슈 #217: 메시지 없는 1월 9일을 첫 ㄱㄱ 날로 썼다). 서버 사실에 있는 마지막 대화 뒤 날(선물 도착 예정일)만 예외다.
  * - 제안 말(제안했, 먼저 꺼냈, 하자고 했, 추진했): 그 문장의 낱말이 가리킨 줄 창에서 다른 사람이 먼저 꺼낸 낱말이면 뺀다(다른 사람을 주어로 쓴 문장은 받는다).
  */
 class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Collection<Int>) {
@@ -64,8 +65,11 @@ class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Col
     private fun datesHold(sentence: String): Boolean {
         val written = ReportGrounds.datesIn(sentence)
         if (written.isEmpty()) return true
-        val known: Set<MonthDay> = facts.flatMap(SceneFact::dates).toSet() + grounds.factDates
-        return written.all(known::contains)
+        val scenes: Set<MonthDay> = facts.flatMap(SceneFact::dates).toSet()
+        return written.all { day ->
+            val known = day in scenes || day in grounds.factDates
+            known && (grounds.isTalkDay(day) || (day in grounds.factDates && grounds.isAfterTalk(day)))
+        }
     }
 
     private fun creditsPartnerProposal(sentence: String): Boolean {

@@ -776,8 +776,7 @@
     "ㅇㅋㅇㅋ"
    ],
    "baseline_per_100": 0.5,
-   "category": "agree",
-   "whole_word": true
+   "category": "agree"
   },
   {
    "key": "giyeok_q",
@@ -786,8 +785,7 @@
     "ㄱ?"
    ],
    "baseline_per_100": 0.3,
-   "category": "question",
-   "whole_word": true
+   "category": "question"
   },
   {
    "key": "jojija",
