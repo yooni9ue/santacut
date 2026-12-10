@@ -25,18 +25,18 @@ class RoastReportPartsTest {
 
     @Test
     fun `판결 묶음 전에 끝난 묶음은 저장하되 보이지 않고 판결 묶음이 끝나면 보이며 마지막 묶음에서 대기가 끝난다`() {
-        assertTrue(roast.applyReportPart(ReportSectionGroup.DEEDS.keys(), DEEDS_JSON))
+        assertTrue(roast.applyReportPart(ReportSectionGroup.DEEDS.keys(), DEEDS_JSON, SAVED_AT))
         assertNull(roast.visibleReportJson())
         assertEquals(ReportSectionKind.keys() - ReportSectionGroup.DEEDS.keys().toSet(), roast.pendingReportSectionsAt(SAVED_AT))
 
-        assertTrue(roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON))
+        assertTrue(roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON, SAVED_AT))
         assertEquals(MERGED_JSON, roast.visibleReportJson())
         assertEquals(ReportSectionGroup.EVIDENCE.keys(), roast.pendingReportSectionsAt(SAVED_AT))
         assertTrue(roast.isReportPendingAt(SAVED_AT))
         assertFalse(roast.hasReportAt(SAVED_AT), "아직 쓰는 중이면 같은 입력 재사용이 옮기지 않는다")
 
-        assertFalse(roast.applyReportPart(ReportSectionGroup.LEAD.keys(), "{}"), "끝난 묶음은 다시 반영하지 않는다")
-        assertTrue(roast.applyReportPart(ReportSectionGroup.EVIDENCE.keys(), MERGED_JSON))
+        assertFalse(roast.applyReportPart(ReportSectionGroup.LEAD.keys(), "{}", SAVED_AT), "끝난 묶음은 다시 반영하지 않는다")
+        assertTrue(roast.applyReportPart(ReportSectionGroup.EVIDENCE.keys(), MERGED_JSON, SAVED_AT))
         assertFalse(roast.isReportPendingAt(SAVED_AT))
         assertTrue(roast.pendingReportSectionsAt(SAVED_AT).isEmpty())
         assertNull(roast.reportSectionsPending)
@@ -45,10 +45,10 @@ class RoastReportPartsTest {
 
     @Test
     fun `절마다 나눠 쓰면 판결 절이 끝나는 순간 보이고 채점 절을 기다리지 않는다`() {
-        assertTrue(roast.applyReportPart(ReportSectionGroup.SCORES.keys(), DEEDS_JSON))
+        assertTrue(roast.applyReportPart(ReportSectionGroup.SCORES.keys(), DEEDS_JSON, SAVED_AT))
         assertNull(roast.visibleReportJson(), "판결 절 전에는 보이지 않는다")
 
-        assertTrue(roast.applyReportPart(ReportSectionGroup.RULING.keys(), MERGED_JSON))
+        assertTrue(roast.applyReportPart(ReportSectionGroup.RULING.keys(), MERGED_JSON, SAVED_AT))
         assertEquals(MERGED_JSON, roast.visibleReportJson())
         assertEquals(listOf("nice", "naughty", "scenes", "advice"), roast.pendingReportSectionsAt(SAVED_AT))
         assertTrue(ReportPart(ReportSectionGroup.RULING, null).dropsReport())
@@ -57,32 +57,32 @@ class RoastReportPartsTest {
 
     @Test
     fun `남은 묶음 없이 끝내면 판결 묶음이 끝났을 때만 합친 보고서를 남긴다`() {
-        roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON)
-        assertTrue(roast.finishReport())
+        roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON, SAVED_AT)
+        assertTrue(roast.finishReport(SAVED_AT))
         assertEquals(MERGED_JSON, roast.reportJson)
         assertNull(roast.reportPendingSince)
 
         val withoutLead = Roast.pending(assessment(), FALLBACK, SAVED_AT, reportPlanned = true)
-        withoutLead.applyReportPart(ReportSectionGroup.DEEDS.keys(), DEEDS_JSON)
-        assertTrue(withoutLead.finishReport())
+        withoutLead.applyReportPart(ReportSectionGroup.DEEDS.keys(), DEEDS_JSON, SAVED_AT)
+        assertTrue(withoutLead.finishReport(SAVED_AT))
         assertNull(withoutLead.reportJson)
-        assertFalse(withoutLead.finishReport())
+        assertFalse(withoutLead.finishReport(SAVED_AT))
     }
 
     @Test
     fun `판결 묶음이 실패하면 보고서 없이 대기를 끝내고 뒤에 온 묶음은 반영하지 않는다`() {
         assertTrue(ReportPart(ReportSectionGroup.LEAD, null).dropsReport())
         assertFalse(ReportPart(ReportSectionGroup.DEEDS, null).dropsReport())
-        assertTrue(roast.completeReport(null))
+        assertTrue(roast.completeReport(null, SAVED_AT))
 
-        assertFalse(roast.applyReportPart(ReportSectionGroup.DEEDS.keys(), DEEDS_JSON))
+        assertFalse(roast.applyReportPart(ReportSectionGroup.DEEDS.keys(), DEEDS_JSON, SAVED_AT))
         assertNull(roast.reportJson)
         assertNull(roast.reportSectionsPending)
     }
 
     @Test
     fun `쓰는 중인 결과를 옮겨 적으면서 보고서를 새로 쓰면 합치던 보고서는 옮기지 않는다`() {
-        roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON)
+        roast.applyReportPart(ReportSectionGroup.LEAD.keys(), MERGED_JSON, SAVED_AT)
 
         val copied = roast.copyFor(assessment(), SAVED_AT, reportPlanned = true)
 

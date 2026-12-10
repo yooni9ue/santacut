@@ -425,14 +425,16 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
-    fun `다른 참가자의 같은 채점 입력은 다시 쓰지 않는다`() {
+    fun `다른 참가자의 같은 채점 입력은 결과를 옮겨 적지 않되 점수는 처음 받은 값을 쓰고 채점 AI를 다시 부르지 않는다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
-        submitAnalysis()
-        submitAnalysis()
+        val first = submitAnalysis()
+        val second = submitAnalysis()
 
         repeat(2) { analysisWorkerFacade.processNextJob() }
 
-        verify(scoreClient, times(2)).requestAnswer(anyChunk(), anyString())
+        verify(scoreClient, times(1)).requestAnswer(anyChunk(), anyString())
+        assertEquals("SUCCEEDED", rankedStatus(second).status)
+        assertNotEquals(rankedStatus(first).assessmentId, rankedStatus(second).assessmentId)
     }
 
     @Test

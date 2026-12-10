@@ -7,6 +7,7 @@ import com.santacut.application.global.Facade
 import com.santacut.application.roast.runner.RecapReportRunner
 import com.santacut.application.roast.runner.RoastRunner
 import com.santacut.domain.analysis.model.AnalysisJob
+import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.ScoredAssessment
 import com.santacut.domain.analysis.model.ScoringAttempt
 import com.santacut.domain.analysis.model.ScoringFailure
@@ -86,8 +87,9 @@ class AnalysisWorkerFacade(
     }
 
     /**
-     * 조서를 미리 만들어 두고, 재사용을 켰고(santacut.analysis.reuse-same-digest) 채점 입력이 지난번과 같으면 지난 결과를 다시 쓰고, 아니면 AI 점수를 받아 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
-     * 재사용은 기본으로 꺼져 있어, 같은 파일을 다시 올려도 채점·팩폭 작가·장문 보고서를 모두 새로 부른다.
+     * 조서를 미리 만들어 두고, 재사용을 켰고(santacut.analysis.reuse-same-digest) 채점 입력이 지난번과 같으면 지난 결과를 다시 쓴다. 아니면 같은 파일·같은 본인 이름으로 이미 받은 점수가
+     * (어느 닉네임이든) 있으면 그 점수를 그대로 쓰고, 없으면 AI 점수를 받는다. 어느 쪽이든 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
+     * 재사용은 기본으로 꺼져 있어, 같은 파일을 다시 올려도 팩폭 작가·장문 보고서는 새로 부른다. 점수만 처음 받은 값으로 고정한다.
      * 팩폭 준비(작가 입력 조립)는 작업 성공이 제출 원문을 지우기 전에 한다.
      * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른 뒤 재사용한다.
      * 팩폭 쓰기는 실패해도 대체 문장으로 채우므로 채점 결과 기록을 막지 않는다. 장문 보고서는 작가와 나란히 쓰고, 끝난 몫(묶음)부터 보고서 스레드에서 반영한다.
@@ -98,11 +100,32 @@ class AnalysisWorkerFacade(
         val attempt = scoring.prepare(job, promptService.latest(PromptName.SCORE))
         val dossier = heldJobs.draftDossier(job)
         if (heldJobs.reusesSameDigest() && reuseSameDigest(job, attempt, dossier)) return
+        val earlier = heldJobs.assessmentScoredAlike(attempt)
+        if (earlier != null) keepEarlierScore(job, attempt, earlier, dossier) else scoreFresh(job, attempt, dossier)
+    }
+
+    /**
+     * 같은 파일·같은 본인 이름으로 이미 받은 점수 [earlier](다른 닉네임 것일 수 있다)를 그대로 쓰고 채점 AI는 부르지 않는다.
+     * 같은 입력의 총점이 AI 표본에 따라 흔들리지 않게 하려는 것이다. 팩폭 작가와 장문 보고서는 새로 부른다(같은 파일 재업로드는 AI 문장을 새로 쓴다).
+     */
+    private fun keepEarlierScore(job: AnalysisJob, attempt: ScoringAttempt, earlier: Assessment, dossier: DossierDraft?) {
+        val plan = roasts.prepare(job, earlier.scoreHundredths, earlier.dimensionScores(), dossier, earlier.lowConfidenceDimensions())
+        val assessmentId = heldJobs.completeWithScoreOf(attempt, earlier, dossier, plan.fallback, reports.isPlanned(plan)) ?: return
+        writeRecap(job, plan, assessmentId, dossier)
+    }
+
+    /** AI 점수를 받아 결과를 먼저 기록한 뒤 리캡을 쓴다. */
+    private fun scoreFresh(job: AnalysisJob, attempt: ScoringAttempt, dossier: DossierDraft?) {
         val scored = score(attempt)
         val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier, scored.score.lowConfidence)
         val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))
         budget.recordSuccess()
         assessmentId ?: return
+        writeRecap(job, plan, assessmentId, dossier)
+    }
+
+    /** 장문 보고서를 작가와 나란히 시작하고, 작가 문장으로 리캡 덱을 완성한 뒤 남은 보고서 몫을 기다려 마친다. */
+    private fun writeRecap(job: AnalysisJob, plan: RoastPlan, assessmentId: String, dossier: DossierDraft?) {
         val writerReserved = CompletableFuture<Unit>()
         val report = reports.start(plan, dossier, writerReserved, budget::spendingOnReport) { part -> heldJobs.finishReportPart(job, assessmentId, part) }
         val draft = writeRoast(plan, writerReserved)

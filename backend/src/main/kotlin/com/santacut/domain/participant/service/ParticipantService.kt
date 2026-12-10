@@ -47,6 +47,16 @@ class ParticipantService(
         }
     }
 
+    /**
+     * 지금 세션의 참가자([currentParticipantId])가 이미 [nickname]을 쓰면 새로 등록하지 않고 그 참가자를 돌려준다. 같은 브라우저에서 같은 닉네임으로 다시 분석하려는 경우다.
+     * 다른 사람이 쓰는 닉네임은 세션이 없으므로 그대로 NICKNAME_TAKEN이다(닉네임만으로 남의 결과를 가져가지 못한다). 그 밖에는 [register]와 같다.
+     */
+    fun registerOrResume(nickname: Nickname, regionCode: String, registeredAt: Instant, clientIp: String?, currentParticipantId: UUID?): Participant {
+        val current = currentParticipantId?.let { id -> participantRepository.findById(id.toString()).orElse(null) }
+        if (current != null && current.hasNickname(nickname)) return current
+        return register(nickname, regionCode, registeredAt, clientIp)
+    }
+
     /** 대소문자를 구분하지 않는 닉네임 키로 아직 아무도 쓰지 않는지 본다. */
     fun isNicknameAvailable(nickname: Nickname): Boolean =
         !participantRepository.existsByNicknameKey(nickname.key())

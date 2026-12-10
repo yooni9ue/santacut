@@ -89,12 +89,19 @@ data class RecapResponse(
     val scope: ScopeResponse?,
     @field:Schema(description = "점수와 지표 기준(2026-12-10 추가). 결과 화면의 접는 '점수와 지표 기준' 칸에 그대로 찍습니다.")
     val definitions: DefinitionsResponse,
+    @field:Schema(
+        description = "서버가 잰 생성 시간(2026-12-10 추가). 분석 작업을 받은 때부터 점수(scored_ms)와 리캡 완성(report_ms)까지의 밀리초입니다. " +
+            "결과 화면에 '리포트 생성 48.21초'처럼 초 단위(소수 둘째 자리)로 보여 줄 때 씁니다. 이 기능 전 결과면 null입니다.",
+        nullable = true,
+    )
+    val timing: TimingResponse?,
 ) {
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
             result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
             result.refetchNeeded(), result.recapPending, result.reportPending, result.reportSectionsPending, RecapCardResponses.from(result),
             result.report?.let(ReportResponse::from), result.scope?.let(ScopeResponse::from), DefinitionsResponse.from(result),
+            result.timing?.let(TimingResponse::from),
         )
     }
 }

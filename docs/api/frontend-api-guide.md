@@ -147,6 +147,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - 닉네임: 앞뒤 공백 제거 후 NFKC 정규화, 한글·영문·숫자·밑줄 2~16자. 대소문자 구분 없이 중복을 막는다(`409`).
 - 입력을 멈추면 `GET /v1/nicknames/availability?nickname=`로 확인한다. 응답은 `{ available }`이다. 로그인은 필요 없다.
 - 가용성 확인은 예약이 아니다. `available`이 `true`여도 등록 때 `NICKNAME_TAKEN`이 날 수 있다. 화면에 "예약됨"으로 쓰지 않는다.
+- 다시 분석하기(2026-12-10, #217): 지금 세션의 참가자가 자기 닉네임으로 다시 등록하면(`POST /v1/participants`, 세션 쿠키 포함) `409` 대신 `201`로 같은 참가자(`id` 그대로)와 새 세션을 돌려준다. 지역은 바꾸지 않는다. 남이 쓰는 닉네임은 그대로 `409 NICKNAME_TAKEN`이다. 다시 분석할 때 `GET /v1/me`가 되면 등록 화면을 건너뛰고 업로드로 보내는 편이 낫다.
 - 형식이 틀리면 `400`(`INVALID_NICKNAME`), `nickname` 쿼리가 없으면 `400`(`INVALID_REQUEST`)이다.
 - 지역은 두 단계로 고른다. `GET /v1/regions`로 시·도를 받고, `GET /v1/regions?parent={시·도 code}`로 그 아래 지역을 받는다.
 - 각 지역은 `{ code, name, parent_code, selectable }`이다. 최상위 지역은 `parent_code`가 `null`이다.
@@ -497,6 +498,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `cards` | array | 아님 | 카드 목록(위 순서) |
 | `scope` | object | 가능 | 원본 파일 가운데 실제로 분석한 범위(2026-12-10 추가). 원본 파일로 올린 결과만 있고, 이벤트 JSON 제출이나 이 기능 전 결과면 필드가 없다. 필드는 아래 [분석 범위와 점수·지표 기준](#분석-범위와-점수지표-기준-2026-12-10) |
 | `definitions` | object | 아님 | 점수와 지표 기준(2026-12-10 추가). `items`(서버가 만든 정의 글 목록)와 `score_formula`(내 결과의 `score_formula`와 같다) |
+| `timing` | object | 가능 | 서버가 잰 생성 시간(2026-12-10 추가, #217). `scored_ms`는 서버가 작업을 받은 때(파일 업로드·제출 수락)부터 점수가 나올 때까지, `report_ms`(nullable)는 카드 문장과 장문 보고서까지 다 쓸 때까지의 밀리초다. 아직 쓰는 중이거나 대기 시간(약 100초)이 지나 끝났으면 `report_ms`는 `null`이다. 이 기능 전 결과면 `timing`이 `null`이다. 화면은 "리포트 생성 48.21초"처럼 초 단위 소수 둘째 자리로 찍는다 |
 | `report` | object | 가능 | 장문 보고서(2026-12-08 추가). 판결 묶음을 아직 쓰는 중이거나, 보고서가 꺼졌거나 실패·검증 탈락했거나, 기능 전 결과면 `null`이다. `sections`는 다 쓴 절만 보고서 순서로 싣는다. 필드는 아래 [장문 보고서 `report`](#장문-보고서-report) |
 
 #### 분석 범위와 점수·지표 기준 (2026-12-10)
@@ -517,6 +519,12 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 화면은 `scope`가 있으면 결과 화면 맨 위에 "2026년 대화만 분석했어요" 아래로 "분석 메시지 880개(전체 10,909개 중) · 파일 기간 2019.04.01~2026.12.07 · 2019.04.01~2025.12.31은 제외"를 찍고, `sampled`면 "메시지가 많아 일부만 골라 분석(6,000개)"을 덧붙인다. 보고서 절 제목 아래에는 "2026년 대화 기준"을 작게 둔다.
 
 `definitions.items`는 `{ key, title, text }` 배열이고 글은 그대로 찍는다. 화면은 보고서 아래 접는 "점수와 지표 기준" 칸에 둔다.
+
+`definitions.score_formula`는 늘 온다. 근거 부족 항목을 뺀 공식(`EXCLUDE_LOW_CONFIDENCE`)이면 `total_before_hundredths`(빼기 전 합계)와 `total_hundredths`(지금 총점)가 함께 와서 "바꾸기 전 70.12점 → 지금 70.63점"처럼 찍을 수 있다. 옛 공식(`ALL_DIMENSIONS`)이면 뺀 항목이 없고 `total_before_hundredths`는 `null`이다.
+
+#### 리캡은 완성되면 고정 (2026-12-10, #217)
+
+`recap_pending`과 `report_pending`이 둘 다 `false`인 리캡은 새로 고침해도 카드·보고서의 숫자와 문장이 바뀌지 않는다. 서버는 대기 시간(약 100초)이 지난 뒤 늦게 도착한 작가 문장이나 보고서 묶음을 더 반영하지 않는다(예전에는 반영해서 새로 고침하면 덱·보고서가 바뀌었다). 순위(`rank`, `top_percent`)만 순위 계산에 따라 바뀔 수 있다. 같은 파일을 같은 본인 이름으로 다시 올리면 닉네임이 달라도 총점·항목 점수는 처음 받은 값 그대로이고, 카드 문장과 보고서만 새로 쓴다.
 
 | `key` | 내용 |
 | --- | --- |
@@ -899,6 +907,8 @@ type RecapResponse = {
 - `cursor`에는 그 페이지의 순위 계산 시각이 들어 있다. 페이지 사이에 순위가 다시 계산되면 `409`(`RANKING_SNAPSHOT_CHANGED`)다. 이때는 목록을 비우고 `cursor` 없이 첫 페이지부터 다시 읽는다. 줄이 겹치거나 빠지지 않게 하려는 규칙이다.
 - 순위는 서버가 변경 직후(1초쯤 모아서) 다시 계산하고, 첫 페이지는 계산 시각이 바뀌기 전까지 30초쯤 캐시한다. 새로 계산하면 캐시를 바로 버린다.
 - 아직 순위가 없으면 `participant_count`는 `0`, `computed_at`은 `null`, `rows`는 빈 배열이다(빈 상태 화면).
+- `participant_count`(참가자 수 N)와 `computed_at`(순위를 계산·갱신한 시각, UTC)은 늘 온다. 화면은 표 위에 "참가자 128명 · 12월 10일 14:03 기준"처럼 찍는다(#217).
+- 같은 파일을 같은 본인 이름으로 여러 닉네임에서 냈으면 가장 최근 평가 하나만 순위에 오른다(2026-12-10, #217). 합쳐져 빠진 앞 닉네임은 순위표 줄과 `participant_count`에 들지 않고, 그 참가자의 결과 화면(`GET /v1/me/result`, `GET /v1/me/recap`)에는 남은 줄과 같은 순위·도착 시각이 온다.
 
 ### 공유 `POST /v1/shares`, `/s/{token}`
 
