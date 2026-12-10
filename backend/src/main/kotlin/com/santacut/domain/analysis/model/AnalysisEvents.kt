@@ -15,6 +15,15 @@ class AnalysisEvents @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
 ) {
     fun size(): Int = values.size
 
+    /** 본인 이벤트 수. */
+    fun selfCount(): Int = values.count { it.isSelf() }
+
+    /** 가장 이른 이벤트 시각. 이벤트가 없으면 null이다. */
+    fun firstAt(): Instant? = values.minOfOrNull { it.occurredAt }
+
+    /** 가장 늦은 이벤트 시각. 이벤트가 없으면 null이다. */
+    fun lastAt(): Instant? = values.maxOfOrNull { it.occurredAt }
+
     /** JSON 배열로 쓸 이벤트 목록의 방어 복사본. */
     @JsonValue
     fun toList(): List<AnalysisEvent> = values.toList()
@@ -35,7 +44,7 @@ class AnalysisEvents @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
 
     /** 본인 이벤트 수, 전체 이벤트 수, 전체 텍스트 길이, 이벤트 시각 범위를 확인한다. */
     fun verifyAcceptableAt(now: Instant) {
-        val selfCount = values.count { it.isSelf() }
+        val selfCount = selfCount()
         if (selfCount < MIN_EVENTS) throw SantaCutException(ErrorCode.INSUFFICIENT_EVENTS)
         if (selfCount > MAX_EVENTS || values.size > MAX_TOTAL_EVENTS) throw SantaCutException(ErrorCode.TOO_MANY_EVENTS)
         if (totalTextLength() > MAX_TOTAL_TEXT_LENGTH || values.any { it.isOutsideWindow(now) }) {
