@@ -8,6 +8,10 @@ import java.time.LocalDateTime
 /**
  * 카카오톡 TXT 내보내기의 한 줄. 시각은 서울 시각으로 읽는다.
  * 정규식은 공개된 내보내기 예시를 보고 만들었고 실제 샘플로는 아직 검증하지 않았다.
+ *
+ * 메시지 줄은 `시각, 이름 : 본문`(모바일)이나 `[이름] [시각] 본문`(PC) 꼴의 줄이다. 이름은 처음 나온 ` : `(공백·쌍점·공백) 앞까지라
+ * 이름에 쌍점이 붙어 있거나(`산타:루돌프`) 공백·이모지가 있어도 읽고, 본문의 ` : `는 본문으로 남는다. 이름 안에 ` : `가 그대로 든 이름은 나눌 자리를 알 수 없어 지원하지 않는다.
+ * Android 내보내기는 오전·오후 없는 24시간 표기(`2026년 3월 16일 13:56, 이름 : 본문`)도 읽는다.
  */
 class KakaoTalkLine(private val text: String) {
     /** PC 날짜 구분선이면 그 날짜. */
@@ -79,10 +83,10 @@ class KakaoTalkLine(private val text: String) {
         private val IOS_MESSAGE =
             Regex("""(\d{4})\. (\d{1,2})\. (\d{1,2})\. (?:$MERIDIEM )?(\d{1,2}):(\d{2}), $SPEAKER : (.*)""")
         private val ANDROID_MESSAGE =
-            Regex("""(\d{4})년 (\d{1,2})월 (\d{1,2})일 $MERIDIEM (\d{1,2}):(\d{2}), $SPEAKER : (.*)""")
+            Regex("""(\d{4})년 (\d{1,2})월 (\d{1,2})일 (?:$MERIDIEM )?(\d{1,2}):(\d{2}), $SPEAKER : (.*)""")
         private val MOBILE_DATE_HEADER = Regex("""\d{4}년 \d{1,2}월 \d{1,2}일 \S요일""")
-        private val ANDROID_TIME_HEADER = Regex("""\d{4}년 \d{1,2}월 \d{1,2}일 $MERIDIEM \d{1,2}:\d{2}""")
+        private val ANDROID_TIME_HEADER = Regex("""\d{4}년 \d{1,2}월 \d{1,2}일 (?:$MERIDIEM )?\d{1,2}:\d{2}""")
         private val IOS_PREFIX = Regex("""^\d{4}\. \d{1,2}\. \d{1,2}\. (?:$MERIDIEM )?\d{1,2}:\d{2}, """)
-        private val ANDROID_PREFIX = Regex("""^\d{4}년 \d{1,2}월 \d{1,2}일 $MERIDIEM \d{1,2}:\d{2}, """)
+        private val ANDROID_PREFIX = Regex("""^\d{4}년 \d{1,2}월 \d{1,2}일 (?:$MERIDIEM )?\d{1,2}:\d{2}, """)
     }
 }

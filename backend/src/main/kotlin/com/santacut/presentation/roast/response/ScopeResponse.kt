@@ -2,11 +2,12 @@ package com.santacut.presentation.roast.response
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.santacut.application.roast.result.RecapScopeResult
+import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 
 data class ScopeResponse(
     @field:JsonProperty("file_message_count")
-    @field:Schema(description = "올린 파일에서 읽은 메시지 수(본인과 상대 모두, 빈 메시지 제외)", example = "10909")
+    @field:Schema(description = "올린 파일에서 읽은 메시지(말풍선) 수. 본인과 상대 모두, 사진·이모티콘·삭제 안내 말풍선 포함, 날짜 줄·입장/퇴장 같은 시스템 줄과 빈 메시지 제외. 여러 줄 메시지는 하나로 셉니다.", example = "10909")
     val fileMessageCount: Int,
     @field:JsonProperty("file_first_date")
     @field:Schema(description = "파일 첫 메시지 날짜(한국 시각). 메시지가 없으면 null입니다.", format = "date", nullable = true, example = "2019-04-01")
@@ -34,12 +35,22 @@ data class ScopeResponse(
     @field:JsonProperty("sampled_self_count")
     @field:Schema(description = "채점에 넘긴 본인 메시지 수", example = "412")
     val sampledSelfCount: Int,
+    @field:JsonProperty("speaker_counts")
+    @field:ArraySchema(
+        arraySchema = Schema(
+            description = "분석 기간 안 화자별 메시지 수. 본인이 맨 앞이고, 모든 값의 합은 analyzed_message_count와 같습니다. " +
+                "이 값을 세기 전(2026-12-10 이전) 결과는 null입니다.",
+            nullable = true,
+        ),
+        schema = Schema(implementation = SpeakerCountResponse::class),
+    )
+    val speakerCounts: SpeakerCountResponses?,
 ) {
     companion object {
         fun from(result: RecapScopeResult): ScopeResponse = ScopeResponse(
             result.fileMessageCount, result.fileFirstDate?.toString(), result.fileLastDate?.toString(), result.periodStart.toString(),
             result.periodEnd.toString(), result.analyzedMessageCount, result.analyzedSelfCount, result.sampled, result.sampledMessageCount,
-            result.sampledSelfCount,
+            result.sampledSelfCount, result.speakerCounts?.let(SpeakerCountResponses::from),
         )
     }
 }
