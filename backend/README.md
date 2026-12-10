@@ -82,7 +82,7 @@ Swagger는 [`api-dev.santacut.me/swagger-ui.html`](https://api-dev.santacut.me/s
 
 ### 클라이언트 IP와 IP별 한도
 
-**IP별 한도는 기본으로 꺼져 있다**(`santacut.rate-limit.enabled=false`, 2026-12-02 오너 결정). 같은 와이파이, 통신사 CGNAT, Vercel 프록시 뒤에 있다는 이유로 실제 사용자가 막혀서는 안 된다. 전체 비용은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.monthly-usd` 기본 9달러)가, 한 사람이 쓰는 양은 참가자별 하루 3회 제출 한도가 막는다. 한도가 꺼져 있으면 `ClientIpFilter`는 헤더도 비밀도 보지 않고, 앱이 뜰 때 `IP별 한도가 꺼져 있다` INFO 로그를 한 번 남길 뿐이다. `PROXY_SHARED_SECRET`이나 `CLIENT_IP_TRANSITION`이 없어도 막히거나 느려지는 곳은 없다.
+**IP별 한도는 기본으로 꺼져 있다**(`santacut.rate-limit.enabled=false`, 2026-12-02 오너 결정). 같은 와이파이, 통신사 CGNAT, Vercel 프록시 뒤에 있다는 이유로 실제 사용자가 막혀서는 안 된다. 전체 비용은 AI 비용 가드(`AiBudgetService`, `santacut.ai.budget.monthly-usd` 기본 15달러)가, 한 사람이 쓰는 양은 참가자별 하루 3회 제출 한도가 막는다. 한도가 꺼져 있으면 `ClientIpFilter`는 헤더도 비밀도 보지 않고, 앱이 뜰 때 `IP별 한도가 꺼져 있다` INFO 로그를 한 번 남길 뿐이다. `PROXY_SHARED_SECRET`이나 `CLIENT_IP_TRANSITION`이 없어도 막히거나 느려지는 곳은 없다.
 
 - **비상 스위치**: 한 네트워크가 비용을 몰아 쓰는 일이 실제로 생기면 `app.env`에 `CLIENT_RATE_LIMIT_ENABLED=true`를 넣고 앱을 다시 띄운다. 그때부터 참가 등록 1시간 60회, 분석 제출 24시간 100회를 넘으면 `429 CLIENT_RATE_LIMITED`가 난다. 아래 설명은 모두 스위치를 켰을 때의 동작이다.
 
@@ -713,7 +713,7 @@ dev 전용이다. `PROMPT_ADMIN_ENABLED=true`이고 `PROMPT_ADMIN_TOKEN`이 있�
 | 스냅숏, S3, KMS 키 2개, Route 53 | 약 3.5 | 인프라 레포 기준 |
 | Gemini 3.5 Flash-Lite(채점) + 3.5 Flash(작가) | 합쳐서 최대 9 | 채점은 입력 100만 토큰 0.3달러(캐시 읽기 0.03달러)·출력 2.5달러, 작가는 입력 1.5달러(캐시 읽기 0.15달러)·출력과 생각 9달러로 따로 어림한다 |
 
-- 앱 안의 비용 가드가 날짜별 토큰 합계로 한 달 9달러(`AI_BUDGET_MONTHLY_USD`)를 넘지 않게 막고, 호출 전에 그 호출의 어림 비용도 더해 본다.
+- 앱 안의 비용 가드가 날짜별 토큰 합계로 한 달 15달러(`AI_BUDGET_MONTHLY_USD`, 2026-12-10 9달러에서 올림)를 넘지 않게 막고, 호출 전에 그 호출의 어림 비용도 더해 본다.
 - 작가 호출 한 번은 입력 약 7,300토큰, 출력 약 500토큰이라 약 1.5센트이고, 작업 하나가 2~3번 부른다. 전에는 작가도 채점 단가로 세어 한도가 이 비용을 약 5분의 1로 덜 셌다. 호출 전 예약은 (입력 어림 + 어림 출력 1,500토큰(`santacut.ai.roast.estimated-output-tokens`)) × 3번이라 작업 하나에 약 7센트를 잠깐 잡아 둔다. 실제 사용량은 응답 메타데이터로 기록한다.
 - 하루 한도는 기본으로 없다(`AI_BUDGET_DAILY_USD=0`). Gemini는 선불 크레딧으로 써서 크레딧이 실제 상한이다.
 

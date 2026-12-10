@@ -100,6 +100,8 @@ import kotlin.test.assertTrue
         "santacut.score.sampling.samples=1",
         // 같은 입력 재사용은 기본으로 꺼져 있다. 이 클래스의 재사용 테스트는 켠 상태를 본다. 끈 상태는 AnalysisWorkerFreshScoringTest가 본다.
         "santacut.analysis.reuse-same-digest=true",
+        // 한도 테스트의 사용량은 한 달 9달러를 기준으로 잡았다. 기본 한도 값에 흔들리지 않게 고정한다.
+        "santacut.ai.budget.monthly-usd=9",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)

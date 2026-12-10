@@ -101,7 +101,7 @@ santacut:
   # 아래 단가는 채점 모델(3.5 Flash-Lite) 것이다. 작가 모델 단가는 santacut.ai.roast.*에 따로 있다.
   ai.budget:
     daily-usd: ${AI_BUDGET_DAILY_USD:0}
-    monthly-usd: ${AI_BUDGET_MONTHLY_USD:9}
+    monthly-usd: ${AI_BUDGET_MONTHLY_USD:15}
     input-usd-per-million-tokens: 0.3
     # 암묵적 캐시에서 읽은 입력 토큰 단가. 3.5 Flash-Lite 공식 단가표(context caching)의 값이다.
     cached-input-usd-per-million-tokens: 0.03

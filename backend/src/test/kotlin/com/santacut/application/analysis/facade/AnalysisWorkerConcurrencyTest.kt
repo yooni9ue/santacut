@@ -66,6 +66,8 @@ import kotlin.test.assertTrue
         "santacut.scheduling.enabled=false",
         "santacut.score.sampling.samples=1",
         "santacut.ai.worker.concurrency=${AnalysisWorkerConcurrencyTest.WORKER_CONCURRENCY}",
+        // 예약 계산(9달러에 3.6달러 작업 두 개)이 기본 한도 값에 흔들리지 않게 한 달 한도를 고정한다.
+        "santacut.ai.budget.monthly-usd=9",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)
