@@ -23,6 +23,7 @@ import com.santacut.domain.analysis.model.ScoreComponents
  * @property groupChat 여럿이 나눈 대화면 true, 둘이 나눈 대화(1:1)면 false다. 결론 카드 친구 소환 문구를 대화 종류에 맞춘다. 모르거나 이 필드 전에 저장한 결과면 null이다.
  * @property cutDropped 선물 덱에서 말풍선 없는 항목 점수 깎인 말을 바꿀 버릇 칩이 없어 일부러 뺐으면 true다(12차, [RoastBrief.finishedDeck]). 조회 때 깎인 말을 다시 채우지 않는다.
  * 그 밖에는 null이라 저장하지 않는다.
+ * @property phraseFirsts 입버릇마다 처음 쓴 본인 말풍선 표시(이슈 #232, 근거 카드와 같은 가림·자르기). 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastContent(
@@ -38,6 +39,8 @@ data class RoastContent(
     @JsonProperty("group_chat") val groupChat: Boolean? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("cut_dropped") val cutDropped: Boolean? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("phrase_firsts") val phraseFirsts: PhraseFirstQuotes? = null,
 ) {
     /** 'ㅇㅇ만 치는 애' 유형의 근거가 있는지. */
     fun isShortReplier(): Boolean = shortReplier == true

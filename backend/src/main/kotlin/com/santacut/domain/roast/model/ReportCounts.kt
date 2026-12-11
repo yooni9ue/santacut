@@ -32,7 +32,7 @@ data class ReportCounts(val facts: List<String>, val rule: String = RULE) {
                 scope?.let { range -> "분석 기간 전체 말풍선 ${range.analyzedMessageCount}개" },
                 "$SELF 말풍선 ${stats.messageCount()}개(사진·이모티콘 포함)",
                 "$SELF 글 말풍선 ${stats.textCount()}개(사진·이모티콘 제외)",
-                stats.style.questionCount?.let { count -> "물음표 든 $SELF 말풍선 ${count}개(${DossierFormat.percentTenth(stats.style.questionRatio * PERCENT)})" },
+                stats.style.questionCount?.let { count -> "물음표 든 $SELF 말풍선 " + DossierFormat.countedShare(count, DossierFormat.percentTenth(stats.style.questionRatio * PERCENT)) },
             )
             val phrases = stats.words.phrasesCounted?.toList().orEmpty().map(::phraseFact)
             return ReportCounts(volume + speakers + phrases)

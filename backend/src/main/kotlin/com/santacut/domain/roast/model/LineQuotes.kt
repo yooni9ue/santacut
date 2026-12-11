@@ -1,5 +1,8 @@
 package com.santacut.domain.roast.model
 
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+
 /**
  * 작가에게 보낸 본인 줄의 말풍선 표시 목록. 상대 줄은 처음부터 들어 있지 않아 작가가 상대 줄 번호를 골라도 찾지 못한다.
  */
@@ -9,6 +12,16 @@ class LineQuotes(private val values: List<LineQuote>) {
 
     /** [lineId]번 본인 줄의 말풍선 표시와 보낸 시각. 보낸 본인 줄이 아니거나 지우고 나서 빈 줄이면 null이다. */
     fun lineOf(lineId: Int): LineQuote? = values.find { quote -> quote.lineId == lineId }?.takeIf { quote -> quote.text.isNotBlank() }
+
+    /**
+     * [at](분 단위)에 보낸 줄 가운데 [phrase]가 든 첫 말풍선 표시(이슈 #232, 입버릇을 처음 쓴 말). 그 분에 보낸 줄에 [phrase]가 보이지 않으면(잘렸거나 가렸으면)
+     * 그 분의 첫 보일 수 있는 표시([QuoteText.isShowable])다. 그 분에 보낸 줄이 없으면 null이다.
+     */
+    fun firstAt(phrase: String, at: LocalDateTime): String? {
+        val minute = at.truncatedTo(ChronoUnit.MINUTES)
+        val sent = values.filter { quote -> quote.localTime?.truncatedTo(ChronoUnit.MINUTES) == minute && QuoteText.isShowable(quote.text) }.map(LineQuote::text)
+        return sent.firstOrNull { text -> phrase in text } ?: sent.firstOrNull()
+    }
 
     /** 말풍선 표시 전체. 지어낸 낱말을 볼 때 대화 근거로 쓴다(숫자를 가리지 않은 표시다). */
     fun texts(): List<String> = values.map(LineQuote::text)

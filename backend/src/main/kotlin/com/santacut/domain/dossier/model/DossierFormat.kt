@@ -25,6 +25,8 @@ object DossierFormat {
     private const val MASK = "█"
     private const val TENTHS = 10L
     private const val ONE_DECIMAL = "%,.1f"
+    private const val PIECES_UNIT = "개"
+    private const val SHARE_SEPARATOR = " · "
 
     /** 1,234번 */
     fun times(count: Int): String = grouped(count.toLong()) + TIMES_UNIT
@@ -56,6 +58,12 @@ object DossierFormat {
         val tenths = (value * TENTHS).roundToLong()
         return "${tenths / TENTHS}.${tenths % TENTHS}$PERCENT_UNIT"
     }
+
+    /**
+     * 개수와 그 개수로 낸 비율 글을 함께 쓴 꼴. 82개 · 33.6%
+     * 물음표 비율처럼 사용자가 개수를 손으로 세어 대조하는 비율은 비율만 찍지 않고 개수를 옆에 붙인다(이슈 #232).
+     */
+    fun countedShare(count: Int, share: String): String = grouped(count.toLong()) + PIECES_UNIT + SHARE_SEPARATOR + share
 
     /** 분을 10분 단위 시간대로 뭉갠다. 7분, 40분대, 2시간대, 2시간 40분대 */
     fun minutes(minutes: Int): String {

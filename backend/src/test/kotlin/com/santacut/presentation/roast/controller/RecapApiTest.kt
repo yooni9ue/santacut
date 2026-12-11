@@ -65,6 +65,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
@@ -257,6 +258,19 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
             .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].metric_key", everyItem(notNullValue())))
             .andExpect(jsonPath("$.cards[?(@.kind == 'VERDICT')].index", everyItem(greaterThanOrEqualTo(2))))
+    }
+
+    @Test
+    fun `이슈 232 - 값이 빠진 대체 덱과 옛 보고서의 응답 글 어디에도 null이나 undefined 글자가 없다`() {
+        val legacy = REPORT.copy(summaryPoints = emptyList(), sections = REPORT.sections.map { section -> section.copy(headline = null, facts = emptyList()) })
+        listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
+            val session = participantWithResult(
+                scores, withRoast = false, withDossier = true, dossier = BUSY_DOSSIER, recapPending = true, reportPlanned = true, report = legacy,
+            )
+            val body = mockMvc.perform(get(RECAP_PATH).cookie(session)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8)
+
+            assertEquals(emptyList(), JSON_STRING.findAll(body).map(MatchResult::value).filter { text -> NULL_WORDS.any(text::contains) }.toList())
+        }
     }
 
     @Test
@@ -548,6 +562,10 @@ class RecapApiTest @Autowired constructor(
 
     companion object {
         private const val RECAP_PATH = "/v1/me/recap"
+
+        /** 응답 JSON의 문자열 값(키 포함). 값이 null인 필드(`"line":null`)는 문자열이 아니라 잡히지 않는다. */
+        private val JSON_STRING = Regex("\"(?:[^\"\\\\]|\\\\.)*\"")
+        private val NULL_WORDS = listOf("null", "undefined")
         private const val RESULT_PATH = "/v1/me/result"
         private const val SESSION_COOKIE = "sc_session"
         private val GIFT_SCORES = listOf(99, 99, 99, 99)

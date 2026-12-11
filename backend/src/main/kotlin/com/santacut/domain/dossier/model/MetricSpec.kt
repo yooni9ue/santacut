@@ -78,7 +78,7 @@ data class MetricSpec(
         val metric = DossierMetric.ofKey(key) ?: return null
         if (stats.messageCount() < minMessages) return null
         val value = metric.valueIn(stats) ?: return null
-        return MetricReading(metric, this, value, percentileOf(value))
+        return MetricReading(metric, this, value, percentileOf(value), metric.countIn(stats))
     }
 
     companion object {

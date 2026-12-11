@@ -20,7 +20,7 @@ class ReportCountsTest {
         val counts = assertNotNull(ReportCounts.of(stats))
 
         val expected = listOf(
-            "분석 기간 전체 말풍선 7개", "본인 말풍선 4개(사진·이모티콘 포함)", "본인 글 말풍선 3개(사진·이모티콘 제외)", "물음표 든 본인 말풍선 1개(25.0%)",
+            "분석 기간 전체 말풍선 7개", "본인 말풍선 4개(사진·이모티콘 포함)", "본인 글 말풍선 3개(사진·이모티콘 제외)", "물음표 든 본인 말풍선 1개 · 25.0%",
             "본인 말풍선 4개", "상대 말풍선 3개",
         )
         assertEquals(expected, counts.facts.take(expected.size))

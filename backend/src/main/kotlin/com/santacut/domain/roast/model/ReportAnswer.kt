@@ -56,6 +56,14 @@ data class ReportAnswer(
         .distinct().take(MAX_SUMMARY_POINTS)
 
     /**
+     * 일정 장면 줄 [scheduled](이슈 #232)이 이 응답과 그 검증 결과 [report](떨어졌으면 null)에서 어떻게 됐는지. 인용 글은 [quoteOf]로 찾는다. 로그에 사유 코드만 남길 때 쓴다.
+     */
+    fun scheduleOutcomeOf(scheduled: Collection<Int>, report: RoastReport?, quoteOf: (Int) -> String?): ScheduleSceneOutcome = ScheduleSceneOutcome.of(
+        scheduled, sections.flatMap(ReportAnswerSection::refs).toSet(),
+        report?.sections.orEmpty().flatMap(RoastReportSection::quotes).map(RoastReportQuote::text).toSet(), quoteOf,
+    )
+
+    /**
      * 윤문본이 원본 [original]의 짜임(절 순서와 key, 절마다 문단 수·근거 칩 수·인용 줄 번호·가리킨 줄 번호)을 그대로 지켰는지.
      * 윤문 호출(recap-report-polish)은 문장만 고쳐야 하므로, 짜임이 다르면 검증 전에 윤문본을 버린다.
      */
@@ -157,14 +165,17 @@ data class ReportAnswer(
 
         fun isClean(sentence: String, refs: Set<Int>): Boolean = problemIn(sentence, refs) == null
 
-        private fun problemIn(sentence: String, refs: Set<Int>): String? = when {
-            SensitiveText.revealsInSentence(sentence) -> SENSITIVE
-            INPUT_FIELD.containsMatchIn(sentence) -> INPUT_FIELD_NAME
-            ClockGapClaim.misstatedIn(sentence) -> CLOCK_GAP
-            grounds.partnerCopyIn(sentence) != null -> PARTNER_COPY
-            grounds.partnerNameIn(sentence) != null -> PARTNER_NAME
-            grounds.unbackedComparisonIn(sentence) != null -> COMPARISON
-            else -> ReportSceneGuard(grounds, refs).problemIn(sentence) ?: numberProblemIn(ReportSceneGuard.withoutGaps(sentence))
+        private fun problemIn(sentence: String, refs: Set<Int>): String? {
+            val guard = ReportSceneGuard(grounds, refs)
+            return when {
+                SensitiveText.revealsInSentence(sentence) -> SENSITIVE
+                INPUT_FIELD.containsMatchIn(sentence) -> INPUT_FIELD_NAME
+                ClockGapClaim.misstatedIn(sentence) -> CLOCK_GAP
+                grounds.partnerCopyIn(guard.withoutSceneDates(sentence)) != null -> PARTNER_COPY
+                grounds.partnerNameIn(sentence) != null -> PARTNER_NAME
+                grounds.unbackedComparisonIn(sentence) != null -> COMPARISON
+                else -> guard.problemIn(sentence) ?: numberProblemIn(ReportSceneGuard.withoutGaps(sentence))
+            }
         }
 
         private fun numberProblemIn(sentence: String): String? = when {
