@@ -38,6 +38,9 @@ data class SceneFact(
     /** 가운데 줄과 창 메시지의 시각(분 단위로 자른 것). */
     fun times(): List<LocalDateTime> = listOf(time) + neighbors.map(SceneNeighbor::time)
 
+    /** 본인과 다른 사람이 모두 날짜를 말한 장면인지(이슈 #232). 날짜를 주고받으며 일정을 맞춘 장면이다. */
+    fun exchangesDates(): Boolean = mentionedDates.any(SceneDate::self) && mentionedDates.any { date -> !date.self }
+
     /** 가운데 줄과 창 메시지를 보낸 날(월·일). */
     fun dates(): Set<MonthDay> = times().map(MonthDay::from).toSet()
 

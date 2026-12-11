@@ -101,14 +101,25 @@ class RoastBrief(
         counts: ReportCounts? = null,
     ): RecapReportInput {
         val writer = input()
-        val windowed = sceneLineIds() + hintedLineIds()
+        val windowed = reportScheduleCandidates() + sceneLineIds() + hintedLineIds()
         val sceneFacts = contexts.sceneFactsFor(windowed)
+        val scheduled = reportScheduleLineIds()
         return RecapReportInput(
             ReportVerdict.of(verdict), ReportDimension.allOf(dimensions, lowConfidence), facts, writer.chips, statCards, extraFacts, quotes, topics, writer.transcript,
             contexts.sceneInput(windowed), writer.contradictions, writer.chatType, writer.participantCount, sceneFacts = sceneFacts, countFacts = counts,
             sceneDateRule = SceneDate.RULE.takeIf { sceneFacts.values.any { fact -> fact.mentionedDates.isNotEmpty() } },
+            scheduleScenes = scheduled, scheduleSceneRule = SceneDate.SCHEDULE_RULE.takeIf { scheduled.isNotEmpty() },
         )
     }
+
+    /**
+     * 장문 보고서 재료로 앞뒤 창과 장면 사실을 싣는 일정 장면 줄(이슈 #232, [LineContexts.scheduleLineIds]). 장면마다 하나씩 많아야 [MAX_SCHEDULE_SCENES]줄이다.
+     * 칩 후보 줄 창만 싣던 때 날짜를 주고받은 장면이 칩에 맞지 않으면 보고서 재료에서 통째로 빠졌다.
+     */
+    fun reportScheduleCandidates(): List<Int> = contexts.scheduleLineIds().take(MAX_SCHEDULE_SCENES)
+
+    /** 일정 장면 줄([reportScheduleCandidates]) 가운데 보고서가 인용할 수 있는 줄([reportQuoteOf]). 작가에게 주요 장면으로 하나를 고르게 한다(schedule_scenes). */
+    fun reportScheduleLineIds(): List<Int> = reportScheduleCandidates().filter { lineId -> reportQuoteOf(lineId) != null }
 
     /** 장문 보고서 검증이 줄 번호 [lineId]의 시각·장면·연달아 묶음을 볼 장면 사실(recap-report 13판). 창을 만들지 않은 줄이면 null이다. */
     fun reportSceneOf(lineId: Int): SceneFact? = contexts.sceneOf(lineId)
@@ -1446,6 +1457,12 @@ class RoastBrief(
         /** 이만큼 이어진 글자가 본인 말풍선과 같으면 베낀 것으로 본다. */
         const val COPIED_LENGTH = 8
 
+        /** 장문 보고서 재료로 싣는 일정 장면 수 상한(이슈 #232, 입력 토큰 상한). */
+        private const val MAX_SCHEDULE_SCENES = 2
+
+        /** 막마다 글자 수로 줄여도 늘 작가에게 보내는 일정 말 본인 줄 수 상한(이슈 #232, [LineContexts.scheduleNumbersOf]). */
+        private const val MAX_SCHEDULE_LINES = 6
+
         /** 장문 보고서를 부르는 보낸 본인 줄 수 하한([hasReportMaterial]). 이보다 적으면 일곱 절을 채울 재료가 없다. */
         const val MIN_REPORT_LINES = 6
 
@@ -1511,8 +1528,9 @@ class RoastBrief(
         ): RoastBrief {
             val all = RoastLines.of(messages, catalog.rules, participants)
             val hooks = LineContexts.hooksOf(messages, catalog.rules.hookMarks)
-            val sent = all.trimmed(CHARS_PER_ACT, hooks.flagged())
-            val lineQuotes = sent.quotes(catalog.rules.quotePattern(all.quoteWords() + participants.toList()))
+            val sent = all.trimmed(CHARS_PER_ACT, hooks.flagged()).withLinesOf(all, LineContexts.scheduleNumbersOf(messages).take(MAX_SCHEDULE_LINES))
+            val quotePattern = catalog.rules.quotePattern(all.quoteWords() + participants.toList())
+            val lineQuotes = sent.quotes(quotePattern)
             val verdictPunch = catalog.punch.verdictFor(verdict, seed, catalog.rules)
             val refreshed = stats?.refreshedBy(dossier.phrases)
             val drawnFacts = refreshed?.let { stats -> RoastFacts.of(stats, dossier, catalog, seed) } ?: RoastFacts.EMPTY

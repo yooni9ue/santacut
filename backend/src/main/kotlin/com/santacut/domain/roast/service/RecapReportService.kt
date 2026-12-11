@@ -20,6 +20,7 @@ import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastBrief
 import com.santacut.domain.roast.model.RoastCatalog
 import com.santacut.domain.roast.model.RoastReport
+import com.santacut.domain.roast.model.ScheduleLog
 import com.santacut.infrastructure.global.config.RoastModelProperties
 import com.santacut.infrastructure.roast.client.RecapReportSchema
 import com.santacut.infrastructure.roast.client.RoastClient
@@ -107,6 +108,7 @@ class RecapReportService(
         val text = answer.text ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 시도 {} 호출 실패(끝 사유 {})", jobId, part, attempt, answer.usage.finishReason) }
         val parsed = parse(text) ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 시도 {} 응답을 읽지 못함(끝 사유 {})", jobId, part, attempt, answer.usage.finishReason) }
         val check = reviewOf(parsed, groundsOf(brief, userText, input), group)
+        logSchedule(jobId, part, attempt, ScheduleLog(brief, input, group, parsed.scheduleOutcomeOf(input.scheduleScenes, check.report, brief::reportQuoteOf)))
         val report = check.report ?: return null.also { logger.warn("분석 작업 {} 장문 보고서 {} 시도 {} 떨어짐: {}", jobId, part, attempt, check.reason) }
         logger.info(
             "분석 작업 {} 장문 보고서 {}(시도 {}): 프롬프트 {}판, {}자, 절 {}개, 인용 {}개, 뺀 문장 {}개(사유 {}), 출력 토큰 {}, 생각 토큰 {}",
@@ -175,6 +177,19 @@ class RecapReportService(
      */
     fun finish(assessmentId: String): Boolean = roastRepository.findByAssessmentId(assessmentId)?.finishReport(clock.instant()) == true
 
+    /**
+     * 일정 장면 줄(이슈 #232)이 있는 입력으로 주요 장면 절을 쓴 몫이면 일정 장면 후보 수, 인용할 수 없어 뺀 수(no_quote), 결과 사유 코드([ScheduleSceneOutcome])를 남긴다.
+     * 일정 장면 후보가 하나도 없으면 사유 코드 none만 남긴다. 문장·원문은 남기지 않는다.
+     */
+    private fun logSchedule(jobId: String, part: String, attempt: Int, log: ScheduleLog) {
+        if (log.group?.sections?.contains(ReportSectionKind.SCENES) == false) return
+        val candidates = log.brief.reportScheduleCandidates().size
+        val outcome = if (candidates == 0) NO_SCHEDULE else log.outcome.code
+        logger.info(
+            "분석 작업 {} 장문 보고서 {} 시도 {} 일정 장면: 후보 {}개, no_quote {}개, 결과 {}", jobId, part, attempt, candidates, candidates - log.input.scheduleScenes.size, outcome,
+        )
+    }
+
     private fun schemaOf(group: ReportSectionGroup?): String = group?.let(RecapReportSchema::of) ?: RecapReportSchema.JSON
 
     private fun shareOf(group: ReportSectionGroup?): Double = group?.outputShare ?: WHOLE_SHARE
@@ -219,6 +234,9 @@ class RecapReportService(
         /** 로그에 적는 한 번에 쓴 보고서 이름. */
         private const val WHOLE = "전체"
         private const val WHOLE_SHARE = 1.0
+
+        /** 일정 장면 후보가 없을 때 로그에 적는 사유 코드. */
+        private const val NO_SCHEDULE = "none"
 
         /** 아직 아무 묶음도 저장하지 않았을 때 합치기를 시작하는 빈 보고서. */
         private val EMPTY_REPORT = RoastReport("", "", emptyList())

@@ -26,6 +26,19 @@ class LineContexts(
     /** [lineId]번 줄의 장면 사실([SceneFact], recap-report 13판). 창을 만들지 않은 줄이면 null이다. */
     fun sceneOf(lineId: Int): SceneFact? = scenes[lineId]
 
+    /**
+     * 일정 장면 줄(이슈 #232): 장면 사실에 날짜 표현([SceneFact.mentionedDates])이 있는 줄을 장면마다 하나씩. 본인과 다른 사람이 날짜를 주고받은 장면([SceneFact.exchangesDates]),
+     * 가운데 말풍선에 날짜가 든 줄, 날짜 표현이 많은 줄, 최근 줄 순이다. 운영 보고서가 칩 후보 줄 창만 받아 11월 23일 일정 장면(상대 '19일 점심 이후', 본인 '18일 당일치기')을 아예 몰랐다.
+     */
+    fun scheduleLineIds(): List<Int> = scenes.entries.filter { (_, fact) -> fact.mentionedDates.isNotEmpty() }
+        .sortedWith(
+            compareByDescending<Map.Entry<Int, SceneFact>> { (_, fact) -> fact.exchangesDates() }
+                .thenByDescending { (id, _) -> centers[id]?.let { center -> SceneDate.allIn(center.text, center.self).isNotEmpty() } == true }
+                .thenByDescending { (_, fact) -> fact.mentionedDates.size }
+                .thenByDescending { (id, _) -> id },
+        )
+        .distinctBy { (_, fact) -> fact.scene }.map { (id, _) -> id }
+
     /** 작가 입력에 싣는 장면 사실(scene_facts). 줄 [lineIds] 가운데 장면 사실이 있는 것만 `줄번호 → 사실`로 싣는다. */
     fun sceneFactsFor(lineIds: Collection<Int>): Map<String, SceneFact> =
         lineIds.distinct().mapNotNull { id -> scenes[id]?.let { fact -> id.toString() to fact } }.toMap()
@@ -194,6 +207,21 @@ class LineContexts(
             val scenes = numbers.mapNotNull { number -> selfIndices.getOrNull(number - 1)?.let { center -> number to timeline.factAt(center, windowAt(messages, center)) } }.toMap()
             return LineContexts(values, hidden, glosses, centers, scenes, messages.map { message -> MonthDay.from(message.localTime) }.toSet())
         }
+
+        /**
+         * 메시지 [messages](시각순)에서 일정을 말한 본인 줄 번호(이슈 #232). 본인 말풍선에 날짜 표현([SceneDate])이 있고 앞뒤 창에 다른 사람 메시지가 있는 줄이다.
+         * 앞뒤 창에서 다른 사람도 날짜를 말한 줄(날짜를 주고받은 장면)이 앞이고, 같으면 최근 줄이 앞이다. 줄 번호는 [of]와 같다.
+         * 작가에게 보낼 줄을 막마다 글자 수로 줄일 때([RoastLines.trimmed]) 이 줄이 빠져 일정 장면이 보고서 재료에서 사라지지 않게 한다. 본문은 남기지 않는다.
+         */
+        fun scheduleNumbersOf(messages: List<ScoringMessage>): List<Int> =
+            messages.indices.filter { index -> messages[index].isSelf() && !messages[index].isPlaceholder() }.withIndex()
+                .filter { (_, center) -> SceneDate.allIn(messages[center].normalizedText(), true).isNotEmpty() && windowAt(messages, center).any { (_, index) -> !messages[index].isSelf() } }
+                .sortedWith(compareByDescending<IndexedValue<Int>> { (_, center) -> partnerDated(messages, center) }.thenByDescending(IndexedValue<Int>::index))
+                .map { (order, _) -> order + 1 }
+
+        /** 가운데 메시지 [center]의 앞뒤 창에 다른 사람이 말한 날짜 표현이 있는지. */
+        private fun partnerDated(messages: List<ScoringMessage>, center: Int): Boolean =
+            windowAt(messages, center).any { (_, index) -> !messages[index].isSelf() && SceneDate.allIn(messages[index].normalizedText(), false).isNotEmpty() }
 
         /**
          * 가운데 메시지 [center]와 그 앞뒤 창의 헷갈리는 짧은 말 풀이(21판). 풀이는 찾은 짧은 말의 뜻만 담고 본문은 담지 않으므로 [hooksOf]처럼 가리기 전 원문에서 찾는다

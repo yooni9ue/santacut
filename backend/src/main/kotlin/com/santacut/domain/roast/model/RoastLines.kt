@@ -26,6 +26,14 @@ class RoastLines(private val values: List<RoastLine>) {
         },
     )
 
+    /**
+     * 이 목록에 [from]의 줄 번호 [numbers] 줄을 더한 목록(이미 있으면 그대로, 줄 순서는 원래 순번). 글자 수로 줄여도 빠지면 안 되는 일정 장면 줄(이슈 #232)을 되살릴 때 쓴다.
+     */
+    fun withLinesOf(from: RoastLines, numbers: Collection<Int>): RoastLines {
+        val kept = numbers().toSet()
+        return RoastLines((values + from.values.filter { line -> line.number in numbers && line.number !in kept }).sortedBy(RoastLine::number))
+    }
+
     /** 줄 번호 전체. 앞뒤 창([LineContexts])을 만들 줄을 고를 때 쓴다. */
     fun numbers(): Set<Int> = values.map(RoastLine::number).toSet()
 
