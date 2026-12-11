@@ -60,6 +60,9 @@ enum class DossierMetric(val key: String, val family: MetricFamily, val chart: C
         else -> Slots.EMPTY
     }
 
+    /** 비율 지표의 분자 개수(물음표 말풍선 수, 이슈 #232). 값 글에 비율과 함께 쓴다. 개수를 세지 않는 지표이거나 그 값을 세기 전 집계면 null이다. */
+    fun countIn(stats: DossierStats): Int? = if (this == QUESTION_RATIO) stats.style.questionCount else null
+
     /** 공유 카드에 실어도 되는지. 느린 답장과 잦은 삐 처리(높은 쪽)는 화면 전용이다. 삐 처리가 적은 쪽은 공유해도 된다. */
     fun isCardSafe(isHigh: Boolean): Boolean = !(isHigh && (this == BLEEP_DENSITY || this == REPLY_MEDIAN_MINUTES))
 

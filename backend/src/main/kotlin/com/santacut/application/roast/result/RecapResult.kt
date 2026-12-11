@@ -121,7 +121,7 @@ data class RecapResult(
                 top, if (recapPending) cards.pendingPart() else cards, recapPending, report?.let(RecapReport::from), reportPending,
                 reportSectionsPending, dossier?.scope?.let(RecapScopeResult::from),
                 RecapDefinitionResults.from(RecapDefinitions.of(latest.scoreFormula(), dossier?.room, top.total, snapshot?.computedAt)),
-                ScoreFormulaResult.from(latest.scoreFormula()), timing?.let(RecapTimingResult::from), RecapPhraseFactResults.from(dossier),
+                ScoreFormulaResult.from(latest.scoreFormula()), timing?.let(RecapTimingResult::from), RecapPhraseFactResults.from(dossier, content.phraseFirsts),
             )
         }
     }

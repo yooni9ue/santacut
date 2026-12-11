@@ -35,6 +35,14 @@ class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Col
 
     private fun minutesBetween(first: LocalDateTime, second: LocalDateTime): Long = Duration.between(first, second).abs().toMinutes()
 
+    /**
+     * [sentence]에서 가리킨 줄 장면의 날짜 표현([SceneFact.mentionedDates], `19일 점심 이후`)을 지운 글(이슈 #232). 다른 사람 말 옮김 검사가 이 글을 본다.
+     * 장면 날짜 규칙이 다른 사람이 말한 날짜를 그대로 쓰게 하는데, 그 표현이 여덟 글자를 넘으면 옮김으로 떨어져 일정 장면 문장이 늘 빠졌다.
+     */
+    fun withoutSceneDates(sentence: String): String =
+        facts.flatMap(SceneFact::mentionedDates).map(SceneDate::phrase).distinct().sortedByDescending(String::length)
+            .fold(sentence) { written, phrase -> written.replace(phrase, DATE_FILL) }
+
     /** [sentence]가 어긋난 사유. 맞으면 null이다. */
     fun problemIn(sentence: String): String? = when {
         !gapsHold(sentence) -> TIME_GAP
@@ -96,6 +104,9 @@ class ReportSceneGuard(private val grounds: ReportGrounds, private val refs: Col
         const val DATE = "date"
         const val PROPOSAL = "proposal"
         const val SCENE_DATE = "scene_date"
+
+        /** 옮김 검사 전에 장면 날짜 표현 자리를 채우는 글자(말풍선에 없는 글자라 앞뒤 글이 이어 붙지 않는다). */
+        private const val DATE_FILL = "□"
 
         /** 일정·약속·날짜를 말하는 낱말. 이 말이 든 문장은 장면의 날짜 표현을 하나 이상 적어야 한다(이슈 #226). */
         private val SCHEDULE_WORD = Regex("일정|날짜|약속|언제|며칠|당일|날을 정|날로 정|가능한 날|시간을 맞")

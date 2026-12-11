@@ -169,6 +169,7 @@ class RoastSheet(
             shortReplier = brief.shortReplier.takeIf { replier -> replier },
             groupChat = brief.isGroupChat(),
             cutDropped = true.takeIf { brief.verdict.passed && completed.countOf(EvidenceKind.CUT) > 0 && cards.countOf(EvidenceKind.CUT) == 0 },
+            phraseFirsts = brief.phraseFirsts.takeUnless(PhraseFirstQuotes::isEmpty),
         )
     }
 

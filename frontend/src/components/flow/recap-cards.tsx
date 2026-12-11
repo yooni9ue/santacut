@@ -225,7 +225,7 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
       <RecapQuote quote={card.quote} chip={card.chip_text} />
       {card.chip_note && <p className="flow-recap-chip-note">{card.chip_note}</p>}
       <h3 className="flow-recap-label">{card.label}</h3>
-      <p className="flow-recap-line">{card.line}</p>
+      {card.line && <p className="flow-recap-line">{card.line}</p>}
     </>;
     case "PERSONA": {
       const traits = card.traits ?? [];

@@ -10,6 +10,8 @@ class PhraseFactResponses(@field:JsonValue private val values: List<PhraseFactRe
         private val MONTH_DAY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
 
         fun from(facts: RecapPhraseFactResults): PhraseFactResponses =
-            PhraseFactResponses(facts.values.map { fact -> PhraseFactResponse(fact.phrase, fact.count, fact.firstAt?.format(MONTH_DAY_TIME)) })
+            PhraseFactResponses(
+                facts.values.map { fact -> PhraseFactResponse(fact.phrase, fact.count, fact.firstAt?.format(MONTH_DAY_TIME), fact.firstText) },
+            )
     }
 }
