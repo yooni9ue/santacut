@@ -1,6 +1,6 @@
 "use client";
 
-import { isAxiosError } from "axios";
+import { AxiosHeaders, isAxiosError } from "axios";
 import { api, getApiErrorMessage } from "./api";
 import type { Source } from "@/components/flow/preview-context";
 
@@ -22,15 +22,44 @@ export const isDone = (status?: AnalysisState) => isRecapReady(status) || status
 export const ANALYSIS_POLL_INTERVAL_MS = 3_000;
 export const analysisKey = (id: string) => ["analysis", id] as const;
 
+function uploadRetryDelay(error: unknown) {
+  if (!isAxiosError(error)) return null;
+  if (error.response?.status !== 503 || error.response.data?.code !== "UPLOAD_BUSY") return null;
+  const headers = error.response.headers;
+  const header = headers instanceof AxiosHeaders ? headers.get("Retry-After") : headers["Retry-After"] ?? headers["retry-after"];
+  const seconds = Number(header);
+  if (header != null && Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1_000, 60_000);
+  const date = typeof header === "string" ? Date.parse(header) : NaN;
+  return Number.isFinite(date) ? Math.max(0, Math.min(date - Date.now(), 60_000)) : 10_000;
+}
+
+function waitForUploadRetry(delay: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) { reject(signal.reason ?? new DOMException("Upload aborted", "AbortError")); return; }
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, delay);
+    const abort = () => { clearTimeout(timer); reject(signal?.reason ?? new DOMException("Upload aborted", "AbortError")); };
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
 export async function uploadAnalysis(input: { file: File; source: Source; speaker: string; key: string }, options?: { signal?: AbortSignal; onProgress?: (percent: number) => void }) {
   const body = new FormData();
   body.append("file", input.file);
   body.append("source", input.source);
   body.append("self_speaker", input.speaker);
-  return (await api.post<AnalysisSubmission>("/analyses/files", body, {
-    headers: { "Idempotency-Key": input.key }, signal: options?.signal, timeout: 120_000,
-    onUploadProgress: progress => { if (progress.total) options?.onProgress?.(Math.min(100, Math.floor(progress.loaded / progress.total * 100))); },
-  })).data;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return (await api.post<AnalysisSubmission>("/analyses/files", body, {
+        headers: { "Idempotency-Key": input.key }, signal: options?.signal, timeout: 120_000,
+        onUploadProgress: progress => { if (progress.total) options?.onProgress?.(Math.min(100, Math.floor(progress.loaded / progress.total * 100))); },
+      })).data;
+    } catch (error) {
+      const delay = uploadRetryDelay(error);
+      if (delay === null || attempt >= 2) throw error;
+      options?.onProgress?.(0);
+      await waitForUploadRetry(delay, options?.signal);
+    }
+  }
 }
 export async function getAnalysis(id: string, signal?: AbortSignal) {
   return (await api.get<AnalysisStatus>(`/analyses/${encodeURIComponent(id)}`, { signal })).data;
@@ -124,6 +153,7 @@ export function analysisError(error: unknown) {
   if (isAxiosError<{ code?: string }>(error)) {
     if (error.response?.status === 413) return "파일이 너무 커요. 20MB 이하 파일을 선택해 주세요. 전송 경로에서 더 작은 크기 제한을 적용할 수도 있어요.";
     const code = error.response?.data?.code;
+    if (code === "UPLOAD_BUSY") return "업로드 요청이 몰려 파일을 받지 못했어요. 잠시 후 같은 파일로 다시 시도해 주세요.";
     if (code && failures[code]) return failures[code];
   }
   return getApiErrorMessage(error);

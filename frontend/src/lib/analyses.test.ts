@@ -22,6 +22,50 @@ test("multipart upload preserves intent key and uses the CSRF response token", a
     expect((body.get("file") as File).name).toBe("대화.txt");
   }
 });
+test("a busy upload retries after Retry-After with the same intent key", async () => {
+  vi.useFakeTimers();
+  try {
+    let uploads = 0;
+    const adapter = vi.fn<AxiosAdapter>(async config => {
+      if (config.url === "/csrf") return { config, status: 200, statusText: "OK", headers: {}, data: { headerName: "X-XSRF-TOKEN", token: "masked" } };
+      uploads++;
+      if (uploads === 1) throw new AxiosError("busy", undefined, config, undefined, {
+        config, status: 503, statusText: "Service Unavailable", headers: new AxiosHeaders({ "Retry-After": "10" }), data: { code: "UPLOAD_BUSY" },
+      });
+      return { config, status: 202, statusText: "Accepted", headers: {}, data: { id: "job", status: "VALIDATING" } };
+    });
+    api.defaults.adapter = adapter;
+    const input = { file: new File(["chat"], "chat.txt"), source: "KAKAO" as const, speaker: "나", key: "one-intent" };
+    const progress = vi.fn();
+    const pending = uploadAnalysis(input, { onProgress: progress });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(uploads).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(pending).resolves.toEqual({ id: "job", status: "VALIDATING" });
+    const submissions = adapter.mock.calls.map(([config]) => config).filter(config => config.url === "/analyses/files");
+    expect(submissions.map(config => config.headers.get("Idempotency-Key"))).toEqual([input.key, input.key]);
+    expect(progress).toHaveBeenCalledWith(0);
+  } finally { vi.useRealTimers(); }
+});
+test("a canceled upload does not retry while waiting for a free upload slot", async () => {
+  vi.useFakeTimers();
+  try {
+    const adapter = vi.fn<AxiosAdapter>(async config => {
+      if (config.url === "/csrf") return { config, status: 200, statusText: "OK", headers: {}, data: { headerName: "X-XSRF-TOKEN", token: "masked" } };
+      throw new AxiosError("busy", undefined, config, undefined, {
+        config, status: 503, statusText: "Service Unavailable", headers: new AxiosHeaders({ "Retry-After": "10" }), data: { code: "UPLOAD_BUSY" },
+      });
+    });
+    api.defaults.adapter = adapter;
+    const controller = new AbortController();
+    const pending = uploadAnalysis({ file: new File(["chat"], "chat.txt"), source: "KAKAO", speaker: "나", key: "one-intent" }, { signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(adapter.mock.calls.filter(([config]) => config.url === "/analyses/files")).toHaveLength(1);
+  } finally { vi.useRealTimers(); }
+});
 test("latest analysis treats 404 as empty, but does not swallow missing sessions", async () => {
   const config = { headers: new AxiosHeaders() };
   const fail = (status: number) => new AxiosError("failed", undefined, config, undefined, { status, statusText: "", headers: {}, data: {}, config });
@@ -164,4 +208,9 @@ test("polling skips ticks while the tab is hidden", async () => {
 test("proxy 413 works even without an API error code", () => {
   const config = { headers: new AxiosHeaders() };
   expect(analysisError(new AxiosError("failed", undefined, config, undefined, { status: 413, statusText: "", headers: {}, data: {}, config }))).toContain("파일이 너무 커요");
+});
+test("a busy upload gives a specific message after automatic retries are exhausted", () => {
+  const config = { headers: new AxiosHeaders() };
+  const error = new AxiosError("busy", undefined, config, undefined, { status: 503, statusText: "", headers: {}, data: { code: "UPLOAD_BUSY" }, config });
+  expect(analysisError(error)).toContain("업로드 요청이 몰려");
 });
