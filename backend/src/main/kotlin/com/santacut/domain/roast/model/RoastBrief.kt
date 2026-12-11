@@ -44,6 +44,7 @@ import kotlin.math.ceil
  * @property statCards 숫자·기록 카드에 이미 찍힐 사실([StatCardHints], 19판). 작가 입력에 싣고, 근거 카드·결론이 그 숫자를 되풀이하는지 본다. 조서 집계가 없으면 비었다.
  * @property deckFacts 방향 말 검사([DirectionWord])가 기대는 덱 숫자(16차). 조서 집계가 없으면 비었고, 그때는 방향 말을 막지 않는다.
  * @property avoidFrames 작가가 쓰지 말 틀(은퇴한 밈 틀과 덱마다 되풀이된 틀, 22판). 작가 입력 avoid_frames로 싣고, 이 틀을 품은 판정·펀치 틀 힌트는 싣지 않는다.
+ * @property phraseFirsts 입버릇마다 처음 쓴 본인 말풍선 표시([PhraseFirstQuotes], 이슈 #232). 저장하는 팩폭 결과에 실어 결과 화면 '입버릇 기록'에 보인다.
  */
 class RoastBrief(
     val verdict: GiftVerdict,
@@ -79,6 +80,7 @@ class RoastBrief(
     private val statCards: StatCardHints = StatCardHints.EMPTY,
     val deckFacts: DeckFacts = DeckFacts.EMPTY,
     private val avoidFrames: List<String> = emptyList(),
+    val phraseFirsts: PhraseFirstQuotes = PhraseFirstQuotes.EMPTY,
 ) {
     /** 작가 입력. 다시 쓰기면 [rewrite]를 싣는다. 구간 이름·구간 문구를 품은 판정·펀치 틀은 싣지 않는다(작가 문장이 옮기면 떨어진다, [bandLabelIn]). */
     fun input(rewrite: RoastRewrite? = null): RoastInput =
@@ -1223,7 +1225,7 @@ class RoastBrief(
     private fun withContexts(windows: LineContexts, masked: List<String>): RoastBrief = RoastBrief(
         verdict, facts, quotes, topics, lines, blocked.plus(masked), slang, slots, lineQuotes, statSlots, phrases, kinds, peakHour, punches, suggestedPunches,
         verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, quiet, windows, frames, hidesVerdictTemplate, hooks,
-        finalShapes, statCards, deckFacts, avoidFrames,
+        finalShapes, statCards, deckFacts, avoidFrames, phraseFirsts,
     )
 
     private fun withSlots(base: RoastSlots, lineCount: Int, lowVolume: Boolean): RoastBrief {
@@ -1233,7 +1235,7 @@ class RoastBrief(
         return RoastBrief(
             verdict, facts, quotes, topics, lines, blocked, slang, written, lineQuotes, stats, phrases, kinds, peakHour, punches, suggestedPunches,
             verdictPunch, foreignMarks, examples, thanksWords, thanksZero, seed, shortReplier, partners, dimensions, lowVolume, contexts, frames,
-            hidesVerdictTemplate, hooks, finalShapes, statCards, deckFacts, avoidFrames,
+            hidesVerdictTemplate, hooks, finalShapes, statCards, deckFacts, avoidFrames, phraseFirsts,
         )
     }
 
@@ -1580,6 +1582,7 @@ class RoastBrief(
                 statCards = statCards,
                 deckFacts = refreshed?.let { counted -> DeckFacts.of(counted, dossier.metrics.readings(counted), isShortReplier(counted, dossier)) } ?: DeckFacts.EMPTY,
                 avoidFrames = catalog.rules.retiredFrames + catalog.rules.staleFrames + catalog.rules.avoidOnlyFrames,
+                phraseFirsts = PhraseFirstQuotes.of(refreshed?.words?.phrasesCounted, all.quotes(quotePattern)),
             ).withSlots(slots, lineQuotes.usableCount(), lowVolume)
             val masked = mutableListOf<String>()
             val learned = mutableListOf<String>()
