@@ -109,6 +109,8 @@ export function RecapReportSkeleton({ cards, skin, pending }: { cards: RecapCard
 
 const present = (parts: Array<string | null | undefined>) => parts.filter((part): part is string => Boolean(part?.trim()));
 const ofKind = <K extends RecapCard["kind"]>(cards: RecapCard[], ...kinds: K[]) => cards.filter((card): card is Card<K> => (kinds as string[]).includes(card.kind));
+/** "label: line" for a pick card; a card without a line (null or blank) keeps just its label so "null" never reaches the page (#232). */
+const evidenceParagraph = (card: { label: string; line: string | null }) => card.line?.trim() ? `${card.label}: ${card.line.trim()}` : card.label;
 const STAT_HEADINGS: Record<string, string> = { TIME: "시간대", HABIT: "입버릇", DAYS: "날짜", STYLE: "말투" };
 
 type DraftSection = { key: string; heading: string; headline?: string | null; facts?: Array<string | null | undefined>; paragraphs: string[]; quotes?: RecapReportQuote[] };
@@ -134,7 +136,7 @@ export function reportFromCards(cards: RecapCard[]): RecapReport {
     })),
     {
       key: "scenes", heading: "산타 픽 장면", facts: evidence.map(card => card.chip_text),
-      paragraphs: [...quoted, ...evidence.filter(card => !card.quote)].map(card => `${card.label}: ${card.line}`),
+      paragraphs: [...quoted, ...evidence.filter(card => !card.quote)].map(evidenceParagraph),
       quotes: quoted.map(card => ({ text: card.quote ?? "", note: card.chip_note ?? card.chip_text, masked: card.quote_masked })),
     },
     ...ofKind(cards, "PERSONA").map(card => ({

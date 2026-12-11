@@ -35,8 +35,11 @@ export interface AnalysisScope {
   first_message_at?: string | null;
   last_message_at?: string | null;
 }
-/** One of the user's tracked phrases (#226): count over every own bubble in the period and first use ("MM-dd HH:mm", null for older results). */
-export interface PhraseFact { phrase: string; count: number; first_at: string | null }
+/**
+ * One of the user's tracked phrases (#226): count over every own bubble in the period and first use ("MM-dd HH:mm", null for older results).
+ * first_text (#232) is the bubble sent then, names masked and cut like card quotes; null or absent when unknown.
+ */
+export interface PhraseFact { phrase: string; count: number; first_at: string | null; first_text?: string | null }
 /** Server-measured generation time (#217): scored_ms until the score, report_ms (null while writing or after the wait cap) until cards and report were written. */
 /** report_ms: accepted → long-form report finished; null while the report is writing or when its wait timed out. */
 export interface RecapTiming { scored_ms: number; report_ms: number | null }
@@ -62,7 +65,7 @@ export type RecapCard = ({ index: number; score_text: string; width: number; hei
   | { kind: "STAT"; total?: number | null; stat: string; metric_key: string; teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null; secondary_metric_key?: string | null; santa_aside: string; chart: RecapChart | null; reveal: string; details?: string[]; ranking?: string[] }
   | { kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number; cut_distance: string; cut_distance_value: number; grade: string; grade_code: string; verdict_line: string; delivery_eta: string | null; delivery_label?: string | null; stamp?: string; teaser?: string; bands?: RecapBand[]; band_position?: number; delivery_note?: string | null }
   | { kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string; band_position: number; bands: RecapBand[] }
-  | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string; dim_tag: string | null; chip_note?: string | null; kicker?: string }
+  | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string | null; dim_tag: string | null; chip_note?: string | null; kicker?: string }
   | { kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[]; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null }
   | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string; highlights?: RecapHighlight[] }
 ));
@@ -240,7 +243,7 @@ export function scopeDetails(scope: AnalysisScope) {
 }
 /** "ㄱㄱ 24번 · 첫 03.16 13:56"; the first-use part is left out when the server has none. */
 export const phraseFactLine = (fact: PhraseFact) =>
-  `${fact.phrase} ${count(fact.count)}번${fact.first_at ? ` · 첫 ${dotted(fact.first_at)}` : ""}`;
+  `${fact.phrase} ${count(fact.count)}번${fact.first_at ? ` · 첫 ${dotted(fact.first_at)}${fact.first_text?.trim() ? ` '${fact.first_text.trim()}'` : ""}` : ""}`;
 /** "본인 244개 · 상대1 452개" from scope.speaker_counts, with the server's speaker labels; null when the result has none. */
 export const speakerCountLine = (scope: AnalysisScope) =>
   scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;

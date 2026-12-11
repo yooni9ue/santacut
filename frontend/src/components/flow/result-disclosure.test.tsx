@@ -124,6 +124,12 @@ test("the phrase record lists counts with first use and renders nothing without 
   expect(container).toBeEmptyDOMElement();
 });
 
+test("the phrase record shows the first bubble next to its first use when the server sent it (#232)", () => {
+  expect(phraseFactLine({ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56", first_text: "4월첫재쭈 ㄱㄱㅍ" })).toBe("ㄱㄱ 24번 · 첫 03.16 13:56 '4월첫재쭈 ㄱㄱㅍ'");
+  expect(phraseFactLine({ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56", first_text: null })).toBe("ㄱㄱ 24번 · 첫 03.16 13:56");
+  expect(phraseFactLine({ phrase: "ㅇㅋ", count: 21, first_at: null, first_text: "ㅇㅋ" })).toBe("ㅇㅋ 21번");
+});
+
 test("the new counting definitions show in the collapsible criteria in server order", () => {
   const items = [{ key: "message_count", title: "메시지 수", text: "말풍선 하나가 하나예요." }, { key: "phrase_count", title: "입버릇 횟수", text: "나온 자리를 모두 세요." }, { key: "question_ratio", title: "물음표 비율", text: "물음표가 든 내 말풍선 수예요." }];
   const { container } = render(<ScoreDefinitions definitions={{ ...definitions, items }} />);

@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { FlowFrame, InfoNote, NextLink } from "./frame";
 import { sourceName, usePreview } from "./preview-context";
 import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
-import { getParticipant } from "@/lib/participants";
+import { getParticipant, participantKey } from "@/lib/participants";
 import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError, waitForSettledRecap } from "@/lib/results";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -314,6 +314,9 @@ function SampleRankingScreen() {
 
 function LiveRankingScreen() {
   const { data } = usePreview();
+  // The server nickname wins: the local draft is empty in a new tab or after a reload, which used to show "참가자" (#232).
+  const me = useQuery({ queryKey: participantKey, queryFn: ({ signal }) => getParticipant(signal), staleTime: 0, retry: false });
+  const nickname = me.data?.nickname || data.nickname || (me.isPending ? "확인 중" : "참가자");
   const [mine, setMine] = useState<Awaited<ReturnType<typeof getMyResult>>>(null);
   const [mineStatus, setMineStatus] = useState<"loading" | "ready" | "none" | "session-missing" | "error">("loading");
   const [rows, setRows] = useState<RankingRow[]>([]);
@@ -325,7 +328,7 @@ function LiveRankingScreen() {
   useEffect(() => { const controller = new AbortController(); getRankings(undefined, controller.signal).then(page => { setRows(page.rows); setBasis(rankingBasis(page)); setCursor(page.next_cursor); }).catch(failure => { if (!controller.signal.aborted) setError(rankingError(failure)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); getMyResult(controller.signal).then(value => { if (!controller.signal.aborted) { setMine(value); setMineStatus(value ? "ready" : "none"); } }).catch(failure => { if (!controller.signal.aborted) setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error"); }); return () => controller.abort(); }, []);
   async function loadMore() { if (!cursor) return; try { const page = await getRankings(cursor); setRows(previous => [...previous, ...page.rows]); setCursor(page.next_cursor); } catch (failure) { setError(rankingError(failure)); } }
   return <FlowFrame back="/result" title={<>착한 사람들,<br />왜 이렇게 많아.</>} description="실제 참가자 기준 산타컷 통합 랭킹" action={mineStatus === "session-missing" ? <NextLink href="/start">참가 시작하기</NextLink> : <NextLink href="/result">내 결과 보기</NextLink>}>
-    {mineStatus === "session-missing" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>참가하면 내 순위를 확인할 수 있어요.</p><Link className="flow-ranking-join" href="/start">참가 시작하기 ↗</Link></section> : mineStatus === "none" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>분석이 끝나면 여기에 내 순위가 표시돼요.</p><Link className="flow-ranking-join" href="/analysis">심사 상태 확인하기 ↗</Link></section> : mineStatus === "error" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>내 순위를 불러오지 못했어요.</p><button className="flow-ranking-join" onClick={() => { setMineStatus("loading"); getMyResult().then(value => { setMine(value); setMineStatus(value ? "ready" : "none"); }).catch(failure => setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error")); }}>다시 확인하기 ↻</button></section> : <section className="flow-ranking-me" aria-label="나의 순위"><span>{mineStatus === "loading" || mine?.rank == null ? "내 순위 계산 중" : "나의 순위"}</span><div><strong>{mine?.rank == null ? "—" : `${mine.tied ? "공동 " : ""}${mine.rank}`}<small>{mine?.rank == null ? "" : "위"}</small></strong><p>{mineStatus === "loading" ? "확인 중" : data.nickname || "참가자"}{mine && <b>{formatScore(mine.score_hundredths)}점</b>}</p><i>↗</i></div></section>}
+    {mineStatus === "session-missing" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>참가하면 내 순위를 확인할 수 있어요.</p><Link className="flow-ranking-join" href="/start">참가 시작하기 ↗</Link></section> : mineStatus === "none" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>분석이 끝나면 여기에 내 순위가 표시돼요.</p><Link className="flow-ranking-join" href="/analysis">심사 상태 확인하기 ↗</Link></section> : mineStatus === "error" ? <section className="flow-ranking-me" aria-label="나의 순위"><span>나의 순위</span><p>내 순위를 불러오지 못했어요.</p><button className="flow-ranking-join" onClick={() => { setMineStatus("loading"); getMyResult().then(value => { setMine(value); setMineStatus(value ? "ready" : "none"); }).catch(failure => setMineStatus(isAxiosError(failure) && failure.response?.status === 401 ? "session-missing" : "error")); }}>다시 확인하기 ↻</button></section> : <section className="flow-ranking-me" aria-label="나의 순위"><span>{mineStatus === "loading" || mine?.rank == null ? "내 순위 계산 중" : "나의 순위"}</span><div><strong>{mine?.rank == null ? "—" : `${mine.tied ? "공동 " : ""}${mine.rank}`}<small>{mine?.rank == null ? "" : "위"}</small></strong><p>{mineStatus === "loading" ? "확인 중" : nickname}{mine && <b>{formatScore(mine.score_hundredths)}점</b>}</p><i>↗</i></div></section>}
     {loading && <p role="status">랭킹을 불러오는 중이에요.</p>}
     {error && <p className="flow-error" role="alert">{error}</p>}
     {!loading && !error && rows.length === 0 && <InfoNote>아직 계산된 랭킹이 없어요. 첫 순위 계산을 기다려 주세요.</InfoNote>}

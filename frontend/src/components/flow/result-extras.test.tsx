@@ -164,6 +164,15 @@ test("a finished wait without a report still reads as a report, each card laid o
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
 });
 
+test("a fallback report never prints null for a pick card without a line: it keeps only the award label (#232)", async () => {
+  const lineless = cards.map(card => card.kind === "REASON" || card.kind === "CUT" ? { ...card, line: null } : card);
+  renderDeck({ ...recap, cards: lineless, report: null, report_pending: false });
+  const page = await screen.findByRole("article", { name: "약속 발사대" });
+  const scenes = within(page).getByRole("region", { name: "4. 산타 픽 장면" });
+  expect(Array.from(scenes.querySelectorAll("p.flow-recap-line")).map(node => node.textContent)).toEqual(["약속발사상", "감사품절상"]);
+  expect(page.textContent).not.toMatch(/null|undefined/);
+});
+
 test("a fallback report marks an evidence quote whose name the server masked", async () => {
   const maskedCards = cards.map(card => card.kind === "REASON" ? { ...card, quote_masked: true } : card);
   renderDeck({ ...recap, cards: maskedCards, report: null, report_pending: false });
