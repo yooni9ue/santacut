@@ -127,7 +127,7 @@ object RecapDetailFacts {
     }
 
     /**
-     * 물음표 말풍선 사실(`물음표 82개(33.6%)`). 개수는 센 값([com.santacut.domain.dossier.model.MessageStyle.questionCount]) 그대로이고, 비율은 같은 개수를
+     * 물음표 말풍선 사실(`물음표 82개 · 33.6%`, 이슈 #232에서 괄호 대신 가운뎃점으로 잇는다). 개수는 센 값([com.santacut.domain.dossier.model.MessageStyle.questionCount]) 그대로이고, 비율은 같은 개수를
      * 본인 말풍선 전부로 나눈 값을 소수 첫째 자리로 쓴다. 이슈 #226 전에는 비율에 글 메시지 수를 곱해 82개를 81개로 찍었다. 개수를 세기 전 집계는 비율에 본인 말풍선 수를 곱한다.
      * 0개면 null이다.
      */
@@ -135,7 +135,7 @@ object RecapDetailFacts {
         val ratio = stats.style.questionRatio
         val count = stats.style.questionCount ?: (ratio * stats.messageCount()).roundToInt()
         return count.takeIf { found -> found > 0 }?.let { found ->
-            detail(DossierMetric.QUESTION_RATIO.key, "물음표", amount(found) + "(" + DossierFormat.percentTenth(ratio * PERCENT) + ")", RecapStatKind.STYLE)
+            detail(DossierMetric.QUESTION_RATIO.key, "물음표", DossierFormat.countedShare(found, DossierFormat.percentTenth(ratio * PERCENT)), RecapStatKind.STYLE)
         }
     }
 

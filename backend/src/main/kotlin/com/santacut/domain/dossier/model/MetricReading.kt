@@ -4,13 +4,14 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * 한 사람의 극값 후보 지표 값과 시드 기준 백분위.
+ * 한 사람의 극값 후보 지표 값과 시드 기준 백분위. [count]는 비율 지표의 분자 개수(물음표 말풍선 수, 이슈 #232)이고, 있으면 값 글에 개수를 함께 쓴다. 개수를 세지 않는 지표나 옛 집계면 null이다.
  */
 class MetricReading(
     private val metric: DossierMetric,
     private val spec: MetricSpec,
     private val value: Double,
     private val percentile: Double,
+    private val count: Int? = null,
 ) {
     val key: String = metric.key
     val family: MetricFamily = metric.family
@@ -29,14 +30,16 @@ class MetricReading(
     /** 시드 기준 백분위(0~100). */
     fun percentileRank(): Double = percentile
 
-    /** 값을 metrics.json의 unit에 맞춰 단위까지 붙인 글. 팩폭 카드 칩에 쓴다. */
-    fun formattedValue(): String = spec.format(value)
+    /** 값을 metrics.json의 unit에 맞춰 단위까지 붙인 글. 팩폭 카드 칩에 쓴다. 개수 [count]가 있으면 `82개 · 33.6%`처럼 개수를 앞에 붙인다(이슈 #232). */
+    fun formattedValue(): String = withCount(spec.format(value))
 
     /** 단위를 붙이지 않은 값. 칩으로 쓰기에 너무 작은 값(연달아 보내기 한 개 등)을 거를 때 쓴다. */
     fun rawValue(): Double = value
 
     /** 팩폭 카드 칩 값. 100개당 값은 'N번에 1번'처럼 읽기 쉽게 바꾸고([MetricSpec.chipFormat]), 나머지는 [formattedValue]와 같다. */
-    fun chipValue(): String = spec.chipFormat(value)
+    fun chipValue(): String = withCount(spec.chipFormat(value))
+
+    private fun withCount(text: String): String = count?.let { found -> DossierFormat.countedShare(found, text) } ?: text
 
     /** 값이 기준 분포 중앙값의 몇 배인지([MetricSpec.multipleOf]). 배수를 말할 수 없는 단위면 null이다. */
     fun medianMultiple(): Double? = spec.multipleOf(value)

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** 이슈 #226: 물음표 보조 사실이 비율에 글 메시지 수를 곱해 82개를 81개로, 비율은 정수로 반올림해 34%로 찍었다. */
+/** 이슈 #226: 물음표 보조 사실이 비율에 글 메시지 수를 곱해 82개를 81개로, 비율은 정수로 반올림해 34%로 찍었다. #232부터 개수와 비율을 가운뎃점으로 잇는다. */
 class RecapDetailFactsTest {
     @Test
     fun `물음표 사실은 센 말풍선 수와 본인 말풍선 전부로 나눈 소수 첫째 자리 비율을 찍는다`() {
@@ -18,7 +18,7 @@ class RecapDetailFactsTest {
 
         val question = RecapDetailFacts.of(stats).single { detail -> detail.fact.metricKey == DossierMetric.QUESTION_RATIO.key }
 
-        assertEquals("물음표 82개(33.6%)", question.fact.trait)
+        assertEquals("물음표 82개 · 33.6%", question.fact.trait)
         assertTrue(question.fact.trait.length <= RecapDetailFacts.MAX_LENGTH)
     }
 
