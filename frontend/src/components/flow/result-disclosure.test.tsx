@@ -49,10 +49,11 @@ test("the scope notice mentions sampling only when part of the period was scored
   expect(scopeDetails({ ...scope, file_first_date: "2026-02-01" }).some(line => line.endsWith("제외"))).toBe(false);
 });
 
-test("the report page opens with the scope notice, puts a scope line under every section heading and ends with collapsible definitions", async () => {
+test("the report page opens with the verdict, keeps scope details below and labels every chapter", async () => {
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, definitions });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(region.firstElementChild).toHaveAccessibleName("분석 범위");
+  expect(region.firstElementChild).toHaveAccessibleName(report.title);
+  expect(region.querySelector("details.flow-recap-context")).not.toHaveAttribute("open");
   const ruling = within(region).getByRole("region", { name: "1. 산타의 판결" });
   expect(ruling.querySelector(".flow-recap-report-scope")).toHaveTextContent("2026년 대화 기준");
   const details = region.querySelector("details.flow-definitions");

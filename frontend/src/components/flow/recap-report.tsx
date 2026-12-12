@@ -11,7 +11,7 @@ export const REPORT_HEADINGS = ["1. 산타의 판결", "2. 착한 짓 장부", "
 /** A section still being written: its heading over placeholder lines. */
 function SkeletonSection({ heading }: { heading: string }) {
   return <section className="flow-recap-report-section" aria-label={heading}>
-    <h4>{heading}</h4>
+    <h3>{heading}</h3>
     <span className="flow-recap-report-placeholder" aria-hidden="true" />
     <span className="flow-recap-report-placeholder is-short" aria-hidden="true" />
   </section>;
@@ -36,21 +36,30 @@ function ReportTop({ cards, pending }: { cards: RecapCard[]; pending: boolean })
 
 function ReportChips({ cards }: { cards: RecapCard[] }) {
   const conclusion = cards.find((card): card is Card<"CONCLUSION" | "VERDICT"> => card.kind === "CONCLUSION" || card.kind === "VERDICT");
-  return conclusion ? <div className="flow-recap-chips"><span>{conclusion.grade}</span><span>{conclusion.score_text}점</span><span>컷 {conclusion.cut_distance}</span></div> : null;
+  return conclusion ? <div className="flow-recap-report-score" aria-label="산타 판정 점수">
+    <p><strong>{conclusion.score_text}</strong><span>점</span></p>
+    <div><span>{conclusion.grade}</span><span>선물 컷 {conclusion.cut_distance}</span></div>
+  </div> : null;
 }
 
 /** Three-line analysis summary under the title; older reports without summary_points keep their lead paragraph. */
 function ReportSummary({ report }: { report: RecapReport }) {
   const points = report.summary_points ?? [];
-  if (points.length > 0) return <ul className="flow-recap-report-points" aria-label="분석 요약">{points.map((point, index) => <li key={index}>{point}</li>)}</ul>;
-  return report.lead ? <p className="flow-recap-report-lead">{report.lead}</p> : null;
+  if (points.length === 0 && !report.lead) return null;
+  return <section className="flow-recap-report-highlights" aria-label="분석 요약">
+    <p className="flow-recap-report-highlights-title">판결 한눈에</p>
+    {points.length > 0 ? <ul className="flow-recap-report-points" aria-label="분석 요약">{points.map((point, index) => <li key={index}>{point}</li>)}</ul>
+      : <p className="flow-recap-report-lead">{report.lead}</p>}
+  </section>;
 }
 
+const sectionId = (index: number) => `recap-chapter-${index + 1}`;
+
 /** One section: heading, its analysis scope ("2026년 대화 기준"), the one-line verdict, number chips, then short paragraphs with their quotes. */
-function ReportSection({ section, scopeLabel }: { section: RecapReportSection; scopeLabel?: string | null }) {
+function ReportSection({ section, index, scopeLabel }: { section: RecapReportSection; index: number; scopeLabel?: string | null }) {
   const facts = section.facts ?? [];
-  return <section className={`flow-recap-report-section is-${section.key.replace(/[^a-z0-9-]/gi, "")}`} aria-label={section.heading}>
-    <h4>{section.heading}</h4>
+  return <section id={sectionId(index)} className={`flow-recap-report-section is-${section.key.replace(/[^a-z0-9-]/gi, "")}`} aria-label={section.heading}>
+    <h3>{section.heading}</h3>
     {scopeLabel && <p className="flow-recap-report-scope">{scopeLabel}</p>}
     {section.headline && <p className="flow-recap-report-headline">{section.headline}</p>}
     {facts.length > 0 && <div className="flow-recap-chips flow-recap-report-facts">{facts.map((fact, index) => <span key={index}>{fact}</span>)}</div>}
@@ -73,17 +82,19 @@ const skinClass = (skin: string) => skin === "COAL" ? "is-coal" : "";
  * In `scenes` each quote comes right before the paragraph it belongs to; other sections put their quotes after the paragraphs.
  * It is drawn only once the whole report is done; until then the page shows RecapReportSkeleton.
  */
-export function RecapReportView({ report, cards, skin, pending, scopeLabel }: { report: RecapReport; cards: RecapCard[]; skin: string; pending: boolean; scopeLabel?: string | null }) {
+export function RecapReportView({ report, cards, skin, pending, canShare, scopeLabel }: { report: RecapReport; cards: RecapCard[]; skin: string; pending: boolean; canShare: boolean; scopeLabel?: string | null }) {
   return <article className={`flow-recap-card flow-recap-report ${skinClass(skin)}`} aria-label={report.title}>
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
       <header className="flow-recap-report-cover">
-        <p className="flow-recap-report-eyebrow">SANTA&apos;S CASE FILE <span>·</span> 착한 짓과 나쁜 짓의 기록</p>
-        <h3 className="flow-recap-report-title">{report.title}</h3>
+        <p className="flow-recap-report-eyebrow">SANTA CUT <span>✳</span> MY VERDICT</p>
+        <h2 className="flow-recap-report-title">{report.title}</h2>
         <ReportChips cards={cards} />
-        <ReportSummary report={report} />
+        {canShare && <a className="flow-recap-cover-share" href="#recap-share-actions">결론 카드 공유하기 <span aria-hidden="true">↗</span></a>}
       </header>
-      <div className="flow-recap-report-body">{report.sections.map(section => <ReportSection key={section.key} section={section} scopeLabel={scopeLabel} />)}</div>
+      <ReportSummary report={report} />
+      <nav className="flow-recap-report-nav" aria-label="보고서 목차">{report.sections.map((section, index) => <a key={section.key} href={`#${sectionId(index)}`}>{section.heading}</a>)}</nav>
+      <div className="flow-recap-report-body">{report.sections.map((section, index) => <ReportSection key={section.key} section={section} index={index} scopeLabel={scopeLabel} />)}</div>
       {report.sections.some(section => section.quotes.length > 0) && <p className="flow-recap-report-privacy">화자 이름은 개인정보 보호를 위해 본인·상대로 바꿔 적어요.</p>}
     </div>
     <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>
@@ -96,11 +107,12 @@ export function RecapReportSkeleton({ cards, skin, pending }: { cards: RecapCard
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
       <header className="flow-recap-report-cover">
-        <p className="flow-recap-report-eyebrow">SANTA&apos;S CASE FILE <span>·</span> 착한 짓과 나쁜 짓의 기록</p>
-        <h3 className="flow-recap-report-title">올해 단톡방 분석 보고서</h3>
+        <p className="flow-recap-report-eyebrow">SANTA CUT <span>✳</span> MY VERDICT</p>
+        <h2 className="flow-recap-report-title">올해 대화, 산타가 읽는 중</h2>
         <ReportChips cards={cards} />
         <p className="flow-status-pill flow-recap-report-pending" role="status">산타 분석관이 보고서를 쓰는 중이에요</p>
       </header>
+      <div className="flow-recap-report-highlights is-loading" aria-hidden="true"><span className="flow-recap-report-placeholder" /><span className="flow-recap-report-placeholder is-short" /></div>
       <div className="flow-recap-report-body">{REPORT_HEADINGS.map(heading => <SkeletonSection key={heading} heading={heading} />)}</div>
     </div>
     <p className="flow-recap-card-bottom">SANTA CUT <span aria-hidden="true">✦</span> CHRISTMAS 2026</p>

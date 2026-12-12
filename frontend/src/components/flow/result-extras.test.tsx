@@ -38,11 +38,11 @@ test("a ready report is drawn as a long-form page with a summary list and per-se
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
   expect(screen.queryByText("지금 카드")).toBeNull();
   expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
-  expect(within(page).getByRole("heading", { level: 3 })).toHaveTextContent(report.title);
+  expect(within(page).getByRole("heading", { level: 2 })).toHaveTextContent(report.title);
   expect(within(within(page).getByRole("list", { name: "분석 요약" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(report.summary_points);
   expect(within(page).queryByText(report.lead)).toBeNull();
-  expect(page.querySelector(".flow-recap-chips")).toHaveTextContent("굴뚝에 걸쳐서 통과72.40점컷 +7.40");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
+  expect(page.querySelector(".flow-recap-report-score")).toHaveTextContent("72.40점굴뚝에 걸쳐서 통과선물 컷 +7.40");
+  expect(within(page).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
   const overview = within(page).getByRole("region", { name: "1. 산타의 판결" });
   expect(overview.querySelector(".flow-recap-report-headline")).toHaveTextContent("이분이 이 방의 대화량을 떠받칩니다");
   expect(Array.from(overview.querySelectorAll(".flow-recap-report-facts span")).map(node => node.textContent)).toEqual(["말풍선 3,412개", "방 평균 2.4배"]);
@@ -107,7 +107,7 @@ test("while the report is being written the same report page shows a skeleton of
   expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
   expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
   expect(within(page).getByRole("status")).toHaveClass("flow-status-pill");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
+  expect(within(page).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual([
     "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법",
   ]);
   expect(page.querySelectorAll(".flow-recap-report-placeholder").length).toBeGreaterThan(0);
@@ -134,7 +134,7 @@ test("a finished wait without a report still reads as a report, each card laid o
   expect(screen.queryByText("지금 카드")).toBeNull();
   expect(screen.queryByText(/보고서를 쓰는 중/)).toBeNull();
   expect(page.querySelector(".flow-recap-report-lead")).toHaveTextContent("물음표 들고 겨우 통과한 한 해");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
+  expect(within(page).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual([
     "1. 올해의 숫자", "2. 시간대", "3. 입버릇", "4. 산타 픽 장면", "5. 캐릭터", "6. 판정", "7. 결론",
   ]);
   const section = (name: string) => within(page).getByRole("region", { name });
@@ -187,7 +187,7 @@ test("a partly written report is never drawn: the whole-report skeleton stays un
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const page = within(region).getByRole("article", { name: "산타 분석 보고서 작성 중" });
   expect(within(page).getByRole("status")).toHaveTextContent("산타 분석관이 보고서를 쓰는 중이에요");
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual([
+  expect(within(page).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual([
     "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "4. 결정적 증거", "5. 항목별 채점", "6. 내년 선물 받는 법",
   ]);
   expect(screen.queryByRole("article", { name: report.title })).toBeNull();
@@ -197,7 +197,7 @@ test("a partly written report is never drawn: the whole-report skeleton stays un
 test("sections that never land are left out once the report is settled", async () => {
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, report_sections_pending: [] });
   const page = await screen.findByRole("article", { name: report.title });
-  expect(within(page).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
+  expect(within(page).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
   expect(page.querySelector(".flow-recap-report-placeholder")).toBeNull();
 });
 

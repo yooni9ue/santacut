@@ -116,18 +116,19 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
 
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      {recap.scope && <ScopeNotice scope={recap.scope} />}
-      <PhraseRecord facts={recap.phrase_facts} />
-      {timingLine(recap.timing, recap.report_pending) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing, recap.report_pending)}</p>}
-      <p className="flow-recap-snapshot">리포트 본문(총점·카운트·컷)은 생성 시점에 고정돼 새로고침해도 바뀌지 않아요. 순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요.</p>
-      <div className="flow-recap-heading"><div><p>YOUR SANTA CUT</p><h2>나의 리캡 보고서</h2></div><span>{report ? `${report.sections.length}개 항목의 판정` : "작성 중"}</span></div>
-      {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} />
+      {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} canShare={Boolean(!recap.recap_pending && shareCard)} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} />
         : <RecapReportSkeleton cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />}
-      {recap.definitions && <ScoreDefinitions definitions={recap.definitions} />}
-      {!recap.recap_pending && !writing && shareCard && <div className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>결론 카드로 남겨요</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
+      {!recap.recap_pending && !writing && shareCard && <div id="recap-share-actions" className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>이 판결, 친구에게 보여줄래요?</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
+      <details className="flow-recap-context"><summary>분석 범위와 기록 확인 <span aria-hidden="true">＋</span></summary><div>
+        {recap.scope && <ScopeNotice scope={recap.scope} />}
+        <PhraseRecord facts={recap.phrase_facts} />
+        {timingLine(recap.timing, recap.report_pending) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing, recap.report_pending)}</p>}
+        <p className="flow-recap-snapshot">리포트 본문(총점·카운트·컷)은 생성 시점에 고정돼 새로고침해도 바뀌지 않아요. 순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요.</p>
+      </div></details>
+      {recap.definitions && <ScoreDefinitions definitions={recap.definitions} />}
     </section>}
     {exportPreview && <div className="flow-recap-export" aria-hidden="true" style={{ width: exportPreview.width }}>
       <article ref={exportRef} className={recapCardClass(exportPreview.card, exportPreview.skin)}>
