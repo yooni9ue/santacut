@@ -113,7 +113,7 @@ test("보고서가 없어도 카드 대신 카드 문장으로 만든 보고서�
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await expect(page.getByText("지금 카드")).toHaveCount(0);
   await expect(report.locator(".flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
-  await expect(report.locator("h4")).toHaveText(["1. 올해의 숫자", "2. 시간대", "3. 입버릇", "4. 날짜", "5. 산타 픽 장면", "6. 캐릭터", "7. 판정", "8. 결론"]);
+  await expect(report.locator("h3")).toHaveText(["1. 올해의 숫자", "2. 시간대", "3. 입버릇", "4. 날짜", "5. 산타 픽 장면", "6. 캐릭터", "7. 판정", "8. 결론"]);
   // Each card keeps the report layout instead of one " · " blob: main line as headline, chips as facts, short lines as paragraphs.
   const numbers = report.getByRole("region", { name: "1. 올해의 숫자" });
   await expect(numbers.locator(".flow-recap-report-headline")).toHaveText("올해 단톡방에 보낸 말풍선은… 3,412개");
@@ -151,7 +151,7 @@ test("보고서를 쓰는 동안에는 카드 대신 같은 보고서 꼴의 뼈
   const skeleton = deck.getByRole("article", { name: "산타 분석 보고서 작성 중" });
   await expect(skeleton).toBeVisible();
   await expect(skeleton.getByRole("status")).toHaveText("산타 분석관이 보고서를 쓰는 중이에요");
-  await expect(skeleton.locator("h4")).toHaveCount(6);
+  await expect(skeleton.locator("h3")).toHaveCount(6);
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await page.clock.runFor(3_100);
   await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
@@ -395,7 +395,7 @@ for (const skin of ["GIFT", "COAL"] as const) {
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
       const report = page.getByRole("region", { name: "팩폭 산타 카드" }).locator(".flow-recap-report");
       await expect(report).toBeVisible();
-      await expect(report.locator("h4")).toHaveCount(8);
+      await expect(report.locator("h3")).toHaveCount(8);
       const fit = await report.evaluate(node => {
         const box = node.getBoundingClientRect();
         const rightmost = Math.max(...Array.from(node.querySelectorAll(".flow-recap-copy *")).map(child => child.getBoundingClientRect().right));
@@ -462,12 +462,16 @@ test("보고서가 오면 긴 글로 읽고, 공유는 결론 카드로 한다",
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const report = deck.getByRole("article", { name: longReport.title });
   await expect(report).toBeVisible();
+  await expect(report.locator(".flow-recap-report-title")).toBeInViewport();
+  await expect(report.locator(".flow-recap-report-score")).toBeInViewport();
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
   await expect(report.locator(".flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
-  await expect(report.locator("h4")).toHaveCount(7);
+  await expect(report.locator("h3")).toHaveCount(7);
   await expect(report.getByRole("list", { name: "분석 요약" }).getByRole("listitem")).toHaveText(longReport.summary_points);
   await expect(report.locator(".flow-recap-report-headline")).toHaveCount(7);
   await expect(report.locator(".flow-recap-report-facts").first().locator("span")).toHaveText(["말풍선 3,412개", "방 평균 2.4배"]);
+  await report.getByRole("navigation", { name: "보고서 목차" }).getByRole("link", { name: "4. 결정적 장면" }).click();
+  await expect(report.getByRole("region", { name: "4. 결정적 장면" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const download = page.waitForEvent("download");
   await deck.getByRole("button", { name: "결론 카드 저장" }).click();
