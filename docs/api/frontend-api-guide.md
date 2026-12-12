@@ -488,6 +488,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `skin` | string | 아님 | `GIFT`(착한 아이) 또는 `COAL`(컷 아래, 내년 유망주). `COAL`은 스킨 코드일 뿐이니 화면에 글자로 찍지 않고 밤하늘 톤으로 그린다 |
 | `score` | number | 아님 | 총점(소수 둘째 자리) |
 | `score_text` | string | 아님 | 총점 표시(`"72.40"`) |
+| `gift_eligible` | boolean | 아님 | 올해 선물을 받는 착한 아이인지. `false`면 선물을 받지 못한다 |
+| `delivery_sequence` | number | 가능 | 선물을 받는 순서. `gift_eligible`이 `false`이거나 순위 계산 전이면 `null`. 동점 공동 순위 `rank`와 다를 수 있다 |
 | `share_text` | string | 아님 | 서버가 고정한 공유 문구. 등급마다 다르고 총점이 들어 있으며, 끝에 `#산타컷 #구간 태그` 해시태그가 붙는다. 둘이 나눈 대화(`group_chat` false)면 `단톡방` 대신 `갠톡`이라 쓴다(2026-11-30 9차) |
 | `rank` | number | 가능 | 산타컷 참가자 사이 순위(모집단은 그 순위 계산 시각에 점수를 받은 참가자 전체). `ranking_pending`일 때만 `null` |
 | `top_percent` | number | 가능 | 상위 비율(%, 1~100). 순위와 그 계산의 참가자 수로 낸다. 순위가 없거나 참가자가 100명보다 적으면 `null` |
