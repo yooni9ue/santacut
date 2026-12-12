@@ -482,6 +482,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 최상위 필드
 
+현재 결과 화면은 `gift_eligible`로 착한 아이/나쁜 아이와 선물 여부를 먼저 보여 주고, 선물을 받는 경우에만 `delivery_sequence`를 “N번째”로 표시한다. 장문 보고서 생성은 기본으로 꺼져 있으며 이미 저장된 `report`만 선택해서 펼쳐 볼 수 있다. 카드의 `verdict` 문구는 공유 덱의 기존 표현을 유지한다.
+
 | 필드 | 타입 | null | 설명 |
 | --- | --- | --- | --- |
 | `assessment_id` | string | 아님 | 카드를 만든 결과(평가) ID. 최신 평가다 |

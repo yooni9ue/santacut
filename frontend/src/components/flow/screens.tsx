@@ -168,7 +168,7 @@ const analysisNotes: Partial<Record<AnalysisState, string>> = {
   RECAP: "판정은 나왔어요. 카드 덱을 끝까지 다 만들면 바로 결과로 넘어가요.",
 };
 // Rotated while the deck is saved but the long-form report is still being written.
-const reportWaitNotes = ["산타 분석관이 보고서를 쓰는 중이에요.", "대화 속 장면을 하나씩 다시 읽고 있어요.", "판정 근거를 보고서에 옮겨 적는 중이에요."];
+const reportWaitNotes = ["착한 아이인지 확인하고 있어요.", "선물 명단을 확인하고 있어요.", "선물 순서를 정하고 있어요."];
 
 function LiveAnalysisScreen() {
   const { data } = usePreview();
@@ -205,14 +205,13 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // Keep dancing after the deck is saved until the card text and the whole report are written or will not come (or the wait cap passes),
-  // then seed the result page's recap cache so the whole report shows on arrival. No result link shows before that (owner request 2026-12-10).
+  // Open the verdict as soon as the recap exists; card text and optional reports can finish on the result page.
   const client = useQueryClient();
   const [settled, setSettled] = useState(false);
   const [noteIndex, setNoteIndex] = useState(0);
   useEffect(() => {
     if (!recapReady) return;
-    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); });
+    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); }, recap => recap !== null);
   }, [recapReady, client]);
   useEffect(() => { if (settled) router.replace("/result"); }, [settled, router]);
   useEffect(() => {
@@ -228,9 +227,9 @@ function LiveAnalysisScreen() {
     return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, (failure, fatal) => { if (fatal) fail(failure); else setUnstable(true); });
   }, [jobId, done, polling, stopped]);
   if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
-  const title = writingReport ? "산타가 보고서를 쓰는 중." : !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
+  const title = writingReport ? "산타의 판정을 준비하는 중." : !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
-  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingReport ? "보고서까지 다 쓰면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={settled ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
+  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingReport ? "판정이 확인되면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={settled ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
       <SantaDance active={!failed && !error} />
       <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{writingReport ? <p>{reportWaitNotes[noteIndex]}</p> : !recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
@@ -283,7 +282,7 @@ function LiveResultScreen() {
   if (!result) return <FlowFrame back="/" step={2} title={<>아직 결과가<br />없어요.</>} description="분석이 끝나면 점수와 판정을 확인할 수 있어요." action={<Link className="flow-primary" href="/analysis">심사 상태 확인하기 ↗</Link>}><InfoNote>결과가 준비되기 전에는 새로운 파일을 자동으로 제출하지 않아요.</InfoNote></FlowFrame>;
   const rank = result.rank == null ? "계산 중" : `${result.tied ? "공동 " : ""}${result.rank}위`;
   return <FlowFrame back="/" live holiday={result.recap_available} title={result.recap_available ? "나의 산타컷" : <>산타의 판정이<br />도착했습니다.</>} description={result.recap_available ? undefined : `${data.nickname || "참가자"} 님, 마음의 준비 됐죠?`} action={result.recap_available ? undefined : <NextLink href="/ranking">전체 랭킹 보기</NextLink>}>
-    <ResultExtras recapAvailable={result.recap_available} ranked={result.rank != null} streaming={streaming} />
+    <ResultExtras recapAvailable={result.recap_available} ranked={result.rank != null} streaming={streaming} deliverySequence={result.delivery_sequence} />
     <InfoNote>실제 선물은 배송되지 않아요. 점수와 배송 시각은 재미용 시뮬레이션이에요.</InfoNote>
     {result.recap_available === false && result.stage !== "FINAL" && <InfoNote>대화를 다시 올리면 팩폭 산타 카드를 받을 수 있어요.</InfoNote>}
     <details className="flow-legacy-result" open={!result.recap_available}><summary>점수·유형 자세히 보기 <span>↗</span></summary><div className="flow-result-card"><span className="flow-status-pill">{result.stage === "FINAL" ? "시즌 확정" : "실제 결과"}</span><span className="flow-result-face" aria-hidden="true">◉‿◉</span><h2>{result.archetype?.name || "산타의 판정"}</h2><p className="flow-score">{formatScore(result.score_hundredths)}<span>점</span></p><p className="flow-verdict">“{result.comment || result.verdict}”</p><div className="flow-result-stats"><div><small>{result.ranking_pending ? "순위 반영" : "통합 순위"}</small><b>{rank}</b></div><div><small>선물 도착 예정</small><b className="flow-eta">{formatKoreanDate(result.eta)}</b></div></div>{result.ranking_pending && <p className="flow-fine-print">새 심사의 점수는 확정됐고 순위는 반영 중이에요.</p>}</div></details>

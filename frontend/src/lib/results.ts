@@ -74,6 +74,9 @@ export interface RecapResponse {
   skin: "GIFT" | "COAL";
   score: number;
   score_text: string;
+  /** Explicit gift verdict and delivery order from newer recap APIs. */
+  gift_eligible?: boolean;
+  delivery_sequence?: number | null;
   share_text: string;
   rank: number | null;
   top_percent: number | null;
@@ -172,11 +175,11 @@ export const RECAP_WAIT_POLL_MS = 2_500;
 /** The server gives the report up to 100s; past this the result page's own waiting state and polling take over. */
 export const RECAP_WAIT_CAP_MS = 110_000;
 /**
- * Waits until the whole report is settled (isReportSettled; the card text may still be writing) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
+ * Waits until ready (the whole report by default) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
  * polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
  * Returns a cleanup that stops listening and polling.
  */
-export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
+export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void, ready: (recap: RecapResponse | null) => boolean = isReportSettled) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last: RecapResponse | null | undefined;
@@ -188,13 +191,13 @@ export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undef
     try {
       last = await getMyRecap(controller.signal);
       if (controller.signal.aborted) return;
-      if (isReportSettled(last)) { finish(); return; }
+      if (ready(last)) { finish(); return; }
     } catch {
       if (controller.signal.aborted) return;
     }
     timer = setTimeout(check, RECAP_WAIT_POLL_MS);
   }
-  stopStream = watchRecap(recap => { last = recap; if (isReportSettled(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
+  stopStream = watchRecap(recap => { last = recap; if (ready(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
   return stop;
 }
 export async function createShare() {
