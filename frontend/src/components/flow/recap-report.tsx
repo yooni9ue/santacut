@@ -78,7 +78,7 @@ export function RecapReportView({ report, cards, skin, pending, scopeLabel }: { 
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
       <header className="flow-recap-report-cover">
-        <p className="flow-recap-report-eyebrow">THE YEAR IN CHAT <span>·</span> 산타 분석 보고서</p>
+        <p className="flow-recap-report-eyebrow">SANTA&apos;S CASE FILE <span>·</span> 착한 짓과 나쁜 짓의 기록</p>
         <h3 className="flow-recap-report-title">{report.title}</h3>
         <ReportChips cards={cards} />
         <ReportSummary report={report} />
@@ -96,7 +96,7 @@ export function RecapReportSkeleton({ cards, skin, pending }: { cards: RecapCard
     <ReportTop cards={cards} pending={pending} />
     <div className="flow-recap-copy">
       <header className="flow-recap-report-cover">
-        <p className="flow-recap-report-eyebrow">THE YEAR IN CHAT <span>·</span> 산타 분석 보고서</p>
+        <p className="flow-recap-report-eyebrow">SANTA&apos;S CASE FILE <span>·</span> 착한 짓과 나쁜 짓의 기록</p>
         <h3 className="flow-recap-report-title">올해 단톡방 분석 보고서</h3>
         <ReportChips cards={cards} />
         <p className="flow-status-pill flow-recap-report-pending" role="status">산타 분석관이 보고서를 쓰는 중이에요</p>
