@@ -33,8 +33,8 @@ class RecapReportPromptV13SeedTest {
         assertTrue(sql.contains("-- 리캡 장문 보고서 프롬프트(recap-report) 13판(2026-12-10)."))
         assertTrue(sql.contains("-- 리캡 장문 보고서 윤문 프롬프트(recap-report-polish) 8판(2026-12-10)."))
         val first = sql.lines().first()
-        assertTrue(first.contains("리캡 장문 보고서 프롬프트(recap-report) 1판부터 13판"), first)
-        assertTrue(first.contains("보고서 윤문 프롬프트(recap-report-polish) 1판부터 8판"), first)
+        assertTrue(first.contains("리캡 장문 보고서 프롬프트(recap-report) 1판부터 14판"), first)
+        assertTrue(first.contains("보고서 윤문 프롬프트(recap-report-polish) 1판부터 9판"), first)
     }
 
     @Test
