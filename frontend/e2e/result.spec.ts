@@ -111,7 +111,7 @@ test("짧은 판정에서 선물과 배송 순서를 확인하고 결론 카드�
   await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
   await expect(deck.getByText("선물 받을 수 있어요")).toBeVisible();
   await expect(deck.getByText("3번째로 받아요")).toBeVisible();
-  await expect(deck.locator(".flow-recap-report")).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-report")).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), deck.getByRole("button", { name: "결론 카드 저장" }).click()]);
   expect(download.suggestedFilename()).toBe("santacut-recap-09.png");
   const image = await readFile(await download.path());
@@ -120,7 +120,7 @@ test("짧은 판정에서 선물과 배송 순서를 확인하고 결론 카드�
   expect(image.readUInt32BE(20)).toBe(1920);
 });
 
-test("보고서 생성 중에도 판정은 바로 보이고 기존 보고서는 접어서 볼 수 있다", async ({ page }) => {
+test("보고서 생성 중에도 판정은 바로 보이고 완성되면 본문이 이어진다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
   let requests = 0;
   await page.route("**/v1/me/recap", route => route.fulfill({ json: ++requests < 2
@@ -131,9 +131,8 @@ test("보고서 생성 중에도 판정은 바로 보이고 기존 보고서는 
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
   await expect(deck.locator(".flow-recap-report")).toHaveCount(0);
+  await expect(deck.getByText("산타가 대화 내용을 분석하고 있어요. 완성되면 여기에 이어서 보여 드릴게요.")).toBeVisible();
   await page.clock.runFor(3_100);
-  await expect(deck.getByText("자세한 분석 보기")).toBeVisible();
-  await deck.getByText("자세한 분석 보기").click();
   await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
 });
 
@@ -354,9 +353,9 @@ test("보고서가 오면 긴 글로 읽고, 공유는 결론 카드로 한다",
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
-  await deck.getByText("자세한 분석 보기").click();
   const report = deck.getByRole("article", { name: longReport.title });
   await expect(report).toBeVisible();
+  await report.locator(".flow-recap-report-title").scrollIntoViewIfNeeded();
   await expect(report.locator(".flow-recap-report-title")).toBeInViewport();
   await expect(report.locator(".flow-recap-report-score")).toBeVisible();
   await expect(deck.locator(".flow-recap-stage")).toHaveCount(0);
