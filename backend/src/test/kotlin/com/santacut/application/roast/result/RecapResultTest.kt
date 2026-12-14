@@ -39,6 +39,21 @@ class RecapResultTest {
     private val fallback = TestRoasts.catalog.fallback
 
     @Test
+    fun `선물 판정과 배송 순서는 순위와 별도로 싣는다`() {
+        val tied = ResultSnapshot("s", "me", "me", 2, 3, AT, AT)
+        val gift = resultOf(GIFT, "[90,80,70,50]", emptyList(), snapshot = tied)
+        val pending = resultOf(GIFT, "[90,80,70,50]", emptyList(), snapshot = null)
+        val coal = resultOf(COAL, "[40,40,40,70]", emptyList(), snapshot = tied)
+
+        assertTrue(gift.giftEligible)
+        assertEquals(2, gift.top.rank)
+        assertEquals(3, gift.deliverySequence)
+        assertNull(pending.deliverySequence)
+        assertEquals(false, coal.giftEligible)
+        assertNull(coal.deliverySequence)
+    }
+
+    @Test
     fun `헤비 선물 덱은 숫자, 기록 셋, 이유 하나, 깎인 말 하나, 캐릭터, 판정, 결론으로 아홉 장이다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 3), numbers = NUMBERS, stats = HEAVY)
 

@@ -8,10 +8,11 @@ import { RegistrationScreen } from "./registration-screen";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlowFrame, InfoNote, NextLink } from "./frame";
+import { FlowSelect } from "./flow-select";
 import { sourceName, usePreview } from "./preview-context";
 import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant, participantKey } from "@/lib/participants";
-import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError, waitForSettledRecap } from "@/lib/results";
+import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError } from "@/lib/results";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
@@ -76,7 +77,7 @@ function SampleJoinScreen() {
   return <FlowFrame back="/upload" step={1} title={<>선물 받을 분,<br />성함이?</>} description="실명 말고 닉네임. 산타도 사생활은 지켜.">
     <form id="participant-form" onSubmit={submit}>
       <div className="flow-field"><label htmlFor="nickname">닉네임</label><input id="nickname" value={data.nickname} maxLength={32} placeholder="예: 루돌프인턴" autoComplete="nickname" aria-invalid={Boolean(error)} aria-describedby={error ? "nickname-error" : "nickname-help"} onChange={(event) => { update({ nickname: event.target.value }); setError(""); }} />{error ? <p className="flow-error" id="nickname-error" role="alert">{error}</p> : <p id="nickname-help">2~16자 · 한글, 영문, 숫자, 밑줄. 중복 확인은 실제 등록 시 제공돼요.</p>}</div>
-      <div className="flow-field"><label htmlFor="province">사는 지역 <span>선택 화면 예시</span></label><div className="flow-select-row"><select id="province" aria-label="시·도" value={data.province} onChange={(event) => update({ province: event.target.value, district: districts[event.target.value][0] })}>{Object.keys(districts).map((province) => <option key={province}>{province}</option>)}</select><select aria-label="시·군·구" value={data.district} onChange={(event) => update({ district: event.target.value })}>{districts[data.province].map((district) => <option key={district}>{district}</option>)}</select></div><p>상세 주소는 받지 않아요. 지금은 일부 지역을 예시로 보여드려요.</p></div>
+      <div className="flow-field"><label htmlFor="province">사는 지역 <span>선택 화면 예시</span></label><div className="flow-select-row"><FlowSelect id="province" aria-label="시·도" value={data.province} onChange={(event) => update({ province: event.target.value, district: districts[event.target.value][0] })}>{Object.keys(districts).map((province) => <option key={province}>{province}</option>)}</FlowSelect><FlowSelect aria-label="시·군·구" value={data.district} onChange={(event) => update({ district: event.target.value })}>{districts[data.province].map((district) => <option key={district}>{district}</option>)}</FlowSelect></div><p>상세 주소는 받지 않아요. 지금은 일부 지역을 예시로 보여드려요.</p></div>
       <InfoNote>닉네임은 결과·랭킹에 표시되고, 지역은 도착일 계산에 사용돼요. 미리보기 입력은 서버에 등록되지 않아요.</InfoNote>
       <div className="flow-action"><button className="flow-primary" type="submit">다음 <span aria-hidden="true">↗</span></button></div>
     </form>
@@ -167,8 +168,6 @@ const analysisTitles: Partial<Record<AnalysisState, string>> = {
 const analysisNotes: Partial<Record<AnalysisState, string>> = {
   RECAP: "판정은 나왔어요. 카드 덱을 끝까지 다 만들면 바로 결과로 넘어가요.",
 };
-// Rotated while the deck is saved but the long-form report is still being written.
-const reportWaitNotes = ["산타 분석관이 보고서를 쓰는 중이에요.", "대화 속 장면을 하나씩 다시 읽고 있어요.", "판정 근거를 보고서에 옮겨 적는 중이에요."];
 
 function LiveAnalysisScreen() {
   const { data } = usePreview();
@@ -205,22 +204,9 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // Keep dancing after the deck is saved until the card text and the whole report are written or will not come (or the wait cap passes),
-  // then seed the result page's recap cache so the whole report shows on arrival. No result link shows before that (owner request 2026-12-10).
-  const client = useQueryClient();
-  const [settled, setSettled] = useState(false);
-  const [noteIndex, setNoteIndex] = useState(0);
-  useEffect(() => {
-    if (!recapReady) return;
-    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); });
-  }, [recapReady, client]);
-  useEffect(() => { if (settled) router.replace("/result"); }, [settled, router]);
-  useEffect(() => {
-    if (!recapReady || settled) return;
-    const rotate = setInterval(() => setNoteIndex(value => (value + 1) % reportWaitNotes.length), 4_000);
-    return () => clearInterval(rotate);
-  }, [recapReady, settled]);
-  const writingReport = recapReady && !settled;
+  // Stay on the dancing screen until the recap deck is saved, then hand over to the result page.
+  // The long-form report is off (2026-12-14), so nothing else is awaited; cards still being written fill in on the result page.
+  useEffect(() => { if (recapReady) router.replace("/result"); }, [recapReady, router]);
   // SSE first; if it drops (network, stream cap, 5-minute server close) keep waiting by polling instead of stopping.
   useEffect(() => { if (!jobId || !hasStatus || done || polling || stopped) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling, stopped]);
   useEffect(() => {
@@ -228,12 +214,12 @@ function LiveAnalysisScreen() {
     return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, (failure, fatal) => { if (fatal) fail(failure); else setUnstable(true); });
   }, [jobId, done, polling, stopped]);
   if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
-  const title = writingReport ? "산타가 보고서를 쓰는 중." : !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
+  const title = !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
-  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingReport ? "보고서까지 다 쓰면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={settled ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
+  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
       <SantaDance active={!failed && !error} />
-      <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{writingReport ? <p>{reportWaitNotes[noteIndex]}</p> : !recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
+      <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
     </div>
     {unstable && !done && !error && <p role="status">연결이 잠깐 불안정해요. 심사는 서버에서 계속되고 있고, 자동으로 다시 확인할게요.</p>}{error && <p className="flow-error" role="alert">{error}</p>}{failed && <Link href="/upload" className="flow-text-link">다른 파일 준비하기 ↗</Link>}
   </FlowFrame>;
@@ -282,9 +268,9 @@ function LiveResultScreen() {
   if (!loaded) return <FlowFrame back="/" step={2} title={<>결과를<br />확인하는 중.</>} description="점수와 순위를 안전하게 불러오고 있어요."><span /></FlowFrame>;
   if (!result) return <FlowFrame back="/" step={2} title={<>아직 결과가<br />없어요.</>} description="분석이 끝나면 점수와 판정을 확인할 수 있어요." action={<Link className="flow-primary" href="/analysis">심사 상태 확인하기 ↗</Link>}><InfoNote>결과가 준비되기 전에는 새로운 파일을 자동으로 제출하지 않아요.</InfoNote></FlowFrame>;
   const rank = result.rank == null ? "계산 중" : `${result.tied ? "공동 " : ""}${result.rank}위`;
-  return <FlowFrame back="/" live holiday={result.recap_available} title={result.recap_available ? "산타가 읽었어." : <>산타의 판정이<br />도착했습니다.</>} description={result.recap_available ? undefined : `${data.nickname || "참가자"} 님, 마음의 준비 됐죠?`} action={result.recap_available ? undefined : <NextLink href="/ranking">전체 랭킹 보기</NextLink>}>
+  return <FlowFrame back="/" live holiday={result.recap_available} title={result.recap_available ? "나의 산타컷" : <>산타의 판정이<br />도착했습니다.</>} description={result.recap_available ? undefined : `${data.nickname || "참가자"} 님, 마음의 준비 됐죠?`} action={result.recap_available ? undefined : <NextLink href="/ranking">전체 랭킹 보기</NextLink>}>
+    <ResultExtras recapAvailable={result.recap_available} ranked={result.rank != null} streaming={streaming} deliverySequence={result.delivery_sequence} />
     <InfoNote>실제 선물은 배송되지 않아요. 점수와 배송 시각은 재미용 시뮬레이션이에요.</InfoNote>
-    <ResultExtras recapAvailable={result.recap_available} ranked={result.rank != null} streaming={streaming} />
     {result.recap_available === false && result.stage !== "FINAL" && <InfoNote>대화를 다시 올리면 팩폭 산타 카드를 받을 수 있어요.</InfoNote>}
     <details className="flow-legacy-result" open={!result.recap_available}><summary>점수·유형 자세히 보기 <span>↗</span></summary><div className="flow-result-card"><span className="flow-status-pill">{result.stage === "FINAL" ? "시즌 확정" : "실제 결과"}</span><span className="flow-result-face" aria-hidden="true">◉‿◉</span><h2>{result.archetype?.name || "산타의 판정"}</h2><p className="flow-score">{formatScore(result.score_hundredths)}<span>점</span></p><p className="flow-verdict">“{result.comment || result.verdict}”</p><div className="flow-result-stats"><div><small>{result.ranking_pending ? "순위 반영" : "통합 순위"}</small><b>{rank}</b></div><div><small>선물 도착 예정</small><b className="flow-eta">{formatKoreanDate(result.eta)}</b></div></div>{result.ranking_pending && <p className="flow-fine-print">새 심사의 점수는 확정됐고 순위는 반영 중이에요.</p>}</div></details>
     {result.dimension_scores && result.dimension_scores.length > 0 && <details className="flow-breakdown"><summary>산타가 본 네 가지 항목 <span>＋</span></summary><dl>{result.dimension_scores.map(dimension => <div key={dimension.key}><dt>{dimension.label}{result.low_confidence_dimensions?.includes(dimension.key) && <small> 대화에서 판단할 근거가 적어요</small>}</dt><dd>{dimension.score.toFixed(2)}<span>점</span></dd></div>)}</dl><LowConfidenceNote formula={result.score_formula} />{result.top_percent != null && <p>전체 참가자 중 상위 {result.top_percent}%예요.</p>}</details>}

@@ -14,6 +14,8 @@ import com.santacut.application.participant.facade.ParticipantFacade
 import com.santacut.application.ranking.command.MyResultCommand
 import com.santacut.application.ranking.facade.RankingRebuildFacade
 import com.santacut.application.ranking.facade.ResultFacade
+import com.santacut.application.roast.command.MyRecapCommand
+import com.santacut.application.roast.facade.RecapFacade
 import com.santacut.domain.analysis.model.AnalysisEvents
 import com.santacut.domain.analysis.model.AnalysisFailureCode
 import com.santacut.domain.analysis.model.AnalysisJob
@@ -37,6 +39,7 @@ import com.santacut.domain.roast.model.QuoteRule
 import com.santacut.domain.roast.model.ReportGrouping
 import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastAnswer
+import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.ranking.model.Season
 import com.santacut.infrastructure.analysis.client.ScoreClient
 import com.santacut.infrastructure.roast.client.RoastClient
@@ -102,20 +105,24 @@ import kotlin.test.assertTrue
         "santacut.analysis.reuse-same-digest=true",
         // 한도 테스트의 사용량은 한 달 9달러를 기준으로 잡았다. 기본 한도 값에 흔들리지 않게 고정한다.
         "santacut.ai.budget.monthly-usd=9",
+        // 장문 보고서는 2026-12-14부터 기본으로 꺼져 있다. 이 클래스의 보고서 테스트는 켠 상태를 보고, 끈 상태는 RecapReportService 스파이로 본다.
+        "santacut.ai.roast.report-enabled=true",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)
 @MockitoBean(types = [ScoreClient::class, RoastClient::class])
-@MockitoSpyBean(types = [DossierService::class])
+@MockitoSpyBean(types = [DossierService::class, RecapReportService::class])
 class AnalysisWorkerFacadeTest @Autowired constructor(
     private val analysisWorkerFacade: AnalysisWorkerFacade,
     private val analysisFacade: AnalysisFacade,
     private val analysisStatusFacade: AnalysisStatusFacade,
     private val rankingRebuildFacade: RankingRebuildFacade,
     private val resultFacade: ResultFacade,
+    private val recapFacade: RecapFacade,
     private val participantFacade: ParticipantFacade,
     private val scoreClient: ScoreClient,
     private val roastClient: RoastClient,
+    private val recapReportService: RecapReportService,
     private val roastRepository: RoastRepository,
     private val clock: MutableClock,
     private val analysisJobRepository: AnalysisJobRepository,
@@ -615,6 +622,36 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     }
 
     @Test
+    fun `장문 보고서가 꺼져 있으면 보고서와 윤문을 부르지 않고 보고서 대기 없이 작가 카드만 완성한다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        answerRoastWith(VALID_TITLE)
+        promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        doReturn(false).`when`(recapReportService).isEnabled()
+        val job = submitAnalysis(texts = REPORT_LINES)
+
+        analysisWorkerFacade.processNextJob()
+
+        verify(roastClient, never()).report(anyString(), anyString(), anyString())
+        verify(roastClient, never()).polish(anyString(), anyString(), anyString())
+        verify(roastClient, never()).estimateReportUsage(anyString(), anyString(), anyDouble())
+        val roast = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(job).assessmentId)))
+        assertNull(roast.pendingSince)
+        assertNull(roast.reportPendingSince)
+        assertNull(roast.reportSectionsPending)
+        assertNull(roast.reportJson)
+        assertNotNull(roast.settledAt)
+        assertTrue(roast.contentJson.contains("\"text\":\"$VALID_TITLE\",\"source\":\"AI\""), roast.contentJson)
+        val recap = recapFacade.getMyRecap(MyRecapCommand(job.participantId))
+        assertNull(recap.report)
+        assertFalse(recap.reportPending)
+        assertTrue(recap.reportSectionsPending.isEmpty())
+        assertFalse(recap.recapPending)
+        assertNull(assertNotNull(recap.timing).reportMillis, "보고서가 없으면 보고서 완성 시간을 싣지 않는다")
+    }
+
+    @Test
     fun `작가가 실패하면 먼저 끝낸 작업의 대체 문장 덱이 대기 표시 없이 완성본이 된다`() {
         given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
         enableRoast()
@@ -846,6 +883,30 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
         val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
         val copied = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(second).assessmentId)))
         assertEquals(assertNotNull(previous.reportJson), copied.reportJson)
+        assertNull(copied.reportPendingSince)
+    }
+
+    @Test
+    fun `장문 보고서가 꺼져 있으면 같은 입력 재사용 때 지난 보고서를 옮기지 않고 새로 부르지도 않는다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(fullAnswer())
+        enableRoast()
+        answerRoastWith(VALID_TITLE)
+        promptRepository.save(Prompt.initial(PromptName.RECAP_REPORT, REPORT_PROMPT, OPEN_TIME))
+        given(roastClient.estimateReportUsage(anyString(), anyString(), anyDouble())).willReturn(ESTIMATE)
+        given(roastClient.report(anyString(), anyString(), anyString())).willAnswer { invocation -> RoastAnswer(reportJson(invocation.getArgument(1)), ROAST_USAGE) }
+        val first = submitAnalysis(texts = REPORT_LINES)
+        analysisWorkerFacade.processNextJob()
+        val previous = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(first).assessmentId)))
+        assertNotNull(previous.reportJson)
+        doReturn(false).`when`(recapReportService).isEnabled()
+        val second = submitAnalysis(first.participantId, texts = REPORT_LINES)
+
+        analysisWorkerFacade.processNextJob()
+
+        verify(roastClient, times(REPORT_GROUPS)).report(anyString(), anyString(), anyString())
+        val copied = assertNotNull(roastRepository.findByAssessmentId(assertNotNull(rankedStatus(second).assessmentId)))
+        assertEquals(previous.contentJson, copied.contentJson)
+        assertNull(copied.reportJson)
         assertNull(copied.reportPendingSince)
     }
 

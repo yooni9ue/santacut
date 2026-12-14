@@ -200,11 +200,12 @@ class RoastService(
     /**
      * 같은 채점 입력으로 다시 낸 작업이 지난 평가([previousAssessmentId])를 옮겨 적었을 때 지난 팩폭 결과를 새 평가에 복사한다.
      * 지난 결과가 없으면(이 기능 전 평가) 작가 없이 대체 문장으로 저장한다. 지난 결과에 장문 보고서가 없어 이번 작업에서 새로 쓰면([reportPlanned]) 보고서 대기 표시를 남긴다.
+     * [carryReport]가 거짓이면(보고서 호출이 꺼져 있으면) 지난 장문 보고서는 옮기지 않는다.
      */
-    fun reuse(previousAssessmentId: String, assessment: Assessment, dossier: DossierDraft?, recordedAt: Instant, reportPlanned: Boolean = false) {
+    fun reuse(previousAssessmentId: String, assessment: Assessment, dossier: DossierDraft?, recordedAt: Instant, reportPlanned: Boolean = false, carryReport: Boolean = true) {
         val previous = roastRepository.findByAssessmentId(previousAssessmentId)
         if (previous != null) {
-            roastRepository.save(previous.copyFor(assessment, recordedAt, reportPlanned && !previous.hasReportAt(recordedAt)))
+            roastRepository.save(previous.copyFor(assessment, recordedAt, reportPlanned && !previous.hasReportAt(recordedAt), carryReport))
             return
         }
         roastRepository.save(

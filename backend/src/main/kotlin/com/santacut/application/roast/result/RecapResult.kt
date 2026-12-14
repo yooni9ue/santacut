@@ -53,6 +53,8 @@ data class RecapResult(
     val scoreFormula: ScoreFormulaResult,
     val timing: RecapTimingResult? = null,
     val phraseFacts: RecapPhraseFactResults = RecapPhraseFactResults.EMPTY,
+    val giftEligible: Boolean = false,
+    val deliverySequence: Int? = null,
 ) {
     /**
      * 다시 조회해야 하는지. 순위가 아직이거나 작가 문장이나 장문 보고서를 기다리는 중이면 참이다. 지금 프론트는 이 값(`ranking_pending`)이 참인 동안만 다시 부르므로,
@@ -122,6 +124,7 @@ data class RecapResult(
                 reportSectionsPending, dossier?.scope?.let(RecapScopeResult::from),
                 RecapDefinitionResults.from(RecapDefinitions.of(latest.scoreFormula(), dossier?.room, top.total, snapshot?.computedAt)),
                 ScoreFormulaResult.from(latest.scoreFormula()), timing?.let(RecapTimingResult::from), RecapPhraseFactResults.from(dossier, content.phraseFirsts),
+                gift.passed, snapshot?.deliverySequence?.takeIf { gift.passed },
             )
         }
     }

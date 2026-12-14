@@ -430,6 +430,21 @@ class RecapApiTest @Autowired constructor(
     }
 
     @Test
+    fun `2026-12-14 - 장문 보고서를 부르지 않은 결과는 report가 없고 report_pending이 거짓, report_sections_pending이 빈 배열이며 report_ms가 null이다`() {
+        val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true)
+
+        mockMvc.perform(get(RECAP_PATH).cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.recap_pending").value(false))
+            .andExpect(jsonPath("$.report").doesNotExist())
+            .andExpect(jsonPath("$.report_pending").value(false))
+            .andExpect(jsonPath("$.report_sections_pending.length()").value(0))
+            .andExpect(jsonPath("$.timing.scored_ms").isNumber)
+            .andExpect(jsonPath("$.timing.report_ms").value(nullValue()))
+            .andExpect(jsonPath("$.cards[-2:].kind", contains("VERDICT", "CONCLUSION")))
+    }
+
+    @Test
     fun `판결 묶음만 끝났으면 report_pending이 참인 채로 끝난 절만 report로 싣고 남은 절 key를 report_sections_pending으로 준다`() {
         val lead = REPORT.copy(sections = REPORT.sections.filter { section -> section.key in ReportSectionGroup.LEAD.keys() })
         val session = participantWithResult(
