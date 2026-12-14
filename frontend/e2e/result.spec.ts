@@ -111,7 +111,10 @@ test("짧은 판정에서 선물과 배송 순서를 확인하고 결론 카드�
   await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
   await expect(deck.getByText("선물 받을 수 있어요")).toBeVisible();
   await expect(deck.getByText("3번째로 받아요")).toBeVisible();
-  await expect(deck.locator(".flow-recap-report")).toBeVisible();
+  await expect(deck.getByRole("region", { name: "리캡 핵심" })).toBeVisible();
+  await expect(deck.locator(".flow-recap-verdict")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(deck.locator(".flow-recap-digest")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(deck.locator(".flow-recap-full-report")).not.toHaveAttribute("open");
   const [download] = await Promise.all([page.waitForEvent("download"), deck.getByRole("button", { name: "결론 카드 저장" }).click()]);
   expect(download.suggestedFilename()).toBe("santacut-recap-09.png");
   const image = await readFile(await download.path());
@@ -133,6 +136,8 @@ test("보고서 생성 중에도 판정은 바로 보이고 완성되면 본문�
   await expect(deck.locator(".flow-recap-report")).toHaveCount(0);
   await expect(deck.getByText("산타가 대화 내용을 분석하고 있어요. 완성되면 여기에 이어서 보여 드릴게요.")).toBeVisible();
   await page.clock.runFor(3_100);
+  await expect(deck.getByRole("region", { name: "리캡 핵심" })).toContainText(longReport.title);
+  await deck.getByText("전체 분석 보기").click();
   await expect(deck.getByRole("article", { name: longReport.title })).toBeVisible();
 });
 
@@ -346,13 +351,17 @@ const longReport = {
       quotes: key === "scenes" ? [{ text: "이번 주 금요일 다 모여 ㄱㄱ 장소는 내가 잡을게", note: "3월, 모임 날짜를 정하던 중" }, { text: "고마워 진짜 덕분에 살았다", note: null }] : [] })),
 };
 
-test("보고서가 오면 긴 글로 읽고, 공유는 결론 카드로 한다", async ({ page }) => {
+test("보고서가 오면 핵심만 먼저 읽고, 전체 분석과 공유는 이어서 쓴다", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...recapDeck("report"), report: longReport, report_pending: false, recap_pending: false } }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
+  await expect(deck.getByRole("list", { name: "리캡 요약" }).getByRole("listitem")).toHaveCount(3);
+  await deck.locator(".flow-recap-digest").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("recap-digest.png") });
+  await deck.getByText("전체 분석 보기").click();
   const report = deck.getByRole("article", { name: longReport.title });
   await expect(report).toBeVisible();
   await report.locator(".flow-recap-report-title").scrollIntoViewIfNeeded();

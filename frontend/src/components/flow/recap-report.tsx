@@ -28,6 +28,25 @@ function ReportQuote({ quote }: { quote: RecapReportQuote }) {
   </figure>;
 }
 
+/** A short first read. Every line comes from the saved report, including the card-based fallback. */
+export function RecapDigest({ report }: { report: RecapReport }) {
+  const points = (report.summary_points?.filter(Boolean).slice(0, 3) ?? []);
+  const headlines = report.sections.map(section => section.headline).filter((line): line is string => Boolean(line?.trim())).slice(0, 3);
+  const lines = points.length > 0 ? points : headlines.length > 0 ? headlines : report.lead ? [report.lead] : [];
+  const quote = report.sections.find(section => section.key === "scenes" && section.quotes.length > 0)?.quotes[0]
+    ?? report.sections.flatMap(section => section.quotes)[0];
+  return <section className="flow-recap-digest" aria-label="리캡 핵심">
+    <div className="flow-recap-digest-top"><span>THE RECAP</span><span aria-hidden="true">✳</span></div>
+    <h3>{report.title}</h3>
+    {lines.length > 0 && <ol aria-label="리캡 요약">{lines.map((line, index) => <li key={index}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{line}</p></li>)}</ol>}
+    {quote && <figure className="flow-recap-digest-quote">
+      <blockquote>“{quote.text}”</blockquote>
+      {(quoteAttribution(quote) || quote.note) && <figcaption>{[quoteAttribution(quote), quote.note].filter(Boolean).join(" · ")}</figcaption>}
+      {quote.masked && <small>이름은 가렸어요</small>}
+    </figure>}
+  </section>;
+}
+
 function ReportTop({ cards, pending }: { cards: RecapCard[]; pending: boolean }) {
   return <>
     <div className="flow-recap-card-top"><span>SANTA CUT <i aria-hidden="true">✦</i> 2026</span><RankText label={deckRankLabel(cards)} pending={pending} /></div>

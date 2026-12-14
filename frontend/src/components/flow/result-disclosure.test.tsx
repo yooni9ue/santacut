@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -54,6 +54,7 @@ test("the report page opens with the verdict, keeps scope details below and labe
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
   expect(region.querySelector("details.flow-recap-context")).not.toHaveAttribute("open");
+  fireEvent.click(within(region).getByText("전체 분석 보기"));
   const ruling = within(region).getByRole("region", { name: "1. 산타의 판결" });
   expect(ruling.querySelector(".flow-recap-report-scope")).toHaveTextContent("2026년 대화 기준");
   const details = region.querySelector("details.flow-definitions");
