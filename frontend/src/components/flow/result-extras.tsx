@@ -115,7 +115,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
       <div className={`flow-recap-verdict ${giftEligible ? "is-gift" : "is-coal"}`}>
-        <p className="flow-recap-verdict-eyebrow">SANTA&apos;S FINAL VERDICT <span>✦</span> {recap.score_text}점</p>
+        <div className="flow-recap-verdict-top"><p className="flow-recap-verdict-eyebrow">SANTA&apos;S FINAL VERDICT <span>✦</span> 2026</p><span className="flow-recap-verdict-score">{recap.score_text}<small>점</small></span></div>
         <p className="flow-recap-verdict-intro">산타가 확인한 올해의 결과</p>
         <h2>{giftEligible ? "착한 아이" : "나쁜 아이"}<span className="flow-recap-verdict-mark" aria-hidden="true">{giftEligible ? "✓" : "!"}</span></h2>
         <div className="flow-recap-verdict-details">
