@@ -52,9 +52,9 @@ test("the gift verdict card sits above the deck with the score once and a jump t
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const cover = within(region).getByRole("region", { name: "산타 판정" });
   expect(region.firstElementChild).toBe(cover);
-  expect(cover).toHaveClass("flow-recap-verdict", "is-gift");
+  expect(cover).toHaveClass("flow-gift-verdict", "is-gift");
   expect(within(cover).getByRole("heading", { level: 2 })).toHaveTextContent("착한 아이");
-  expect(cover.querySelector(".flow-recap-verdict-score")).toHaveTextContent("72.40점");
+  expect(cover.querySelector(".flow-gift-verdict-score")).toHaveTextContent("72.40점");
   expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
   expect(cover.nextElementSibling?.matches(".flow-recap-top")).toBe(true);
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
@@ -204,7 +204,7 @@ test("while the card writer is still going a writing slot closes the deck, share
   expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
   expect(screen.queryByRole("link", { name: "결론 카드 공유하기" })).toBeNull();
   // The gift verdict and score are known from the start, before the ruling cards are written.
-  expect(region.querySelector(".flow-recap-verdict-score")).toHaveTextContent(/^72\.40점$/);
+  expect(region.querySelector(".flow-gift-verdict-score")).toHaveTextContent(/^72\.40점$/);
   goTo("4번째 카드 산타가 쓰는 중인 카드");
   const slot = within(region).getByRole("article", { name: "산타가 쓰는 중인 카드" });
   expect(slot).toHaveAttribute("aria-busy", "true");

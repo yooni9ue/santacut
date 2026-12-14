@@ -112,7 +112,7 @@ test("새 결과는 선물 판정 카드 아래에 리캡 덱을 카드 캐러�
   await expect(cover.getByRole("heading", { name: "착한 아이" })).toBeVisible();
   await expect(cover.getByText("선물 받을 수 있어요")).toBeVisible();
   await expect(cover.getByText("3번째로 받아요")).toBeVisible();
-  await expect(cover.locator(".flow-recap-verdict-score")).toHaveText("72.40점");
+  await expect(cover.locator(".flow-gift-verdict-score")).toHaveText("72.40점");
   await expect(deck.getByText("자세한 분석 보기")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("올해의 숫자");
@@ -374,7 +374,7 @@ for (const skin of ["GIFT", "COAL"] as const) {
       // Measure with the real web fonts, not a wider fallback that is still loading.
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
       const verdict = page.getByRole("region", { name: "산타 판정" });
-      await expect(verdict).toHaveClass(/flow-recap-verdict/);
+      await expect(verdict).toHaveClass(/flow-gift-verdict/);
       await expect(verdict.getByRole("heading", { name: skin === "GIFT" ? "착한 아이" : "나쁜 아이" })).toBeVisible();
       for (const [index, card] of deck.cards.entries()) {
         await page.getByRole("button", { name: new RegExp(`^${index + 1}번째 카드 `) }).click();
@@ -449,7 +449,7 @@ test("보고서가 실린 예전 결과도 판정과 카드 캐러셀로 보이�
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const cover = deck.getByRole("region", { name: "산타 판정" });
   await expect(cover.getByRole("heading", { name: "착한 아이" })).toBeInViewport();
-  await expect(cover.locator(".flow-recap-verdict-score")).toBeInViewport();
+  await expect(cover.locator(".flow-gift-verdict-score")).toBeInViewport();
   await expect(deck.getByText("자세한 분석 보기")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-stage")).toBeVisible();
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
