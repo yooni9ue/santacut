@@ -135,6 +135,32 @@
 .flow-low-confidence-note { margin: 4px 0 12px !important; font-size: 12px; line-height: 1.7; color: #8c4937; word-break: keep-all; }
 .flow-definitions dl > div { flex-direction: column; gap: 4px; }
 .flow-definitions dt { font-weight: 700; }
+
+@font-face {
+  font-family: "Santa Recap Sans";
+  src: url("/fonts/NotoSansKR-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Keep the playful verdict, but let Korean text read cleanly at phone widths. */
+.flow-recap { font-family: "Santa Recap Sans", var(--font-reading); letter-spacing: -.025em; }
+.flow-recap .flow-gift-verdict h2 { font-family: inherit; font-size: clamp(38px, 10vw, 52px); font-weight: 850; line-height: 1.25; letter-spacing: -.055em; }
+.flow-recap .flow-gift-verdict-details strong { font-family: inherit; font-size: clamp(15px, 4.1vw, 18px); font-weight: 750; letter-spacing: -.025em; }
+.flow-recap .flow-gift-verdict-delivery { background: #fff; }
+.flow-recap .flow-gift-verdict-delivery strong { color: #a62926; }
+.flow-recap .flow-recap-digest h3 { font-family: inherit; font-size: clamp(22px, 6vw, 28px); font-weight: 800; line-height: 1.45; letter-spacing: -.035em; }
+.flow-recap .flow-recap-digest li p { font-size: 15px; font-weight: 600; line-height: 1.7; }
+.flow-recap .flow-recap-digest-quote blockquote { font-size: 15px; font-weight: 750; line-height: 1.7; }
+.flow-recap .flow-recap-report .flow-recap-copy .flow-recap-report-title,
+.flow-recap .flow-recap-copy .flow-recap-report-headline,
+.flow-recap .flow-recap-analysis-heading h2 { font-family: inherit; font-weight: 800; line-height: 1.4; letter-spacing: -.035em; }
+.flow-recap .flow-recap-report .flow-recap-copy .flow-recap-line { font-family: inherit; line-height: 1.85; }
+@media (max-width: 360px) {
+  .flow-recap .flow-gift-verdict-details > div { grid-template-columns: 1fr; gap: 3px; }
+  .flow-recap .flow-gift-verdict-details strong { max-width: none; text-align: left; }
+}
 .flow-definitions dd { font-weight: 400 !important; color: #5d5750; line-height: 1.7; word-break: keep-all; }
 
 /* Recap deck as a story (recap deck design 2026-12-15): one segmented progress bar, pause, cover, good and naughty deeds, summary card. */
