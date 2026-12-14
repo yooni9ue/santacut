@@ -90,6 +90,18 @@ data class ConclusionCardResponse(
         schema = Schema(implementation = HighlightResponse::class),
     )
     val highlights: HighlightResponses,
+    @field:JsonProperty("best_nice")
+    @field:Schema(
+        description = "올해의 착한 짓 칸. 덱의 첫 착한 짓 카드(REASON·KEEP)의 label·quote·chip_text입니다. 덱에 착한 짓 카드가 없으면 null이고, 화면은 '착한 짓 · 산타가 못 찾았어요'를 씁니다.",
+        nullable = true,
+    )
+    val bestNice: SidePickResponse?,
+    @field:JsonProperty("worst_naughty")
+    @field:Schema(
+        description = "올해의 나쁜 짓 칸. 덱의 첫 나쁜 짓 카드(CUT)의 label·quote·chip_text입니다. 덱에 나쁜 짓 카드가 없으면 null이고, 화면은 '나쁜 짓 · 산타가 못 찾았어요'를 씁니다.",
+        nullable = true,
+    )
+    val worstNaughty: SidePickResponse?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "CONCLUSION"
@@ -98,7 +110,7 @@ data class ConclusionCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.verdict,
             card.passed, card.grade, card.gradeCode, card.bandTag, card.bandPosition, card.title, card.archetypeCode, card.archetypeName,
             card.archetypeSharePercent, card.heroQuote, card.heroChipText, card.finalLine, card.santaMemo, card.cutDistance,
-            card.friendCall, HighlightResponses.from(card.highlights),
+            card.friendCall, HighlightResponses.from(card.highlights), card.bestNice?.let(SidePickResponse::from), card.worstNaughty?.let(SidePickResponse::from),
         )
     }
 }

@@ -74,8 +74,8 @@ data class GiftVerdict(val hundredths: Int) {
         const val GIFT_KEY = "gift"
         const val COAL_KEY = "coal"
 
-        /** 리캡 판정 카드의 첫 박자. 이 글 다음에 큰 글자([childLabel])를 드러낸다. */
-        const val VERDICT_TEASER = "그래서 산타의 올해 판정은…"
+        /** 리캡 판정 카드의 첫 박자. 착한 짓·나쁜 짓 카드 다음에 오며, 이 글 다음에 큰 글자([childLabel])를 드러낸다. */
+        const val VERDICT_TEASER = "착한 짓과 나쁜 짓을 달아 봤어요"
         private const val NEXT_YEAR_DELIVERY = "선물은 내년 크리스마스로 예약됨"
         private const val HUNDRED = 100
         private const val ZERO = '0'

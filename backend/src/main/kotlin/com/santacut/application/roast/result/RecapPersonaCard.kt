@@ -1,5 +1,6 @@
 package com.santacut.application.roast.result
 
+import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.Slots
 import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
@@ -15,6 +16,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property archetypeSharePercent 같은 유형 비율(%). 참가자가 모자라거나 유형을 바꿨으면 null이다.
  * @property heroQuote 대표 본인 말풍선. 없으면 null이다.
  * @property heroChipText 대표 칩 글자. 없으면 null이다.
+ * @property rarityLine 희귀도 줄(서버 값, 예: 참가자 1,204명 중 12%가 같은 유형). 순위 계산의 참가자 수와 같은 유형 비율이 모두 있을 때만 있고, 아니면 null이다.
  */
 data class RecapPersonaCard(
     override val index: Int,
@@ -27,6 +29,7 @@ data class RecapPersonaCard(
     val archetypeSharePercent: Int?,
     val heroQuote: String?,
     val heroChipText: String?,
+    val rarityLine: String? = null,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.PERSONA
 
@@ -34,7 +37,7 @@ data class RecapPersonaCard(
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.PERSONA, scoreText, top.rank, top.topPercent, top.cardLabel(), kicker = kicker, title = title, archetypeName = archetypeName,
-        personaLine = personaLine, traits = traits, heroQuote = heroQuote, heroChipText = heroChipText,
+        personaLine = personaLine, traits = traits, heroQuote = heroQuote, heroChipText = heroChipText, rarityLine = rarityLine,
     )
 
     companion object {
@@ -67,6 +70,20 @@ data class RecapPersonaCard(
             "'{phrase}'부터 꺼내는 사람, 올해 기록은 {fact}.", "결국 '{phrase}'{phrase:으로} 돌아오는 사람, {fact}.", "'{phrase}' 입에 달고 {fact}까지 간 사람.",
         )
 
+        /**
+         * 희귀도 줄(YouTube Recap 성격 카드의 희귀도 자리). 순위 계산에 든 참가자 수 [participantCount]와 같은 유형 비율 [sharePercent]가 모두 실제 값일 때만 만들고
+         * 아니면 null이다. 비율은 참가자가 모자라면 서버가 비워 두므로 지어낸 비율이 찍히지 않는다.
+         */
+        fun rarityLineOf(participantCount: Long, sharePercent: Int?): String? {
+            if (sharePercent == null || participantCount <= 0) return null
+            return RARITY_PREFIX + DossierFormat.amount(participantCount.toDouble(), NO_UNIT) + RARITY_MIDDLE + sharePercent + RARITY_SUFFIX
+        }
+
+        private const val NO_UNIT = ""
+        private const val RARITY_PREFIX = "참가자 "
+        private const val RARITY_MIDDLE = "명 중 "
+        private const val RARITY_SUFFIX = "%가 같은 유형"
+
         private const val GROUP_KICKER = "올해의 단톡 캐릭터"
         private const val PAIR_KICKER = "올해의 갠톡 캐릭터"
 
@@ -75,6 +92,7 @@ data class RecapPersonaCard(
          * 특징도 한 줄도 없으면(조서 집계 없는 옛 결과) 칭호만 남는 카드라 싣지 않고 null이다. 대화 종류 [groupChat]이 둘이면 갠톡이라 쓴다.
          * 대표 칩 글자는 [heroChipText]이고, 주지 않으면 결론 카드와 같다(덱의 다른 카드가 이미 그 숫자를 보여 줬으면 null을 준다, [RecapCards]).
          * 작가 한 줄이 없을 때 서버 한 줄에 엮을 입버릇은 [phrases]다(17차).
+         * 순위 계산 참가자 수 [participantCount]와 같은 유형 비율이 모두 있으면 희귀도 줄([rarityLineOf])을 싣는다.
          */
         fun of(
             conclusion: RecapConclusionCard,
@@ -83,12 +101,14 @@ data class RecapPersonaCard(
             groupChat: Boolean?,
             heroChipText: String? = conclusion.heroChipText,
             phrases: List<String> = emptyList(),
+            participantCount: Long = 0,
         ): RecapPersonaCard? {
             if (traits.isEmpty() && personaLine == null) return null
             val line = personaLine?.takeIf(String::isNotBlank) ?: fallbackLineOf(traits, phrases)
             return RecapPersonaCard(
                 0, if (groupChat == false) PAIR_KICKER else GROUP_KICKER, conclusion.title, line, traits, conclusion.archetypeCode,
                 conclusion.archetypeName, conclusion.archetypeSharePercent, conclusion.heroQuote, heroChipText,
+                rarityLineOf(participantCount, conclusion.archetypeSharePercent),
             )
         }
     }
