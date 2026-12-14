@@ -245,7 +245,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 | `santacut.ai.roast.editor-enabled` | `ROAST_EDITOR_ENABLED` | `true` | 첫 호출 뒤 편집 호출(17판)을 부를지. 끄면 서버 벌점 순서로만 고른다 |
 | `santacut.ai.roast.editor-thinking-level` | `ROAST_EDITOR_THINKING_LEVEL` | `MEDIUM` | 편집 호출에만 쓰는 생각 수준(13차). 비우면 `thinking-level`을 쓴다. 리캡 지연을 줄이려고 HIGH에서 MEDIUM으로 내렸다(2026-12-07). 생각 토큰은 출력 단가로 청구된다 |
 | `santacut.ai.roast.repair-thinking-level` | `ROAST_REPAIR_THINKING_LEVEL` | `LOW` | 좁은 고쳐 쓰기 호출(빈 필드만 맡김)에만 쓰는 생각 수준. 글자 수·베낌·낱말 고침이라 낮게 둔다. 비우면 `thinking-level`을 쓴다. 첫 응답을 읽지 못해 전체를 다시 쓰는 호출은 `thinking-level`이다 |
-| `santacut.ai.roast.report-enabled` | `RECAP_REPORT_ENABLED` | `false` | 채점 뒤 작가와 나란히 장문 보고서 호출을 부를지. 2026-12-14 오너 결정으로 기본을 껐다(아래 「리캡 장문 보고서」). 기본 리캡은 짧은 선물 판정(`gift_eligible`·`delivery_sequence`)과 카드만 보여 준다. 끄거나 `ROAST_MODEL`을 비우면 보고서 없이 카드만 나간다. 끄기 전에 저장한 보고서는 응답에 남지만 같은 입력 재제출로 옮겨 적지는 않는다. `true`를 넣으면 되살아난다 |
+| `santacut.ai.roast.report-enabled` | `RECAP_REPORT_ENABLED` | `false` | 채점 뒤 작가와 나란히 장문 보고서 호출을 부를지. 2026-12-14 오너 결정으로 기본을 껐고 2026-12-15에 다시 확인했다(#244의 `true` 되돌림은 취소, 아래 「리캡 장문 보고서」). 기본 리캡은 짧은 선물 판정(`gift_eligible`·`delivery_sequence`)과 카드만 보여 준다. 끄거나 `ROAST_MODEL`을 비우면 보고서 없이 카드만 나간다. 끄기 전에 저장한 보고서는 응답에 남지만 같은 입력 재제출로 옮겨 적지는 않는다. `true`를 넣으면 되살아난다 |
 | `santacut.ai.roast.report-thinking-level` | `ROAST_REPORT_THINKING_LEVEL` | `LOW` | 장문 보고서 호출의 생각 수준. 비우면 `thinking-level`을 쓴다. 2026-12-10(#226)에 `MEDIUM`에서 내렸다(아래 「보고서 지연 줄이기」). 되돌리려면 `MEDIUM`을 넣는다 |
 | `santacut.ai.roast.report-estimated-output-tokens` | - | `8000` | 보고서 호출 한 번의 어림 출력 토큰 수(비용 예약에만 쓴다) |
 | `santacut.ai.roast.report-min-remaining-usd` | `RECAP_REPORT_MIN_REMAINING_USD` | `1` | 보고서 예약 뒤에도 하루·한 달 비용 한도에 남아야 하는 달러. 모자라면 보고서를 부르지 않는다 |
@@ -263,7 +263,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 
 #### 리캡 장문 보고서
 
-> 2026-12-14 오너 결정: 6절짜리 장문 보고서를 접고 리캡 카드 덱으로 돌아간다. `RECAP_REPORT_ENABLED` 기본값을 `false`로 바꿨다. 꺼져 있으면 보고서·윤문 호출을 하나도 부르지 않고, 카드 작가는 예전과 똑같이 돈다. 새 평가의 리캡 조회와 리캡 스트림은 `report: null`, `report_pending: false`, `report_sections_pending: []`, `timing.report_ms: null`을 보낸다. 보고서를 기다리지 않으므로 `recap_pending`이 풀리면 리캡이 바로 완성되고 스트림도 닫힌다. 같은 입력 재제출도 지난 보고서를 옮겨 적지 않는다. 되살리려면 `RECAP_REPORT_ENABLED=true`를 넣고 앱을 다시 띄운다. 아래 내용은 켰을 때의 동작이다.
+> 2026-12-14 오너 결정: 6절짜리 장문 보고서를 접고 리캡 카드 덱으로 돌아간다. `RECAP_REPORT_ENABLED` 기본값을 `false`로 바꿨다. 꺼져 있으면 보고서·윤문 호출을 하나도 부르지 않고, 카드 작가는 예전과 똑같이 돈다. 새 평가의 리캡 조회와 리캡 스트림은 `report: null`, `report_pending: false`, `report_sections_pending: []`, `timing.report_ms: null`을 보낸다. 보고서를 기다리지 않으므로 `recap_pending`이 풀리면 리캡이 바로 완성되고 스트림도 닫힌다. 같은 입력 재제출도 지난 보고서를 옮겨 적지 않는다. 되살리려면 `RECAP_REPORT_ENABLED=true`를 넣고 앱을 다시 띄운다. 2026-12-15에 오너가 이 결정을 다시 확인했다. 같은 날 develop에 들어온 #244(`RECAP_REPORT_ENABLED` 기본값을 `true`로 되돌림)는 `feat/recap-only`와 합치면서 되돌렸다. "리캡이 너무 짧다"는 지적은 보고서를 다시 켜는 대신 다음 작업인 착한 아이·나쁜 아이 덱([`docs/design/recap-deck.md`](../docs/design/recap-deck.md), 근거 카드를 더 싣는다)으로 푼다. 아래 내용은 켰을 때의 동작이다.
 
 2026-12-08 추가. 오너 지적("리캡 카드 내용이 너무 부실하다. 카드 수만 많다")에 따라, 카드를 늘리는 대신 같은 결과를 긴 보고서로도 쓴다. 카드를 다시 꿰맨 글이 아니라 AI가 따로 쓰는 분석 글이다.
 

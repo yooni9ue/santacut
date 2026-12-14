@@ -482,7 +482,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 최상위 필드
 
-현재 결과 화면은 `gift_eligible`로 착한 아이/나쁜 아이와 선물 여부를 먼저 보여 주고, 선물을 받는 경우에만 `delivery_sequence`를 “N번째”로 표시한다. 그 아래에 리캡 카드 캐러셀을 둔다. 장문 보고서 생성은 기본으로 꺼져 있고(2026-12-14 오너 결정), 예전에 저장한 `report`가 와도 화면은 그리지 않는다. 카드의 `verdict` 문구는 공유 덱의 기존 표현을 유지한다.
+현재 결과 화면은 `gift_eligible`로 착한 아이/나쁜 아이와 선물 여부를 먼저 보여 주고, 선물을 받는 경우에만 `delivery_sequence`를 “N번째”로 표시한다. 그 아래에 리캡 카드 캐러셀을 둔다. 장문 보고서 생성은 기본으로 꺼져 있고(2026-12-14 오너 결정), 예전에 저장한 `report`가 와도 화면은 그리지 않는다. 2026-12-15에 오너가 이 결정을 다시 확인했다. develop의 #244(보고서 기본 켜기, 판정 아래 보고서 본문·작성 중 안내·카드로 만든 대체 보고서)는 `feat/recap-only`와 합치면서 되돌렸고, 결과 화면은 판정 카드와 리캡 카드 캐러셀뿐이다. "리캡이 너무 짧다"는 지적은 다음 작업인 착한 아이·나쁜 아이 덱([`docs/design/recap-deck.md`](../design/recap-deck.md), 근거 카드를 더 싣는다)으로 푼다. 카드의 `verdict` 문구는 공유 덱의 기존 표현을 유지한다.
 
 | 필드 | 타입 | null | 설명 |
 | --- | --- | --- | --- |
@@ -559,7 +559,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 장문 보고서 `report`
 
-**2026-12-14 오너 결정으로 끔.** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱 위 선물 판정 카드(`gift_eligible`·`delivery_sequence`, #242·#243)에 크게 찍고, 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
+**2026-12-14 오너 결정으로 끔(2026-12-15 재확인, #244의 다시 켜기는 되돌림).** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱 위 선물 판정 카드(`gift_eligible`·`delivery_sequence`, #242·#243)에 크게 찍고, 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
 
 2026-12-08 추가(백엔드 PR 머지 후). 카드 덱은 숫자와 한 줄 농담만 보여 줘서 내용이 얇다는 오너 지적에 따라, 같은 결과를 긴 분석 글로도 준다. 채점 뒤 AI가 카드와 따로 쓴 글이고 카드에 싣지 못한 기록과 네 항목 점수까지 다룬다.
 
