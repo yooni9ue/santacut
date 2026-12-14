@@ -8,6 +8,7 @@ import { RegistrationScreen } from "./registration-screen";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlowFrame, InfoNote, NextLink } from "./frame";
+import { FlowSelect } from "./flow-select";
 import { sourceName, usePreview } from "./preview-context";
 import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant, participantKey } from "@/lib/participants";
@@ -76,7 +77,7 @@ function SampleJoinScreen() {
   return <FlowFrame back="/upload" step={1} title={<>선물 받을 분,<br />성함이?</>} description="실명 말고 닉네임. 산타도 사생활은 지켜.">
     <form id="participant-form" onSubmit={submit}>
       <div className="flow-field"><label htmlFor="nickname">닉네임</label><input id="nickname" value={data.nickname} maxLength={32} placeholder="예: 루돌프인턴" autoComplete="nickname" aria-invalid={Boolean(error)} aria-describedby={error ? "nickname-error" : "nickname-help"} onChange={(event) => { update({ nickname: event.target.value }); setError(""); }} />{error ? <p className="flow-error" id="nickname-error" role="alert">{error}</p> : <p id="nickname-help">2~16자 · 한글, 영문, 숫자, 밑줄. 중복 확인은 실제 등록 시 제공돼요.</p>}</div>
-      <div className="flow-field"><label htmlFor="province">사는 지역 <span>선택 화면 예시</span></label><div className="flow-select-row"><select id="province" aria-label="시·도" value={data.province} onChange={(event) => update({ province: event.target.value, district: districts[event.target.value][0] })}>{Object.keys(districts).map((province) => <option key={province}>{province}</option>)}</select><select aria-label="시·군·구" value={data.district} onChange={(event) => update({ district: event.target.value })}>{districts[data.province].map((district) => <option key={district}>{district}</option>)}</select></div><p>상세 주소는 받지 않아요. 지금은 일부 지역을 예시로 보여드려요.</p></div>
+      <div className="flow-field"><label htmlFor="province">사는 지역 <span>선택 화면 예시</span></label><div className="flow-select-row"><FlowSelect id="province" aria-label="시·도" value={data.province} onChange={(event) => update({ province: event.target.value, district: districts[event.target.value][0] })}>{Object.keys(districts).map((province) => <option key={province}>{province}</option>)}</FlowSelect><FlowSelect aria-label="시·군·구" value={data.district} onChange={(event) => update({ district: event.target.value })}>{districts[data.province].map((district) => <option key={district}>{district}</option>)}</FlowSelect></div><p>상세 주소는 받지 않아요. 지금은 일부 지역을 예시로 보여드려요.</p></div>
       <InfoNote>닉네임은 결과·랭킹에 표시되고, 지역은 도착일 계산에 사용돼요. 미리보기 입력은 서버에 등록되지 않아요.</InfoNote>
       <div className="flow-action"><button className="flow-primary" type="submit">다음 <span aria-hidden="true">↗</span></button></div>
     </form>
