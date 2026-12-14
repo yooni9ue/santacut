@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -33,6 +33,9 @@ const report: RecapReport = {
 test("a ready report is drawn as a long-form page with a summary list and per-section headline, fact chips and paragraphs", async () => {
   renderDeck({ ...recap, skin: "COAL", report, report_pending: false, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(within(region).getByRole("list", { name: "리캡 요약" }).querySelectorAll("li")).toHaveLength(3);
+  expect(within(region).getByRole("region", { name: "리캡 핵심" })).toHaveTextContent("이번 주 금요일 다 모여 ㄱㄱ");
+  fireEvent.click(within(region).getByText("전체 분석 보기"));
   const page = within(region).getByRole("article", { name: report.title });
   expect(page).toHaveClass("flow-recap-card", "flow-recap-report", "is-coal");
   expect(region.querySelector(".flow-recap-stage")).toBeNull();
@@ -64,6 +67,8 @@ test("a ready report is drawn as a long-form page with a summary list and per-se
 test("an older report without summary_points, headline or facts keeps its lead paragraph and plain sections", async () => {
   const older: RecapReport = { title: "예전 보고서", lead: "예전 요약 단락입니다.", sections: [{ key: "overview", heading: "1. 조사 개요", paragraphs: ["예전 문단입니다.", "둘째 문단입니다."], quotes: [] }] };
   renderDeck({ ...recap, report: older, report_pending: false });
+  expect(await screen.findByRole("region", { name: "리캡 핵심" })).toHaveTextContent(older.lead);
+  fireEvent.click(screen.getByText("전체 분석 보기"));
   const page = await screen.findByRole("article", { name: older.title });
   expect(page.querySelector(".flow-recap-report-lead")).toHaveTextContent(older.lead);
   expect(within(page).queryByRole("list", { name: "분석 요약" })).toBeNull();
@@ -73,8 +78,9 @@ test("an older report without summary_points, headline or facts keeps its lead p
 
 test("finished report sections remain readable while the other sections are being written", async () => {
   renderDeck({ ...recap, report: { ...report, sections: report.sections.slice(0, 1) }, report_pending: true });
-  expect(await screen.findByRole("article", { name: report.title })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "리캡 핵심" })).toHaveTextContent("총점 72.40점으로 선물 컷을 넘겼습니다.");
   expect(screen.getByText("나머지 분석을 작성하고 있어요.")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("전체 분석 보기"));
   expect(screen.getByRole("region", { name: "1. 산타의 판결" })).toHaveTextContent("이번 분석은 한 해 전체를 봅니다.");
 });
 
@@ -84,6 +90,8 @@ test("a quote the server masked a name in carries the 이름은 가렸어요 not
     { text: "일정 픽스된거아님ㅍ", note: null, masked: false },
   ] }] };
   renderDeck({ ...recap, report: masked, report_pending: false });
+  expect(await screen.findByRole("region", { name: "리캡 핵심" })).toHaveTextContent("이름은 가렸어요");
+  fireEvent.click(screen.getByText("전체 분석 보기"));
   const page = await screen.findByRole("article", { name: masked.title });
   const figures = page.querySelectorAll(".flow-recap-report-quote");
   expect(figures).toHaveLength(2);
@@ -98,6 +106,7 @@ test("a quote with speaker and sent_at shows a 본인 · date attribution, and t
     { text: "고마워", note: null },
   ] }] };
   renderDeck({ ...recap, report: attributed, report_pending: false });
+  fireEvent.click(await screen.findByText("전체 분석 보기"));
   const page = await screen.findByRole("article", { name: attributed.title });
   const figures = page.querySelectorAll(".flow-recap-report-quote");
   expect(figures[0].querySelector(".flow-recap-report-quote-meta")).toHaveTextContent("본인 · 2026.11.23 14:05");
@@ -111,8 +120,8 @@ test("the short verdict shows eligibility and the actual delivery order, includi
   expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
   expect(within(region).getByText("선물 받을 수 있어요")).toBeInTheDocument();
   expect(within(region).getByText("3번째로 받아요")).toBeInTheDocument();
-  expect(within(region).getByRole("article", { name: "약속 발사대" })).toBeInTheDocument();
-  expect(within(region).getByText("방 평균의 2.4배 · 5명 중 1위")).toBeInTheDocument();
+  expect(within(region).getByRole("region", { name: "리캡 핵심" })).toHaveTextContent("약속 발사대");
+  expect(within(region).getByText("전체 분석 보기")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
 });
 

@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, scopeLine, timingLine, type RecapCard } from "@/lib/results";
 
 import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, type DeliveryReveal } from "./recap-cards";
-import { RecapReportView, reportFromCards } from "./recap-report";
+import { RecapDigest, RecapReportView, reportFromCards } from "./recap-report";
 import { ResultLinkShare } from "./result-link-share";
 import { PhraseRecord, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 
@@ -126,9 +126,8 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         <p className="flow-recap-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
       </div>
       <div className="flow-recap-analysis">
-        <div className="flow-recap-analysis-heading"><span aria-hidden="true">✳</span><h2>올해 대화 분석</h2></div>
         {(recap.report_pending || recap.recap_pending) && <p className="flow-recap-analysis-pending" role="status">{report ? "나머지 분석을 작성하고 있어요." : "산타가 대화 내용을 분석하고 있어요. 완성되면 여기에 이어서 보여 드릴게요."}</p>}
-        {report && <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} canShare={Boolean(!recap.recap_pending && shareCard)} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} />}
+        {report && <><RecapDigest report={report} /><details className="flow-recap-context flow-recap-full-report"><summary>전체 분석 보기 <span aria-hidden="true">＋</span></summary><div><RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} canShare={Boolean(!recap.recap_pending && shareCard)} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} /></div></details></>}
       </div>
       {!recap.recap_pending && shareCard && <div id="recap-share-actions" className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>이 판결, 친구에게 보여줄래요?</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
