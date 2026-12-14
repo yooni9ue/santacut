@@ -189,8 +189,12 @@
 .flow-recap-verdict-foot { margin: 18px 0 0; padding-left: 11px; border-left: 3px solid #b74331; color: #795a49; font-size: 13px; font-weight: 700; line-height: 1.5; }
 .flow-recap-verdict.is-coal .flow-recap-verdict-foot { border-color: #d9bd91; color: #e6d8c5; }
 @media (max-width: 360px) { .flow-recap-verdict { padding: 23px 20px; } .flow-recap-verdict-details > div { padding-inline: 12px; } .flow-recap-verdict-details strong { max-width: 190px; font-size: 16px; } }
-.flow-recap-full-report > div { padding: 0; }
-.flow-recap-full-report .flow-recap-report { margin: 0; border: 0; border-radius: 0 0 14px 14px; }
+.flow-recap-analysis { margin-top: 26px; }
+.flow-recap-analysis-heading { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; }
+.flow-recap-analysis-heading span { color: #bc4532; font-size: 23px; line-height: 1; }
+.flow-recap-analysis-heading h2 { color: #382d27; font-family: 'Santa Headline', sans-serif; font-size: 24px; line-height: 1.2; }
+.flow-recap-analysis-pending { margin: 0 0 12px; padding: 15px 17px; border: 1px solid #e6d6bc; border-radius: 13px; background: #fff9ed; color: #6d4c36; font-size: 13px; font-weight: 700; line-height: 1.55; word-break: keep-all; }
+.flow-recap-analysis .flow-recap-report { margin: 0; }
 #recap-share-actions { scroll-margin-top: 18px; }
 .flow-low-confidence-note { margin: 4px 0 12px !important; font-size: 12px; line-height: 1.7; color: #8c4937; word-break: keep-all; }
 .flow-definitions dl > div { flex-direction: column; gap: 4px; }
