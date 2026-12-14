@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import { evidenceSide, scopeYear, sentAtLabel, type AnalysisScope, type RecapBand, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapSide, type RecapSlot } from "@/lib/results";
+import { evidenceSide, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type RecapBand, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapSide, type RecapSlot } from "@/lib/results";
 
 type EvidenceCard = Extract<RecapCard, { kind: RecapEvidenceKind }>;
 export const isEvidence = (card: RecapCard): card is EvidenceCard => card.kind === "REASON" || card.kind === "CUT" || card.kind === "KEEP";
@@ -352,4 +352,18 @@ export function recapCardClass(card: RecapCard, skin: string) {
   const solo = card.kind === "STAT" && !card.chart && !(card.ranking?.length) && (card.details?.length ?? 0) <= 1 ? " is-solo" : "";
   const side = isEvidence(card) ? ` is-side-${evidenceSide(card).toLowerCase()}` : "";
   return `flow-recap-card is-${card.kind.toLowerCase()}${stat}${dense}${solo}${side} ${skin === "COAL" ? "is-coal" : ""}`;
+}
+
+export type DeliveryReveal = { kind: "scheduled"; date: string; time: string } | { kind: "deferred"; note: string };
+
+/** The delivery answer the verdict card already carries, for the gift-verdict card above the deck (#247). */
+export function deckDelivery(cards: RecapCard[]): DeliveryReveal | null {
+  const verdict = cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
+  if (!verdict) return null;
+  const label = verdict.delivery_label || (verdict.delivery_eta ? formatDeliveryDate(verdict.delivery_eta) : "");
+  if (label) {
+    const parts = /^(.*?일)\s+(.+)$/.exec(label.trim());
+    return { kind: "scheduled", date: parts?.[1] ?? "선물 도착 예정", time: parts?.[2] ?? label };
+  }
+  return verdict.delivery_note ? { kind: "deferred", note: verdict.delivery_note } : null;
 }

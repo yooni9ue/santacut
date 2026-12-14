@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type RecapCard, type RecapResponse, type RecapSide } from "@/lib/results";
 
-import { COVER_NAME, CoverFace, deckRankLabel, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS } from "./recap-cards";
+import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type DeliveryReveal } from "./recap-cards";
 import { ResultLinkShare } from "./result-link-share";
 import { DeliveryNotice, PhraseRecord, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 
@@ -284,7 +284,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
 
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      <GiftVerdict recap={recap} deliverySequence={deliverySequence} delivery={delivery} canShare={canShare} />
+      <GiftVerdict recap={recap} deliverySequence={deliverySequence} delivery={deckDelivery(recap.cards)} canShare={canShare} />
       {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
       <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
         <div className="flow-recap-top-actions">
