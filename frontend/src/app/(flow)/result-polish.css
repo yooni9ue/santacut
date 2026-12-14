@@ -13,8 +13,6 @@
 .flow-recap-top button { padding: 0 14px; border-color: #dfd5c6; border-radius: 999px; background: #fffaf3; font-size: 13px; font-weight: 700; }
 .flow-recap-top button span { margin-left: 5px; font-size: 15px; }
 .flow-recap-progress { gap: 6px; margin: 0 0 13px; }
-.flow-recap-progress button::after { inset: 9px 0; height: 5px; background: #ded5c9; }
-.flow-recap-progress button.is-active::after { background: #c93429; }
 .flow-recap-contents { grid-template-columns: 1fr; gap: 6px; padding: 0 0 14px; }
 .flow-recap-contents button { min-height: 44px; border-color: #e3dacd; border-radius: 10px; background: #fffaf3; }
 .flow-recap-contents button[aria-current=step] { border-color: #c93429; background: #fff3ed; }
@@ -138,3 +136,108 @@
 .flow-definitions dl > div { flex-direction: column; gap: 4px; }
 .flow-definitions dt { font-weight: 700; }
 .flow-definitions dd { font-weight: 400 !important; color: #5d5750; line-height: 1.7; word-break: keep-all; }
+
+/* Recap deck as a story (recap deck design 2026-12-15): one segmented progress bar, pause, cover, good and naughty deeds, summary card. */
+.flow-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.flow-recap-top-actions { display: flex; gap: 6px; }
+.flow-recap-pause { display: inline-flex; align-items: center; gap: 6px; }
+.flow-recap-pause span { margin: 0 !important; font-size: 10px !important; letter-spacing: -1px; }
+.flow-recap-pause[aria-pressed=true] { border-color: #c93429; color: #a82b22; }
+.flow-recap-progress { display: flex; gap: 3px; height: 14px; align-items: center; }
+.flow-recap-progress > span { position: relative; flex: 1; min-width: 0; height: 5px; overflow: hidden; border-radius: 3px; background: #ded5c9; }
+.flow-recap-progress > span.is-done { background: #8f8a83; }
+.flow-recap-progress > span.is-done.is-nice { background: #d9362b; }
+.flow-recap-progress > span.is-done.is-naughty, .flow-recap-progress > span.is-naughty.is-active { background: #c9c3bb; }
+.flow-recap-progress > span.is-done.is-naughty { background: #242424; }
+.flow-recap-progress > span.is-active { height: 8px; }
+.flow-recap-progress > span > i { position: absolute; inset: 0; border-radius: inherit; background: #c93429; transform-origin: left center; transform: scaleX(0); }
+.flow-recap-progress > span.is-naughty > i { background: #242424; }
+.flow-recap-progress > span > i.is-running, .flow-recap-progress > span > i.is-paused { animation: flow-recap-fill linear forwards; }
+.flow-recap-progress > span > i.is-paused { animation-play-state: paused; }
+.flow-recap-progress > span > i.is-full { transform: none; }
+@keyframes flow-recap-fill { to { transform: none; } }
+.flow-recap-contents button.is-naughty .flow-side-mark { color: #242424; }
+.flow-recap-contents button.is-nice .flow-side-mark { color: #d9362b; }
+.flow-recap-contents button { overflow-wrap: anywhere; }
+.flow-recap-stage { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.flow-recap-stage:focus-visible { outline: 3px solid #c93429; outline-offset: 3px; }
+.flow-recap-replay { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin: -18px 0 22px; border: 1px solid #ddd1c1; border-radius: 12px; background: #fffaf3; color: #302a25; font-size: 14px; font-weight: 800; }
+.flow-side-mark { flex: none; width: 16px; height: 16px; }
+
+/* Good deed: white card, red filled tag with a ribbon. Naughty deed: charcoal card, outlined stamp with coal. Never color alone. */
+.flow-recap-card.is-side-nice { background: #fff; border-color: #e3ded6; color: #242424; }
+.flow-recap-card.is-side-naughty { background: #242424; border-color: #242424; color: #fff; }
+.flow-recap-card.is-side-naughty .flow-recap-card-top span:last-child { color: #f1efe9; }
+.flow-recap-card.is-side-naughty .flow-recap-card-bottom { border-top-color: #ffffff26; background: #1a1918; color: #ffffffb3; }
+.flow-recap-card.is-side-naughty .flow-recap-rank-skeleton { background-color: #ffffff40; }
+.flow-recap-side { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px 5px 9px; border: 2px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 900; line-height: 1.25; }
+.flow-recap-side.is-nice { border-color: #d9362b; background: #d9362b; color: #fff !important; }
+.flow-recap-side.is-naughty { border-color: #fff; background: transparent; color: #fff !important; transform: rotate(-4deg); transform-origin: left center; }
+.flow-recap-card.is-side-nice .flow-recap-copy .flow-recap-label { color: #242424; }
+.flow-recap-card.is-side-naughty .flow-recap-copy .flow-recap-label { color: #fff; }
+.flow-recap-card.is-side-naughty .flow-recap-copy .flow-recap-bubble { border-color: #fff; background: #fff; color: #242424; }
+.flow-recap-card.is-side-naughty .flow-recap-copy .flow-recap-chip { color: #fff; }
+.flow-recap-card.is-side-naughty .flow-recap-copy .flow-recap-chip.is-giant { color: #ff7a6e; }
+.flow-recap-card.is-side-naughty .flow-recap-chip-note, .flow-recap-card.is-side-naughty .flow-recap-copy .flow-recap-line { color: #e9e6df; }
+.flow-recap-copy .flow-recap-sent { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; line-height: 1.4; font-weight: 800; font-variant-numeric: tabular-nums; }
+.flow-recap-sent span { padding: 1px 6px; border-radius: 4px; background: #f1ede6; color: #5d554c; font-size: 11px; }
+.flow-recap-card.is-side-naughty .flow-recap-sent span { background: #ffffff1f; color: #e9e6df; }
+.flow-recap-art.is-side { align-items: center; flex-basis: 120px; height: 120px; }
+.flow-recap-art.is-side .flow-side-art { width: auto; height: 100%; max-height: 112px; }
+.flow-recap-card.is-staged .flow-beat.is-rise { animation-name: flow-recap-rise; animation-duration: .6s; }
+.flow-recap-card.is-staged .flow-recap-side.is-naughty { animation: flow-recap-stamp .45s cubic-bezier(.2, .8, .2, 1) both; }
+.flow-recap-card.is-staged .flow-recap-side.is-nice { animation: flow-recap-in .4s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes flow-recap-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes flow-recap-stamp { 0% { opacity: 0; transform: scale(1.8) rotate(-12deg); } 70% { opacity: 1; transform: scale(.94) rotate(-3deg); } 100% { opacity: 1; transform: rotate(-4deg); } }
+
+/* Cover: the year, the message count, and the road ahead. */
+.flow-recap-card.is-cover { background: #fff; }
+.flow-recap-road { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flow-recap-road li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 2px solid #242424; border-radius: 999px; font-size: 13px; font-weight: 900; line-height: 1.3; }
+.flow-recap-road li.is-nice { border-color: #d9362b; background: #d9362b; color: #fff; }
+.flow-recap-road li.is-naughty { background: #242424; color: #fff; }
+.flow-recap-road li + li::before { content: "→"; margin-right: 4px; color: #8f8a83; }
+.flow-recap-road li.is-nice + li::before, .flow-recap-road li.is-naughty + li::before { display: none; }
+
+/* One stat per card: a bigger number in a spotlight, like a Wrapped stat page. */
+.flow-recap-card.is-stat.is-solo .flow-recap-copy { align-items: center; text-align: center; }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy > * { align-self: center; }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big { position: relative; padding: 18px 8px; font-size: clamp(50px, 17cqi, 66px); }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big.is-medium { font-size: clamp(40px, 13cqi, 52px); }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big.is-long { font-size: clamp(30px, 10cqi, 40px); }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big::before { content: ""; position: absolute; z-index: -1; inset: -6px 4%; border-radius: 50%; background: radial-gradient(circle, #ffd16640 0, #ffd16614 55%, transparent 72%); }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big { isolation: isolate; z-index: 0; color: #ffd166; }
+
+/* Summary card (CONCLUSION): grade, score and rank, one good deed, one naughty deed, four numbers. It is the share PNG. */
+.flow-recap-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
+.flow-recap-copy .flow-recap-summary-score { flex: none; font-size: 13px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.flow-recap-summary-score b { font-family: 'Santa Headline', sans-serif; font-size: 26px; color: #d9362b; }
+.flow-recap-slots { display: grid; gap: 5px; }
+.flow-recap-slot { min-width: 0; padding: 6px 10px; border-radius: 10px; }
+.flow-recap-slot.is-nice { border: 2px solid #d9362b; background: #fff; color: #242424; }
+.flow-recap-slot.is-naughty { border: 2px solid #242424; background: #242424; color: #fff; }
+.flow-recap-copy .flow-recap-slot-head { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; line-height: 1.35; }
+.flow-recap-slot.is-nice .flow-recap-slot-head svg { color: #d9362b; }
+.flow-recap-copy .flow-recap-slot-body { margin-top: 2px !important; font-size: 15px; font-weight: 900; line-height: 1.35; }
+.flow-recap-copy .flow-recap-slot-body.is-quote::before { content: "“"; }
+.flow-recap-copy .flow-recap-slot-body.is-quote::after { content: "”"; }
+.flow-recap-card.is-conclusion .flow-recap-copy { gap: 5px; padding-top: 4px; }
+.flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { font-size: clamp(26px, 9cqi, 36px); }
+.flow-recap-card.is-conclusion .flow-recap-highlights dd { font-size: 15px; }
+@container recap (max-width: 340px) {
+ .flow-recap-art.is-side { flex-basis: 96px; height: 96px; }
+ .flow-recap-side { font-size: 12px; padding: 4px 9px 4px 7px; }
+ .flow-recap-card.is-conclusion .flow-recap-copy { gap: 4px; }
+ .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { font-size: 24px; }
+ .flow-recap-summary-score b { font-size: 22px; }
+ .flow-recap-slot { padding: 4px 8px; }
+ .flow-recap-copy .flow-recap-slot-head { font-size: 11px; }
+ .flow-recap-copy .flow-recap-slot-body { font-size: 13px; }
+ .flow-recap-card.is-conclusion .flow-recap-highlights dd { font-size: 13px; }
+ .flow-recap-road li { padding: 3px 8px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .flow-recap-progress > span > i { animation: none !important; }
+ .flow-recap-card.is-staged .flow-recap-side { animation: none !important; }
+}
+.flow-recap-copy .flow-recap-rarity { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: #242424; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }

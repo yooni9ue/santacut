@@ -2,7 +2,23 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import { formatDeliveryDate, type RecapBand, type RecapCard, type RecapChart, type RecapHighlight } from "@/lib/results";
+import { evidenceSide, scopeYear, sentAtLabel, type AnalysisScope, type RecapBand, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapSide, type RecapSlot } from "@/lib/results";
+
+type EvidenceCard = Extract<RecapCard, { kind: RecapEvidenceKind }>;
+export const isEvidence = (card: RecapCard): card is EvidenceCard => card.kind === "REASON" || card.kind === "CUT" || card.kind === "KEEP";
+/** Word printed on the side tag; the tag also carries a ribbon or coal mark so the side never rests on color alone. */
+export const SIDE_WORD: Record<RecapSide, string> = { NICE: "착한 짓", NAUGHTY: "나쁜 짓" };
+
+/**
+ * Kicker on a good or naughty deed card. New decks send "착한 짓 1" / "나쁜 짓"; decks saved before the side kickers keep their
+ * category kicker ("산타 픽 · 인정 부문") behind the side word so every card still says which side it is on.
+ */
+function evidenceKicker(card: EvidenceCard) {
+  const word = SIDE_WORD[evidenceSide(card)];
+  const kicker = card.kicker?.trim();
+  if (!kicker) return word;
+  return kicker.startsWith("착한 짓") || kicker.startsWith("나쁜 짓") ? kicker : `${word} · ${kicker}`;
+}
 
 /** Kicker printed on the card. Server kickers win; a missing one falls back to a generic name. */
 export function recapCardName(card: RecapCard) {
@@ -13,17 +29,17 @@ export function recapCardName(card: RecapCard) {
     case "CUTLINE": return "산타컷 표";
     case "REASON":
     case "CUT":
-    case "KEEP": return card.kicker || "산타 픽";
+    case "KEEP": return evidenceKicker(card);
     case "PERSONA": return card.kicker || "올해의 캐릭터";
     case "CONCLUSION": return "결론";
   }
 }
 
-/** Name for the progress buttons and the contents list; record cards add their teaser so they read apart. */
+/** Name for the contents list and the screen reader announcement; record cards add their teaser and deed cards their award so they read apart. */
 export function recapListName(card: RecapCard) {
   const name = recapCardName(card);
-  const teaser = card.kind === "STAT" ? card.teaser?.replace(/[….]+$/, "").trim() : "";
-  return teaser ? `${name} · ${teaser}` : name;
+  const extra = card.kind === "STAT" ? card.teaser?.replace(/[….]+$/, "").trim() : isEvidence(card) ? card.label?.trim() : "";
+  return extra ? `${name} · ${extra}` : name;
 }
 
 /**
@@ -42,21 +58,8 @@ export function RankText({ label, pending, className }: { label: string | null; 
 // Gift cut and band order come from backend GiftVerdict.CUT_HUNDREDTHS (6500) and GiftGrade.
 const GIFT_CUT = 65;
 const BELOW_CUT_CODES = new Set(["ONE_STEP_SHORT", "OFF_LIST", "COAL"]);
+const DELIVERY_SIM_NOTE = "재미로 보는 배송 시뮬레이션이에요";
 const formatKoreanDay = (value: string) => new Date(value).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
-
-export type DeliveryReveal = { kind: "scheduled"; date: string; time: string } | { kind: "deferred"; note: string };
-
-/** The last card borrows the already-computed delivery answer from the verdict card. */
-export function deckDelivery(cards: RecapCard[]): DeliveryReveal | null {
-  const verdict = cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
-  if (!verdict) return null;
-  const label = verdict.delivery_label || (verdict.delivery_eta ? formatDeliveryDate(verdict.delivery_eta) : "");
-  if (label) {
-    const parts = /^(.*?일)\s+(.+)$/.exec(label.trim());
-    return { kind: "scheduled", date: parts?.[1] ?? "선물 도착 예정", time: parts?.[2] ?? label };
-  }
-  return verdict.delivery_note ? { kind: "deferred", note: verdict.delivery_note } : null;
-}
 
 // Big values are up to 10 characters (emoji count as one); longer ones step down so they stay on one or two lines.
 const bigSize = (value: string) => { const length = Array.from(value).length; return length > 8 ? "is-long" : length > 5 ? "is-medium" : ""; };
@@ -74,7 +77,7 @@ function prefersReducedMotion() {
  * Counts the first number in the server text up from zero, then settles on the exact server text.
  * The first render and every static render (export, reduced motion, tap-to-skip) is the final text.
  */
-function CountUp({ text, animate }: { text: string; animate: boolean }) {
+function CountUp({ text, animate, at = VALUE_AT }: { text: string; animate: boolean; at?: number }) {
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
     const match = /\d[\d,]*(?:\.(\d+))?/.exec(text);
@@ -84,7 +87,7 @@ function CountUp({ text, animate }: { text: string; animate: boolean }) {
     const format = new Intl.NumberFormat("en-US", { useGrouping: match[0].includes(","), minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     const render = (value: number) => text.slice(0, match.index) + format.format(value) + text.slice(match.index + match[0].length);
     let frame = 0;
-    const start = performance.now() + VALUE_AT * 1000;
+    const start = performance.now() + at * 1000;
     const duration = 900;
     const tick = (now: number) => {
       const progress = Math.min(1, Math.max(0, (now - start) / duration));
@@ -95,7 +98,7 @@ function CountUp({ text, animate }: { text: string; animate: boolean }) {
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); setShown(null); };
-  }, [text, animate]);
+  }, [text, animate, at]);
   return <>{animate && shown != null ? shown : text}</>;
 }
 
@@ -121,8 +124,9 @@ function Highlights({ items }: { items: RecapHighlight[] }) {
   return <dl className={`flow-recap-highlights ${items.length > 4 ? "is-dense" : ""}`} aria-label="올해 요약">{items.map((item, index) => <div key={`${item.label}-${index}`}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>;
 }
 
-function DeliveryArt() {
-  return <svg className="flow-arrival-gift" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+/** Gift box drawn on good deed cards. */
+function GiftArt() {
+  return <svg className="flow-side-art" viewBox="0 0 112 112" fill="none" aria-hidden="true">
     <circle cx="56" cy="56" r="50" fill="#FFE5A7" />
     <path d="M56 3v10M56 99v10M3 56h10M99 56h10M18 18l7 7M87 87l7 7M94 18l-7 7M25 87l-7 7" stroke="#C93429" strokeWidth="2.5" strokeLinecap="round" />
     <path d="M22 52h68v40H22z" fill="#C93429" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
@@ -132,17 +136,22 @@ function DeliveryArt() {
   </svg>;
 }
 
-function ArrivalReveal({ delivery }: { delivery: DeliveryReveal }) {
-  return <div className={`flow-arrival-panel ${delivery.kind === "deferred" ? "is-deferred" : ""}`}>
-    <span className="flow-arrival-drumroll" aria-hidden="true">두구두구<span>•••</span></span>
-    <span className="flow-arrival-ta-da" aria-hidden="true">{delivery.kind === "scheduled" ? "짠!" : "내년에!"}</span>
-    <div className="flow-arrival-answer">
-      <span className="flow-arrival-label">{delivery.kind === "scheduled" ? "SANTA DELIVERY · 선물 도착 예정" : "SANTA DELIVERY · 산타의 안내"}</span>
-      {delivery.kind === "scheduled" ? <><span className="flow-arrival-date">{delivery.date}</span><strong className="flow-arrival-time">{delivery.time}</strong><span className="flow-arrival-caption">굴뚝 도착 · 산타 썰매 배차 완료</span></>
-        : <strong className="flow-arrival-note">{delivery.note}</strong>}
-    </div>
-    <DeliveryArt />
-  </div>;
+/** Lumps of coal drawn on naughty deed cards. */
+function CoalArt() {
+  return <svg className="flow-side-art" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+    <circle cx="56" cy="56" r="50" fill="#3A3835" />
+    <path d="M20 84c4-14 14-22 26-22 6-10 22-12 30-2 12 0 20 10 18 24Z" fill="#1A1918" stroke="#F1EFE9" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M36 62c2-10 10-16 19-15 8 1 13 8 12 15" fill="#2A2927" stroke="#F1EFE9" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M42 74l6-4m16 6 7-5m-30 13 5-1m28 0 6 1" stroke="#8A8780" strokeWidth="2" strokeLinecap="round" />
+    <path d="m82 30 3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" fill="#FFD166" />
+  </svg>;
+}
+
+/** Small ribbon or coal mark next to the side word on tags. */
+export function SideMark({ side }: { side: RecapSide }) {
+  return side === "NICE"
+    ? <svg className="flow-side-mark" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 7C5 6.6 3 5.4 3 3.7 3 2.7 3.8 2 4.6 2 6.6 2 8 5 8 7Zm0 0c3-.4 5-1.6 5-3.3C13 2.7 12.2 2 11.4 2 9.4 2 8 5 8 7Zm0 0-3 7m3-7 3 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    : <svg className="flow-side-mark" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 13c.6-2.6 2.4-4 4.4-4 1-1.8 3.8-2.1 5.2-.4 2 0 3.4 1.8 3 4.4Z" fill="currentColor" /><path d="M5 9c.3-1.8 1.7-2.8 3.3-2.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>;
 }
 
 /** Supporting facts under the big value: a dense dot list that fills the lower half of the card. */
@@ -164,13 +173,8 @@ function Ranking({ items, step }: { items?: string[]; step: number }) {
   })}</ol>;
 }
 
-function RecapQuote({ quote, chip }: { quote: string | null; chip: string | null }) {
-  if (!quote) return chip ? <p className="flow-recap-chip is-giant">{chip}</p> : null;
-  return <><p className="flow-recap-bubble">{quote}</p>{chip && <p className="flow-recap-chip">{chip}</p>}</>;
-}
-
 /** Card body. `live` turns on the reveal timeline; exports and tests pass false and get the final state. */
-function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean; delivery?: DeliveryReveal | null }) {
+function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean }) {
   switch (card.kind) {
     case "NUMBERS": return <>
       <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
@@ -178,7 +182,7 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
       {card.comparison && <p className="flow-recap-boxcap is-accent flow-beat" style={after(0)}>{card.comparison}</p>}
       {card.streak_line && <p className="flow-recap-streak flow-beat" style={after(1)}>{card.streak_line}</p>}
       <Details items={card.details} step={2} />
-      <p className="flow-recap-aside flow-beat" style={after(3)}>{card.santa_aside}</p>
+      {card.santa_aside && <p className="flow-recap-aside flow-beat" style={after(3)}>{card.santa_aside}</p>}
     </>;
     case "STAT": {
       const reveal = card.reveal === "COUNT_UP" ? "count-up" : card.reveal === "SLOT" ? "slot" : card.reveal === "FLIP" ? "flip" : "plain";
@@ -187,11 +191,11 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
         <strong className={`flow-recap-big flow-beat is-${reveal} ${bigSize(card.big_value)}`} style={beat(VALUE_AT)}><CountUp text={card.big_value} animate={live && reveal === "count-up"} /></strong>
         {card.chart && <div className="flow-beat" style={after(0)}><BarChart chart={card.chart} /></div>}
         <Ranking items={card.ranking} step={0} />
-        <p className="flow-recap-caption flow-beat" style={after(1)}>{card.caption}</p>
+        {card.caption && <p className="flow-recap-caption flow-beat" style={after(1)}>{card.caption}</p>}
         {card.comparison && <p className="flow-recap-boxcap is-accent flow-beat" style={after(2)}>{card.comparison}</p>}
         {card.secondary_line && <p className="flow-recap-secondary flow-beat" style={after(3)}>{card.secondary_line}</p>}
         <Details items={card.details} step={4} />
-        <p className="flow-recap-aside flow-beat" style={after(5)}>{card.santa_aside}</p>
+        {card.santa_aside && <p className="flow-recap-aside flow-beat" style={after(5)}>{card.santa_aside}</p>}
       </>;
     }
     case "VERDICT": {
@@ -206,10 +210,11 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
         <p className="flow-recap-grade flow-beat" style={rest(0)}>{card.grade}</p>
         <div className="flow-beat" style={rest(1)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip is-big" /></div>
         <p className="flow-recap-line flow-beat" style={rest(2)}>{card.verdict_line}</p>
-        <div className="flow-recap-chips flow-beat" style={rest(3)}><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span></div>
-        {card.delivery_label ? <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>{card.delivery_label} 굴뚝 도착</b><span>산타 썰매 배차 완료</span></p>
+        <div className="flow-recap-chips flow-beat" style={rest(3)}><span>{card.score_text}점</span><span>선물 컷 {card.cut}점</span><span>컷 {card.cut_distance}</span></div>
+        {/* The arrival is a fun simulation and nothing is shipped, so the note sits right under it (owner report 2026-12-10). */}
+        {card.delivery_label ? <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>{card.delivery_label} 굴뚝 도착</b><span>{DELIVERY_SIM_NOTE}</span></p>
           : card.delivery_note ? <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>{card.delivery_note}</b></p>
-            : card.delivery_eta && <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>선물 도착 {formatKoreanDay(card.delivery_eta)}</b></p>}
+            : card.delivery_eta && <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>선물 도착 {formatKoreanDay(card.delivery_eta)}</b><span>{DELIVERY_SIM_NOTE}</span></p>}
         {card.bands && card.bands.length > 0 && <div className="flow-beat" style={rest(4)}><MiniBands bands={card.bands} scoreText={card.score_text} cut={card.cut} /></div>}
       </>;
     }
@@ -227,13 +232,21 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
     }
     case "REASON":
     case "CUT":
-    case "KEEP": return <>
-      {card.dim_tag && <span className="flow-recap-tag">{card.dim_tag}</span>}
-      <RecapQuote quote={card.quote} chip={card.chip_text} />
-      {card.chip_note && <p className="flow-recap-chip-note">{card.chip_note}</p>}
-      <h3 className="flow-recap-label">{card.label}</h3>
-      {card.line && <p className="flow-recap-line">{card.line}</p>}
-    </>;
+    case "KEEP": {
+      // Award first, then the big quote (or the count when there is no quote), its evidence and date, then the writer's line.
+      const chip = card.chip_text?.trim() || null;
+      const sent = sentAtLabel(card.sent_at);
+      return <>
+        {card.dim_tag && <span className="flow-recap-tag">{card.dim_tag}</span>}
+        {card.label && <h3 className="flow-recap-label flow-beat" style={beat(0.2)}>{card.label}</h3>}
+        {card.quote ? <p className="flow-recap-bubble flow-beat is-rise" style={beat(0.6)}>{card.quote}</p>
+          : chip && <p className="flow-recap-chip is-giant flow-beat is-pop" style={beat(0.6)}><CountUp text={chip} animate={live} at={0.6} /></p>}
+        {card.quote && chip && <p className="flow-recap-chip flow-beat" style={beat(1.1)}><CountUp text={chip} animate={live} at={1.1} /></p>}
+        {card.chip_note && <p className="flow-recap-chip-note flow-beat" style={beat(1.3)}>{card.chip_note}</p>}
+        {sent && <p className="flow-recap-sent flow-beat" style={beat(1.4)}><span>보낸 때</span><time dateTime={card.sent_at ?? undefined}>{sent}</time></p>}
+        {card.line && <p className="flow-recap-line flow-beat" style={beat(1.7)}>{card.line}</p>}
+      </>;
+    }
     case "PERSONA": {
       const traits = card.traits ?? [];
       return <>
@@ -243,43 +256,100 @@ function RecapContent({ card, rank, pending, live, delivery }: { card: RecapCard
         {traits.map((trait, index) => <li key={`${trait}-${index}`}>{trait}</li>)}
         {card.hero_chip_text && <li className="is-hero">{card.hero_chip_text}</li>}
       </ul>}
-      <p className="flow-recap-archetype"><span>산타 유형</span><b>{card.archetype_name}</b>{card.type_percent != null && <em>이 유형 {card.type_percent}%</em>}</p>
+      {/* rarity_line (server) already carries the type share with its population, so it replaces the bare percent chip. */}
+      <p className="flow-recap-archetype"><span>산타 유형</span><b>{card.archetype_name}</b>{!card.rarity_line && card.type_percent != null && <em>이 유형 {card.type_percent}%</em>}</p>
+      {card.rarity_line && <p className="flow-recap-rarity">{card.rarity_line}</p>}
       {card.hero_quote && <p className="flow-recap-bubble">{card.hero_quote}</p>}
     </>;
     }
-    case "CONCLUSION": return <>
-      <h3 className="flow-recap-band">{card.grade}</h3>
-      <p className="flow-recap-title">{card.title} · {card.archetype_name}</p>
-      <RankText label={rank} pending={pending} className="flow-recap-rank-chip" />
-      {card.hero_quote && <p className="flow-recap-bubble">{card.hero_quote}</p>}
-      <Highlights items={card.highlights ?? []} />
-      <p className="flow-recap-line">{card.final_line}</p>
-      {!delivery && <div className="flow-recap-chips"><span>{card.score_text}점</span><span>컷 {card.cut_distance}</span>{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}{card.hero_chip_text && <span>{card.hero_chip_text}</span>}</div>}
-      {!delivery && card.santa_memo && <p className="flow-recap-memo">{card.santa_memo}</p>}{!delivery && <p className="flow-recap-friend">{card.friend_call}</p>}
-      <p className="flow-recap-hashtags">#산타컷 #{card.band_tag}</p>
-    </>;
+    case "CONCLUSION": {
+      // The share card: grade, score and rank, one good deed, one naughty deed, then the year in four numbers.
+      // The hero quote only stands in when the server found neither deed (best_nice and worst_naughty both null).
+      const nice = card.best_nice ?? null;
+      const naughty = card.worst_naughty ?? null;
+      return <>
+        <div className="flow-recap-summary-head flow-beat" style={beat(0)}>
+          <h3 className="flow-recap-band">{card.grade}</h3>
+          <p className="flow-recap-summary-score"><b>{card.score_text}</b>점</p>
+        </div>
+        <div className="flow-beat" style={beat(0.3)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip" /></div>
+        <div className="flow-recap-slots">
+          <SummarySlot side="NICE" slot={nice} style={beat(0.6)} />
+          <SummarySlot side="NAUGHTY" slot={naughty} style={beat(0.9)} />
+        </div>
+        {!nice && !naughty && card.hero_quote && <p className="flow-recap-bubble">{card.hero_quote}</p>}
+        <p className="flow-recap-title flow-beat" style={beat(1.2)}>{card.title} · {card.archetype_name}</p>
+        {(card.highlights?.length ?? 0) > 0 && <div className="flow-beat" style={beat(1.3)}><Highlights items={card.highlights!.slice(0, 4)} /></div>}
+        <p className="flow-recap-line flow-beat" style={beat(1.5)}>{card.final_line}</p>
+        <div className="flow-recap-chips flow-beat" style={beat(1.6)}><span>컷 {card.cut_distance}</span>{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}{card.hero_chip_text && <span>{card.hero_chip_text}</span>}</div>
+        {card.santa_memo && <p className="flow-recap-memo flow-beat" style={beat(1.7)}>{card.santa_memo}</p>}
+        <p className="flow-recap-friend flow-beat" style={beat(1.8)}>{card.friend_call}</p>
+        <p className="flow-recap-hashtags flow-beat" style={beat(1.8)}>#산타컷 #{card.band_tag}</p>
+      </>;
+    }
     default: return null;
   }
 }
 
-export function RecapFace({ card, deckRank, skin, pending, delivery, live = false }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; delivery?: DeliveryReveal | null; live?: boolean }) {
+/** One deed slot on the summary card; a missing side says so instead of leaving a hole. */
+function SummarySlot({ side, slot, style }: { side: RecapSide; slot: RecapSlot | null; style: CSSProperties }) {
+  const word = SIDE_WORD[side];
+  const chip = slot?.chip_text?.trim() || null;
+  return <section className={`flow-recap-slot is-${side.toLowerCase()} flow-beat`} style={style} aria-label={`올해의 ${word}`}>
+    <p className="flow-recap-slot-head"><SideMark side={side} />{slot ? <span>올해의 {word}{slot.label ? <b> · {slot.label}</b> : null}</span> : <span>{word} · 산타가 못 찾았어요</span>}</p>
+    {slot?.quote ? <p className="flow-recap-slot-body is-quote">{slot.quote}</p> : chip && <p className="flow-recap-slot-body">{chip}</p>}
+  </section>;
+}
+
+export function RecapFace({ card, deckRank, skin, pending, live = false }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; live?: boolean }) {
   const rank = card.rank_label || deckRank;
+  const side = isEvidence(card) ? evidenceSide(card) : null;
   return <>
     <div className="flow-recap-card-top"><span>산타컷</span><RankText label={rank} pending={pending} /></div>
-    <p className="flow-recap-kicker">{recapCardName(card)}</p>
-    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} delivery={delivery} /></div>
-    {card.kind === "CONCLUSION" && delivery ? <div className="flow-recap-art is-arrival"><ArrivalReveal delivery={delivery} /></div>
-      : card.kind !== "CUTLINE" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
+    {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{recapCardName(card)}</span></p>
+      : <p className="flow-recap-kicker">{recapCardName(card)}</p>}
+    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} /></div>
+    {side ? <div className="flow-recap-art is-side" aria-hidden="true">{side === "NICE" ? <GiftArt /> : <CoalArt />}</div>
+      : card.kind !== "CUTLINE" && card.kind !== "CONCLUSION" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
     <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
   </>;
 }
 
+/**
+ * Opening card drawn by the screen from scope (recap deck design §4.0): the year, how many messages Santa read, and the road ahead.
+ * Not part of the server deck, so it is never saved as a PNG or shared.
+ */
+export function CoverFace({ scope, live = false }: { scope: AnalysisScope; live?: boolean }) {
+  const count = `${scope.analyzed_message_count.toLocaleString("ko-KR")}개`;
+  return <>
+    <div className="flow-recap-card-top"><span>산타컷</span><span>{scopeYear(scope)} RECAP</span></div>
+    <p className="flow-recap-kicker">올해의 산타 리캡</p>
+    <div className="flow-recap-copy">
+      <p className="flow-recap-boxcap flow-beat" style={beat(0)}>산타가 {scopeYear(scope)}년 대화를 읽었어요</p>
+      <div className="flow-recap-burst flow-beat is-pop" style={beat(VALUE_AT)}><strong className={`flow-recap-big ${bigSize(count)}`}><CountUp text={count} animate={live} /></strong></div>
+      {scope.sampled && <p className="flow-recap-caption flow-beat" style={after(0)}>이 가운데 {scope.sampled_message_count.toLocaleString("ko-KR")}개로 채점했어요</p>}
+      <ol className="flow-recap-road flow-beat" style={after(1)} aria-label="이어지는 카드">
+        <li className="is-nice"><SideMark side="NICE" />착한 짓</li>
+        <li className="is-naughty"><SideMark side="NAUGHTY" />나쁜 짓</li>
+        <li>산타 판정</li>
+      </ol>
+      <p className="flow-recap-aside flow-beat" style={after(2)}>착한 짓부터 볼게요</p>
+    </div>
+    <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={false} /></div>
+    <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
+  </>;
+}
+export const COVER_NAME = "표지";
+
 /** Cards that play a reveal timeline; the rest render in their final state right away. */
-export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "VERDICT", "CONCLUSION"]);
+export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "REASON", "CUT", "KEEP", "VERDICT", "CONCLUSION"]);
 
 /** Article classes shared by the live card and the export copy so both paint the same skin. */
 export function recapCardClass(card: RecapCard, skin: string) {
   const stat = card.kind === "STAT" ? ` is-stat-${String(card.stat ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
   const dense = (card.kind === "STAT" && ((card.ranking?.length ?? 0) > 0 || (card.details?.length ?? 0) > 1)) || (card.kind === "NUMBERS" && (card.details?.length ?? 0) > 1) ? " is-dense" : "";
-  return `flow-recap-card is-${card.kind.toLowerCase()}${stat}${dense} ${skin === "COAL" ? "is-coal" : ""}`;
+  // One stat and nothing under it (no chart, no TOP 5, at most one fact) gets the big centred Wrapped layout.
+  const solo = card.kind === "STAT" && !card.chart && !(card.ranking?.length) && (card.details?.length ?? 0) <= 1 ? " is-solo" : "";
+  const side = isEvidence(card) ? ` is-side-${evidenceSide(card).toLowerCase()}` : "";
+  return `flow-recap-card is-${card.kind.toLowerCase()}${stat}${dense}${solo}${side} ${skin === "COAL" ? "is-coal" : ""}`;
 }

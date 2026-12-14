@@ -3,9 +3,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
+import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type AnalysisScope, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
 import { cards, recap } from "@/test/recap-deck";
-import { ResultExtras } from "./result-extras";
+import { AUTO_ADVANCE_LONG_MS, AUTO_ADVANCE_MS, REVEAL_MS, ResultExtras } from "./result-extras";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -19,6 +19,12 @@ function renderDeck(data: RecapResponse) {
 const card = () => screen.getByRole("region", { name: "팩폭 산타 카드" }).querySelector<HTMLElement>(".flow-recap-stage .flow-recap-card")!;
 const counter = () => screen.getByText("지금 카드").parentElement!;
 const goTo = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** Opens the contents list and picks the row whose text starts with the two-digit slide number. */
+function jumpTo(slide: number) {
+  if (!screen.queryByLabelText("카드 목차")) goTo("목차");
+  const row = within(screen.getByLabelText("카드 목차")).getAllByRole("button").find(button => button.textContent?.startsWith(String(slide).padStart(2, "0")));
+  fireEvent.click(row!);
+}
 
 /** A report an older result may still carry; the page must never draw it (owner decision 2026-12-14). */
 const report: RecapReport = {
@@ -75,29 +81,30 @@ test("prev and next walk every card in server order and stop at both ends", asyn
     expect(counter()).toHaveTextContent(`${String(index + 1).padStart(2, "0")} / 08`);
     if (index < cards.length - 1) goTo("다음 →");
   }
-  expect(kickers).toEqual(["올해의 숫자", "올해의 기록", "올해의 기록", "산타 픽 · 인정 부문", "산타 픽 · 뻔뻔 부문", "올해의 단톡 캐릭터", "최종 판정", "결론"]);
+  expect(kickers).toEqual(["올해의 숫자", "올해의 기록", "올해의 기록", "착한 짓", "나쁜 짓", "올해의 단톡 캐릭터", "최종 판정", "결론"]);
   expect(screen.getByRole("button", { name: "다음 →" })).toBeDisabled();
   goTo("← 이전");
   expect(counter()).toHaveTextContent("07 / 08");
-  goTo("1번째 카드 올해의 숫자");
+  jumpTo(1);
   expect(counter()).toHaveTextContent("01 / 08");
-  expect(screen.getByRole("button", { name: "1번째 카드 올해의 숫자" })).toHaveAttribute("aria-current", "step");
 });
 
 test("the contents list names every card, jumps to the chosen one and closes", async () => {
   renderDeck(recap);
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  const toggle = screen.getByRole("button", { name: "전체 카드 보기" });
+  const toggle = screen.getByRole("button", { name: "목차" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const list = screen.getByLabelText("전체 카드 목록");
+  const list = screen.getByLabelText("카드 목차");
   expect(within(list).getAllByRole("button").map(button => button.textContent)).toEqual([
     "01올해의 숫자", "02올해의 기록 · 올해 가장 자주 출몰한 시간은", "03올해의 기록 · 올해 제일 많이 친 입버릇은",
-    "04산타 픽 · 인정 부문", "05산타 픽 · 뻔뻔 부문", "06올해의 단톡 캐릭터", "07최종 판정", "08결론",
+    "04착한 짓 · 약속발사상", "05나쁜 짓 · 물음표장인상", "06올해의 단톡 캐릭터", "07최종 판정", "08결론",
   ]);
+  expect(within(list).getByRole("button", { name: "04착한 짓 · 약속발사상" })).toHaveClass("is-nice");
+  expect(within(list).getByRole("button", { name: "05나쁜 짓 · 물음표장인상" }).querySelector("svg.flow-side-mark")).not.toBeNull();
   fireEvent.click(within(list).getByRole("button", { name: "06올해의 단톡 캐릭터" }));
-  expect(screen.queryByLabelText("전체 카드 목록")).toBeNull();
+  expect(screen.queryByLabelText("카드 목차")).toBeNull();
   expect(counter()).toHaveTextContent("06 / 08");
   expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 단톡 캐릭터");
 });
@@ -111,7 +118,10 @@ test("a tap on a staged card skips its reveal to the final state", async () => {
   expect(card()).toHaveTextContent("3,412개");
   goTo("다음 →");
   expect(card()).toHaveClass("is-staged");
-  goTo("4번째 카드 산타 픽 · 인정 부문");
+  // Good and naughty deeds play their reveal too; the persona card does not.
+  jumpTo(4);
+  expect(card()).toHaveClass("is-staged", "is-side-nice");
+  jumpTo(6);
   expect(card()).not.toHaveClass("is-staged");
 });
 
@@ -186,13 +196,15 @@ test("vertical and short swipes keep the current card", async () => {
   }
 });
 
-test("record cards carry their teaser in the card buttons and evidence without a kicker falls back to 산타 픽", async () => {
-  const bare = { ...cards[4], kicker: undefined } as RecapCard;
+test("record cards carry their teaser in the contents and an old deed card without kicker or side falls back to its kind", async () => {
+  const bare = { ...cards[4], kicker: undefined, side: undefined } as RecapCard;
   renderDeck({ ...recap, cards: [cards[1], { ...bare, index: 1 } as RecapCard] });
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(screen.getByRole("button", { name: "1번째 카드 올해의 기록 · 올해 가장 자주 출몰한 시간은" })).toBeInTheDocument();
-  goTo("2번째 카드 산타 픽");
-  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent(/^산타 픽$/);
+  goTo("목차");
+  expect(within(screen.getByLabelText("카드 목차")).getByRole("button", { name: "01올해의 기록 · 올해 가장 자주 출몰한 시간은" })).toBeInTheDocument();
+  jumpTo(2);
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent(/^나쁜 짓$/);
+  expect(card()).toHaveClass("is-side-naughty");
 });
 
 test("while the card writer is still going a writing slot closes the deck, share tools wait, and written cards replace it", async () => {
@@ -205,16 +217,16 @@ test("while the card writer is still going a writing slot closes the deck, share
   expect(screen.queryByRole("link", { name: "결론 카드 공유하기" })).toBeNull();
   // The gift verdict and score are known from the start, before the ruling cards are written.
   expect(region.querySelector(".flow-gift-verdict-score")).toHaveTextContent(/^72\.40점$/);
-  goTo("4번째 카드 산타가 쓰는 중인 카드");
-  const slot = within(region).getByRole("article", { name: "산타가 쓰는 중인 카드" });
+  jumpTo(4);
+  const slot = within(region).getByRole("article", { name: "4장 가운데 4장, 산타가 쓰는 중인 카드" });
   expect(slot).toHaveAttribute("aria-busy", "true");
   expect(slot.querySelectorAll(".flow-recap-placeholder").length).toBeGreaterThan(0);
   expect(screen.getByRole("button", { name: "다음 →" })).toBeDisabled();
 
   act(() => { client.setQueryData(["me", "recap"], { ...early, cards, recap_pending: false }); });
   await waitFor(() => expect(counter()).toHaveTextContent("04 / 08"));
-  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("산타 픽 · 인정 부문");
-  expect(within(region).queryByRole("article", { name: "산타가 쓰는 중인 카드" })).toBeNull();
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("착한 짓");
+  expect(within(region).queryByRole("article", { name: /산타가 쓰는 중인 카드/ })).toBeNull();
   expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
   expect(screen.getByRole("button", { name: "결론 카드 저장" })).toBeInTheDocument();
 });
@@ -291,4 +303,166 @@ test("while the recap stream is live the page only polls slowly and the pushed f
     await waitFor(() => expect(counter()).toHaveTextContent("01 / 08"));
     expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
   } finally { vi.useRealTimers(); }
+});
+
+const scope: AnalysisScope = { file_message_count: 10_909, file_first_date: "2019-04-01", file_last_date: "2026-12-07", period_start: "2026-01-01", period_end: "2026-12-07",
+  analyzed_message_count: 8_812, analyzed_self_count: 412, sampled: false, sampled_message_count: 8_812, sampled_self_count: 412 };
+const progress = () => screen.getByRole("progressbar", { name: "카드 진행" });
+function setReducedMotion(reduce: boolean) {
+  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: (query: string) => ({ matches: reduce && query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} }) });
+}
+afterEach(() => { Reflect.deleteProperty(window, "matchMedia"); vi.useRealTimers(); });
+
+test("the deck has one progress bar with a segment per card, marking good and naughty deeds, and announces each card", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  expect(progress()).toHaveAttribute("aria-valuenow", "1");
+  expect(progress()).toHaveAttribute("aria-valuemax", "8");
+  expect(progress()).toHaveAttribute("aria-valuetext", "8장 가운데 1장 · 올해의 숫자");
+  const segments = progress().querySelectorAll(":scope > span");
+  expect(segments).toHaveLength(8);
+  expect(segments[3]).toHaveClass("is-nice");
+  expect(segments[4]).toHaveClass("is-naughty");
+  expect(progress().querySelectorAll("button")).toHaveLength(0);
+  jumpTo(5);
+  expect(progress()).toHaveAttribute("aria-valuetext", "8장 가운데 5장 · 나쁜 짓 · 물음표장인상");
+  expect(segments[3]).toHaveClass("is-done");
+  expect(screen.getByText("8장 가운데 5장, 나쁜 짓 · 물음표장인상")).toHaveAttribute("aria-live", "polite");
+  expect(card()).toHaveAttribute("aria-roledescription", "카드");
+  expect(card()).toHaveAccessibleName("8장 가운데 5장, 나쁜 짓 · 물음표장인상");
+});
+
+test("with a scope the cover opens the deck, and without one the first server card does", async () => {
+  renderDeck({ ...recap, scope });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(counter()).toHaveTextContent("01 / 09");
+  expect(card()).toHaveClass("is-cover");
+  expect(card()).toHaveTextContent("산타가 2026년 대화를 읽었어요");
+  expect(card()).toHaveTextContent("8,812개");
+  goTo("다음 →");
+  expect(card()).toHaveClass("is-numbers");
+  // The cover is not a server card, so sharing still counts the server deck.
+  expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
+});
+
+test("a tap on the left third goes back, the rest of the card goes on, and arrow keys do the same", async () => {
+  setReducedMotion(true);
+  renderDeck(recap);
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const stage = region.querySelector<HTMLElement>(".flow-recap-stage")!;
+  vi.spyOn(stage, "getBoundingClientRect").mockReturnValue({ left: 0, width: 300, top: 0, height: 533, right: 300, bottom: 533, x: 0, y: 0, toJSON: () => ({}) });
+  fireEvent.click(card(), { clientX: 250 });
+  expect(counter()).toHaveTextContent("02 / 08");
+  fireEvent.click(card(), { clientX: 150 });
+  expect(counter()).toHaveTextContent("03 / 08");
+  fireEvent.click(card(), { clientX: 60 });
+  expect(counter()).toHaveTextContent("02 / 08");
+  fireEvent.keyDown(stage, { key: "ArrowRight" });
+  expect(counter()).toHaveTextContent("03 / 08");
+  fireEvent.keyDown(stage, { key: "ArrowLeft" });
+  fireEvent.keyDown(stage, { key: "ArrowLeft" });
+  fireEvent.keyDown(stage, { key: "ArrowLeft" });
+  expect(counter()).toHaveTextContent("01 / 08");
+  expect(stage).toHaveAttribute("tabindex", "0");
+});
+
+test("under reduced motion there is no reveal, no auto-advance and no pause button", async () => {
+  setReducedMotion(true);
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card()).not.toHaveClass("is-staged");
+  expect(screen.queryByRole("button", { name: "멈춤" })).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 3));
+  expect(counter()).toHaveTextContent("01 / 08");
+});
+
+test("the deck moves on by itself after the dwell time, pauses on the pause button with the time left kept, and stops at the last card", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderDeck({ ...recap, cards: cards.slice(0, 3) });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const first = AUTO_ADVANCE_MS + REVEAL_MS;
+  await act(() => vi.advanceTimersByTimeAsync(first - 1_000));
+  expect(counter()).toHaveTextContent("01 / 03");
+  expect(progress().querySelector(".is-active i")).toHaveClass("is-running");
+  const pause = screen.getByRole("button", { name: "멈춤" });
+  expect(pause).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(pause);
+  expect(screen.getByRole("button", { name: "재생" })).toHaveAttribute("aria-pressed", "true");
+  expect(progress().querySelector(".is-active i")).toHaveClass("is-paused");
+  await act(() => vi.advanceTimersByTimeAsync(first * 2));
+  expect(counter()).toHaveTextContent("01 / 03");
+  fireEvent.click(screen.getByRole("button", { name: "재생" }));
+  await act(() => vi.advanceTimersByTimeAsync(1_200));
+  expect(counter()).toHaveTextContent("02 / 03");
+  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS + REVEAL_MS));
+  expect(counter()).toHaveTextContent("03 / 03");
+  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 3));
+  expect(counter()).toHaveTextContent("03 / 03");
+  expect(progress().querySelector(".is-active i")).toHaveClass("is-full");
+  expect(screen.getByRole("button", { name: /처음부터 다시 보기/ })).toBeInTheDocument();
+});
+
+test("a hidden tab, an open contents list and a held press all pause the deck, and a long press does not count as a tap", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let hidden = false;
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  try {
+    renderDeck({ ...recap, cards: cards.slice(0, 3) });
+    const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+    const first = AUTO_ADVANCE_MS + REVEAL_MS;
+    hidden = true;
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await act(() => vi.advanceTimersByTimeAsync(first * 2));
+    expect(counter()).toHaveTextContent("01 / 03");
+    hidden = false;
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    goTo("목차");
+    await act(() => vi.advanceTimersByTimeAsync(first * 2));
+    expect(counter()).toHaveTextContent("01 / 03");
+    goTo("목차");
+    const stage = region.querySelector<HTMLElement>(".flow-recap-stage")!;
+    fireEvent.click(card());
+    expect(card()).not.toHaveClass("is-staged");
+    fireEvent.pointerDown(stage);
+    await act(() => vi.advanceTimersByTimeAsync(first * 2));
+    expect(counter()).toHaveTextContent("01 / 03");
+    fireEvent.pointerUp(stage);
+    fireEvent.click(card());
+    expect(counter()).toHaveTextContent("01 / 03");
+    await act(() => vi.advanceTimersByTimeAsync(first + 100));
+    expect(counter()).toHaveTextContent("02 / 03");
+  } finally {
+    Reflect.deleteProperty(document, "hidden");
+  }
+});
+
+test("auto-advance waits at the writing slot until the written cards land", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderDeck({ ...recap, cards: cards.slice(0, 1), recap_pending: true, ranking_pending: true });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_MS + REVEAL_MS + 100));
+  expect(counter()).toHaveTextContent("02 / 02");
+  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 2));
+  expect(counter()).toHaveTextContent("02 / 02");
+  expect(card()).toHaveAttribute("aria-busy", "true");
+});
+
+test("an older summary card without deed slots borrows the deck's first good and naughty cards; a null slot stays empty", async () => {
+  const { best_nice: _nice, worst_naughty: _naughty, ...legacy } = cards[7] as Extract<RecapCard, { kind: "CONCLUSION" }>;
+  void _nice; void _naughty;
+  renderDeck({ ...recap, cards: [...cards.slice(0, 7), legacy as RecapCard] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(8);
+  expect(within(card()).getByRole("region", { name: "올해의 착한 짓" })).toHaveTextContent("올해의 착한 짓 · 약속발사상");
+  expect(within(card()).getByRole("region", { name: "올해의 나쁜 짓" })).toHaveTextContent("올해의 나쁜 짓 · 물음표장인상");
+  expect(card()).not.toHaveTextContent(/null|undefined/);
+});
+
+test("a server summary with no naughty deed keeps that slot as not found", async () => {
+  renderDeck({ ...recap, cards: [cards[3], { ...cards[7], index: 1, worst_naughty: null } as RecapCard] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(2);
+  expect(within(card()).getByRole("region", { name: "올해의 나쁜 짓" })).toHaveTextContent("나쁜 짓 · 산타가 못 찾았어요");
 });
