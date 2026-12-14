@@ -53,6 +53,8 @@ test("the result opens with the verdict and keeps scope details and definitions 
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, definitions });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(region.firstElementChild).toHaveAccessibleName("산타 판정");
+  expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
+  expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
   const context = region.querySelector("details.flow-recap-context");
   expect(context).not.toHaveAttribute("open");
   expect(within(context as HTMLElement).getByRole("region", { name: "분석 범위" })).toHaveTextContent("2026년 대화만 분석했어요");
@@ -146,8 +148,8 @@ test("generation time shows only the score time in seconds with one decimal, nev
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(region.querySelector(".flow-recap-timing")).toHaveTextContent(/^생성 시간 점수 6\.4초$/);
   expect(region).not.toHaveTextContent("보고서");
-  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("생성 시점에 고정돼 새로고침해도 바뀌지 않아요");
-  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요");
+  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("점수와 판정은 생성 시점에 고정돼요");
+  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("선물 순서는 다른 참가자 결과에 따라 바뀔 수 있어요");
 });
 
 test("older recaps without timing show no generation time", async () => {

@@ -74,6 +74,9 @@ export interface RecapResponse {
   skin: "GIFT" | "COAL";
   score: number;
   score_text: string;
+  /** Explicit gift verdict and delivery order from newer recap APIs. */
+  gift_eligible?: boolean;
+  delivery_sequence?: number | null;
   share_text: string;
   rank: number | null;
   top_percent: number | null;

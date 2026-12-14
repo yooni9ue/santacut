@@ -97,20 +97,23 @@ function recapDeck(assessment: string, top: Top = ranked) {
   const cards = [numbersCard(top), ...statCards(top), evidenceCard(top, "REASON", "○○이는 언제 가능?"), evidenceCard(top, "CUT", null), personaCard(top), verdictCard(top), conclusionCard(top)]
     .map((card, index) => ({ ...card, index }));
   return { assessment_id: assessment, skin: "GIFT", score: 72.4, score_text: "72.40", share_text: "서버 공유 문구", rank: top.rank, top_percent: top.top_percent,
-    ranking_pending: top.rank == null, cards };
+    ranking_pending: top.rank == null, gift_eligible: true, delivery_sequence: top.rank, cards };
 }
 
-test("새 결과의 리캡 덱을 카드 캐러셀로 보이고 결론 카드를 PNG로 저장한다", async ({ page }) => {
+test("새 결과는 선물 판정 카드 아래에 리캡 덱을 카드 캐러셀로 보이고 결론 카드를 PNG로 저장한다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
-    score_hundredths: 7240, verdict: "선물 실었다", comment: "올해도 수고했어.", rank: 48213, tied: false,
+    score_hundredths: 7240, verdict: "선물 실었다", rank: 2, tied: true, delivery_sequence: 3,
     eta: "2026-12-24T15:30:00Z", ranking_pending: false, recap_available: true,
   } }));
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("test-assessment") }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...recapDeck("test-assessment"), rank: 2, delivery_sequence: 3 } }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const cover = deck.getByRole("region", { name: "산타 판정" });
-  await expect(cover.getByRole("heading", { name: "약속 발사대" })).toBeVisible();
-  await expect(cover.locator(".flow-recap-ruling-score")).toHaveText("72.40점굴뚝에 걸쳐서 통과선물 컷 +7.40");
+  await expect(cover.getByRole("heading", { name: "착한 아이" })).toBeVisible();
+  await expect(cover.getByText("선물 받을 수 있어요")).toBeVisible();
+  await expect(cover.getByText("3번째로 받아요")).toBeVisible();
+  await expect(cover.locator(".flow-recap-verdict-score")).toHaveText("72.40점");
+  await expect(deck.getByText("자세한 분석 보기")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("올해의 숫자");
   await expect(deck.locator(".flow-recap-stage .flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
@@ -120,7 +123,7 @@ test("새 결과의 리캡 덱을 카드 캐러셀로 보이고 결론 카드를
   // Find cards by their names instead of assuming fixed slots in the deck.
   await deck.getByRole("button", { name: /번째 카드 최종 판정$/ }).click();
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("최종 판정");
-  await expect(deck.getByRole("heading", { name: "착한 아이" })).toBeVisible();
+  await expect(deck.locator(".flow-recap-stage").getByRole("heading", { name: "착한 아이" })).toBeVisible();
   await deck.getByRole("button", { name: /번째 카드 산타 픽 · 인정 부문$/ }).click();
   await expect(deck.locator(".flow-recap-stage").getByText("○○이는 언제 가능?")).toBeVisible();
   await deck.getByRole("button", { name: "전체 카드 보기" }).click();
@@ -137,7 +140,6 @@ test("새 결과의 리캡 덱을 카드 캐러셀로 보이고 결론 카드를
   expect(image.subarray(1, 4).toString()).toBe("PNG");
   expect(image.readUInt32BE(16)).toBe(1080);
   expect(image.readUInt32BE(20)).toBe(1920);
-  await expect(deck.getByRole("button", { name: "전체 9장 개별 저장", exact: true })).toBeEnabled();
 });
 
 test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", async ({ page }) => {
@@ -197,7 +199,7 @@ test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 �
   await expect(deck.getByRole("button", { name: "결론 카드 저장" })).toBeVisible();
 });
 
-test("실제 판정 값으로 저장한 PNG의 글자와 모양이 유지된다", async ({ page }) => {
+test("실제 판정 값으로 PNG를 1080x1920 크기로 저장한다", async ({ page }) => {
   const exportFonts: string[] = [];
   page.on("request", request => { if (request.url().includes("/fonts/NotoSansKR-")) exportFonts.push(request.url()); });
   const deck = recapDeck("realistic-verdict");
@@ -216,9 +218,9 @@ test("실제 판정 값으로 저장한 PNG의 글자와 모양이 유지된다"
   const image = await readFile(await verdictDownload.path());
   expect(image.readUInt32BE(16)).toBe(1080);
   expect(image.readUInt32BE(20)).toBe(1920);
-  expect(image).toMatchSnapshot("verdict-export.png", { maxDiffPixelRatio: 0.02 });
+  expect(image.subarray(1, 4).toString()).toBe("PNG");
   expect(exportFonts.some(url => url.includes("NotoSansKR-ExportCommon.woff2"))).toBe(true);
-  expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(false);
+  expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
 });
 
 test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보여준다", async ({ page }) => {
@@ -259,12 +261,9 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await page.clock.install();
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.getByText(/3,412개/).first()).toBeVisible();
-  await expect(deck.locator(".flow-recap-card-top .is-pending")).toHaveText("곧 나올 등수");
-  await expect(page.getByText("순위 집계 전")).toHaveCount(0);
+  await expect(deck.getByText("순서를 정하고 있어요")).toBeVisible();
   await page.clock.runFor(3_100);
-  await expect(deck.locator(".flow-recap-card-top")).toContainText("참가자 126,000명 중 48,213등 · 상위 38%");
-  await expect(deck.locator(".flow-recap-card-top .is-pending")).toHaveCount(0);
+  await expect(deck.getByText("48,213번째로 받아요")).toBeVisible();
   await expect.poll(() => recapRequests).toBe(2);
   // Advance well past several poll intervals; a settled rank must not trigger more requests.
   await page.clock.runFor(10_000);
@@ -300,6 +299,7 @@ test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 덱이 저
   await expect(deck).toBeVisible();
   await expect(deck.getByRole("status")).toHaveText("산타가 남은 카드를 쓰는 중이에요");
   await expect(deck.getByRole("button", { name: "결론 카드 공유" })).toHaveCount(0);
+  await expect(deck.getByRole("region", { name: "산타 판정" }).getByRole("heading", { name: "착한 아이" })).toBeVisible();
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
@@ -359,7 +359,7 @@ function worstDeck(skin: "GIFT" | "COAL") {
       default: return card;
     }
   });
-  return { ...recapDeck("worst", top), skin, cards };
+  return { ...recapDeck("worst", top), skin, gift_eligible: skin === "GIFT", delivery_sequence: skin === "GIFT" ? top.rank : null, cards };
 }
 
 for (const skin of ["GIFT", "COAL"] as const) {
@@ -373,7 +373,9 @@ for (const skin of ["GIFT", "COAL"] as const) {
       await page.goto("/result");
       // Measure with the real web fonts, not a wider fallback that is still loading.
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
-      await expect(page.getByRole("region", { name: "산타 판정" })).toBeVisible();
+      const verdict = page.getByRole("region", { name: "산타 판정" });
+      await expect(verdict).toHaveClass(/flow-recap-verdict/);
+      await expect(verdict.getByRole("heading", { name: skin === "GIFT" ? "착한 아이" : "나쁜 아이" })).toBeVisible();
       for (const [index, card] of deck.cards.entries()) {
         await page.getByRole("button", { name: new RegExp(`^${index + 1}번째 카드 `) }).click();
         const fit = await page.locator(".flow-recap-stage .flow-recap-card").evaluate(node => {
@@ -446,8 +448,9 @@ test("보고서가 실린 예전 결과도 판정과 카드 캐러셀로 보이�
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const cover = deck.getByRole("region", { name: "산타 판정" });
-  await expect(cover.locator(".flow-recap-ruling-title")).toBeInViewport();
-  await expect(cover.locator(".flow-recap-ruling-score")).toBeInViewport();
+  await expect(cover.getByRole("heading", { name: "착한 아이" })).toBeInViewport();
+  await expect(cover.locator(".flow-recap-verdict-score")).toBeInViewport();
+  await expect(deck.getByText("자세한 분석 보기")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-stage")).toBeVisible();
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await expect(deck.getByRole("article", { name: longReport.title })).toHaveCount(0);

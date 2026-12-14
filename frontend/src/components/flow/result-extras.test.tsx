@@ -47,13 +47,17 @@ test("the result is always the card carousel, even when an older result still ca
   expect(region).not.toHaveTextContent("보고서");
 });
 
-test("the verdict and score sit above the deck with a jump to the conclusion-card share tools", async () => {
+test("the gift verdict card sits above the deck with the score once and a jump to the conclusion-card share tools", async () => {
   renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const cover = within(region).getByRole("region", { name: "산타 판정" });
   expect(region.firstElementChild).toBe(cover);
-  expect(within(cover).getByRole("heading", { level: 2 })).toHaveTextContent("약속 발사대");
-  expect(cover.querySelector(".flow-recap-ruling-score")).toHaveTextContent("72.40점굴뚝에 걸쳐서 통과선물 컷 +7.40");
+  expect(cover).toHaveClass("flow-recap-verdict", "is-gift");
+  expect(within(cover).getByRole("heading", { level: 2 })).toHaveTextContent("착한 아이");
+  expect(cover.querySelector(".flow-recap-verdict-score")).toHaveTextContent("72.40점");
+  expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
+  expect(cover.nextElementSibling?.matches(".flow-recap-top")).toBe(true);
+  expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
   expect(within(cover).getByRole("link", { name: "결론 카드 공유하기" })).toHaveAttribute("href", "#recap-share-actions");
   expect(region.querySelector("#recap-share-actions")).toContainElement(screen.getByRole("button", { name: "결론 카드 공유" }));
   expect(screen.getByRole("button", { name: "결론 카드 저장" })).toBeInTheDocument();
@@ -199,8 +203,8 @@ test("while the card writer is still going a writing slot closes the deck, share
   expect(counter()).toHaveTextContent("01 / 04");
   expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
   expect(screen.queryByRole("link", { name: "결론 카드 공유하기" })).toBeNull();
-  // Score is known from the start; grade and gift-cut distance wait for a ruling card.
-  expect(region.querySelector(".flow-recap-ruling-score")).toHaveTextContent(/^72\.40점$/);
+  // The gift verdict and score are known from the start, before the ruling cards are written.
+  expect(region.querySelector(".flow-recap-verdict-score")).toHaveTextContent(/^72\.40점$/);
   goTo("4번째 카드 산타가 쓰는 중인 카드");
   const slot = within(region).getByRole("article", { name: "산타가 쓰는 중인 카드" });
   expect(slot).toHaveAttribute("aria-busy", "true");
@@ -213,6 +217,37 @@ test("while the card writer is still going a writing slot closes the deck, share
   expect(within(region).queryByRole("article", { name: "산타가 쓰는 중인 카드" })).toBeNull();
   expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
   expect(screen.getByRole("button", { name: "결론 카드 저장" })).toBeInTheDocument();
+});
+
+test("the short verdict shows eligibility and the actual delivery order, including ties", async () => {
+  renderDeck({ ...recap, gift_eligible: true, delivery_sequence: 3, rank: 2, report: null });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
+  expect(within(region).getByText("선물 받을 수 있어요")).toBeInTheDocument();
+  expect(within(region).getByText("3번째로 받아요")).toBeInTheDocument();
+  expect(region.querySelector(".flow-recap-report")).toBeNull();
+  expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
+});
+
+test("a child without a gift has no delivery order even if the ranking contains one", async () => {
+  renderDeck({ ...recap, skin: "COAL", gift_eligible: false, delivery_sequence: null, report: null });
+  expect(await screen.findByRole("heading", { name: "나쁜 아이" })).toBeInTheDocument();
+  expect(screen.getByText("올해 선물은 없어요")).toBeInTheDocument();
+  expect(screen.getByText("해당 없음")).toBeInTheDocument();
+});
+
+test("while ranking is pending the verdict is already visible and the order waits", async () => {
+  renderDeck({ ...recap, gift_eligible: true, delivery_sequence: null, ranking_pending: true, recap_pending: true, cards: cards.slice(0, 3), report: null });
+  expect(await screen.findByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
+  expect(screen.getByText("순서를 정하고 있어요")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
+});
+
+test("the result API order can fill the gap while an older recap API omits it", async () => {
+  api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: recap }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ResultExtras recapAvailable deliverySequence={7} /></QueryClientProvider>);
+  expect(await screen.findByText("7번째로 받아요")).toBeInTheDocument();
 });
 
 test("a failed rank refresh stops polling and shows the error next to the last deck", async () => {

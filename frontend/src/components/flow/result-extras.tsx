@@ -17,11 +17,11 @@ const exportError = (failure: unknown) => failure instanceof Error && failure.me
 const WRITING_NAME = "산타가 쓰는 중인 카드";
 
 /**
- * Result page: the verdict and score up top, then the recap card carousel (swipe, prev/next, contents list, a reveal on each card's first view).
+ * Result page: the gift verdict card (#242/#243) up top, then the recap card carousel (swipe, prev/next, contents list, a reveal on each card's first view).
  * The long-form report is off (owner decision 2026-12-14), so recap.report is ignored even when an older result still carries one.
  * While the card writer is still going (recap_pending) a writing slot closes the deck and share tools wait until the deck is whole.
  */
-export function ResultExtras({ recapAvailable, ranked = false, streaming = false }: { recapAvailable?: boolean; ranked?: boolean; streaming?: boolean }) {
+export function ResultExtras({ recapAvailable, ranked = false, streaming = false, deliverySequence = null }: { recapAvailable?: boolean; ranked?: boolean; streaming?: boolean; deliverySequence?: number | null }) {
   const recapQuery = useQuery({
     queryKey: ["me", "recap"],
     queryFn: ({ signal }) => getMyRecap(signal),
@@ -181,7 +181,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const locked = busy || swipe.settling;
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      <VerdictCover recap={recap} canShare={canShare} />
+      <GiftVerdict recap={recap} deliverySequence={deliverySequence} canShare={canShare} />
       {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
       <div className="flow-recap-top"><strong aria-live="polite"><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong><button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 보기 <span aria-hidden="true">⌄</span></button></div>
       <div className="flow-recap-progress" aria-label="카드 선택">{Array.from({ length: slideCount }, (_, index) =>
@@ -212,7 +212,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         {recap.scope && <ScopeNotice scope={recap.scope} />}
         <PhraseRecord facts={recap.phrase_facts} />
         {timingLine(recap.timing) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing)}</p>}
-        <p className="flow-recap-snapshot">카드 내용(총점·카운트·컷)은 생성 시점에 고정돼 새로고침해도 바뀌지 않아요. 순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요.</p>
+        <p className="flow-recap-snapshot">점수와 판정은 생성 시점에 고정돼요. 선물 순서는 다른 참가자 결과에 따라 바뀔 수 있어요.</p>
       </div></details>
       {recap.definitions && <ScoreDefinitions definitions={recap.definitions} />}
     </section>}
@@ -227,18 +227,22 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   </>;
 }
 
-/** Verdict and score ahead of the deck (#241): the conclusion title, the total in large type, the grade and gift-cut distance once a ruling card is written. */
-function VerdictCover({ recap, canShare }: { recap: RecapResponse; canShare: boolean }) {
-  const verdict = recap.cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
-  const conclusion = recap.cards.find((card): card is Extract<RecapCard, { kind: "CONCLUSION" }> => card.kind === "CONCLUSION");
-  const ruling = conclusion ?? verdict;
-  return <section className={`flow-recap-ruling ${recap.skin === "COAL" ? "is-coal" : ""}`} aria-label="산타 판정">
-    <p className="flow-recap-ruling-eyebrow">SANTA CUT <span>✳</span> MY VERDICT</p>
-    <h2 className="flow-recap-ruling-title">{conclusion?.title || verdict?.verdict || "올해 대화, 산타가 읽는 중"}</h2>
-    <div className="flow-recap-ruling-score" aria-label="산타 판정 점수">
-      <p><strong>{recap.score_text}</strong><span>점</span></p>
-      {ruling && <div><span>{ruling.grade}</span><span>선물 컷 {ruling.cut_distance}</span></div>}
+/**
+ * Gift verdict ahead of the deck (#242, styled in #243): good or naughty, the score, whether a gift comes and in which delivery order.
+ * It replaces the separate ruling block (#241) so the score shows once; the grade and gift-cut distance stay on the cards.
+ */
+function GiftVerdict({ recap, deliverySequence, canShare }: { recap: RecapResponse; deliverySequence: number | null; canShare: boolean }) {
+  const giftEligible = recap.gift_eligible ?? recap.skin === "GIFT";
+  const giftOrder = giftEligible ? recap.delivery_sequence ?? deliverySequence : null;
+  return <section className={`flow-recap-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
+    <div className="flow-recap-verdict-top"><p className="flow-recap-verdict-eyebrow">SANTA&apos;S FINAL VERDICT <span>✦</span> 2026</p><span className="flow-recap-verdict-score">{recap.score_text}<small>점</small></span></div>
+    <p className="flow-recap-verdict-intro">산타가 확인한 올해의 결과</p>
+    <h2>{giftEligible ? "착한 아이" : "나쁜 아이"}<span className="flow-recap-verdict-mark" aria-hidden="true">{giftEligible ? "✓" : "!"}</span></h2>
+    <div className="flow-recap-verdict-details">
+      <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
+      <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
     </div>
+    <p className="flow-recap-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
     {canShare && <a className="flow-recap-cover-share" href="#recap-share-actions">결론 카드 공유하기 <span aria-hidden="true">↗</span></a>}
   </section>;
 }

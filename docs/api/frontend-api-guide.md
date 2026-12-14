@@ -482,12 +482,16 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 최상위 필드
 
+현재 결과 화면은 `gift_eligible`로 착한 아이/나쁜 아이와 선물 여부를 먼저 보여 주고, 선물을 받는 경우에만 `delivery_sequence`를 “N번째”로 표시한다. 그 아래에 리캡 카드 캐러셀을 둔다. 장문 보고서 생성은 기본으로 꺼져 있고(2026-12-14 오너 결정), 예전에 저장한 `report`가 와도 화면은 그리지 않는다. 카드의 `verdict` 문구는 공유 덱의 기존 표현을 유지한다.
+
 | 필드 | 타입 | null | 설명 |
 | --- | --- | --- | --- |
 | `assessment_id` | string | 아님 | 카드를 만든 결과(평가) ID. 최신 평가다 |
 | `skin` | string | 아님 | `GIFT`(착한 아이) 또는 `COAL`(컷 아래, 내년 유망주). `COAL`은 스킨 코드일 뿐이니 화면에 글자로 찍지 않고 밤하늘 톤으로 그린다 |
 | `score` | number | 아님 | 총점(소수 둘째 자리) |
 | `score_text` | string | 아님 | 총점 표시(`"72.40"`) |
+| `gift_eligible` | boolean | 아님 | 올해 선물을 받는 착한 아이인지. `false`면 선물을 받지 못한다 |
+| `delivery_sequence` | number | 가능 | 선물을 받는 순서. `gift_eligible`이 `false`이거나 순위 계산 전이면 `null`. 동점 공동 순위 `rank`와 다를 수 있다 |
 | `share_text` | string | 아님 | 서버가 고정한 공유 문구. 등급마다 다르고 총점이 들어 있으며, 끝에 `#산타컷 #구간 태그` 해시태그가 붙는다. 둘이 나눈 대화(`group_chat` false)면 `단톡방` 대신 `갠톡`이라 쓴다(2026-11-30 9차) |
 | `rank` | number | 가능 | 산타컷 참가자 사이 순위(모집단은 그 순위 계산 시각에 점수를 받은 참가자 전체). `ranking_pending`일 때만 `null` |
 | `top_percent` | number | 가능 | 상위 비율(%, 1~100). 순위와 그 계산의 참가자 수로 낸다. 순위가 없거나 참가자가 100명보다 적으면 `null` |
@@ -555,7 +559,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 장문 보고서 `report`
 
-**2026-12-14 오너 결정으로 끔.** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱 위 "산타 판정" 머리에 크게 찍고, 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
+**2026-12-14 오너 결정으로 끔.** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱 위 선물 판정 카드(`gift_eligible`·`delivery_sequence`, #242·#243)에 크게 찍고, 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
 
 2026-12-08 추가(백엔드 PR 머지 후). 카드 덱은 숫자와 한 줄 농담만 보여 줘서 내용이 얇다는 오너 지적에 따라, 같은 결과를 긴 분석 글로도 준다. 채점 뒤 AI가 카드와 따로 쓴 글이고 카드에 싣지 못한 기록과 네 항목 점수까지 다룬다.
 
