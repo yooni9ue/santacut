@@ -49,13 +49,14 @@ test("the scope notice mentions sampling only when part of the period was scored
   expect(scopeDetails({ ...scope, file_first_date: "2026-02-01" }).some(line => line.endsWith("제외"))).toBe(false);
 });
 
-test("the report page opens with the verdict, keeps scope details below and labels every chapter", async () => {
+test("the result opens with the verdict and keeps scope details and definitions folded below the deck", async () => {
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, definitions });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(region.firstElementChild).toHaveAccessibleName(report.title);
-  expect(region.querySelector("details.flow-recap-context")).not.toHaveAttribute("open");
-  const ruling = within(region).getByRole("region", { name: "1. 산타의 판결" });
-  expect(ruling.querySelector(".flow-recap-report-scope")).toHaveTextContent("2026년 대화 기준");
+  expect(region.firstElementChild).toHaveAccessibleName("산타 판정");
+  const context = region.querySelector("details.flow-recap-context");
+  expect(context).not.toHaveAttribute("open");
+  expect(within(context as HTMLElement).getByRole("region", { name: "분석 범위" })).toHaveTextContent("2026년 대화만 분석했어요");
+  expect(within(region).queryByRole("region", { name: "1. 산타의 판결" })).toBeNull();
   const details = region.querySelector("details.flow-definitions");
   expect(details).not.toBeNull();
   expect(details).not.toHaveAttribute("open");
@@ -65,10 +66,9 @@ test("the report page opens with the verdict, keeps scope details below and labe
 });
 
 test("older results without scope or definitions keep the page as before", async () => {
-  renderDeck({ ...recap, report, report_pending: false, recap_pending: false });
+  renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(within(region).queryByRole("region", { name: "분석 범위" })).toBeNull();
-  expect(region.querySelector(".flow-recap-report-scope")).toBeNull();
   expect(region.querySelector("details.flow-definitions")).toBeNull();
 });
 
@@ -137,28 +137,21 @@ test("the new counting definitions show in the collapsible criteria in server or
   expect([...container.querySelectorAll("dt")].map(node => node.textContent)).toEqual(["메시지 수", "입버릇 횟수", "물음표 비율"]);
 });
 
-test("generation time always shows both the score and the report part in seconds with one decimal (#217, #231)", async () => {
-  expect(timingLine({ scored_ms: 6420, report_ms: 12_345 })).toBe("점수 6.4초 · 보고서 생성 12.3초");
-  expect(timingLine({ scored_ms: 1420, report_ms: null }, true)).toBe("점수 1.4초 · 보고서 생성 중");
-  expect(timingLine({ scored_ms: 1420, report_ms: null })).toBe("점수 1.4초 · 보고서 생성 시간 기록 없음");
-  expect(timingLine({ scored_ms: 1420, report_ms: 6_210 }, true)).toBe("점수 1.4초 · 보고서 생성 6.2초");
+test("generation time shows only the score time in seconds with one decimal, never a report part (2026-12-14)", async () => {
+  expect(timingLine({ scored_ms: 6420, report_ms: 12_345 })).toBe("점수 6.4초");
+  expect(timingLine({ scored_ms: 1420, report_ms: null })).toBe("점수 1.4초");
   expect(timingLine(null)).toBeNull();
   expect(timingLine(undefined)).toBeNull();
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, timing: { scored_ms: 6420, report_ms: 48_210 } });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(region.querySelector(".flow-recap-timing")).toHaveTextContent("생성 시간 점수 6.4초 · 보고서 생성 48.2초");
+  expect(region.querySelector(".flow-recap-timing")).toHaveTextContent(/^생성 시간 점수 6\.4초$/);
+  expect(region).not.toHaveTextContent("보고서");
   expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("생성 시점에 고정돼 새로고침해도 바뀌지 않아요");
   expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요");
 });
 
-test("a recap whose report wait timed out still shows the report part of the generation time (#231)", async () => {
-  renderDeck({ ...recap, report: null, report_pending: false, recap_pending: false, scope, timing: { scored_ms: 1420, report_ms: null } });
-  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(region.querySelector(".flow-recap-timing")).toHaveTextContent("생성 시간 점수 1.4초 · 보고서 생성 시간 기록 없음");
-});
-
 test("older recaps without timing show no generation time", async () => {
-  renderDeck({ ...recap, report, report_pending: false, recap_pending: false });
+  renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(region.querySelector(".flow-recap-timing")).toBeNull();
 });
