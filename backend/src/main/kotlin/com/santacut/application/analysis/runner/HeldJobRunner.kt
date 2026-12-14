@@ -100,10 +100,11 @@ class HeldJobRunner(
 
     /**
      * 같은 채점 입력으로 성공한 지난 작업이 있는데 그 결과에 장문 보고서가 없으면(지난 보고서가 떨어졌거나 실패했거나 꺼져 있었으면) 지난 평가. 그 밖에는 null이다.
-     * 지난 결과를 옮기기만 하면 이번 작업도 영영 보고서가 없으므로, 호출하는 쪽은 이 평가로 보고서를 이번 작업에서 새로 쓴다. 시즌이 이미 마감됐으면 null이다.
+     * 지난 결과를 옮기기만 하면 이번 작업도 영영 보고서가 없으므로, 호출하는 쪽은 이 평가로 보고서를 이번 작업에서 새로 쓴다. 시즌이 이미 마감됐거나
+     * 보고서 호출이 꺼져 있으면([RecapReportService.isEnabled]) null이다.
      */
     fun assessmentNeedingReport(attempt: ScoringAttempt): Assessment? = transaction.call {
-        if (analysisJobService.isSeasonClosedAt(clock.instant())) return@call null
+        if (!recapReportService.isEnabled() || analysisJobService.isSeasonClosedAt(clock.instant())) return@call null
         val job = analysisJobService.findHeld(attempt.job) ?: return@call null
         val previousAssessmentId = analysisJobService.findSameDigest(job, attempt.digestHash)?.reusableAssessmentId() ?: return@call null
         if (roastService.hasReport(previousAssessmentId)) null else assessmentService.get(previousAssessmentId)
@@ -232,7 +233,7 @@ class HeldJobRunner(
     /**
      * 지난 작업이 성공했으면 그 평가와 조서 집계, 팩폭 결과를 옮겨 적고 순위 다시 계산을 요청한 뒤 새 평가 ID를 돌려준다. 실패했으면 같은 이유로 끝내고 null이다.
      * 새로 쓴 팩폭 결과 [roast]가 있으면(지난 결과를 그대로 옮길 수 없을 때) 그것에 지난 장문 보고서를 붙여, 없으면 지난 결과를 통째로 옮겨 적는다.
-     * 장문 보고서를 새로 쓰면([reportPlanned]) 보고서 대기 표시를 함께 남긴다.
+     * 장문 보고서를 새로 쓰면([reportPlanned]) 보고서 대기 표시를 함께 남긴다. 보고서 호출이 꺼져 있으면 지난 장문 보고서를 옮기지 않는다(새 평가는 카드만).
      */
     private fun finishLike(
         job: AnalysisJob,
@@ -250,10 +251,11 @@ class HeldJobRunner(
         }
         val assessment = assessmentService.reuse(job, previousAssessmentId, now)
         dossierService.reuse(previousAssessmentId, assessment, dossier, now)
+        val carryReport = recapReportService.isEnabled()
         if (roast != null) {
-            roastService.record(assessment, roast, now, previousAssessmentId, reportPlanned)
+            roastService.record(assessment, roast, now, previousAssessmentId.takeIf { carryReport }, reportPlanned)
         } else {
-            roastService.reuse(previousAssessmentId, assessment, dossier, now, reportPlanned)
+            roastService.reuse(previousAssessmentId, assessment, dossier, now, reportPlanned, carryReport)
         }
         analysisJobService.succeed(job, assessment.id, now, digestHash)
         rankingService.requestRebuild()

@@ -29,6 +29,13 @@ class RecapTimingTest {
         assertNull(RecapTiming.of(assessment(null), ACCEPTED_AT))
     }
 
+    @Test
+    fun `보여 줄 보고서가 없으면 보고서 완성 시간을 싣지 않는다`() {
+        val timing = RecapTiming.of(assessment(ACCEPTED_AT), ACCEPTED_AT.plusMillis(SETTLED_MILLIS), ACCEPTED_AT.plusMillis(REPORT_MILLIS), reported = false)
+
+        assertEquals(RecapTiming(SCORED_MILLIS, null), timing)
+    }
+
     private fun assessment(acceptedAt: Instant?): Assessment = Assessment(
         "assessment-1", "user-1", DataSource.KAKAO, SCORE, "판정", "한마디", "[]", ACCEPTED_AT.plusMillis(SCORED_MILLIS), acceptedAt = acceptedAt,
     )

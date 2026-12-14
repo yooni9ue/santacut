@@ -193,11 +193,11 @@ class Roast(
 
     /**
      * 같은 채점 입력으로 다시 낸 새 평가 [assessment]에 이 결과를 옮겨 적는다. 장문 보고서를 이번 작업에서 새로 쓰면([reportPlanned]) 보고서 대기를 [copiedAt]부터 센다
-     * (옮길 보고서가 없을 때만 새로 쓴다).
+     * (옮길 보고서가 없을 때만 새로 쓴다). [carryReport]가 거짓이면(보고서 호출이 꺼져 있으면) 카드만 옮기고 보고서는 옮기지 않는다.
      */
-    fun copyFor(assessment: Assessment, copiedAt: Instant, reportPlanned: Boolean = false): Roast = Roast(
+    fun copyFor(assessment: Assessment, copiedAt: Instant, reportPlanned: Boolean = false, carryReport: Boolean = true): Roast = Roast(
         UUID.randomUUID().toString(), assessment.id, assessment.userId, contentJson, promptVersion, model, copiedAt,
-        reportJson = visibleReportJson().takeUnless { reportPlanned }, reportPendingSince = copiedAt.takeIf { reportPlanned },
+        reportJson = visibleReportJson().takeUnless { reportPlanned || !carryReport }, reportPendingSince = copiedAt.takeIf { reportPlanned },
         settledAt = copiedAt.takeUnless { reportPlanned }, reportSettledAt = copiedAt.takeUnless { reportPlanned },
     )
 
