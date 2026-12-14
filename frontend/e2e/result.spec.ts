@@ -207,7 +207,7 @@ test("실제 판정 값으로 PNG를 1080x1920 크기로 저장한다", async ({
   deck.cards = deck.cards.filter(card => card.kind === "VERDICT").map(card => ({
     ...card, score_text: "85.28", score: 85.28, cut_distance: "+20.28", cut_distance_value: 20.28,
     grade: "썰매 탑승 완료", grade_code: "GIFT_DEPARTED", rank_label: "참가자 3명 중 1등",
-    verdict_line: "온기 싣고 출발, 티~원.", delivery_label: "12월 25일 밤 12:04",
+    verdict_line: "온기 싣고 출발, 티~원 ✳", delivery_label: "12월 25일 밤 12:04",
     bands: bands.map(band => ({ ...band, current: band.code === "GIFT_DEPARTED" })),
   }));
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 8528, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
@@ -220,6 +220,7 @@ test("실제 판정 값으로 PNG를 1080x1920 크기로 저장한다", async ({
   expect(image.readUInt32BE(20)).toBe(1920);
   expect(image.subarray(1, 4).toString()).toBe("PNG");
   expect(exportFonts.some(url => url.includes("NotoSansKR-ExportCommon.woff2"))).toBe(true);
+  // ✳ (U+2733) is outside the common subset, so the full font must load for it.
   expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
 });
 
@@ -246,6 +247,7 @@ test("드문 한글이 든 카드에는 전체 글꼴을 불러온다", async ({
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "결론 카드 저장" }).click()]);
   const image = await readFile(await download.path());
   expect(image.readUInt32BE(16)).toBe(1080);
+  // ✳ (U+2733) is outside the common subset, so the full font must load for it.
   expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
 });
 
