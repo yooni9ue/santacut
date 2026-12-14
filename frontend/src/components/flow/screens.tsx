@@ -211,7 +211,7 @@ function LiveAnalysisScreen() {
   const [noteIndex, setNoteIndex] = useState(0);
   useEffect(() => {
     if (!recapReady) return;
-    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); }, recap => recap !== null);
+    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); }, () => true);
   }, [recapReady, client]);
   useEffect(() => { if (settled) router.replace("/result"); }, [settled, router]);
   useEffect(() => {
