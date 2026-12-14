@@ -245,7 +245,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 | `santacut.ai.roast.editor-enabled` | `ROAST_EDITOR_ENABLED` | `true` | 첫 호출 뒤 편집 호출(17판)을 부를지. 끄면 서버 벌점 순서로만 고른다 |
 | `santacut.ai.roast.editor-thinking-level` | `ROAST_EDITOR_THINKING_LEVEL` | `MEDIUM` | 편집 호출에만 쓰는 생각 수준(13차). 비우면 `thinking-level`을 쓴다. 리캡 지연을 줄이려고 HIGH에서 MEDIUM으로 내렸다(2026-12-07). 생각 토큰은 출력 단가로 청구된다 |
 | `santacut.ai.roast.repair-thinking-level` | `ROAST_REPAIR_THINKING_LEVEL` | `LOW` | 좁은 고쳐 쓰기 호출(빈 필드만 맡김)에만 쓰는 생각 수준. 글자 수·베낌·낱말 고침이라 낮게 둔다. 비우면 `thinking-level`을 쓴다. 첫 응답을 읽지 못해 전체를 다시 쓰는 호출은 `thinking-level`이다 |
-| `santacut.ai.roast.report-enabled` | `RECAP_REPORT_ENABLED` | `true` | 채점 뒤 작가와 나란히 장문 보고서 호출을 부를지. 끄거나 `ROAST_MODEL`을 비우면 보고서 없이 카드만 보여 준다 |
+| `santacut.ai.roast.report-enabled` | `RECAP_REPORT_ENABLED` | `false` | 장문 보고서를 추가 생성할지. 기본 리캡은 짧은 판정과 카드만 보여 준다. 기존 저장 보고서는 유지한다 |
 | `santacut.ai.roast.report-thinking-level` | `ROAST_REPORT_THINKING_LEVEL` | `LOW` | 장문 보고서 호출의 생각 수준. 비우면 `thinking-level`을 쓴다. 2026-12-10(#226)에 `MEDIUM`에서 내렸다(아래 「보고서 지연 줄이기」). 되돌리려면 `MEDIUM`을 넣는다 |
 | `santacut.ai.roast.report-estimated-output-tokens` | - | `8000` | 보고서 호출 한 번의 어림 출력 토큰 수(비용 예약에만 쓴다) |
 | `santacut.ai.roast.report-min-remaining-usd` | `RECAP_REPORT_MIN_REMAINING_USD` | `1` | 보고서 예약 뒤에도 하루·한 달 비용 한도에 남아야 하는 달러. 모자라면 보고서를 부르지 않는다 |

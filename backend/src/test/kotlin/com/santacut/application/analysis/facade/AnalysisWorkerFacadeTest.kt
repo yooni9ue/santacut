@@ -102,6 +102,8 @@ import kotlin.test.assertTrue
         "santacut.analysis.reuse-same-digest=true",
         // 한도 테스트의 사용량은 한 달 9달러를 기준으로 잡았다. 기본 한도 값에 흔들리지 않게 고정한다.
         "santacut.ai.budget.monthly-usd=9",
+        // 장문 보고서 생성 경로를 검증하므로 서비스 기본값과 독립적으로 켠다.
+        "santacut.ai.roast.report-enabled=true",
     ],
 )
 @Import(WorkerTestClockConfiguration::class)

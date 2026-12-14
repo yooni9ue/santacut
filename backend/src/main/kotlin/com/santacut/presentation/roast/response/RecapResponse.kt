@@ -17,6 +17,12 @@ data class RecapResponse(
     @field:JsonProperty("score_text")
     @field:Schema(description = "총점 표시", example = "73.73")
     val scoreText: String,
+    @field:JsonProperty("gift_eligible")
+    @field:Schema(description = "올해 선물을 받는 착한 아이면 true, 받지 못하면 false입니다.")
+    val giftEligible: Boolean,
+    @field:JsonProperty("delivery_sequence")
+    @field:Schema(description = "선물을 받는 순서. 선물을 받지 못하거나 최신 결과의 순위가 아직 계산되지 않았으면 null입니다. 동점자의 공동 순위(rank)와 다를 수 있습니다.", nullable = true)
+    val deliverySequence: Int?,
     @field:JsonProperty("share_text")
     @field:Schema(
         description = "서버가 고정한 공유 문구. 등급마다 다르고 총점 표시(score_text)가 들어가며, 끝에 #산타컷 #구간 태그 해시태그가 붙습니다. 둘이 나눈 대화(group_chat false)면 단톡방 대신 갠톡이라 씁니다.",
@@ -107,7 +113,8 @@ data class RecapResponse(
 ) {
     companion object {
         fun from(result: RecapResult): RecapResponse = RecapResponse(
-            result.assessmentId, result.skin, result.score, result.scoreText, result.shareText, result.top.rank, result.top.topPercent,
+            result.assessmentId, result.skin, result.score, result.scoreText, result.giftEligible, result.deliverySequence,
+            result.shareText, result.top.rank, result.top.topPercent,
             result.refetchNeeded(), result.recapPending, result.reportPending, result.reportSectionsPending, RecapCardResponses.from(result),
             result.report?.let(ReportResponse::from), result.scope?.let(ScopeResponse::from), DefinitionsResponse.from(result),
             result.timing?.let(TimingResponse::from), PhraseFactResponses.from(result.phraseFacts),

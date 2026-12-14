@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, scopeLine, timingLine, type RecapCard } from "@/lib/results";
 
 import { deckDelivery, deckRankLabel, RecapFace, recapCardClass, type DeliveryReveal } from "./recap-cards";
-import { RecapReportSkeleton, RecapReportView, reportFromCards } from "./recap-report";
+import { RecapReportView } from "./recap-report";
 import { ResultLinkShare } from "./result-link-share";
 import { PhraseRecord, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 
@@ -15,7 +15,7 @@ const EXPORT_WIDTH = 340;
 const FONT_ERROR_MESSAGE = "공유 이미지 글꼴을 불러오지 못했어요. 다시 시도해 주세요.";
 const exportError = (failure: unknown) => failure instanceof Error && failure.message === FONT_ERROR_MESSAGE ? FONT_ERROR_MESSAGE : resultError(failure);
 
-export function ResultExtras({ recapAvailable, ranked = false, streaming = false }: { recapAvailable?: boolean; ranked?: boolean; streaming?: boolean }) {
+export function ResultExtras({ recapAvailable, ranked = false, streaming = false, deliverySequence = null }: { recapAvailable?: boolean; ranked?: boolean; streaming?: boolean; deliverySequence?: number | null }) {
   const recapQuery = useQuery({
     queryKey: ["me", "recap"],
     queryFn: ({ signal }) => getMyRecap(signal),
@@ -35,10 +35,8 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const [exportProgress, setExportProgress] = useState("");
   const error = recapQuery.isError ? resultError(recapQuery.error) : "";
   const delivery = recap ? deckDelivery(recap.cards) : null;
-  // The result is always a report page: the whole server report once it is done, one writing skeleton while any of it is pending
-  // (no half-written report is shown), and a page built from the card text when no report will come. Sharing still uses the cards, led by the conclusion card.
-  const writing = Boolean(recap && (recap.report_pending || (!recap.report && recap.recap_pending)));
-  const report = recap && !writing ? recap.report ?? reportFromCards(recap.cards) : null;
+  const giftEligible = recap?.gift_eligible ?? recap?.skin === "GIFT";
+  const giftOrder = giftEligible ? recap?.delivery_sequence ?? deliverySequence : null;
   const shareIndex = recap ? Math.max(0, recap.cards.findIndex(card => card.kind === "CONCLUSION")) : 0;
   const shareCard = recap?.cards[shareIndex];
 
@@ -116,9 +114,18 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
 
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      {report ? <RecapReportView report={report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} canShare={Boolean(!recap.recap_pending && shareCard)} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} />
-        : <RecapReportSkeleton cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} />}
-      {!recap.recap_pending && !writing && shareCard && <div id="recap-share-actions" className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>이 판결, 친구에게 보여줄래요?</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
+      <div className={`flow-recap-verdict ${giftEligible ? "is-gift" : "is-coal"}`}>
+        <p className="flow-recap-verdict-eyebrow">SANTA&apos;S FINAL VERDICT <span>✦</span> {recap.score_text}점</p>
+        <p className="flow-recap-verdict-intro">산타가 확인한 올해의 결과</p>
+        <h2>{giftEligible ? "착한 아이" : "나쁜 아이"}<span className="flow-recap-verdict-mark" aria-hidden="true">{giftEligible ? "✓" : "!"}</span></h2>
+        <div className="flow-recap-verdict-details">
+          <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
+          <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
+        </div>
+        <p className="flow-recap-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
+      </div>
+      {recap.report && <details className="flow-recap-context flow-recap-full-report"><summary>자세한 분석 보기 <span aria-hidden="true">＋</span></summary><div><RecapReportView report={recap.report} cards={recap.cards} skin={recap.skin} pending={recap.ranking_pending} canShare={Boolean(!recap.recap_pending && shareCard)} scopeLabel={recap.scope ? scopeLine(recap.scope) : null} /></div></details>}
+      {!recap.recap_pending && shareCard && <div id="recap-share-actions" className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>이 판결, 친구에게 보여줄래요?</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
@@ -126,7 +133,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         {recap.scope && <ScopeNotice scope={recap.scope} />}
         <PhraseRecord facts={recap.phrase_facts} />
         {timingLine(recap.timing, recap.report_pending) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing, recap.report_pending)}</p>}
-        <p className="flow-recap-snapshot">리포트 본문(총점·카운트·컷)은 생성 시점에 고정돼 새로고침해도 바뀌지 않아요. 순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요.</p>
+        <p className="flow-recap-snapshot">점수와 판정은 생성 시점에 고정돼요. 선물 순서는 다른 참가자 결과에 따라 바뀔 수 있어요.</p>
       </div></details>
       {recap.definitions && <ScoreDefinitions definitions={recap.definitions} />}
     </section>}

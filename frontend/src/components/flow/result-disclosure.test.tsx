@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -52,8 +52,9 @@ test("the scope notice mentions sampling only when part of the period was scored
 test("the report page opens with the verdict, keeps scope details below and labels every chapter", async () => {
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, definitions });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(region.firstElementChild).toHaveAccessibleName(report.title);
+  expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
   expect(region.querySelector("details.flow-recap-context")).not.toHaveAttribute("open");
+  fireEvent.click(within(region).getByText("자세한 분석 보기"));
   const ruling = within(region).getByRole("region", { name: "1. 산타의 판결" });
   expect(ruling.querySelector(".flow-recap-report-scope")).toHaveTextContent("2026년 대화 기준");
   const details = region.querySelector("details.flow-definitions");
@@ -147,8 +148,8 @@ test("generation time always shows both the score and the report part in seconds
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, timing: { scored_ms: 6420, report_ms: 48_210 } });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(region.querySelector(".flow-recap-timing")).toHaveTextContent("생성 시간 점수 6.4초 · 보고서 생성 48.2초");
-  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("생성 시점에 고정돼 새로고침해도 바뀌지 않아요");
-  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("순위는 다른 참가자 결과에 따라 실시간으로 갱신돼요");
+  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("점수와 판정은 생성 시점에 고정돼요");
+  expect(region.querySelector(".flow-recap-snapshot")).toHaveTextContent("선물 순서는 다른 참가자 결과에 따라 바뀔 수 있어요");
 });
 
 test("a recap whose report wait timed out still shows the report part of the generation time (#231)", async () => {
