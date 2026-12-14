@@ -122,6 +122,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         <div className="flow-recap-verdict-details">
           <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
           <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
+          {giftEligible && delivery?.kind === "scheduled" && <div className="flow-recap-delivery"><span>선물 도착 예정</span><strong>{delivery.date} {delivery.time}</strong></div>}
         </div>
         <p className="flow-recap-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
       </div>
