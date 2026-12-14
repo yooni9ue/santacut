@@ -29,10 +29,11 @@ import kotlin.test.assertNull
 class HeldJobRunnerSeasonTest {
     private val analysisJobService = mock(AnalysisJobService::class.java)
     private val roastService = mock(RoastService::class.java)
+    private val recapReportService = mock(RecapReportService::class.java)
     private val transaction = TransactionRunner(TransactionTemplate(NoTransactions))
     private val runner = HeldJobRunner(
         analysisJobService, mock(AssessmentService::class.java), mock(DossierService::class.java), roastService,
-        mock(RecapReportService::class.java), mock(RankingService::class.java), transaction, mock(ApplicationEventPublisher::class.java), Clock.fixed(NOW, ZoneOffset.UTC),
+        recapReportService, mock(RankingService::class.java), transaction, mock(ApplicationEventPublisher::class.java), Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
     @Test
@@ -47,11 +48,21 @@ class HeldJobRunnerSeasonTest {
 
     @Test
     fun `시즌이 마감됐으면 장문 보고서를 새로 쓸 평가도 없다`() {
+        given(recapReportService.isEnabled()).willReturn(true)
         given(analysisJobService.isSeasonClosedAt(NOW)).willReturn(true)
 
         assertNull(runner.assessmentNeedingReport(mock(ScoringAttempt::class.java)))
         verify(analysisJobService).isSeasonClosedAt(NOW)
         verifyNoMoreInteractions(analysisJobService)
+        verifyNoInteractions(roastService)
+    }
+
+    @Test
+    fun `장문 보고서 호출이 꺼져 있으면 지난 결과를 찾지 않고 보고서를 새로 쓸 평가도 없다`() {
+        given(recapReportService.isEnabled()).willReturn(false)
+
+        assertNull(runner.assessmentNeedingReport(mock(ScoringAttempt::class.java)))
+        verifyNoInteractions(analysisJobService)
         verifyNoInteractions(roastService)
     }
 

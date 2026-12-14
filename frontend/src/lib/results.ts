@@ -85,7 +85,7 @@ export interface RecapResponse {
   recap_pending?: boolean;
   /** The long-form report is still being written (2026-12-08). ranking_pending stays true meanwhile. */
   report_pending?: boolean;
-  /** Long-form report; null until its lead part (ruling, scores, title) lands, when it failed checks, or for older results. */
+  /** Long-form report; null since the server turned it off (RECAP_REPORT_ENABLED=false, 2026-12-14). Older results may still carry one; the result page ignores it. */
   report?: RecapReport | null;
   /** Report section keys still being written (2026-12-09), in report order; empty once the report is done. Older servers omit it. */
   report_sections_pending?: string[];
@@ -141,14 +141,9 @@ export function recapRefetchInterval(state: { status: "pending" | "error" | "suc
 }
 /**
  * The deck text and the report are final: written, or definitively absent (no recap at all counts as final).
- * The dance waits for this before opening the result page, so the report shows whole on arrival (owner request 2026-12-10).
+ * The recap stream closes on this. The report is off by default since 2026-12-14, so report_pending is normally false.
  */
 export const isRecapSettled = (recap: RecapResponse | null) => !recap || (!recap.recap_pending && !recap.report_pending);
-/**
- * The whole report is written or definitively absent. The dance waits only for this: the card writer often finishes 20s after the report,
- * and the result page fills the card-based chips and share tools in place when the deck lands (owner request 2026-12-10).
- */
-export const isReportSettled = (recap: RecapResponse | null) => !recap || !recap.report_pending;
 /**
  * Recap stream (SSE, GET /v1/me/recap/events): the server sends the current recap at once and again whenever the card text or a report part lands.
  * Closes itself once the recap is settled (the browser would otherwise reconnect after the server closes). onDisconnect runs once if the stream
@@ -169,35 +164,6 @@ export function watchRecap(onRecap: (recap: RecapResponse | null) => void, onDis
     onRecap(recap);
   });
   source.addEventListener("error", disconnect);
-  return stop;
-}
-export const RECAP_WAIT_POLL_MS = 2_500;
-/** The server gives the report up to 100s; past this the result page's own waiting state and polling take over. */
-export const RECAP_WAIT_CAP_MS = 110_000;
-/**
- * Waits until ready (the whole report by default) or RECAP_WAIT_CAP_MS passes. Listens to the recap stream first; if it cannot open or drops,
- * polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting. onDone gets that recap, or the last good one (undefined if none) at the cap.
- * Returns a cleanup that stops listening and polling.
- */
-export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void, ready: (recap: RecapResponse | null) => boolean = isReportSettled) {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let last: RecapResponse | null | undefined;
-  let stopStream = () => {};
-  const stop = () => { clearTimeout(timer); clearTimeout(cap); stopStream(); controller.abort(); };
-  const finish = () => { if (controller.signal.aborted) return; stop(); onDone(last); };
-  const cap = setTimeout(finish, RECAP_WAIT_CAP_MS);
-  async function check() {
-    try {
-      last = await getMyRecap(controller.signal);
-      if (controller.signal.aborted) return;
-      if (ready(last)) { finish(); return; }
-    } catch {
-      if (controller.signal.aborted) return;
-    }
-    timer = setTimeout(check, RECAP_WAIT_POLL_MS);
-  }
-  stopStream = watchRecap(recap => { last = recap; if (ready(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
   return stop;
 }
 export async function createShare() {
@@ -251,12 +217,7 @@ export const phraseFactLine = (fact: PhraseFact) =>
 export const speakerCountLine = (scope: AnalysisScope) =>
   scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
-/** "점수 6.4초 · 보고서 생성 48.2초"; the report part says "보고서 생성 중" while it is writing and admits a missing record otherwise. No line without timing. */
-export function timingLine(timing: RecapTiming | null | undefined, reportPending = false) {
-  if (!timing) return null;
-  const report = timing.report_ms != null ? `보고서 생성 ${seconds(timing.report_ms)}` : reportPending ? "보고서 생성 중" : "보고서 생성 시간 기록 없음";
-  return `점수 ${seconds(timing.scored_ms)} · ${report}`;
+/** "점수 6.4초": time from receiving the job to the score. The report part is gone with the report (2026-12-14). No line without timing. */
+export function timingLine(timing: RecapTiming | null | undefined) {
+  return timing ? `점수 ${seconds(timing.scored_ms)}` : null;
 }
-/** "본인 · 2026.11.23 14:05" from a report quote's speaker and Seoul sent_at; null when the server sent neither. */
-export const quoteAttribution = (quote: RecapReportQuote) =>
-  [quote.speaker?.trim(), quote.sent_at?.trim() ? dotted(quote.sent_at.trim()) : null].filter(Boolean).join(" · ") || null;

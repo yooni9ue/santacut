@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { type AxiosAdapter } from "axios";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, recapRefetchInterval, type RecapReport, type RecapResponse } from "@/lib/results";
+import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
 import { cards, recap } from "@/test/recap-deck";
 import { ResultExtras } from "./result-extras";
 
@@ -14,104 +14,209 @@ function renderDeck(data: RecapResponse) {
   api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ResultExtras recapAvailable /></QueryClientProvider>);
+  return client;
 }
+const card = () => screen.getByRole("region", { name: "팩폭 산타 카드" }).querySelector<HTMLElement>(".flow-recap-stage .flow-recap-card")!;
+const counter = () => screen.getByText("지금 카드").parentElement!;
+const goTo = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
+/** A report an older result may still carry; the page must never draw it (owner decision 2026-12-14). */
 const report: RecapReport = {
   title: "'고마워' 장인의 밤 11시 소집 판결문",
-  lead: "총점 72.40점으로 선물 컷을 넘겼습니다. 밤 11시에 가장 많이 말합니다. 약속을 먼저 꺼내는 소집 담당입니다.",
-  summary_points: ["총점 72.40점으로 선물 컷을 넘겼습니다.", "밤 11시에 가장 많이 말합니다.", "약속을 먼저 꺼내는 소집 담당입니다."],
+  lead: "총점 72.40점으로 선물 컷을 넘겼습니다.",
+  summary_points: ["총점 72.40점으로 선물 컷을 넘겼습니다.", "밤 11시에 가장 많이 말합니다."],
   sections: [
-    { key: "ruling", heading: "1. 산타의 판결", headline: "이분이 이 방의 대화량을 떠받칩니다", facts: ["말풍선 3,412개", "방 평균 2.4배"],
-      paragraphs: ["이번 분석은 한 해 전체를 봅니다.", "활동의 꾸준함도 살폈습니다."], quotes: [{ text: "오늘 뭐 먹지", note: null }] },
-    { key: "scenes", heading: "4. 결정적 증거", headline: null, facts: [], paragraphs: ["첫 장면은 모임을 여는 말입니다.", "두 번째 장면은 감사 인사입니다."], quotes: [
-      { text: "이번 주 금요일 다 모여 ㄱㄱ", note: "3월, 모임 날짜를 정하던 중" },
-      { text: "고마워 진짜 덕분에 살았다", note: "도움을 받은 뒤 바로 남긴 말" },
-    ] },
+    { key: "ruling", heading: "1. 산타의 판결", headline: "이분이 이 방의 대화량을 떠받칩니다", facts: ["말풍선 3,412개"], paragraphs: ["이번 분석은 한 해 전체를 봅니다."], quotes: [] },
+    { key: "nice", heading: "2. 착한 짓 장부", headline: "고맙다는 말은 아꼈다", facts: [], paragraphs: ["장부 문단입니다."], quotes: [] },
+    { key: "naughty", heading: "3. 나쁜 짓 장부", headline: "약속은 늘 먼저 깼다", facts: [], paragraphs: ["장부 문단입니다."], quotes: [] },
   ],
 };
 
-test("a ready report is drawn as a long-form page with a summary list and per-section headline, fact chips and paragraphs", async () => {
+test("the result is always the card carousel, even when an older result still carries a report", async () => {
   renderDeck({ ...recap, skin: "COAL", report, report_pending: false, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(region).getByRole("list", { name: "리캡 요약" }).querySelectorAll("li")).toHaveLength(3);
-  expect(within(region).getByRole("region", { name: "리캡 핵심" })).toHaveTextContent("이번 주 금요일 다 모여 ㄱㄱ");
-  fireEvent.click(within(region).getByText("전체 분석 보기"));
-  const page = within(region).getByRole("article", { name: report.title });
-  expect(page).toHaveClass("flow-recap-card", "flow-recap-report", "is-coal");
-  expect(region.querySelector(".flow-recap-stage")).toBeNull();
-  expect(screen.queryByText("지금 카드")).toBeNull();
-  expect(page.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
-  expect(within(page).getByRole("heading", { level: 2 })).toHaveTextContent(report.title);
-  expect(within(within(page).getByRole("list", { name: "분석 요약" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(report.summary_points);
-  expect(within(page).queryByText(report.lead)).toBeNull();
-  expect(page.querySelector(".flow-recap-report-score")).toHaveTextContent("72.40점굴뚝에 걸쳐서 통과선물 컷 +7.40");
-  expect(within(page).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual(["1. 산타의 판결", "4. 결정적 증거"]);
-  const overview = within(page).getByRole("region", { name: "1. 산타의 판결" });
-  expect(overview.querySelector(".flow-recap-report-headline")).toHaveTextContent("이분이 이 방의 대화량을 떠받칩니다");
-  expect(Array.from(overview.querySelectorAll(".flow-recap-report-facts span")).map(node => node.textContent)).toEqual(["말풍선 3,412개", "방 평균 2.4배"]);
-  expect(Array.from(overview.querySelectorAll("p.flow-recap-line, blockquote")).map(node => node.textContent)).toEqual(["이번 분석은 한 해 전체를 봅니다.", "활동의 꾸준함도 살폈습니다.", "오늘 뭐 먹지"]);
-  const scenes = within(page).getByRole("region", { name: "4. 결정적 증거" });
-  expect(scenes.querySelector(".flow-recap-report-headline")).toBeNull();
-  expect(scenes.querySelector(".flow-recap-report-facts")).toBeNull();
-  expect(Array.from(scenes.querySelectorAll("blockquote, figcaption, p")).map(node => node.textContent)).toEqual([
-    "이번 주 금요일 다 모여 ㄱㄱ", "3월, 모임 날짜를 정하던 중", "첫 장면은 모임을 여는 말입니다.",
-    "고마워 진짜 덕분에 살았다", "도움을 받은 뒤 바로 남긴 말", "두 번째 장면은 감사 인사입니다.",
-  ]);
-  expect(scenes.querySelectorAll(".flow-recap-bubble")).toHaveLength(2);
-  expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
+  expect(region.querySelector(".flow-recap-stage")).not.toBeNull();
+  expect(counter()).toHaveTextContent("01 / 08");
+  expect(card()).toHaveClass("flow-recap-card", "is-numbers", "is-coal");
+  expect(card().querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
+  expect(region.querySelector(".flow-recap-report")).toBeNull();
+  for (const text of [report.title, "1. 산타의 판결", "2. 착한 짓 장부", "3. 나쁜 짓 장부", "판결 한눈에", "이분이 이 방의 대화량을 떠받칩니다"]) {
+    expect(within(region).queryByText(text)).toBeNull();
+  }
+  expect(within(region).queryByRole("navigation", { name: "보고서 목차" })).toBeNull();
+  expect(region).not.toHaveTextContent("보고서");
+});
+
+test("the gift verdict card sits above the deck with the score once and a jump to the conclusion-card share tools", async () => {
+  renderDeck({ ...recap, recap_pending: false });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const cover = within(region).getByRole("region", { name: "산타 판정" });
+  expect(region.firstElementChild).toBe(cover);
+  expect(cover).toHaveClass("flow-gift-verdict", "is-gift");
+  expect(within(cover).getByRole("heading", { level: 2 })).toHaveTextContent("착한 아이");
+  expect(cover.querySelector(".flow-gift-verdict-score")).toHaveTextContent("72.40점");
+  expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
+  expect(cover.nextElementSibling?.matches(".flow-recap-top")).toBe(true);
+  expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
+  expect(within(cover).getByRole("link", { name: "결론 카드 공유하기" })).toHaveAttribute("href", "#recap-share-actions");
+  expect(region.querySelector("#recap-share-actions")).toContainElement(screen.getByRole("button", { name: "결론 카드 공유" }));
+  expect(screen.getByRole("button", { name: "결론 카드 저장" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
   expect(screen.getByText("서버 공유 문구")).toBeInTheDocument();
-  expect(screen.queryByText(/보고서를 쓰는 중/)).toBeNull();
 });
 
-test("an older report without summary_points, headline or facts keeps its lead paragraph and plain sections", async () => {
-  const older: RecapReport = { title: "예전 보고서", lead: "예전 요약 단락입니다.", sections: [{ key: "overview", heading: "1. 조사 개요", paragraphs: ["예전 문단입니다.", "둘째 문단입니다."], quotes: [] }] };
-  renderDeck({ ...recap, report: older, report_pending: false });
-  expect(await screen.findByRole("region", { name: "리캡 핵심" })).toHaveTextContent(older.lead);
-  fireEvent.click(screen.getByText("전체 분석 보기"));
-  const page = await screen.findByRole("article", { name: older.title });
-  expect(page.querySelector(".flow-recap-report-lead")).toHaveTextContent(older.lead);
-  expect(within(page).queryByRole("list", { name: "분석 요약" })).toBeNull();
-  expect(page.querySelector(".flow-recap-report-headline")).toBeNull();
-  expect(page.querySelector(".flow-recap-report-facts")).toBeNull();
+test("prev and next walk every card in server order and stop at both ends", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(screen.getByRole("button", { name: "← 이전" })).toBeDisabled();
+  const kickers: string[] = [];
+  for (let index = 0; index < cards.length; index++) {
+    kickers.push(card().querySelector(".flow-recap-kicker")!.textContent ?? "");
+    expect(counter()).toHaveTextContent(`${String(index + 1).padStart(2, "0")} / 08`);
+    if (index < cards.length - 1) goTo("다음 →");
+  }
+  expect(kickers).toEqual(["올해의 숫자", "올해의 기록", "올해의 기록", "산타 픽 · 인정 부문", "산타 픽 · 뻔뻔 부문", "올해의 단톡 캐릭터", "최종 판정", "결론"]);
+  expect(screen.getByRole("button", { name: "다음 →" })).toBeDisabled();
+  goTo("← 이전");
+  expect(counter()).toHaveTextContent("07 / 08");
+  goTo("1번째 카드 올해의 숫자");
+  expect(counter()).toHaveTextContent("01 / 08");
+  expect(screen.getByRole("button", { name: "1번째 카드 올해의 숫자" })).toHaveAttribute("aria-current", "step");
 });
 
-test("finished report sections remain readable while the other sections are being written", async () => {
-  renderDeck({ ...recap, report: { ...report, sections: report.sections.slice(0, 1) }, report_pending: true });
-  expect(await screen.findByRole("region", { name: "리캡 핵심" })).toHaveTextContent("총점 72.40점으로 선물 컷을 넘겼습니다.");
-  expect(screen.getByText("나머지 분석을 작성하고 있어요.")).toBeInTheDocument();
-  fireEvent.click(screen.getByText("전체 분석 보기"));
-  expect(screen.getByRole("region", { name: "1. 산타의 판결" })).toHaveTextContent("이번 분석은 한 해 전체를 봅니다.");
+test("the contents list names every card, jumps to the chosen one and closes", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const toggle = screen.getByRole("button", { name: "전체 카드 보기" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const list = screen.getByLabelText("전체 카드 목록");
+  expect(within(list).getAllByRole("button").map(button => button.textContent)).toEqual([
+    "01올해의 숫자", "02올해의 기록 · 올해 가장 자주 출몰한 시간은", "03올해의 기록 · 올해 제일 많이 친 입버릇은",
+    "04산타 픽 · 인정 부문", "05산타 픽 · 뻔뻔 부문", "06올해의 단톡 캐릭터", "07최종 판정", "08결론",
+  ]);
+  fireEvent.click(within(list).getByRole("button", { name: "06올해의 단톡 캐릭터" }));
+  expect(screen.queryByLabelText("전체 카드 목록")).toBeNull();
+  expect(counter()).toHaveTextContent("06 / 08");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 단톡 캐릭터");
 });
 
-test("a quote the server masked a name in carries the 이름은 가렸어요 note; an unmasked quote does not", async () => {
-  const masked: RecapReport = { title: "가림 보고서", lead: "요약입니다.", sections: [{ key: "scenes", heading: "4. 결정적 증거", paragraphs: ["첫 장면.", "둘째 장면."], quotes: [
-    { text: "○○ 언제 와", note: "모임 직전", masked: true },
-    { text: "일정 픽스된거아님ㅍ", note: null, masked: false },
-  ] }] };
-  renderDeck({ ...recap, report: masked, report_pending: false });
-  expect(await screen.findByRole("region", { name: "리캡 핵심" })).toHaveTextContent("이름은 가렸어요");
-  fireEvent.click(screen.getByText("전체 분석 보기"));
-  const page = await screen.findByRole("article", { name: masked.title });
-  const figures = page.querySelectorAll(".flow-recap-report-quote");
-  expect(figures).toHaveLength(2);
-  expect(within(figures[0] as HTMLElement).getByText("이름은 가렸어요")).toHaveClass("flow-recap-chip-note");
-  expect(within(figures[1] as HTMLElement).queryByText("이름은 가렸어요")).toBeNull();
-  expect(figures[1]).toHaveTextContent("일정 픽스된거아님ㅍ");
+test("a tap on a staged card skips its reveal to the final state", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card()).toHaveClass("is-staged");
+  fireEvent.click(card());
+  expect(card()).not.toHaveClass("is-staged");
+  expect(card()).toHaveTextContent("3,412개");
+  goTo("다음 →");
+  expect(card()).toHaveClass("is-staged");
+  goTo("4번째 카드 산타 픽 · 인정 부문");
+  expect(card()).not.toHaveClass("is-staged");
 });
 
-test("a quote with speaker and sent_at shows a 본인 · date attribution, and the report notes once that names are swapped (#231)", async () => {
-  const attributed: RecapReport = { title: "출처 보고서", lead: "요약입니다.", sections: [{ key: "scenes", heading: "4. 결정적 증거", paragraphs: ["첫 장면.", "둘째 장면."], quotes: [
-    { text: "이번 주 금요일 다 모여 ㄱㄱ 늦으면 커피 쏘기로 한 거 잊지 마", note: null, speaker: "본인", sent_at: "2026-11-23 14:05" },
-    { text: "고마워", note: null },
-  ] }] };
-  renderDeck({ ...recap, report: attributed, report_pending: false });
-  fireEvent.click(await screen.findByText("전체 분석 보기"));
-  const page = await screen.findByRole("article", { name: attributed.title });
-  const figures = page.querySelectorAll(".flow-recap-report-quote");
-  expect(figures[0].querySelector(".flow-recap-report-quote-meta")).toHaveTextContent("본인 · 2026.11.23 14:05");
-  expect(figures[1].querySelector(".flow-recap-report-quote-meta")).toBeNull();
-  expect(within(page).getAllByText("화자 이름은 개인정보 보호를 위해 본인·상대로 바꿔 적어요.")).toHaveLength(1);
+test("a revisited card does not replay, and Enter or Space skips a reveal", async () => {
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card()).toHaveClass("is-staged");
+  goTo("다음 →");
+  fireEvent.keyDown(card(), { key: "Enter" });
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("다음 →");
+  fireEvent.keyDown(card(), { key: " " });
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("← 이전");
+  goTo("← 이전");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 숫자");
+  expect(card()).not.toHaveClass("is-staged");
+});
+
+test("a horizontal swipe follows the finger and settles on the next card", async () => {
+  renderDeck(recap);
+  const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const stage = deck.querySelector<HTMLElement>(".flow-recap-stage")!;
+  vi.useFakeTimers();
+  try {
+    fireEvent.touchStart(stage, { touches: [{ clientX: 280, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 180, clientY: 205 }] });
+    expect(stage.querySelector(".flow-recap-slide")).toHaveStyle({ transform: "translate3d(-100px, 0, 0)" });
+    expect(stage.querySelector(".flow-recap-slide.is-next")).toBeInTheDocument();
+    expect(counter()).toHaveTextContent("01 / 08");
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 180, clientY: 205 }] });
+    expect(stage).toHaveClass("is-settling");
+    act(() => vi.advanceTimersByTime(280));
+    expect(counter()).toHaveTextContent("02 / 08");
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 기록");
+    fireEvent.touchStart(stage, { touches: [{ clientX: 100, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 205 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-previous")).toBeInTheDocument();
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 210, clientY: 205 }] });
+    act(() => vi.advanceTimersByTime(280));
+    expect(counter()).toHaveTextContent("01 / 08");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("vertical and short swipes keep the current card", async () => {
+  renderDeck(recap);
+  const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const stage = deck.querySelector<HTMLElement>(".flow-recap-stage")!;
+  vi.useFakeTimers();
+  try {
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 220, clientY: 300 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 220, clientY: 300 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 218, clientY: 202 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 218, clientY: 202 }] });
+    act(() => vi.advanceTimersByTime(280));
+    expect(counter()).toHaveTextContent("01 / 08");
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 202 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-next")).toBeInTheDocument();
+    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 300 }] });
+    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+    expect(stage.querySelector(".flow-recap-slide")).toHaveStyle({ transform: "translate3d(0px, 0, 0)" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("record cards carry their teaser in the card buttons and evidence without a kicker falls back to 산타 픽", async () => {
+  const bare = { ...cards[4], kicker: undefined } as RecapCard;
+  renderDeck({ ...recap, cards: [cards[1], { ...bare, index: 1 } as RecapCard] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(screen.getByRole("button", { name: "1번째 카드 올해의 기록 · 올해 가장 자주 출몰한 시간은" })).toBeInTheDocument();
+  goTo("2번째 카드 산타 픽");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent(/^산타 픽$/);
+});
+
+test("while the card writer is still going a writing slot closes the deck, share tools wait, and written cards replace it", async () => {
+  const early = { ...recap, ranking_pending: true, cards: cards.slice(0, 3), recap_pending: true, report: null, report_pending: false };
+  const client = renderDeck(early);
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(within(region).getByRole("status")).toHaveTextContent("산타가 남은 카드를 쓰는 중이에요");
+  expect(counter()).toHaveTextContent("01 / 04");
+  expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "결론 카드 공유하기" })).toBeNull();
+  // The gift verdict and score are known from the start, before the ruling cards are written.
+  expect(region.querySelector(".flow-gift-verdict-score")).toHaveTextContent(/^72\.40점$/);
+  goTo("4번째 카드 산타가 쓰는 중인 카드");
+  const slot = within(region).getByRole("article", { name: "산타가 쓰는 중인 카드" });
+  expect(slot).toHaveAttribute("aria-busy", "true");
+  expect(slot.querySelectorAll(".flow-recap-placeholder").length).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: "다음 →" })).toBeDisabled();
+
+  act(() => { client.setQueryData(["me", "recap"], { ...early, cards, recap_pending: false }); });
+  await waitFor(() => expect(counter()).toHaveTextContent("04 / 08"));
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("산타 픽 · 인정 부문");
+  expect(within(region).queryByRole("article", { name: "산타가 쓰는 중인 카드" })).toBeNull();
+  expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
+  expect(screen.getByRole("button", { name: "결론 카드 저장" })).toBeInTheDocument();
 });
 
 test("the short verdict shows eligibility and the actual delivery order, including ties", async () => {
@@ -120,8 +225,7 @@ test("the short verdict shows eligibility and the actual delivery order, includi
   expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
   expect(within(region).getByText("선물 받을 수 있어요")).toBeInTheDocument();
   expect(within(region).getByText("3번째로 받아요")).toBeInTheDocument();
-  expect(within(region).getByRole("region", { name: "리캡 핵심" })).toHaveTextContent("약속 발사대");
-  expect(within(region).getByText("전체 분석 보기")).toBeInTheDocument();
+  expect(region.querySelector(".flow-recap-report")).toBeNull();
   expect(screen.getByRole("button", { name: "결론 카드 공유" })).toBeInTheDocument();
 });
 
@@ -141,7 +245,7 @@ test("while ranking is pending the verdict is already visible and the order wait
 
 test("the gift verdict keeps the server's delivery time visible", async () => {
   renderDeck({ ...recap, gift_eligible: true, report: null });
-  const verdict = (await screen.findByRole("heading", { name: "착한 아이" })).closest(".flow-recap-verdict")!;
+  const verdict = (await screen.findByRole("heading", { name: "착한 아이" })).closest(".flow-gift-verdict")!;
   expect(within(verdict as HTMLElement).getByText("선물 도착 예정")).toBeInTheDocument();
   expect(within(verdict as HTMLElement).getByText("12월 25일 새벽")).toBeInTheDocument();
 });
@@ -153,10 +257,45 @@ test("the result API order can fill the gap while an older recap API omits it", 
   expect(await screen.findByText("7번째로 받아요")).toBeInTheDocument();
 });
 
-test("pending recaps keep polling until the final verdict settles", () => {
+test("a failed rank refresh stops polling and shows the error next to the last deck", async () => {
+  const pending = { ...recap, rank: null, top_percent: null, ranking_pending: true, cards: cards.map(item => ({ ...item, rank: null, rank_label: "곧 나올 등수", top_percent: null })) };
+  const config = { headers: new AxiosHeaders() };
+  const failure = new AxiosError("failed", undefined, config, undefined, { status: 500, statusText: "", headers: {}, data: {}, config });
+  api.defaults.adapter = vi.fn<AxiosAdapter>()
+    .mockImplementationOnce(async request => ({ config: request, status: 200, statusText: "OK", headers: {}, data: pending }))
+    .mockRejectedValue(failure);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ResultExtras recapAvailable /></QueryClientProvider>);
+  expect(await screen.findByText("곧 나올 등수")).toBeInTheDocument();
+  const query = client.getQueryCache().find<RecapResponse | null>({ queryKey: ["me", "recap"] })!;
+  expect(recapRefetchInterval(query.state)).toBe(RECAP_POLL_MS);
+  await act(() => client.refetchQueries({ queryKey: ["me", "recap"] }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("새 결과 카드를 불러오지 못했어요.");
+  expect(screen.getByRole("region", { name: "팩폭 산타 카드" })).toBeInTheDocument();
+  expect(recapRefetchInterval(query.state)).toBe(false);
+});
+
+test("polling keeps going while the rank, the cards or an older report are pending, and stops at the cap", () => {
   const base = { status: "success" as const, dataUpdateCount: 1 };
-  expect(recapRefetchInterval({ ...base, data: { ...recap, recap_pending: true } })).toBe(RECAP_POLL_MS);
   expect(recapRefetchInterval({ ...base, data: { ...recap, report_pending: true } })).toBe(RECAP_REPORT_POLL_MS);
-  expect(recapRefetchInterval({ ...base, data: recap })).toBe(false);
+  expect(recapRefetchInterval({ ...base, data: { ...recap, recap_pending: true } })).toBe(RECAP_POLL_MS);
+  expect(recapRefetchInterval({ ...base, data: { ...recap, report } })).toBe(false);
   expect(recapRefetchInterval({ ...base, dataUpdateCount: RECAP_POLL_LIMIT, data: { ...recap, recap_pending: true } })).toBe(false);
+});
+
+test("while the recap stream is live the page only polls slowly and the pushed finished deck fills in", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const waiting = { ...recap, ranking_pending: true, cards: cards.slice(0, 3), recap_pending: true, report: null, report_pending: false };
+    const adapter = vi.fn<AxiosAdapter>(async request => ({ config: request, status: 200, statusText: "OK", headers: {}, data: waiting }));
+    api.defaults.adapter = adapter;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><ResultExtras recapAvailable streaming /></QueryClientProvider>);
+    expect(await screen.findByText("산타가 남은 카드를 쓰는 중이에요")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(RECAP_STREAM_SAFETY_POLL_MS - 500));
+    expect(adapter).toHaveBeenCalledTimes(1);
+    act(() => { client.setQueryData(["me", "recap"], { ...waiting, cards, recap_pending: false }); });
+    await waitFor(() => expect(counter()).toHaveTextContent("01 / 08"));
+    expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
+  } finally { vi.useRealTimers(); }
 });
