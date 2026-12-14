@@ -243,6 +243,13 @@ test("while ranking is pending the verdict is already visible and the order wait
   expect(screen.queryByRole("button", { name: "결론 카드 저장" })).toBeNull();
 });
 
+test("the gift verdict keeps the server's delivery time visible", async () => {
+  renderDeck({ ...recap, gift_eligible: true, report: null });
+  const verdict = (await screen.findByRole("heading", { name: "착한 아이" })).closest(".flow-gift-verdict")!;
+  expect(within(verdict as HTMLElement).getByText("선물 도착 예정")).toBeInTheDocument();
+  expect(within(verdict as HTMLElement).getByText("12월 25일 새벽")).toBeInTheDocument();
+});
+
 test("the result API order can fill the gap while an older recap API omits it", async () => {
   api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: recap }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

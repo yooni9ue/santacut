@@ -181,7 +181,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const locked = busy || swipe.settling;
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      <GiftVerdict recap={recap} deliverySequence={deliverySequence} canShare={canShare} />
+      <GiftVerdict recap={recap} deliverySequence={deliverySequence} delivery={delivery} canShare={canShare} />
       {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
       <div className="flow-recap-top"><strong aria-live="polite"><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong><button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>전체 카드 보기 <span aria-hidden="true">⌄</span></button></div>
       <div className="flow-recap-progress" aria-label="카드 선택">{Array.from({ length: slideCount }, (_, index) =>
@@ -231,7 +231,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
  * Gift verdict ahead of the deck (#242, styled in #243): good or naughty, the score, whether a gift comes and in which delivery order.
  * It replaces the separate ruling block (#241) so the score shows once; the grade and gift-cut distance stay on the cards.
  */
-function GiftVerdict({ recap, deliverySequence, canShare }: { recap: RecapResponse; deliverySequence: number | null; canShare: boolean }) {
+function GiftVerdict({ recap, deliverySequence, delivery, canShare }: { recap: RecapResponse; deliverySequence: number | null; delivery: DeliveryReveal | null; canShare: boolean }) {
   const giftEligible = recap.gift_eligible ?? recap.skin === "GIFT";
   const giftOrder = giftEligible ? recap.delivery_sequence ?? deliverySequence : null;
   return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
@@ -241,6 +241,7 @@ function GiftVerdict({ recap, deliverySequence, canShare }: { recap: RecapRespon
     <div className="flow-gift-verdict-details">
       <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
       <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
+      {giftEligible && delivery?.kind === "scheduled" && <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{delivery.date} {delivery.time}</strong></div>}
     </div>
     <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
     {canShare && <a className="flow-recap-cover-share" href="#recap-share-actions">결론 카드 공유하기 <span aria-hidden="true">↗</span></a>}
