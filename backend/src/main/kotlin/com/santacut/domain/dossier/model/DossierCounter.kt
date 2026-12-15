@@ -16,11 +16,13 @@ class DossierCounter(private val catalog: DossierCatalog) {
     private val words = WordCounter(catalog)
     private val reply = ReplyCounter()
     private val room = RoomCounter(catalog)
+    private val judgment = JudgmentCounter()
     private var previous: ScoringMessage? = null
 
     fun add(message: ScoringMessage) {
         reply.add(previous, message)
         room.add(message)
+        judgment.add(message)
         if (message.isSelf()) addSelf(message)
         previous = message
     }
@@ -32,6 +34,7 @@ class DossierCounter(private val catalog: DossierCatalog) {
         val stats = DossierStats(
             DossierStats.VERSION, volume.stats(textCount), laugh.laughStats(textCount), laugh.emojiStats(textCount),
             clock.stats(volume.messageCount()), reply.stats(source), style.stats(), wordStats, room.stats(wordStats),
+            judgment = judgment.stats(),
         )
         return DossierTally(stats, words.tone(textCount))
     }

@@ -35,6 +35,7 @@ import java.math.BigDecimal
  * @property scoreFormula 총점을 낸 공식과 바꾼 전후 값
  * @property timing 서버가 잰 생성 시간. 받은 시각을 모르는 옛 결과면 null이다.
  * @property phraseFacts 본인 입버릇 기록(횟수와 처음 쓴 때, 이슈 #226). 조서 집계가 없거나 이 값을 세기 전 결과면 빈 목록이다.
+ * @property deckVersion 카드 덱 판. 조서 집계에 심판 덱 재료([com.santacut.domain.dossier.model.DossierStats.judgment])가 있으면 심판 덱([RecapJudgmentDeck.VERSION], 3판)이고, 재료가 없는 옛 결과(이 기능 전 조서, 이벤트 JSON 제출)는 덱 2판([LEGACY_DECK_VERSION])을 그대로 보여 준다.
  */
 data class RecapResult(
     val assessmentId: String,
@@ -55,6 +56,7 @@ data class RecapResult(
     val phraseFacts: RecapPhraseFactResults = RecapPhraseFactResults.EMPTY,
     val giftEligible: Boolean = false,
     val deliverySequence: Int? = null,
+    val deckVersion: Int = LEGACY_DECK_VERSION,
 ) {
     /**
      * 다시 조회해야 하는지. 순위가 아직이거나 작가 문장이나 장문 보고서를 기다리는 중이면 참이다. 지금 프론트는 이 값(`ranking_pending`)이 참인 동안만 다시 부르므로,
@@ -67,6 +69,9 @@ data class RecapResult(
 
     companion object {
         private const val HUNDREDTHS_SCALE = 2
+
+        /** 심판 덱 전의 카드 덱 판(숫자·기록·근거·캐릭터·판정·결론 덱, [RecapCards.of]). */
+        const val LEGACY_DECK_VERSION = 2
 
         /** 덱 되풀이 상한의 대체 글([RecapReplacements]). 구간 [gift]의 유행어 없는 고정 문장과 버릇 없이 쓰는 고정 산타의 한마디다. 대체 문장이 없으면 바꾸지 않는다. */
         private fun replacementsOf(gift: GiftVerdict, fallback: RoastFallback?, punchFallbacks: Collection<String>): RecapReplacements {
@@ -92,6 +97,7 @@ data class RecapResult(
          * 작가 문장을 기다리는 중이면([recapPending]) 덱을 숫자·기록 카드만으로 줄인다([RecapCards.pendingPart]). 저장한 장문 보고서 [report]가 있으면 싣는다.
          * 장문 보고서만 기다리는 중이면([reportPending]) 다 쓴 덱은 그대로 싣고 다시 조회만 하게 한다. 아직 쓰는 보고서 절 [reportSectionsPending]도 싣는다.
          * 순위는 순위 계산이 끝나면 참가자 수와 상관없이 늘 싣고, 최신 평가가 아직 순위에 반영되지 않았을 때만 null이다.
+         * 조서 집계 [dossier]에 심판 덱 재료(judgment)가 있으면 카드 덱은 심판 덱([RecapJudgmentDeck], 3판)이고 덱 2판은 그 대표 근거·도착 표시 재료로만 쓴다. 없으면 덱 2판을 그대로 싣는다.
          * 생성 시간 [timing]이 있으면 싣는다. 조서 집계 [dossier]가 있으면 분석 범위([RecapScopeResult]), 입버릇 기록([RecapPhraseFactResults]), 방 정의를 싣는다. 정의 목록과 총점 공식은 늘 싣는다([RecapDefinitions]).
          * 상위 비율은 참가자가 [ResultProfile.MIN_PARTICIPANTS_FOR_TOP_PERCENT]명 아래면 null이다(작은 모집단의 '상위 100%'는 꼴찌로 읽힌다).
          * 결론 마지막 한 줄의 순위 자리는 상단 순위 표시와 같은 순위로 채운다([RecapTopResult.rankWording]). 덱 시드는 참가자와 총점으로 만들어 친구 소환 문구와 숫자·기록 카드 문구를 고르는 데만 쓴다. 도착 시각은 순위 스냅숏 값을 그대로 싣는다(조서·내 결과·공유 카드와 같은 분).
@@ -115,16 +121,17 @@ data class RecapResult(
             val gift = GiftVerdict(latest.scoreHundredths)
             val rank = snapshot?.rank
             val top = RecapTopResult(rank, profile.topPercent, profile.participantCount.takeIf { rank != null }, snapshot == null)
-            val cards = RecapCards.of(gift, content, profile, snapshot?.eta, "${latest.userId}$SEED_SEPARATOR${latest.scoreHundredths}".hashCode(), top.rankWording(),
+            val legacy = RecapCards.of(gift, content, profile, snapshot?.eta, "${latest.userId}$SEED_SEPARATOR${latest.scoreHundredths}".hashCode(), top.rankWording(),
                 numbers, stats, replacementsOf(gift, fallback, punchFallbacks),
             )
+            val cards = dossier?.takeIf { found -> found.judgment != null }?.let { found -> RecapJudgmentDeck.of(gift, latest, found, legacy, top) } ?: legacy
             return RecapResult(
                 latest.id, gift.skin(), BigDecimal.valueOf(latest.scoreHundredths.toLong(), HUNDREDTHS_SCALE), gift.scoreText(), gift.shareText(content.groupChat),
                 top, if (recapPending) cards.pendingPart() else cards, recapPending, report?.let(RecapReport::from), reportPending,
                 reportSectionsPending, dossier?.scope?.let(RecapScopeResult::from),
                 RecapDefinitionResults.from(RecapDefinitions.of(latest.scoreFormula(), dossier?.room, top.total, snapshot?.computedAt)),
                 ScoreFormulaResult.from(latest.scoreFormula()), timing?.let(RecapTimingResult::from), RecapPhraseFactResults.from(dossier, content.phraseFirsts),
-                gift.passed, snapshot?.deliverySequence?.takeIf { gift.passed },
+                gift.passed, snapshot?.deliverySequence?.takeIf { gift.passed }, if (dossier?.judgment != null) RecapJudgmentDeck.VERSION else LEGACY_DECK_VERSION,
             )
         }
     }

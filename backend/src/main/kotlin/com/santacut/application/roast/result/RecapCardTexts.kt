@@ -12,5 +12,15 @@ object RecapCardTexts {
             card.highlights.values.map { highlight -> highlight.label + " " + highlight.value } +
             listOfNotNull(card.bestNice?.quote, card.bestNice?.chipText, card.worstNaughty?.quote, card.worstNaughty?.chipText) +
             (card.topNice + card.topNaughty).flatMap { pick -> listOfNotNull(pick.quote, pick.chipText) }
+        is RecapJudgmentCard -> listOf(card.typeTitle, card.typeLine.spicy)
+        is RecapSideTopCard -> listOfNotNull(card.label, card.quote, card.chipText, card.line.spicy)
+        is RecapScoreBreakdownCard -> listOf(card.formula)
+        is RecapRoomTitlesCard -> listOf(card.headline)
+        is RecapSceneCard -> card.lines.map(RecapSceneLine::text) + card.line.spicy
+        is RecapActivityCard -> listOf(card.bigValue, card.bigLabel)
+        is RecapRelationCard -> listOf(card.line.spicy)
+        is RecapGiftSentenceCard -> listOf(card.giftName, card.sentenceLine.spicy)
+        is RecapShareSummaryCard -> listOfNotNull(card.typeTitle, card.headlineTitle, card.niceLabel, card.naughtyLabel)
+        is RecapGroupTableCard -> card.rows.map(RecapGroupRow::typeTitle)
     }
 }

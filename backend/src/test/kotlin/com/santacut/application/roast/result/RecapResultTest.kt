@@ -380,7 +380,7 @@ class RecapResultTest {
         val pending = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), snapshot = null, participants = 0, numbers = numbers)
 
         val ranked = (gift.toDeck().cards.convertEach { card -> card } + coal.toDeck().cards.convertEach { card -> card })
-        assertEquals(RecapDeckKind.entries.toSet() - RecapDeckKind.CUTLINE - RecapDeckKind.STAT, ranked.map { card -> card.kind }.toSet(), "2026-12-15: 새 덱에는 기록 카드가 없다")
+        assertEquals(RecapDeckKind.entries.toSet() - RecapDeckKind.CUTLINE - RecapDeckKind.STAT - JUDGMENT_DECK_KINDS, ranked.map { card -> card.kind }.toSet(), "2026-12-15: 새 덱에는 기록 카드가 없다")
         assertTrue(ranked.all { card -> card.rankLabel == "참가자 ${PARTICIPANTS}명 중 ${RANK}등" }, ranked.toString())
         assertTrue(pending.toDeck().cards.convertEach { card -> card.rankLabel }.all { label -> label == RecapTopResult.PENDING_RANK })
         assertEquals(RecapTopResult.PENDING_RANK, RecapTopResult(null, null, null, true).cardLabel())
@@ -467,6 +467,9 @@ class RecapResultTest {
     private fun snapshot(rank: Int): ResultSnapshot = ResultSnapshot("s", "me", "me", rank, rank, AT, AT)
 
     companion object {
+        /** 심판 덱(3판) 카드 종류. 덱 2판 결과에는 없다. */
+        private val JUDGMENT_DECK_KINDS = RecapDeckKind.entries.dropWhile { kind -> kind != RecapDeckKind.JUDGMENT }.toSet()
+
         private const val GIFT = 7373
         private const val RANKED_FINAL = "'고마워' 남발로 {rank} 확정."
         private const val COAL = 4200
