@@ -13,8 +13,9 @@ import java.time.Duration
  * @property maxOutputTokens 호출 한 번의 출력 토큰 상한. 생각 토큰도 이 한도를 함께 쓰므로 넉넉히 둔다(잘림 방지).
  * @property thinkingLevel 생각 수준(MINIMAL, LOW, MEDIUM, HIGH). 비면 모델 기본값이다.
  * @property callTimeout 호출 하나의 시간 상한. 실제 HTTP 상한은 채점과 같은 클라이언트 설정이고, 작업 리스는 둘 중 긴 값으로 잡는다.
- * @property maxRewrites 첫 호출 뒤에 더 부르는 최대 횟수(0~[MAX_REWRITES]). 편집 호출([editorEnabled])과 빈 필드 고쳐 쓰기 호출이 이 몫을 함께 쓴다. 호출은 많아야 1 + 이 값이다.
- * @property editorEnabled 첫 호출 뒤 편집 호출을 부르는지(작가 프롬프트 17판). 켜면 기본값에서 호출은 첫 호출, 편집, 고쳐 쓰기 한 번으로 많아야 세 번이다.
+ * @property maxRewrites 첫 호출 뒤에 더 부르는 최대 횟수(0~[MAX_REWRITES], 기본 1: 첫 호출과 고쳐 쓰기 한 번으로 카드 단계를 15초 안팎에 끝낸다). 편집 호출([editorEnabled])과 빈 필드 고쳐 쓰기 호출이 이 몫을 함께 쓴다. 호출은 많아야 1 + 이 값이다.
+ * @property editorEnabled 첫 호출 뒤 편집 호출을 부르는지(작가 프롬프트 17판). 2026-12-15 오너 결정(속도 우선)으로 기본 끔이다. 켜면 [maxRewrites] 몫을 하나 쓰므로
+ *   편집 뒤 고쳐 쓰기까지 하려면 [maxRewrites]를 2로 둔다(호출은 첫 호출, 편집, 고쳐 쓰기 한 번으로 많아야 세 번).
  * @property editorThinkingLevel 편집 호출에만 쓰는 생각 수준(13차, MINIMAL·LOW·MEDIUM·HIGH). 편집이 점검표를 따라 둘째 문장을 다시 쓰게 작가 호출보다 한 단계 높게 둔다.
  *   비면 [thinkingLevel]을 쓴다. 생각 토큰은 출력 단가로 청구된다.
  * @property repairThinkingLevel 좁은 고쳐 쓰기 호출(빈 필드만 맡김)에만 쓰는 생각 수준. 글자 수·베낌·낱말 같은 기계적인 고침이라 낮게 둔다.
@@ -126,8 +127,8 @@ data class RoastModelProperties(
         private const val DEFAULT_TEMPERATURE = 1.0
         private const val DEFAULT_MAX_OUTPUT_TOKENS = 8192
         private const val DEFAULT_THINKING_LEVEL = "LOW"
-        private const val DEFAULT_MAX_REWRITES = 2
-        private const val DEFAULT_EDITOR_ENABLED = true
+        private const val DEFAULT_MAX_REWRITES = 1
+        private const val DEFAULT_EDITOR_ENABLED = false
         private const val DEFAULT_EDITOR_THINKING_LEVEL = "MEDIUM"
         private const val DEFAULT_REPAIR_THINKING_LEVEL = "LOW"
         private const val DEFAULT_REPORT_ENABLED = true

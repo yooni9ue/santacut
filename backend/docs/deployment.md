@@ -137,6 +137,9 @@ Lightsail의 열기는 기존 CIDR에 더하는 방식이고, 닫기는 지정�
 | `santacut.upload.poll-delay-ms` | `1000` | 원본 파일 검증 작업자가 다음 원본을 찾기 전에 쉬는 시간 |
 | `santacut.analysis.reuse-same-digest` (`ANALYSIS_REUSE_SAME_DIGEST`) | `false` | 같은 참가자가 같은 채점 입력으로 다시 내면 AI 없이 지난 결과를 옮겨 적을지. 기본은 꺼서 다시 올릴 때마다 채점·팩폭 작가·장문 보고서를 새로 부르고, 그만큼 비용이 든다 |
 | `santacut.ai.roast.report-enabled` (`RECAP_REPORT_ENABLED`) | `false` | 리캡 장문 보고서 호출을 부를지. 2026-12-14 오너 결정으로 기본을 껐다. 꺼져 있으면 카드 덱만 쓰고 새 평가의 리캡은 `report: null`, `report_pending: false`다. 되살리려면 `true`를 넣고 앱을 다시 띄운다. 아래 `report-*` 키는 켰을 때만 쓴다 |
+| `santacut.ai.roast.thinking-level` (`ROAST_THINKING_LEVEL`) | `LOW` | 카드 작가 호출의 생각 수준. 2026-12-15 오너 결정(속도 우선)으로 `MEDIUM`에서 내렸다. 운영 실측 `MEDIUM` 작가 호출은 17~35초였다. 2026-12-08의 품질 설정으로 되돌리려면 `MEDIUM`을 넣고 앱을 다시 띄운다 |
+| `santacut.ai.roast.editor-enabled` (`ROAST_EDITOR_ENABLED`) | `false` | 작가 뒤 편집 호출을 부를지. 2026-12-15에 기본을 껐다(운영 실측 편집 9~14초). 켤 때는 `ROAST_MAX_REWRITES=2`도 함께 넣어야 편집 뒤 고쳐 쓰기 몫이 남는다 |
+| `santacut.ai.roast.max-rewrites` (`ROAST_MAX_REWRITES`) | `1` | 작가 첫 호출 뒤 더 부르는 최대 횟수(0~2). 기본 1이면 작가와 고쳐 쓰기 한 번이라 카드 단계를 15초 안팎으로 본다. 빈 착한 짓·나쁜 짓 자리는 서버 카드가 채운다 |
 | `santacut.ai.roast.report-thinking-level` (`ROAST_REPORT_THINKING_LEVEL`) | `LOW` | 장문 보고서 절 호출의 생각 수준. 2026-12-10(#226)에 `MEDIUM`에서 내렸다. 절 하나가 20~25초에서 3~6초로 줄 것으로 본다. 글이 눈에 띄게 나빠지면 `MEDIUM`을 넣고 앱을 다시 띄운다 |
 | `santacut.ai.roast.report-polish-only-when-trimmed` (`RECAP_REPORT_POLISH_ONLY_WHEN_TRIMMED`) | `true` | 검증이 문장을 뺀 절만 윤문한다. `false`면 예전처럼 모든 절을 윤문한다(절마다 3~4초 더 걸린다) |
 | `santacut.ai.roast.report-polish-timeout` (`RECAP_REPORT_POLISH_TIMEOUT`) | `8s` | 윤문을 기다리는 최대 시간. 넘으면 원본을 쓴다. 넣지 않아도 된다 |

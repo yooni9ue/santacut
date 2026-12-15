@@ -28,8 +28,11 @@ data class RecapDeck(
         /** 지금 저장 형식 판. 카드 필드를 바꾸면 올리고, 옛 판 읽기는 따로 남긴다. */
         const val VERSION = 2
 
-        /** 지금 카드 내용 판. 16차(보조 사실·TOP 5·여섯 칸 요약·덱 규칙)에서 처음 두었고, 17판에서 착한 짓·나쁜 짓 덱(쪽, 보낸 날짜, 요약 칸, 희귀도 줄)으로 올렸다. */
-        const val REVISION = 17
+        /**
+         * 지금 카드 내용 판. 16차(보조 사실·TOP 5·여섯 칸 요약·덱 규칙)에서 처음 두었고, 17판에서 착한 짓·나쁜 짓 덱(쪽, 보낸 날짜, 요약 칸, 희귀도 줄)으로,
+         * 18판에서 판정·결론 카드의 선물 여부(gift_eligible)와 결론 카드의 선물 도착 표시, 착한 짓·나쁜 짓 한 장씩 보장으로 올렸다.
+         */
+        const val REVISION = 18
         private const val REVISION_FIELD = "revision"
         private const val VERSION_FIELD = "version"
         private const val GIFT_SKIN = "GIFT"

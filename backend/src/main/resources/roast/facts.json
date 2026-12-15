@@ -340,10 +340,10 @@
    "directions": [
     "0",
     "0",
-    "+",
-    "+"
+    "-",
+    "-"
    ],
-   "dimension": "cooperation_sharing",
+   "dimension": "respectful_communication",
    "topics": [
     "질문",
     "물음표",

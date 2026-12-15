@@ -135,6 +135,7 @@ class RoastSheet(
      * 저장할 내용에는 'ㅇㅇ만 치는 애' 유형의 근거([RoastBrief.shortReplier])와 대화 종류([RoastBrief.isGroupChat])를 싣는다.
      * 말풍선 없는 항목 점수 깎인 말을 뺀 선물 덱이면 그 표시([RoastContent.cutDropped])도 싣는다.
      * 말풍선이 있는 근거 카드에는 그 줄을 보낸 한국 시각([RoastEvidence.sentAt])을 싣는다(리캡 덱 착한 짓·나쁜 짓 카드의 날짜).
+     * 덱 카드가 쓰지 않은 칩으로 착한 짓·나쁜 짓 서버 카드 후보([RoastBrief.sideSpares])도 만들어 둔다. 조회 때 한쪽이 비면 덱이 이 후보로 채운다.
      */
     fun toContent(brief: RoastBrief, fallback: RoastFallback, rules: RoastRules): RoastContent {
         val grade = brief.verdict.grade()
@@ -172,6 +173,7 @@ class RoastSheet(
             groupChat = brief.isGroupChat(),
             cutDropped = true.takeIf { brief.verdict.passed && completed.countOf(EvidenceKind.CUT) > 0 && cards.countOf(EvidenceKind.CUT) == 0 },
             phraseFirsts = brief.phraseFirsts.takeUnless(PhraseFirstQuotes::isEmpty),
+            spares = brief.sideSpares(fallback, cards),
         )
     }
 

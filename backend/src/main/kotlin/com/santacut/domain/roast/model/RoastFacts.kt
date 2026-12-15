@@ -26,6 +26,9 @@ class RoastFacts(private val values: List<RoastFact>) {
 
     fun find(key: String): RoastFact? = values.find { fact -> fact.key == key }
 
+    /** 세게 튀는 사실([RoastFact.score])부터 줄 세운 목록. 조회 때 만드는 서버 카드 후보가 가장 튀는 칩을 먼저 쓰게 한다. */
+    fun strongestFirst(): RoastFacts = RoastFacts(values.sortedByDescending(RoastFact::score))
+
     /** 근거 카드 칩 후보. 순서는 사실 순서다. */
     fun chipFacts(): RoastChipFacts =
         RoastChipFacts(values.map { fact -> RoastChipFact(fact.key, fact.chip, fact.direction, fact.dimension, fact.topic(), fact.cutDimension) })

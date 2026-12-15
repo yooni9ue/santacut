@@ -3,6 +3,8 @@ package com.santacut.infrastructure.global.config
 import com.santacut.domain.roast.model.ReportGrouping
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -14,6 +16,20 @@ class RoastModelPropertiesTest {
     fun `다시 쓰기 횟수가 음수면 설정을 만들 수 없다`() {
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxRewrites = -1) }
         assertFailsWith<IllegalArgumentException> { RoastModelProperties(maxRewrites = RoastModelProperties.MAX_REWRITES + 1) }
+    }
+
+    @Test
+    fun `카드 작가는 기본으로 생각 LOW, 편집 끔, 고쳐 쓰기 한 번이라 호출이 많아야 두 번이고 운영 설정 기본값도 같다`() {
+        val properties = RoastModelProperties()
+
+        assertEquals("LOW", properties.thinkingLevel)
+        assertEquals(false, properties.editorEnabled)
+        assertEquals(1, properties.maxRewrites)
+        assertEquals(2, properties.maxCalls())
+        assertEquals("LOW", properties.fixThinkingLevel())
+        val yml = Files.readString(Path.of("src/main/resources/application.yml"))
+        listOf("\${ROAST_THINKING_LEVEL:LOW}", "\${ROAST_EDITOR_ENABLED:false}", "\${ROAST_MAX_REWRITES:1}", "\${ROAST_EDITOR_THINKING_LEVEL:MEDIUM}")
+            .forEach { setting -> assertTrue(setting in yml, setting) }
     }
 
     @Test

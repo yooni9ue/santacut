@@ -237,6 +237,8 @@ class RoastService(
      * 작가 프롬프트 1~4판으로 쓴 옛 결과는 짝의 칩으로 통계 카드를 만들고 구간별 대체 결론을 붙인다([RoastContent.forDeck]).
      * 저장한 JSON을 읽을 수 없으면 구간별 대체 내용으로 보여 준다. 옛 데이터 때문에 리캡 조회가 실패하지 않게 하려는 것이다.
      * 근거 카드 칩에 아래 비교 문구가 없으면(이 필드 전에 저장한 결과) 그 평가의 조서 집계 [stats]로 다시 계산해 채운다. 집계가 없으면 비워 둔다.
+     * 같은 집계의 칩 방향으로 착한 짓·나쁜 짓 쪽 규칙을 다시 걸고([RoastContent.withinPolarity]), 서버 카드 후보가 없는 옛 결과는 그 집계로 후보를 만든다
+     * (말풍선 없이 칩만, [RoastContent.withSpares]). 집계가 없으면 후보도 없다.
      */
     fun get(assessment: Assessment, stats: DossierStats? = null): RoastContent {
         val roast = roastRepository.findByAssessmentId(assessment.id) ?: throw SantaCutException(ErrorCode.RECAP_NOT_FOUND)
@@ -247,7 +249,11 @@ class RoastService(
             logger.warn("저장한 팩폭 결과를 읽지 못해 대체 내용으로 보여 준다: {}", exception.javaClass.simpleName)
             RoastContent.fallbackOf(gift, catalog.fallback)
         }
-        return stored.withChipNotes(chipFactsOf(stats)).forDeck(gift, assessment.dimensionScores(), catalog.fallback)
+        val facts = chipFactsOf(stats)
+        val seed = seedOf(assessment.userId, assessment.createdAt)
+        return stored.withChipNotes(facts).withinPolarity(facts)
+            .withSpares { taken -> facts.strongestFirst().chipFacts().sideSpares(gift.passed, catalog.fallback, taken, seed, avoidRoom = stored.groupChat == false) }
+            .forDeck(gift, assessment.dimensionScores(), catalog.fallback)
     }
 
     /** 조서 집계 [stats](지금 사전으로 다시 읽은 것)의 칩 후보 전부. 집계가 없으면 빈 목록이다. */

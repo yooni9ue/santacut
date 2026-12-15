@@ -64,14 +64,15 @@ export interface RecapSlot { label: string; quote: string | null; chip_text: str
 export interface RecapChart { type: string; values: number[]; highlight: number }
 export interface RecapHighlight { label: string; value: string }
 // rank_label is on every card since 2026-12-02 ("곧 나올 등수" while ranking is pending); older decks may omit it.
+// gift_eligible on VERDICT and CONCLUSION and delivery_label on CONCLUSION arrived 2026-12-15; older decks omit them and the screen falls back.
 export type RecapCard = ({ index: number; score_text: string; width: number; height: number; rank: number | null; rank_label?: string | null; top_percent?: number | null } & (
   | { kind: "NUMBERS"; total?: number | null; teaser: string; message_count: number; big_value: string; comparison: string | null; longest_streak_days: number | null; streak_line: string | null; santa_aside: string; details?: string[]; room_member_count?: number | null; room_rank?: number | null; room_share_percent?: number | null }
   | { kind: "STAT"; total?: number | null; stat: string; metric_key: string; teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null; secondary_metric_key?: string | null; santa_aside: string; chart: RecapChart | null; reveal: string; details?: string[]; ranking?: string[] }
-  | { kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number; cut_distance: string; cut_distance_value: number; grade: string; grade_code: string; verdict_line: string; delivery_eta: string | null; delivery_label?: string | null; stamp?: string; teaser?: string; bands?: RecapBand[]; band_position?: number; delivery_note?: string | null }
+  | { kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number; cut_distance: string; cut_distance_value: number; grade: string; grade_code: string; verdict_line: string; delivery_eta: string | null; delivery_label?: string | null; stamp?: string; teaser?: string; bands?: RecapBand[]; band_position?: number; delivery_note?: string | null; gift_eligible?: boolean | null }
   | { kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string; band_position: number; bands: RecapBand[] }
   | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string | null; dim_tag: string | null; chip_note?: string | null; kicker?: string; side?: RecapSide | null; sent_at?: string | null }
   | { kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[]; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; rarity_line?: string | null }
-  | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string | null; highlights?: RecapHighlight[]; best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null }
+  | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string | null; highlights?: RecapHighlight[]; best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null; gift_eligible?: boolean | null; delivery_label?: string | null }
 ));
 export interface RecapResponse {
   assessment_id: string;
@@ -99,7 +100,7 @@ export interface RecapResponse {
   definitions?: RecapDefinitions | null;
   /** Generation time (2026-12-10, #217); null or absent for older results. */
   timing?: RecapTiming | null;
-  /** The user's phrase record (#226), most used first, up to 10; empty or absent for older results. */
+  /** The user's phrase record (#226), most used first, up to 10. The result page no longer shows it (owner report 2026-12-15). */
   phrase_facts?: PhraseFact[];
   cards: RecapCard[];
 }
@@ -185,35 +186,6 @@ export function watchRecap(onRecap: (recap: RecapResponse | null) => void, onDis
   source.addEventListener("error", disconnect);
   return stop;
 }
-export const RECAP_WAIT_POLL_MS = 2_500;
-/** The card writer gets about 100s on the server; past this the result page's writing slot and polling take over. */
-export const RECAP_WAIT_CAP_MS = 110_000;
-/**
- * Keeps the dance going until the card text is settled (isRecapSettled) or RECAP_WAIT_CAP_MS passes, so the deck never opens half written.
- * Listens to the recap stream first; if it cannot open or drops, polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting.
- * onDone gets the settled recap, or the last good one (undefined if none) at the cap. Returns a cleanup that stops listening and polling.
- */
-export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let last: RecapResponse | null | undefined;
-  let stopStream = () => {};
-  const stop = () => { clearTimeout(timer); clearTimeout(cap); stopStream(); controller.abort(); };
-  const finish = () => { if (controller.signal.aborted) return; stop(); onDone(last); };
-  const cap = setTimeout(finish, RECAP_WAIT_CAP_MS);
-  async function check() {
-    try {
-      last = await getMyRecap(controller.signal);
-      if (controller.signal.aborted) return;
-      if (isRecapSettled(last)) { finish(); return; }
-    } catch {
-      if (controller.signal.aborted) return;
-    }
-    timer = setTimeout(check, RECAP_WAIT_POLL_MS);
-  }
-  stopStream = watchRecap(recap => { last = recap; if (isRecapSettled(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
-  return stop;
-}
 export async function createShare() {
   const share = (await api.post<ShareResponse>("/shares", { include_quote: false })).data;
   const path = `/s/${encodeURIComponent(share.token)}`;
@@ -258,9 +230,6 @@ export function scopeDetails(scope: AnalysisScope) {
   if (scope.sampled) details.push(`메시지가 많아 일부만 골라 분석(${count(scope.sampled_message_count)}개)`);
   return details;
 }
-/** "ㄱㄱ 24번 · 첫 03.16 13:56"; the first-use part is left out when the server has none. */
-export const phraseFactLine = (fact: PhraseFact) =>
-  `${fact.phrase} ${count(fact.count)}번${fact.first_at ? ` · 첫 ${dotted(fact.first_at)}${fact.first_text?.trim() ? ` '${fact.first_text.trim()}'` : ""}` : ""}`;
 /** "본인 244개 · 상대1 452개" from scope.speaker_counts, with the server's speaker labels; null when the result has none. */
 export const speakerCountLine = (scope: AnalysisScope) =>
   scope.speaker_counts?.length ? scope.speaker_counts.map(item => `${item.speaker} ${count(item.count)}개`).join(" · ") : null;
