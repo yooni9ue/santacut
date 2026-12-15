@@ -71,7 +71,8 @@ class AnalysisUpload(
         val selected = events.selectedAt(now)
         val submission = AnalysisSubmission(source, selected).also { it.verifyAcceptableAt(now) }
         val scope = AnalysisScope.of(file, events, selected, now)
-        return submission.withDossier(tallyDossier(source, events)?.withScope(scope)).withSpeakerNames(messages.speakerNames())
+        val speakerNames = messages.speakerNames()
+        return submission.withDossier(tallyDossier(source, events)?.withScope(scope)?.withNamesMasked(speakerNames)).withSpeakerNames(speakerNames)
     }
 
     private fun toRawFile(): RawChatFile = RawChatFile(source, content)

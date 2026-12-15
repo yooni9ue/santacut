@@ -41,6 +41,15 @@ data class RecapTopResult(val rank: Int?, val topPercent: Int?, val total: Long?
      */
     fun cardLabel(): String = rankLabel() ?: PENDING_RANK
 
+    /**
+     * 심판 덱(리캡 덱 3판) 카드에 찍는 순위 표시. 전역 비율 표현을 쓰지 않으려고 상위 비율 없이 모집단과 순위만 쓴다(`참가자 48,213명 중 3등`).
+     * 순위 반영 전이면 [PENDING_RANK]라 null이 없다.
+     */
+    fun judgmentLabel(): String = rank?.let { value ->
+        val place = DossierFormat.amount(value.toDouble(), RANK_UNIT)
+        (total?.let { count -> PARTICIPANTS + DossierFormat.amount(count.toDouble(), PEOPLE_UNIT) + AMONG } ?: PARTICIPANTS_AMONG) + place
+    } ?: PENDING_RANK
+
     companion object {
         /** 순위가 아직 없을 때 순위 자리에 넣는 말('곧 나올 등수 확정'). 순위가 들어오면 다시 조회해 채운다. */
         const val PENDING_RANK = "곧 나올 등수"

@@ -12,6 +12,8 @@ import com.santacut.domain.analysis.model.AnalysisScope
  *   이 값을 세기 전에 저장한 집계와 견줄 사람이 없는 대화는 null이다. 새 필드일 뿐 기존 값 규칙은 그대로라 판을 올리지 않는다.
  * @property scope 원본 파일 가운데 실제로 분석한 범위([AnalysisScope], 개수와 날짜만). 원본 파일을 정규화할 때만 채운다.
  *   이 값을 세기 전에 저장한 집계, 이벤트 JSON 제출, 표본으로 다시 센 집계는 null이다. 새 필드라 판을 올리지 않는다.
+ * @property judgment 심판 덱(리캡 덱 3판)의 방 안 비교 재료([JudgmentStats], 사람마다 개수, 가장 많이 주고받은 상대, 올해의 장면 몇 줄).
+ *   원본 파일을 정규화할 때만 채우고 장면 줄은 참여자 이름을 가린 뒤 저장한다. 이 값을 세기 전 집계, 이벤트 JSON 제출, 표본으로 다시 센 집계는 null이다. 새 필드라 판을 올리지 않는다.
  */
 data class DossierStats(
     val version: Int,
@@ -26,6 +28,8 @@ data class DossierStats(
     val room: RoomStats? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val scope: AnalysisScope? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val judgment: JudgmentStats? = null,
 ) {
     /** 입버릇을 지금 사전 [entries]로 다시 읽은 집계. 조회할 때 쓴다. */
     fun refreshedBy(entries: PhraseEntries): DossierStats = copy(words = words.refreshedBy(entries))

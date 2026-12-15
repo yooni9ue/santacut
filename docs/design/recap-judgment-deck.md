@@ -1,0 +1,51 @@
+# 리캡 심판 덱 계약 (2026-12-15)
+
+오너 지시: 산타컷 리캡은 연말 결산이 아니라 "선물을 받을 만큼 착한 아이였나, 아니면 나쁜 아이였나"를 가리는 심판이다. 모든 카드는 이 판정의 증거다. 백엔드와 프론트엔드는 이 문서의 필드 이름과 순서를 함께 따른다.
+
+## 공통 규칙
+
+- 카드 한 장에는 핵심 숫자 하나와 한 줄 해석만 둔다. 숫자를 늘어놓지 않는다. 카드마다 저장과 공유 버튼이 있다.
+- 카드의 숫자는 모두 서버가 원본 파일에서 센 값이다. 모델이 낸 숫자는 서버 값과 대조해서, 다르면 서버 값으로 바꾸거나 그 카드를 뺀다.
+- 인용문은 파일에 실제로 있는 메시지만 쓴다. 실제 날짜(`sent_at`, `YYYY-MM-DD HH:mm` 한국 시각)와 화자(`speaker`: 본인은 `"본인"`, 상대는 가린 라벨 `"상대1"` 꼴)를 함께 싣는다. 없는 문장은 만들지 않는다.
+- 판정 유형(`type_title`, 예: 총대 메는 애)은 규칙으로 정한다. 같은 파일과 같은 본인 화자면 유형·점수·카드 숫자가 늘 같고, 새로고침해도 바뀌지 않는다.
+- 비교는 방 안에서만 한다. 전역 퍼센타일과 "상위 N%" 같은 표현은 쓰지 않는다.
+- 입버릇 카드와 퀴즈 카드는 넣지 않는다.
+- 응답 어디에도 파일에 없는 인용문·날짜·이름, `null`·`undefined` 글자가 없어야 한다.
+
+## 덱 순서와 카드 (`GET /v1/me/recap` `cards`, `deck_version: 3`)
+
+카드는 10~12장이다. 재료가 없는 카드는 빼고, 숫자를 지어내 채우지 않는다.
+
+| 순서 | kind | 축 | 핵심 숫자 | 필드 |
+| --- | --- | --- | --- | --- |
+| 1 | `JUDGMENT` | 판정 | 총점 | `gift_eligible`, `verdict_word`(착한 아이/나쁜 아이), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`(웃기게 포장한 한 줄), `rank_label`(방·참가자 모집단 포함) |
+| 2 | `NICE_TOP` | 판정 | 그 근거의 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`(서버 값), `line` |
+| 3 | `NAUGHTY_TOP` | 판정 | 그 근거의 횟수 | NICE_TOP과 같다 |
+| 4 | `SCORE_BREAKDOWN` | 증거 | 총점 | `items[{name, score, weight, contribution}]`, `excluded[{name, reason}]`, `total`, `cut`, `cut_distance`, `formula`. 표시한 숫자로 다시 계산하면 총점과 소수 둘째 자리까지 같아야 한다 |
+| 5 | `ROOM_TITLES` | 증거 | 방 안 순위 하나 | `titles[{title, rank, of, value_text}]`(수다왕·선톡왕·답장 속도왕·올빼미 등 방 안 비교), `headline`(가장 높은 칭호) |
+| 6 | `SCENE_OF_YEAR` | 증거 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(실제 대화 3~6줄), `line` |
+| 7 | `ACTIVITY` | 증거 | 숫자 하나(가장 바쁜 달 또는 시간대) | `big_value`, `big_label`, `months[{month, count}]`, `hours[{hour, count}]` |
+| 8 | `RELATION` | 증거 | 가장 많이 주고받은 상대와의 횟수 | `partner`(가린 라벨), `exchange_count`, `median_reply_minutes`, `line` |
+| 9 | `GIFT_SENTENCE` | 판정(선고) | 도착 시각 | `gift_eligible`, `gift_name`(선물이면 받을 선물, 아니면 "석탄"), `delivery_label`(분 단위, 예: 12월 25일 새벽 2:24), `sentence_line` |
+| 10 | `SHARE_SUMMARY` | 공유 | 총점 | `verdict_word`, `type_title`, `headline_title`, `score_text`, `nice_label`, `naughty_label`, `delivery_label`. 9:16 PNG |
+| 11 | `GROUP_TABLE` | 공유 | 방 인원 | `rows[{speaker, verdict_word, score_text, type_title, is_self}]`, `basis`. 업로더 줄은 실제 점수이고, 다른 사람 줄은 서버가 센 통계로 만든 규칙 기반 간이 판정이다. `basis`에 그렇게 밝힌다 |
+
+## 화면
+
+- 순서는 위 표대로다. 판정 카드가 첫 장이고, 선고(선물) 카드는 증거 뒤, 공유 카드 앞이다.
+- 로스팅 톤을 고를 수 있다: `tone=mild|spicy`(순한맛·매운맛). 서버는 두 톤의 문구(`type_line`, `line`, `sentence_line`)를 함께 보내고(`*_mild` / `*_spicy`), 화면은 고른 톤을 그린다. 기본은 매운맛이다.
+- 공유 카드에는 토글 두 개가 있다: 이름 가리기(상대 라벨도 숨김), 인용문 숨기기.
+- 나쁜 아이도 공유하고 싶게 웃기게 포장한다.
+- 덱 위에 따로 두던 선물 판정 카드는 판정 카드(1번)와 겹치므로 덱 안으로 합친다.
+
+## 백엔드 구현 메모 (2026-12-15)
+
+표의 필드 이름과 순서는 그대로 따른다. 아래는 구현하면서 정하거나 더한 것이다.
+
+- 응답 맨 위에 `deck_version`이 있다. 원본 파일을 정규화할 때 센 방 재료(조서 `judgment`)가 있으면 3(이 문서의 덱)이고, 재료가 없는 결과(이 기능 전 조서, 이벤트 JSON 제출)는 2(이전 덱 카드 그대로)다. 같은 파일을 다시 올리면 3이 된다.
+- 모든 카드에 공통 필드(`index`, `kind`, `width`, `height`, `score_text`, `rank`, `rank_label`)가 있다. 심판 덱 카드에는 `top_percent`가 없고, `rank_label`은 상위 비율 없이 `참가자 N명 중 R등`이다. 판정 카드의 `rank_label`은 그 뒤에 방 안 순위를 붙인다(`참가자 48,213명 중 3등 · 방 3명 중 말풍선 2등`).
+- 두 톤 문구는 `type_line`·`line`·`sentence_line`(기본, 매운맛과 같음)과 `*_mild`·`*_spicy`를 함께 보낸다.
+- 없는 값은 필드를 빼고 보낸다(`null`을 싣지 않는다). 예: `NICE_TOP`의 `quote`·`sent_at`·`speaker`(보낸 시각을 모르면 셋 다 없음), `chip_text`, `RELATION`의 `median_reply_minutes`, `GIFT_SENTENCE`·`SHARE_SUMMARY`의 `delivery_label`.
+- 더한 필드: `JUDGMENT.cut_distance_text`(+5.63), `SCORE_BREAKDOWN.weight_sum`(나누는 수. 뺀 항목이 있으면 100보다 작다). `items[].weight`는 공식 가중치(%) 그대로다. `Σ(score × weight) ÷ weight_sum`을 반올림하면 `total`이 되고, `contribution`의 합도 `total`과 같다.
+- `SCENE_OF_YEAR.lines`는 3~5줄이다. `ROOM_TITLES.titles[].title`은 수다왕·선톡왕·답장 속도왕·올빼미·물음표 대장 가운데 견줄 수 있는 것만 싣는다. `GROUP_TABLE.rows[].score_text`는 본인이면 실제 총점(`70.63`), 다른 사람이면 `간이 70점`이다.
+- 작가 문장을 기다리는 동안(`recap_pending`)은 `NICE_TOP`·`NAUGHTY_TOP` 없이 나머지 카드가 온다.

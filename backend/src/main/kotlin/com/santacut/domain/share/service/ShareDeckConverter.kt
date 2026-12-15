@@ -52,6 +52,10 @@ object ShareDeckConverter {
             slide(card, card.label.orEmpty()).copy(label = evidenceLabelOf(card), rows = evidenceRows(card))
         RecapDeckKind.PERSONA -> slide(card, card.title.orEmpty()).copy(label = card.kicker ?: card.kind.label, rows = personaRows(card))
         RecapDeckKind.CONCLUSION -> slide(card, card.grade.orEmpty()).copy(rows = conclusionRows(card))
+        RecapDeckKind.JUDGMENT, RecapDeckKind.NICE_TOP, RecapDeckKind.NAUGHTY_TOP, RecapDeckKind.SCORE_BREAKDOWN, RecapDeckKind.ROOM_TITLES,
+        RecapDeckKind.SCENE_OF_YEAR, RecapDeckKind.ACTIVITY, RecapDeckKind.RELATION, RecapDeckKind.GIFT_SENTENCE, RecapDeckKind.SHARE_SUMMARY,
+        RecapDeckKind.GROUP_TABLE,
+        -> slide(card, card.title.orEmpty()).copy(rows = judgmentRows(card))
     }
 
     /**
@@ -111,6 +115,16 @@ object ShareDeckConverter {
                 card.rarityLine?.let { ShareSlideRow(EMPTY, it) },
                 card.heroQuote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
             ),
+    )
+
+    /** 심판 덱 카드(카드 내용 20판). 제목 아래 판정 글자, 한 줄, 본인 말풍선, 서버가 만든 표시 줄을 차례로 둔다. */
+    private fun judgmentRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
+        listOfNotNull(
+            card.verdict?.let { ShareSlideRow(EMPTY, it) },
+            card.line?.let { ShareSlideRow(EMPTY, it) },
+            card.quote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
+            card.chipText?.let { ShareSlideRow(CHIP_LABEL, it) },
+        ) + card.details.orEmpty().map { text -> ShareSlideRow(EMPTY, text) },
     )
 
     private fun cutlineRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
