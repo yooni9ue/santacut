@@ -127,12 +127,12 @@ function Highlights({ items }: { items: RecapHighlight[] }) {
 /** Gift box drawn on good deed cards. */
 function GiftArt() {
   return <svg className="flow-side-art" viewBox="0 0 112 112" fill="none" aria-hidden="true">
-    <circle cx="56" cy="56" r="50" fill="#FFE5A7" />
+    <circle cx="56" cy="56" r="50" fill="#EFEEEE" />
     <path d="M56 3v10M56 99v10M3 56h10M99 56h10M18 18l7 7M87 87l7 7M94 18l-7 7M25 87l-7 7" stroke="#C93429" strokeWidth="2.5" strokeLinecap="round" />
     <path d="M22 52h68v40H22z" fill="#C93429" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
     <path d="M18 43h76v14H18z" fill="#E54B3E" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
-    <path d="M51 43h10v49H51z" fill="#FFF3CD" stroke="#31231D" strokeWidth="2" />
-    <path d="M56 42c-15-2-24-7-24-15 0-5 4-8 8-8 10 0 16 15 16 23Zm0 0c15-2 24-7 24-15 0-5-4-8-8-8-10 0-16 15-16 23Z" fill="#FFF3CD" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M51 43h10v49H51z" fill="#F4EEEE" stroke="#31231D" strokeWidth="2" />
+    <path d="M56 42c-15-2-24-7-24-15 0-5 4-8 8-8 10 0 16 15 16 23Zm0 0c15-2 24-7 24-15 0-5-4-8-8-8-10 0-16 15-16 23Z" fill="#F4EEEE" stroke="#31231D" strokeWidth="2.5" strokeLinejoin="round" />
   </svg>;
 }
 
@@ -143,7 +143,7 @@ function CoalArt() {
     <path d="M20 84c4-14 14-22 26-22 6-10 22-12 30-2 12 0 20 10 18 24Z" fill="#1A1918" stroke="#F1EFE9" strokeWidth="2.5" strokeLinejoin="round" />
     <path d="M36 62c2-10 10-16 19-15 8 1 13 8 12 15" fill="#2A2927" stroke="#F1EFE9" strokeWidth="2.5" strokeLinejoin="round" />
     <path d="M42 74l6-4m16 6 7-5m-30 13 5-1m28 0 6 1" stroke="#8A8780" strokeWidth="2" strokeLinecap="round" />
-    <path d="m82 30 3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" fill="#FFD166" />
+    <path d="m82 30 3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" fill="#E85A4E" />
   </svg>;
 }
 
@@ -263,7 +263,7 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
     </>;
     }
     case "CONCLUSION": {
-      // The share card: grade, score and rank, one good deed, one naughty deed, then the year in four numbers.
+      // The share card keeps the verdict, two pieces of evidence, and a short summary.
       // The hero quote only stands in when the server found neither deed (best_nice and worst_naughty both null).
       const nice = card.best_nice ?? null;
       const naughty = card.worst_naughty ?? null;
@@ -272,7 +272,7 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
           <h3 className="flow-recap-band">{card.grade}</h3>
           <p className="flow-recap-summary-score"><b>{card.score_text}</b>점</p>
         </div>
-        <div className="flow-beat" style={beat(0.3)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip" /></div>
+        <div className="flow-recap-summary-rank flow-beat" style={beat(0.3)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip" /></div>
         <div className="flow-recap-slots">
           <SummarySlot side="NICE" slot={nice} style={beat(0.6)} />
           <SummarySlot side="NAUGHTY" slot={naughty} style={beat(0.9)} />
@@ -281,10 +281,6 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
         <p className="flow-recap-title flow-beat" style={beat(1.2)}>{card.title} · {card.archetype_name}</p>
         {(card.highlights?.length ?? 0) > 0 && <div className="flow-beat" style={beat(1.3)}><Highlights items={card.highlights!.slice(0, 4)} /></div>}
         <p className="flow-recap-line flow-beat" style={beat(1.5)}>{card.final_line}</p>
-        <div className="flow-recap-chips flow-beat" style={beat(1.6)}><span>컷 {card.cut_distance}</span>{card.type_percent != null && <span>이 유형 {card.type_percent}%</span>}{card.hero_chip_text && <span>{card.hero_chip_text}</span>}</div>
-        {card.santa_memo && <p className="flow-recap-memo flow-beat" style={beat(1.7)}>{card.santa_memo}</p>}
-        <p className="flow-recap-friend flow-beat" style={beat(1.8)}>{card.friend_call}</p>
-        <p className="flow-recap-hashtags flow-beat" style={beat(1.8)}>#산타컷 #{card.band_tag}</p>
       </>;
     }
     default: return null;

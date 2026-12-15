@@ -267,3 +267,88 @@
  .flow-recap-card.is-staged .flow-recap-side { animation: none !important; }
 }
 .flow-recap-copy .flow-recap-rarity { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: #242424; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+/* Result palette and typography: neutral paper, charcoal text, red as the sole accent. */
+.flow-app.is-holiday { background: #f4f4f2; font-family: "Santa Recap Sans", Arial, sans-serif; }
+.flow-app.is-holiday .flow-header { background: #f4f4f2; border-color: #e1e1de; }
+.flow-app.is-holiday .flow-content > h1 { font-family: inherit; font-weight: 800; letter-spacing: -.04em; }
+.flow-recap { font-family: "Santa Recap Sans", Arial, sans-serif; }
+.flow-recap .flow-recap-card { font-family: inherit; letter-spacing: -.025em; }
+.flow-recap .flow-recap-copy h3, .flow-recap .flow-recap-copy .flow-recap-big,
+.flow-recap .flow-recap-stamp, .flow-recap .flow-recap-summary-score b,
+.flow-recap .flow-recap-ranking li b { font-family: inherit; font-weight: 800; }
+.flow-recap .flow-recap-copy .flow-recap-aside,
+.flow-recap .flow-recap-memo { font-family: inherit; font-style: normal; font-weight: 700; }
+.flow-recap-cover-share, .flow-recap-writing-note { border-color: #e8c3bf; background: #f9e9e7; color: #9f3028; }
+.flow-recap-cover-share:hover { background: #f3d9d6; }
+.flow-recap-placeholder { background: linear-gradient(90deg, #e2e2df, #f5f5f3, #e2e2df); background-size: 200% 100%; }
+.flow-recap-card.is-reason { background: #f5f5f3; }
+.flow-recap-card.is-keep { background: #f2f5f2; }
+.flow-recap-tools-heading p, .flow-recap-context > summary span,
+.flow-gift-verdict-eyebrow, .flow-gift-verdict-eyebrow span { color: #b9362d; }
+.flow-scope-notice, .flow-recap-context > summary { color: #333; }
+.flow-scope-notice > p, .flow-recap-timing, .flow-recap-snapshot,
+.flow-recap-link-share > p:first-of-type, .flow-recap .flow-extra-share-text { color: #666; }
+.flow-recap-top button, .flow-recap-contents button, .flow-recap-nav button,
+.flow-recap-tools, .flow-recap-link-share, .flow-recap-replay,
+.flow-app.is-holiday .flow-legacy-result, .flow-app.is-holiday .flow-breakdown,
+.flow-result-card, .flow-share-panel, .flow-scope-notice, .flow-recap-context { background: #fff; border-color: #e1e1de; }
+.flow-recap-stage { border-color: #353535; background: #303030; box-shadow: 0 12px 30px #0000001c; }
+.flow-gift-verdict { border-color: #e2e2df; background: #fff; color: #242424; box-shadow: 0 12px 28px #0000000b; }
+.flow-gift-verdict::before, .flow-gift-verdict::after { content: none; }
+.flow-gift-verdict-score { border-color: #e7c6c2; background: #f9e9e7; transform: none; box-shadow: none; font-family: inherit; }
+.flow-gift-verdict-details { border-color: #e1e1de; background: #fff; box-shadow: none; }
+.flow-gift-verdict-details > div + div { border-top: 1px solid #e8e8e5; }
+.flow-gift-verdict-details span, .flow-gift-verdict-intro, .flow-gift-verdict-foot { color: #666; }
+.flow-gift-verdict h2 { font-family: inherit; }
+.flow-gift-verdict.is-coal { background: #292929; border-color: #292929; color: #fff; }
+.flow-gift-verdict.is-coal::before, .flow-gift-verdict.is-coal::after { content: none; }
+.flow-gift-verdict.is-coal h2, .flow-gift-verdict.is-coal .flow-gift-verdict-details strong { color: #fff; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-score { background: #fff; border-color: #fff; color: #292929; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details { background: #363636; border-color: #555; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details > div + div { border-color: #555; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-eyebrow, .flow-gift-verdict.is-coal .flow-gift-verdict-intro,
+.flow-gift-verdict.is-coal .flow-gift-verdict-details span, .flow-gift-verdict.is-coal .flow-gift-verdict-foot { color: #d2d2d2; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-foot { border-color: #d2d2d2; }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big { color: #fff; }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big::before { background: radial-gradient(circle, #ffffff25 0, transparent 72%); }
+.flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-kicker { color: #fff; }
+.flow-recap-card.is-numbers .flow-recap-kicker { color: #fff; }
+.flow-recap-copy .flow-recap-boxcap.is-accent, .flow-recap-ranking li.is-top { color: #fff; }
+.flow-recap-ranking li.is-top b { color: #fff; }
+.flow-recap-export .flow-recap-card .flow-recap-copy h3,
+.flow-recap-export .flow-recap-card .flow-recap-copy .flow-recap-big,
+.flow-recap-export .flow-recap-card .flow-recap-summary-score b,
+.flow-recap-export .flow-recap-card .flow-recap-ranking li b,
+.flow-recap-export .flow-recap-card .flow-recap-aside,
+.flow-recap-export .flow-recap-card .flow-recap-memo { font-family: "Santa Export Sans", sans-serif; }
+
+/* The saved conclusion is a compact editorial summary, with a single red accent. */
+.flow-recap-card.is-conclusion { border: 1px solid #dededb; border-radius: 14px; background: #fff; }
+.flow-recap-card.is-conclusion .flow-recap-kicker { margin-top: 11px !important; color: #b9362d; font-size: 11px; letter-spacing: .08em; }
+.flow-recap-card.is-conclusion .flow-recap-copy { gap: 9px; padding: 14px 0 12px; justify-content: flex-start; }
+.flow-recap-card.is-conclusion .flow-recap-copy > :first-child { margin-top: 0 !important; }
+.flow-recap-card.is-conclusion .flow-recap-copy > :last-child { margin-bottom: 0 !important; }
+.flow-recap-summary-head { align-items: flex-end; flex-wrap: nowrap; padding-bottom: 14px; border-bottom: 2px solid #242424; }
+.flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { color: #242424; font-size: clamp(25px, 8cqi, 32px); line-height: 1.2; }
+.flow-recap-copy .flow-recap-summary-score { white-space: nowrap; color: #b9362d; }
+.flow-recap-summary-score b { color: #b9362d; }
+.flow-recap-summary-rank .flow-recap-rank-chip { padding: 0; border-radius: 0; background: transparent; color: #666; font-size: 12px; font-weight: 700; }
+.flow-recap-slots { gap: 0; border-block: 1px solid #e4e4e1; }
+.flow-recap-slot, .flow-recap-slot.is-nice, .flow-recap-slot.is-naughty { padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: #242424; }
+.flow-recap-slot + .flow-recap-slot { border-top: 1px solid #e4e4e1; }
+.flow-recap-copy .flow-recap-slot-head { color: #555; font-size: 11px; }
+.flow-recap-slot.is-naughty .flow-recap-slot-head svg { color: #242424; }
+.flow-recap-copy .flow-recap-slot-body { font-size: 14px; font-weight: 750; line-height: 1.4; }
+.flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-title { color: #555; font-size: 12px; font-weight: 700; }
+.flow-recap-card.is-conclusion .flow-recap-highlights { gap: 0; border: 1px solid #e4e4e1; border-radius: 8px; overflow: hidden; }
+.flow-recap-card.is-conclusion .flow-recap-highlights > div { padding: 8px; border-radius: 0; background: #f5f5f3; }
+.flow-recap-card.is-conclusion .flow-recap-highlights > div:nth-child(even) { border-left: 1px solid #e4e4e1; }
+.flow-recap-card.is-conclusion .flow-recap-highlights > div:nth-child(n + 3) { border-top: 1px solid #e4e4e1; }
+.flow-recap-card.is-conclusion .flow-recap-highlights dd { font-size: 14px; }
+.flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-line { margin-top: 2px !important; color: #333; font-size: 13px; font-weight: 700; line-height: 1.5; }
+@container recap (max-width: 340px) {
+  .flow-recap-card.is-conclusion .flow-recap-copy { gap: 6px; padding-top: 8px; }
+  .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { font-size: 24px; }
+  .flow-recap-copy .flow-recap-slot-body { font-size: 13px; }
+}
