@@ -78,11 +78,11 @@ test("prev and next walk every card in server order and stop at both ends", asyn
   expect(screen.getByRole("button", { name: "← 이전" })).toBeDisabled();
   const kickers: string[] = [];
   for (let index = 0; index < cards.length; index++) {
-    kickers.push(card().querySelector(".flow-recap-kicker")!.textContent ?? "");
+    kickers.push((card().querySelector(".flow-recap-kicker") ?? card().querySelector(".flow-concl-eyebrow"))!.textContent ?? "");
     expect(counter()).toHaveTextContent(`${String(index + 1).padStart(2, "0")} / 08`);
     if (index < cards.length - 1) goTo("다음 →");
   }
-  expect(kickers).toEqual(["올해의 숫자", "올해의 기록", "올해의 기록", "착한 짓", "나쁜 짓", "올해의 단톡 캐릭터", "최종 판정", "결론"]);
+  expect(kickers).toEqual(["올해의 숫자", "올해의 기록", "올해의 기록", "착한 짓", "나쁜 짓", "올해의 단톡 캐릭터", "최종 판정", "2026 산타 장부 결산"]);
   expect(screen.getByRole("button", { name: "다음 →" })).toBeDisabled();
   goTo("← 이전");
   expect(counter()).toHaveTextContent("07 / 08");
@@ -546,14 +546,14 @@ test("an older summary card without deed slots borrows the deck's first good and
   renderDeck({ ...recap, cards: [...cards.slice(0, 7), legacy as RecapCard] });
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   jumpTo(8);
-  expect(within(card()).getByRole("region", { name: "올해의 착한 짓" })).toHaveTextContent("올해의 착한 짓 · 약속발사상");
-  expect(within(card()).getByRole("region", { name: "올해의 나쁜 짓" })).toHaveTextContent("올해의 나쁜 짓 · 물음표장인상");
+  expect(within(card()).getByRole("region", { name: "착한 짓 TOP 3" })).toHaveTextContent("1약속발사상");
+  expect(within(card()).getByRole("region", { name: "나쁜 짓 TOP 3" })).toHaveTextContent("1물음표장인상");
   expect(card()).not.toHaveTextContent(/null|undefined/);
 });
 
-test("a server summary with no naughty deed keeps that slot as not found", async () => {
+test("a server summary with no naughty deed and none in the deck keeps that side as not found", async () => {
   renderDeck({ ...recap, cards: [cards[3], { ...cards[7], index: 1, worst_naughty: null } as RecapCard] });
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   jumpTo(2);
-  expect(within(card()).getByRole("region", { name: "올해의 나쁜 짓" })).toHaveTextContent("나쁜 짓 · 산타가 못 찾았어요");
+  expect(within(card()).getByRole("region", { name: "나쁜 짓 TOP 3" })).toHaveTextContent("산타가 못 찾았어요");
 });

@@ -123,9 +123,14 @@ class RoastService(
     /**
      * [prompt] 판으로 작가를 부르고, 편집 프롬프트 [editor]가 있고 편집이 켜져 있으면 첫 응답 후보를 편집 호출로 고르게 한 뒤, 떨어진 필드는 다시 쓰게 해 통과한 문장을 모은다.
      * 호출마다 사용량을 [recordUsage]에 넘기고, 호출 로그에 작업 ID [jobId]를 남긴다.
+     * 카드 단계 전체(첫 호출부터 마지막 고쳐 쓰기까지)에 걸린 시간과 근거 슬롯 수를 한 줄 남긴다. 2026-12-15에 근거 카드를 쪽마다 네 장까지 늘려 출력이 길어진 만큼을 지켜보려는 것이다.
      */
-    fun ask(brief: RoastBrief, prompt: Prompt, editor: Prompt? = null, jobId: String = "", recordUsage: (ModelUsage) -> Unit): RoastSheet =
-        refine(Call(brief, prompt, editor?.takeIf { properties.editorEnabled }, recordUsage, jobId), RoastSheet.EMPTY, brief.inputText(objectMapper), 1, CallKind.WRITER)
+    fun ask(brief: RoastBrief, prompt: Prompt, editor: Prompt? = null, jobId: String = "", recordUsage: (ModelUsage) -> Unit): RoastSheet {
+        val started = System.nanoTime()
+        val sheet = refine(Call(brief, prompt, editor?.takeIf { properties.editorEnabled }, recordUsage, jobId), RoastSheet.EMPTY, brief.inputText(objectMapper), 1, CallKind.WRITER)
+        logger.info("분석 작업 {} 팩폭 카드 단계 {}ms, 프롬프트 {}판, 근거 슬롯 {}개, 빈 묶음 {}", jobId, elapsedMsSince(started), prompt.version, brief.slots.total(), sheet.missingFields())
+        return sheet
+    }
 
     /** 모은 문장 [sheet]의 빈칸을 대체 문장으로 채워 저장할 결과를 만든다. 작가를 부르지 않았으면 [prompt]가 null이다. */
     fun draft(brief: RoastBrief, sheet: RoastSheet, prompt: Prompt?): RoastDraft {

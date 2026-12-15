@@ -7,8 +7,9 @@ import java.math.BigDecimal
 
 /**
  * 서버가 정한 근거 카드 수. 작가 입력에 실어 그만큼만 쓰게 하고, 검증은 kind별 개수가 이 수와 같은지 본다.
- * 선물 덱은 선물 받는 이유([reason]) 최대 세 장과 점수 깎인 말([cut]) 한두 장, 석탄 덱은 점수 깎인 말 최대 세 장과 살아남은 말([keep]) 한 장이다.
- * 선물 덱도 놀림이 빠지지 않게 깎인 말을 늘 한 장 이상 둔다. 근거 카드는 [MAX_CARDS]장을 넘지 않아 덱이 여덟 장(맨 앞 숫자 카드를 더하면 아홉 장)을 넘지 않는다.
+ * 항목 점수로 정한 기본 수([of])는 선물 덱이 선물 받는 이유([reason]) 최대 세 장과 점수 깎인 말([cut]) 한두 장, 석탄 덱이 점수 깎인 말 최대 세 장과 살아남은 말([keep]) 한 장이다.
+ * 말풍선이 넉넉하면 [raisedTo]로 쪽(착한 짓·나쁜 짓)마다 [RoastEvidences.MAX_PER_SIDE]장까지 늘린다(2026-12-15 오너 요구 "착한 짓 나쁜 짓 항목 더").
+ * 선물 덱도 놀림이 빠지지 않게 깎인 말을 늘 한 장 이상 둔다. 근거 카드는 [MAX_CARDS]장을 넘지 않는다.
  * 작가에게 보내기 전에 본인 말 줄 수와 방향별 칩 수로 줄인다([limitedTo]). 방향이 맞는 칩이 없는 자리는 만들지 않는다.
  */
 data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
@@ -36,7 +37,7 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
     }
 
     /**
-     * 근거 카드가 [min]장보다 적으면 판정의 주 카드(선물 덱은 이유, 모자라면 깎인 말, 석탄 덱은 깎인 말)를 늘려 [min]장으로 맞춘 수. 종류마다 상한은 넘지 않는다.
+     * 근거 카드가 [min]장보다 적으면 판정의 주 카드(선물 덱은 이유, 모자라면 깎인 말, 석탄 덱은 깎인 말, 모자라면 살아남은 말)를 늘려 [min]장으로 맞춘 수. 종류마다 [RoastEvidences.MAX_PER_SIDE]장은 넘지 않는다.
      * 늘린 자리는 [limitedTo]가 실제로 놓을 수 있는 칩·줄 수로 다시 줄이므로, 칩이 넉넉한 사람만 근거 카드가 [min]장이 된다(10차 실측 nightowl이 두 장으로 끝났다).
      */
     fun raisedTo(min: Int): RoastSlots {
@@ -44,10 +45,11 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
         if (gap <= 0) return this
         if (reason > 0 && cut == 0) return copy(cut = 1).raisedTo(min)
         if (reason > 0) {
-            val reasons = minOf(MAX_GIFT_REASONS, reason + gap)
-            return copy(reason = reasons, cut = minOf(MAX_GIFT_CUTS, cut + (gap - (reasons - reason))))
+            val reasons = minOf(RoastEvidences.MAX_PER_SIDE, reason + gap)
+            return copy(reason = reasons, cut = minOf(RoastEvidences.MAX_PER_SIDE, cut + (gap - (reasons - reason))))
         }
-        return copy(cut = minOf(MAX_COAL_CUTS, cut + gap))
+        val cuts = minOf(RoastEvidences.MAX_PER_SIDE, cut + gap)
+        return copy(cut = cuts, keep = minOf(RoastEvidences.MAX_PER_SIDE, keep + (gap - (cuts - cut))))
     }
 
     /** 이유·깎인 말을 한 장까지 줄이고도 [max]장을 넘으면 살아남은 말을 줄인 수. */
@@ -91,8 +93,11 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
     companion object {
         val NONE = RoastSlots(0, 0, 0)
 
-        /** 근거 카드 상한. 판정·컷 표·결론 세 장과 합쳐 여덟 장, 숫자 카드까지 아홉 장을 넘지 않는다. */
-        const val MAX_CARDS = 5
+        /** 근거 카드 상한. 쪽마다 [RoastEvidences.MAX_PER_SIDE]장씩 여덟 장이다. */
+        const val MAX_CARDS = RoastEvidences.RECAP_CARDS
+
+        /** 항목 점수로 정한 기본 수([of])의 근거 카드 상한. 넉넉한 사람만 [raisedTo]로 [MAX_CARDS]장까지 늘린다. */
+        private const val BASE_CARDS = 5
         private const val MAX_GIFT_REASONS = 3
         private const val MIN_GIFT_CUTS = 1
         private const val MAX_GIFT_CUTS = 2
@@ -103,14 +108,14 @@ data class RoastSlots(val reason: Int, val cut: Int, val keep: Int) {
         /**
          * 판정 [verdict]과 항목 점수 [dimensions]로 정한다. 컷(65점) 이상 항목 수가 선물 받는 이유 수, 컷 아래 항목 수가 점수 깎인 말 수다.
          * 선물 덱은 이유가 적어도 한 장이고, 모든 항목이 컷 이상이어도 깎인 말이 한 장 있다(가장 낮은 항목이나 가장 튀는 칩으로 채운다).
-         * 석탄 덱은 깎인 말이 적어도 한 장이다. 근거 카드가 [MAX_CARDS]장을 넘으면 이유를 줄인다.
+         * 석탄 덱은 깎인 말이 적어도 한 장이다. 근거 카드가 [BASE_CARDS]장을 넘으면 이유를 줄인다.
          */
         fun of(verdict: GiftVerdict, dimensions: ScoreComponents): RoastSlots {
             val strong = dimensions.countAtLeast(CUT_POINTS)
             val weak = ScoreDimension.entries.size - strong
             if (verdict.passed) {
                 val cuts = weak.coerceIn(MIN_GIFT_CUTS, MAX_GIFT_CUTS)
-                return RoastSlots(strong.coerceIn(1, minOf(MAX_GIFT_REASONS, MAX_CARDS - cuts)), cuts, 0)
+                return RoastSlots(strong.coerceIn(1, minOf(MAX_GIFT_REASONS, BASE_CARDS - cuts)), cuts, 0)
             }
             return RoastSlots(0, weak.coerceIn(1, MAX_COAL_CUTS), COAL_KEEPS)
         }

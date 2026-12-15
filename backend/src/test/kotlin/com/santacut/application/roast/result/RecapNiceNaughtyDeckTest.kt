@@ -38,12 +38,12 @@ class RecapNiceNaughtyDeckTest {
     private val fallback = TestRoasts.catalog.fallback
 
     @Test
-    fun `선물 덱은 숫자, 기록 넷, 착한 짓 셋, 나쁜 짓 둘, 캐릭터, 판정, 결론 순이고 15장을 넘지 않는다`() {
+    fun `선물 덱은 숫자, 기록 넷, 착한 짓 넷, 나쁜 짓 셋, 캐릭터, 판정, 결론 순이고 18장을 넘지 않는다`() {
         val result = resultOf(GIFT, cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 3), numbers = NUMBERS, stats = RICH)
         val kinds = result.cards.values.map { card -> card.kind.name }
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "REASON", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             kinds,
         )
         assertTrue(kinds.size <= RecapCards.MAX_DECK_CARDS)
@@ -51,11 +51,11 @@ class RecapNiceNaughtyDeckTest {
     }
 
     @Test
-    fun `컷 아래 덱은 착한 짓(살아남은 말) 한 장이 나쁜 짓(깎인 말) 세 장보다 먼저다`() {
+    fun `컷 아래 덱은 착한 짓(살아남은 말)이 나쁜 짓(깎인 말)보다 먼저다`() {
         val result = resultOf(COAL, cards(EvidenceKind.CUT, 4) + cards(EvidenceKind.KEEP, 2), numbers = NUMBERS, stats = HEAVY)
         val evidence = result.cards.values.filterIsInstance<RecapEvidenceCard>()
 
-        assertEquals(listOf("KEEP", "CUT", "CUT", "CUT"), evidence.map { card -> card.kind.name })
+        assertEquals(listOf("KEEP", "KEEP", "CUT", "CUT", "CUT", "CUT"), evidence.map { card -> card.kind.name })
         assertTrue(result.cards.values.size <= RecapCards.MAX_DECK_CARDS)
     }
 
