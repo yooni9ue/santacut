@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StuckSanta } from "@/components/stuck-santa";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type RecapCard, type RecapResponse, type RecapSide } from "@/lib/results";
 
 import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type DeliveryReveal } from "./recap-cards";
@@ -360,7 +361,7 @@ function GiftVerdict({ recap, deliverySequence, delivery, canShare }: { recap: R
   const giftOrder = giftEligible ? recap.delivery_sequence ?? deliverySequence : null;
   return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
     <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{recap.score_text}<small>점</small></span></div>
-    <h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2>
+    <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
     <div className="flow-gift-verdict-details">
       <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
       <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
