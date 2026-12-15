@@ -7,7 +7,7 @@ import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAF
 import { setOnScreenRatio } from "@/test/intersection";
 import { cards, recap } from "@/test/recap-deck";
 import { judgmentCards, judgmentRecap, naughtyJudgmentCards } from "@/test/judgment-deck";
-import { AUTO_ADVANCE_LONG_MS, AUTO_ADVANCE_MS, REVEAL_MS, ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
+import { ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -55,15 +55,14 @@ test("the result is always the card carousel, even when an older result still ca
   expect(region).not.toHaveTextContent("보고서");
 });
 
-test("the deck opens the result with no separate gift verdict card, and every card has its own share and save buttons (2026-12-15)", async () => {
+test("the gift verdict opens the result and every card has its own share and save buttons", async () => {
   renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(region).queryByRole("region", { name: "산타 판정" })).toBeNull();
-  expect(region.querySelector(".flow-gift-verdict")).toBeNull();
-  expect(region.firstElementChild).toHaveClass("flow-recap-top");
+  expect(within(region).getByRole("region", { name: "산타 판정" })).toHaveTextContent("착한 아이");
+  expect(region.firstElementChild).toHaveClass("flow-gift-verdict");
   expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
-  expect(within(region).queryByRole("link", { name: "결론 카드 공유하기" })).toBeNull();
+  expect(within(region).getByRole("link", { name: /결론 카드 공유하기/ })).toHaveAttribute("href", "#recap-share-actions");
   const share = screen.getByRole("button", { name: "올해의 숫자 카드 공유" });
   expect(share).toHaveTextContent("이 카드 공유");
   expect(region.querySelector("#recap-share-actions")).toContainElement(share);
@@ -357,110 +356,58 @@ test("a tap on the left third goes back, the rest of the card goes on, and arrow
   expect(stage).toHaveAttribute("tabindex", "0");
 });
 
-test("under reduced motion there is no reveal, no auto-advance and no pause button", async () => {
+test("reduced motion shows the finished card without a reveal", async () => {
   setReducedMotion(true);
-  vi.useFakeTimers({ shouldAdvanceTime: true });
   renderDeck(recap);
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(card()).not.toHaveClass("is-staged");
   expect(screen.queryByRole("button", { name: "자동 넘김" })).toBeNull();
-  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 3));
-  expect(counter()).toHaveTextContent("01 / 08");
 });
 
-test("the deck moves on by itself after the dwell time, pauses on the pause button with the time left kept, and stops at the last card", async () => {
+test("a card first shown off screen stays visible when scrolled into view", async () => {
+  setOnScreenRatio(.4);
+  renderDeck({ ...recap, scope, cards: cards.slice(0, 2) });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card()).not.toHaveClass("is-staged");
+  act(() => setOnScreenRatio(.8));
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("다음 →");
+  expect(card()).toHaveClass("is-staged");
+});
+
+test("a held press does not count as a tap", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderDeck({ ...recap, cards: cards.slice(0, 2) });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const stage = region.querySelector<HTMLElement>(".flow-recap-stage")!;
+  fireEvent.pointerDown(stage);
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  fireEvent.pointerUp(stage);
+  fireEvent.click(card());
+  expect(counter()).toHaveTextContent("01 / 02");
+});
+
+test("the deck stays on the current card until the viewer moves it", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   renderDeck({ ...recap, cards: cards.slice(0, 3) });
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  const first = AUTO_ADVANCE_MS + REVEAL_MS;
-  await act(() => vi.advanceTimersByTimeAsync(first - 1_000));
-  expect(counter()).toHaveTextContent("01 / 03");
-  expect(progress().querySelector(".is-active i")).toHaveClass("is-running");
-  const pause = screen.getByRole("button", { name: "자동 넘김" });
-  expect(pause).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(pause);
-  expect(screen.getByRole("button", { name: "자동 넘김" })).toHaveAttribute("aria-pressed", "false");
-  expect(progress().querySelector(".is-active i")).toHaveClass("is-paused");
-  await act(() => vi.advanceTimersByTimeAsync(first * 2));
-  expect(counter()).toHaveTextContent("01 / 03");
-  fireEvent.click(screen.getByRole("button", { name: "자동 넘김" }));
-  await act(() => vi.advanceTimersByTimeAsync(1_200));
-  expect(counter()).toHaveTextContent("02 / 03");
-  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS + REVEAL_MS));
-  expect(counter()).toHaveTextContent("03 / 03");
-  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 3));
-  expect(counter()).toHaveTextContent("03 / 03");
+  expect(screen.queryByRole("button", { name: "자동 넘김" })).toBeNull();
   expect(progress().querySelector(".is-active i")).toHaveClass("is-full");
-  expect(screen.getByRole("button", { name: /처음부터 다시 보기/ })).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(counter()).toHaveTextContent("01 / 03");
+  goTo("다음 →");
+  expect(counter()).toHaveTextContent("02 / 03");
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(counter()).toHaveTextContent("02 / 03");
 });
 
-test("the deck does not move on until at least half of the stage is on screen, and stops again when scrolled away", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  setOnScreenRatio(.4);
-  renderDeck({ ...recap, scope, cards: cards.slice(0, 3) });
-  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  const first = AUTO_ADVANCE_MS + REVEAL_MS;
-  expect(card()).toHaveClass("is-cover");
-  expect(card()).not.toHaveClass("is-staged");
-  await act(() => vi.advanceTimersByTimeAsync(first * 2));
-  expect(counter()).toHaveTextContent("01 / 04");
-  expect(progress().querySelector(".is-active i")).toHaveClass("is-paused");
-  act(() => setOnScreenRatio(.6));
-  // The cover was already painted in its final state, so scrolling it into view never hides its text again.
-  expect(card()).not.toHaveClass("is-staged");
-  expect(progress().querySelector(".is-active i")).toHaveClass("is-running");
-  act(() => setOnScreenRatio(0));
-  await act(() => vi.advanceTimersByTimeAsync(first * 2));
-  expect(counter()).toHaveTextContent("01 / 04");
-  act(() => setOnScreenRatio(1));
-  await act(() => vi.advanceTimersByTimeAsync(first + 100));
-  expect(counter()).toHaveTextContent("02 / 04");
-  // A card that first shows while the stage is on screen plays its reveal.
-  expect(card()).toHaveClass("is-staged");
-  expect(within(region).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveAttribute("tabindex", "0");
-});
-
-test("a hidden tab, an open contents list and a held press all pause the deck, and a long press does not count as a tap", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  let hidden = false;
-  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
-  try {
-    renderDeck({ ...recap, cards: cards.slice(0, 3) });
-    const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-    const first = AUTO_ADVANCE_MS + REVEAL_MS;
-    hidden = true;
-    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-    await act(() => vi.advanceTimersByTimeAsync(first * 2));
-    expect(counter()).toHaveTextContent("01 / 03");
-    hidden = false;
-    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-    goTo("목차");
-    await act(() => vi.advanceTimersByTimeAsync(first * 2));
-    expect(counter()).toHaveTextContent("01 / 03");
-    goTo("목차");
-    const stage = region.querySelector<HTMLElement>(".flow-recap-stage")!;
-    fireEvent.click(card());
-    expect(card()).not.toHaveClass("is-staged");
-    fireEvent.pointerDown(stage);
-    await act(() => vi.advanceTimersByTimeAsync(first * 2));
-    expect(counter()).toHaveTextContent("01 / 03");
-    fireEvent.pointerUp(stage);
-    fireEvent.click(card());
-    expect(counter()).toHaveTextContent("01 / 03");
-    await act(() => vi.advanceTimersByTimeAsync(first + 100));
-    expect(counter()).toHaveTextContent("02 / 03");
-  } finally {
-    Reflect.deleteProperty(document, "hidden");
-  }
-});
-
-test("auto-advance waits at the writing slot until the written cards land", async () => {
+test("the writing slot only opens by manual navigation", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   renderDeck({ ...recap, cards: cards.slice(0, 1), recap_pending: true, ranking_pending: true });
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_MS + REVEAL_MS + 100));
-  expect(counter()).toHaveTextContent("02 / 02");
-  await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 2));
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(counter()).toHaveTextContent("01 / 02");
+  goTo("다음 →");
   expect(counter()).toHaveTextContent("02 / 02");
   expect(card()).toHaveAttribute("aria-busy", "true");
 });
@@ -478,7 +425,7 @@ test("the writing slot says Santa is sorting the ledgers, counts the cards alrea
   await act(() => vi.advanceTimersByTimeAsync(WRITING_STEP_MS + 50));
   expect(steps().querySelector("[aria-current=step]")).toHaveTextContent(WRITING_STEPS[1]);
   expect(within(steps()).getByText(WRITING_STEPS[0])).toHaveClass("is-done");
-  // Autoplay stays off on the slot while it animates.
+  // The progress indicator stays static while the writing slot animates.
   expect(progress().querySelector(".is-active i")).toHaveClass("is-full");
   expect(counter()).toHaveTextContent("04 / 04");
 });
@@ -521,7 +468,6 @@ test("a server summary with no naughty deed and none in the deck keeps that side
 });
 
 // v3 judgment deck (docs/design/recap-judgment-deck.md). The server sends judgment kinds in `cards` with deck_version 3.
-const toneButton = () => screen.getByRole("button", { name: /^말투 / });
 function renderJudgment(data: RecapResponse = judgmentRecap) {
   setReducedMotion(true);
   return renderDeck({ ...data, recap_pending: false });
@@ -533,7 +479,7 @@ test("a v3 deck opens on the judgment card with no cover, in contract order, and
   expect(counter()).toHaveTextContent("01 / 11");
   expect(card()).toHaveClass("flow-judge-card", "is-judgment", "is-gift");
   expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("착한 아이");
-  expect(region.querySelector(".flow-gift-verdict")).toBeNull();
+  expect(region.querySelector(".flow-gift-verdict")).toHaveTextContent("착한 아이");
   goTo("목차");
   expect(within(screen.getByLabelText("카드 목차")).getAllByRole("button").map(button => button.textContent)).toEqual([
     "01산타의 판정", "02착한 짓 1위", "03나쁜 짓 1위", "04점수 계산서", "05방 안 칭호", "06올해의 장면", "07올해의 활동", "08올해의 단짝", "09최종 선고", "10판결 요약", "11우리 방 판결표",
@@ -568,43 +514,13 @@ test("v3 kinds sent without deck_version are not drawn by the old renderer", asy
   expect(card()).toHaveClass("is-numbers");
 });
 
-test("the tone button defaults to spicy, switches every toned line and keeps the choice", async () => {
-  window.localStorage.removeItem("santacut.recap.tone");
+test("judgment copy uses one fixed tone without a tone control", async () => {
   renderJudgment();
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(toneButton()).toHaveClass("flow-recap-tone");
-  expect(toneButton()).toHaveAttribute("aria-pressed", "true");
-  expect(toneButton()).toHaveTextContent("매운맛");
+  expect(screen.queryByRole("button", { name: /^말투 / })).toBeNull();
   expect(card()).toHaveTextContent("약속 잡는 건 너, 정작 늦는 것도 너. 그래도 선물은 준다.");
-  fireEvent.click(toneButton());
-  expect(toneButton()).toHaveAttribute("aria-pressed", "false");
-  expect(toneButton()).toHaveTextContent("순한맛");
-  expect(card()).toHaveTextContent("약속은 늘 네가 먼저 잡았어. 산타가 고마워해.");
-  expect(card()).not.toHaveTextContent("그래도 선물은 준다.");
-  expect(window.localStorage.getItem("santacut.recap.tone")).toBe("mild");
   jumpTo(9);
-  expect(card()).toHaveTextContent("착하게 산 한 해, 선물로 돌려받는다.");
-  cleanup();
-  renderJudgment();
-  await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(toneButton()).toHaveAttribute("aria-pressed", "false");
-  expect(card()).toHaveTextContent("약속은 늘 네가 먼저 잡았어.");
-  fireEvent.click(toneButton());
-  expect(window.localStorage.getItem("santacut.recap.tone")).toBe("spicy");
-});
-
-test("the tone still switches when storage throws", async () => {
-  const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("blocked", "SecurityError"); });
-  const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("blocked", "SecurityError"); });
-  try {
-    renderJudgment();
-    await screen.findByRole("region", { name: "팩폭 산타 카드" });
-    expect(toneButton()).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(toneButton());
-    expect(set).toHaveBeenCalled();
-    expect(toneButton()).toHaveAttribute("aria-pressed", "false");
-    expect(card()).toHaveTextContent("약속은 늘 네가 먼저 잡았어.");
-  } finally { get.mockRestore(); set.mockRestore(); }
+  expect(card()).toHaveTextContent("겨우 붙었다. 내년엔 답장부터 빨리 해라.");
 });
 
 test("on the share cards the toggles mask speakers as 나 / ○○ and hide quotes, also in the export copy", async () => {

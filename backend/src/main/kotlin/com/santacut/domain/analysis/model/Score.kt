@@ -37,8 +37,10 @@ class Score private constructor(
         const val RULE_VERSION = 8
 
         /**
-         * 수축한 정밀 항목 점수 [precise]로 합계를 낸다. 합계는 정밀 값의 가중 합을 한 번만 반올림하고,
-         * 저장·표시용 항목 점수는 소수 둘째 자리로 반올림한다. 수축 전 평균 [rawMeans]를 모르면 [precise]로 본다.
+         * 수축한 정밀 항목 점수 [precise]로 합계를 낸다. 저장·표시용 항목 점수는 소수 둘째 자리로 반올림하고,
+         * 합계는 그 반올림한 항목 점수의 가중 합으로 낸다. 그래서 결과 화면의 점수 내역(표시한 항목 점수 × 가중치 ÷ 가중치 합)을 다시 계산하면 늘 총점과 같다.
+         * 예전에는 정밀 값으로 합계를 내 표시한 항목 점수로 다시 계산한 값과 0.01점 어긋날 수 있었고, 그때는 점수 내역 카드가 빠졌다.
+         * 수축 전 평균 [rawMeans]를 모르면 [precise]로 본다.
          * [excludeLowConfidence]면 근거 부족 항목을 빼고 남은 가중치로 다시 나눈 합계를 총점으로 하고, 옛 공식 합계를 [hundredthsBefore]에 남긴다.
          */
         fun shrunk(
@@ -51,10 +53,23 @@ class Score private constructor(
             val scoreComponents = ScoreComponents(precise)
             if (!scoreComponents.isWithinBounds()) throw SantaCutException(ErrorCode.AI_SCORE_OUT_OF_RANGE)
             val rounded = scoreComponents.rounded()
-            val before = scoreComponents.weightedHundredths()
+            val before = rounded.weightedHundredths()
             val raw = ScoreComponents(rawMeans).rounded()
             if (!excludeLowConfidence) return Score(before, rounded, lowConfidence, playfulness, raw)
-            return Score(scoreComponents.weightedHundredthsWithout(lowConfidence), rounded, lowConfidence, playfulness, raw, before)
+            return Score(rounded.weightedHundredthsWithout(lowConfidence), rounded, lowConfidence, playfulness, raw, before)
         }
+
+        /**
+         * 같은 채점 입력으로 이미 낸 점수를 저장한 숫자([ScoreCache])로 되살린다. 합계와 항목 점수를 다시 계산하지 않고 그대로 쓴다.
+         * [components]와 [rawMeans]는 이미 소수 둘째 자리로 반올림해 저장한 값이다.
+         */
+        fun restored(
+            hundredths: Int,
+            components: ScoreComponents,
+            lowConfidence: LowConfidenceDimensions,
+            playfulness: Int?,
+            rawMeans: ScoreComponents,
+            hundredthsBefore: Int?,
+        ): Score = Score(hundredths, components, lowConfidence, playfulness, rawMeans, hundredthsBefore)
     }
 }

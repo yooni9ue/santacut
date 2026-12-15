@@ -3,9 +3,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StuckSanta } from "@/components/stuck-santa";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type JudgmentCard, type RecapCard, type RecapResponse, type RecapSide, type RecapTone } from "@/lib/results";
 
-import { COVER_NAME, CoverFace, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type GiftLine } from "./recap-cards";
+import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type GiftLine } from "./recap-cards";
 import { isShareCard, JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
 import { ResultLinkShare } from "./result-link-share";
 import { DeliveryNotice, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
@@ -16,15 +17,11 @@ const FONT_ERROR_MESSAGE = "공유 이미지 글꼴을 불러오지 못했어요
 const exportError = (failure: unknown) => failure instanceof Error && failure.message === FONT_ERROR_MESSAGE ? FONT_ERROR_MESSAGE : resultError(failure);
 /** Name of the trailing slot that stands in for the cards the writer has not finished yet. */
 const WRITING_NAME = "산타가 쓰는 중인 카드";
-/** Auto-advance (recap deck design §6): 6s per card, 8s for text-heavy ones, plus the reveal on cards that play one. */
-export const AUTO_ADVANCE_MS = 6_000;
-export const AUTO_ADVANCE_LONG_MS = 8_000;
-export const REVEAL_MS = 2_000;
-/** Wall clock for the auto-advance timer, read only inside effects and event handlers. */
+/** Wall clock for detecting a long press. */
 const clock = () => Date.now();
-/** A press held at least this long pauses the deck and does not count as a tap. */
+/** A press held at least this long does not count as a tap. */
 const LONG_PRESS_MS = 400;
-/** Share of the stage that must be on screen before the deck plays its reveal or moves on by itself. */
+/** Share of the stage that must be on screen before the deck plays its reveal. */
 const STAGE_VISIBLE_RATIO = .5;
 /** Whether at least half of the stage is on screen right now; with no layout box (jsdom) the observer's last answer stands. */
 function stageOnScreen(stage: HTMLElement | null, fallback: boolean) {
@@ -36,16 +33,8 @@ function stageOnScreen(stage: HTMLElement | null, fallback: boolean) {
 /** One slide of the deck: the screen's cover, a server card (old deck or v3 judgment deck), or the writing slot while the card writer is still going. */
 type Slide = { type: "cover"; scope: AnalysisScope } | { type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard } | { type: "writing" };
 
-/** Viewer's roasting tone, kept per browser. Storage can throw (private mode, blocked cookies), so every access is guarded. */
-const TONE_KEY = "santacut.recap.tone";
-function readTone(): RecapTone {
-  try { return window.localStorage.getItem(TONE_KEY) === "mild" ? "mild" : "spicy"; } catch { return "spicy"; }
-}
-function saveTone(tone: RecapTone) {
-  try { window.localStorage.setItem(TONE_KEY, tone); } catch { /* the choice still holds for this visit */ }
-}
+const RESULT_TONE: RecapTone = "spicy";
 const NO_SHARE_OPTIONS: JudgmentShareOptions = { maskNames: false, hideQuotes: false };
-const LONG_JUDGMENT = new Set(["JUDGMENT", "SCORE_BREAKDOWN", "SCENE_OF_YEAR", "GIFT_SENTENCE", "GROUP_TABLE"]);
 
 function slidesOf(recap: RecapResponse | undefined): Slide[] {
   if (!recap) return [];
@@ -60,19 +49,9 @@ function slidesOf(recap: RecapResponse | undefined): Slide[] {
     ...(recap.recap_pending ? [{ type: "writing" } as const] : []),
   ];
 }
-const slideName = (slide: Slide | undefined) => slide?.type === "card" ? recapListName(slide.card) : slide?.type === "judgment" ? judgmentCardName(slide.card) : slide?.type === "cover" ? COVER_NAME : WRITING_NAME;
+const slideName = (slide: Slide | undefined, deck: JudgmentCard[] = []) => slide?.type === "card" ? recapListName(slide.card) : slide?.type === "judgment" ? judgmentCardName(slide.card, deck) : slide?.type === "cover" ? COVER_NAME : WRITING_NAME;
 const slideSide = (slide: Slide | undefined): RecapSide | null => slide?.type === "card" && isEvidence(slide.card) ? evidenceSide(slide.card)
   : slide?.type === "judgment" && slide.card.kind === "NICE_TOP" ? "NICE" : slide?.type === "judgment" && slide.card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
-/** How long a slide stays before the deck moves on by itself. */
-function slideDwell(slide: Slide | undefined) {
-  if (slide?.type === "cover") return AUTO_ADVANCE_MS + REVEAL_MS;
-  if (slide?.type === "judgment") return (LONG_JUDGMENT.has(slide.card.kind) ? AUTO_ADVANCE_LONG_MS : AUTO_ADVANCE_MS) + REVEAL_MS;
-  if (slide?.type !== "card") return AUTO_ADVANCE_MS;
-  const card = slide.card;
-  const long = card.kind === "VERDICT" || card.kind === "CONCLUSION" || card.kind === "PERSONA" || recapCardClass(card, "").includes("is-dense") || (isEvidence(card) && !!card.line);
-  return (long ? AUTO_ADVANCE_LONG_MS : AUTO_ADVANCE_MS) + (STAGED_KINDS.has(card.kind) ? REVEAL_MS : 0);
-}
-
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeMotion(onChange: () => void) {
   if (typeof window.matchMedia !== "function") return () => {};
@@ -81,19 +60,13 @@ function subscribeMotion(onChange: () => void) {
   return () => query.removeEventListener?.("change", onChange);
 }
 const reducedMotionNow = () => typeof window.matchMedia === "function" && window.matchMedia(motionQuery).matches;
-function subscribeVisibility(onChange: () => void) {
-  document.addEventListener("visibilitychange", onChange);
-  return () => document.removeEventListener("visibilitychange", onChange);
-}
-
-/** What the hidden export copy draws: an old-deck card or a v3 judgment card with the viewer's tone and share options. */
+/** What the hidden export copy draws: an old-deck card or a v3 judgment card with share options. */
 type ExportPreview = { type: "card"; card: RecapCard; skin: string; width: number; deckRank: string | null; gift: GiftLine }
   | { type: "judgment"; card: JudgmentCard; width: number; tone: RecapTone; options: JudgmentShareOptions };
 
 /**
- * Result page: the recap deck as a story (the separate gift verdict card is gone; the v3 deck opens with the JUDGMENT card) (recap deck design 2026-12-15):
- * one segmented progress bar, taps on the left third or the rest of the card, swipes, arrow keys, a contents list, and auto-advance
- * that pauses on the auto-advance toggle, a held press, a hidden tab, an open contents list or a stage less than half on screen, and never runs under reduced motion.
+ * Result page: the gift verdict stays visible above the recap story; the v3 judgment deck follows it.
+ * one segmented progress bar, taps on the left third or the rest of the card, swipes, arrow keys, and a contents list.
  * The long-form report is off (owner decision 2026-12-14), so recap.report is ignored even when an older result still carries one.
  * While the card writer is still going (recap_pending) a writing slot closes the deck and share tools wait until the deck is whole.
  */
@@ -114,7 +87,6 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const exportLock = useRef(false);
   const exportRef = useRef<HTMLElement | null>(null);
   const [exportPreview, setExportPreview] = useState<ExportPreview>();
-  const [tone, setTone] = useState<RecapTone>(readTone);
   const [shareOptions, setShareOptions] = useState<JudgmentShareOptions>({ maskNames: false, hideQuotes: false });
   const [exportProgress, setExportProgress] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -123,21 +95,15 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   // Slides already left in this visit; coming back to one skips its reveal. A tap during a reveal skips it for this visit.
   const [seenSlides, setSeenSlides] = useState<ReadonlySet<string>>(() => new Set());
   const [skippedSlide, setSkippedSlide] = useState<string>();
-  const [paused, setPaused] = useState(false);
-  const [holding, setHolding] = useState(false);
-  // The deck sits below the gift verdict card: it only auto-advances while at least half of the stage is on screen.
-  const [inView, setInView] = useState(false);
   const inViewRef = useRef(false);
   // The one slide allowed to play its reveal, chosen when it first shows (owner report 2026-12-15 "보였다가 사라졌다").
   // A card painted in its final state is never put back to the hidden start of a reveal.
   const [revealKey, setRevealKey] = useState<string>();
   const decidedKey = useRef<string | undefined>(undefined);
   const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionNow, () => true);
-  const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
   const swipeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const press = useRef<{ at: number; long: boolean }>({ at: 0, long: false });
-  const remaining = useRef<{ key: string; ms: number } | undefined>(undefined);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [swipe, setSwipe] = useState<{ x: number; neighbor: number | null; settling: boolean }>({ x: 0, neighbor: null, settling: false });
 
@@ -150,7 +116,6 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     const observer = new IntersectionObserver(entries => {
       const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= STAGE_VISIBLE_RATIO);
       inViewRef.current = visible;
-      setInView(visible);
     }, { threshold: [0, STAGE_VISIBLE_RATIO] });
     observer.observe(stage);
     return () => observer.disconnect();
@@ -159,6 +124,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   // Written cards behind an optional cover, plus one writing slot at the end while the card writer is still going.
   const slides = slidesOf(recap);
   const slideCount = slides.length;
+  const nameOf = (slide: Slide | undefined) => slideName(slide, recap?.judgment_cards ?? []);
   // A new assessment starts from the first slide; rank refreshes and newly written cards keep the current one.
   if (recap && recap.assessment_id !== assessmentId) {
     setAssessmentId(recap.assessment_id);
@@ -185,12 +151,10 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const deckCards: Array<{ type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard }> = recap
     ? recap.judgment_cards?.length ? recap.judgment_cards.map(card => ({ type: "judgment", card }) as const) : recap.cards.map(card => ({ type: "card", card }) as const) : [];
   const previewOf = (item: (typeof deckCards)[number], snapshot: RecapResponse): ExportPreview => item.type === "judgment"
-    ? { type: "judgment", card: item.card, width: EXPORT_WIDTH, tone, options: shareOptions }
+    ? { type: "judgment", card: item.card, width: EXPORT_WIDTH, tone: RESULT_TONE, options: shareOptions }
     : { type: "card", card: item.card, skin: snapshot.skin, width: EXPORT_WIDTH, deckRank: deckRankLabel(snapshot.cards), gift: giftLine(item.card, snapshot) };
   const locked = busy || swipe.settling;
   const atEnd = activeIndex >= slideCount - 1;
-  const dwell = slideDwell(activeSlide);
-  const autoplay = Boolean(recap) && inView && !reducedMotion && !paused && !holding && !hidden && !showContents && !locked && Math.abs(swipe.x) === 0 && !atEnd && activeSlide?.type !== "writing";
 
   /** Every move goes through here so the slide being left is remembered as seen. */
   function go(index: number) {
@@ -198,16 +162,6 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     setSeenSlides(seen => seen.has(activeKey) ? seen : new Set(seen).add(activeKey));
     setActiveIndex(index);
   }
-
-  // Auto-advance: the active segment fills over the dwell time, then the deck moves on. Pausing keeps the time left.
-  useEffect(() => {
-    if (!autoplay) return;
-    if (remaining.current?.key !== activeKey) remaining.current = { key: activeKey, ms: dwell };
-    const started = clock();
-    const left = remaining.current;
-    const timer = setTimeout(() => { remaining.current = undefined; setSeenSlides(seen => new Set(seen).add(activeKey)); setActiveIndex(index => Math.min(index + 1, slideCount - 1)); }, left.ms);
-    return () => { clearTimeout(timer); left.ms = Math.max(0, left.ms - (clock() - started)); };
-  }, [autoplay, activeKey, dwell, slideCount]);
 
   async function exportCard(resolveNode: () => HTMLElement | null | undefined, name: string, text: string, share: boolean) {
     if (exportLock.current) return;
@@ -339,7 +293,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     if (!recap || !slide) return null;
     if (slide.type === "writing") return <WritingCard recap={recap} animate={!reducedMotion && slide === activeSlide} />;
     if (slide.type === "cover") return <CoverFace scope={slide.scope} live={live} />;
-    if (slide.type === "judgment") return <JudgmentFace card={slide.card} tone={tone} options={isShareCard(slide.card) ? shareOptions : NO_SHARE_OPTIONS} deck={recap.judgment_cards} />;
+    if (slide.type === "judgment") return <JudgmentFace card={slide.card} tone={RESULT_TONE} options={isShareCard(slide.card) ? shareOptions : NO_SHARE_OPTIONS} deck={recap.judgment_cards} />;
     return <RecapFace card={slide.card} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} live={live} gift={giftLine(slide.card, recap)} />;
   };
   const slideClass = (slide: Slide | undefined) => !recap || !slide ? "" : slide.type === "card" ? recapCardClass(slide.card, recap.skin) : slide.type === "judgment" ? judgmentCardClass(slide.card)
@@ -348,40 +302,37 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
 
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
+      <GiftVerdict recap={recap} />
       {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
       <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
         <div className="flow-recap-top-actions">
-          {recap.judgment_cards?.length ? <button type="button" className="flow-recap-tone" aria-pressed={tone === "spicy"} aria-label={`말투 ${tone === "spicy" ? "매운맛" : "순한맛"}, 눌러서 ${tone === "spicy" ? "순한맛" : "매운맛"}으로 바꾸기`}
-            onClick={() => setTone(value => { const next = value === "spicy" ? "mild" : "spicy"; saveTone(next); return next; })}>{tone === "spicy" ? "매운맛" : "순한맛"}</button> : null}
-          {!reducedMotion && <button type="button" className="flow-recap-pause" aria-pressed={!paused} onClick={() => setPaused(value => !value)}><span aria-hidden="true">{paused ? "▶" : "❚❚"}</span>자동 넘김</button>}
           <button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>목차 <span aria-hidden="true">⌄</span></button>
         </div>
       </div>
-      <p className="flow-sr-only" aria-live="polite" aria-atomic="true">{`${position(activeIndex)}, ${slideName(activeSlide)}`}</p>
-      <div className="flow-recap-progress" role="progressbar" aria-label="카드 진행" aria-valuemin={1} aria-valuemax={slideCount} aria-valuenow={activeIndex + 1} aria-valuetext={`${position(activeIndex)} · ${slideName(activeSlide)}`}>
+      <p className="flow-sr-only" aria-live="polite" aria-atomic="true">{`${position(activeIndex)}, ${nameOf(activeSlide)}`}</p>
+      <div className="flow-recap-progress" role="progressbar" aria-label="카드 진행" aria-valuemin={1} aria-valuemax={slideCount} aria-valuenow={activeIndex + 1} aria-valuetext={`${position(activeIndex)} · ${nameOf(activeSlide)}`}>
         {slides.map((slide, index) => {
           const side = slideSide(slide);
           return <span key={index} className={`${index < activeIndex ? "is-done" : ""}${index === activeIndex ? " is-active" : ""}${side ? ` is-${side.toLowerCase()}` : ""}`}>
-            {index === activeIndex && <i key={activeKey} className={autoplay ? "is-running" : atEnd || reducedMotion || activeSlide?.type === "writing" ? "is-full" : "is-paused"} style={{ animationDuration: `${dwell}ms` }} />}
+            {index === activeIndex && <i className="is-full" />}
           </span>;
         })}
       </div>
       {showContents && <div className="flow-recap-contents" aria-label="카드 목차">{slides.map((slide, index) => {
         const side = slideSide(slide);
         return <button key={index} type="button" disabled={locked} className={side ? `is-${side.toLowerCase()}` : undefined} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { go(index); setShowContents(false); }}>
-          <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{slideName(slide)}
+          <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{nameOf(slide)}
         </button>;
       })}</div>}
       <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`} role="group" tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
         onTouchStart={event => { touchStart.current = !locked && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
         onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
-        onPointerDown={() => { press.current = { at: clock(), long: false }; setHolding(true); }}
-        onPointerUp={() => { press.current.long = clock() - press.current.at >= LONG_PRESS_MS; setHolding(false); }}
-        onPointerCancel={() => setHolding(false)} onPointerLeave={() => setHolding(false)}
+        onPointerDown={() => { press.current = { at: clock(), long: false }; }}
+        onPointerUp={() => { press.current.long = clock() - press.current.at >= LONG_PRESS_MS; }}
         onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}
         onClick={tapCard} onKeyDown={keyCard}>
         <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
-          {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${slideName(activeSlide)}`} aria-busy={activeSlide.type === "writing" ? true : undefined}>
+          {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${nameOf(activeSlide)}`} aria-busy={activeSlide.type === "writing" ? true : undefined}>
             {renderSlide(activeSlide, staged)}
           </article>}
         </div>
@@ -389,14 +340,14 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
           <article className={slideClass(slides[swipe.neighbor])}>{renderSlide(slides[swipe.neighbor], false)}</article>
         </div>}</div>
       </div>
-      <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{slideName(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
+      <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{nameOf(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
       {atEnd && slideCount > 1 && activeSlide?.type !== "writing" && <button type="button" className="flow-recap-replay" disabled={locked} onClick={() => go(0)}>처음부터 다시 보기 <span aria-hidden="true">↺</span></button>}
       {canShare && <div id="recap-share-actions" className="flow-recap-tools">
         {activeSlide?.type === "judgment" && isShareCard(activeSlide.card) && <div className="flow-recap-toggles" role="group" aria-label="공유 카드 설정">
           <button type="button" aria-pressed={shareOptions.maskNames} onClick={() => setShareOptions(value => ({ ...value, maskNames: !value.maskNames }))}>이름 가리기</button>
           <button type="button" aria-pressed={shareOptions.hideQuotes} onClick={() => setShareOptions(value => ({ ...value, hideQuotes: !value.hideQuotes }))}>인용문 숨기기</button>
         </div>}
-        <div className="flow-extra-actions"><button disabled={busy} aria-label={`${slideName(activeSlide)} 카드 공유`} onClick={() => exportActiveCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} aria-label={`${slideName(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
+        <div className="flow-extra-actions"><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 공유`} onClick={() => exportActiveCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {deckCards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
@@ -420,6 +371,27 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     {message && <p role="status">{message}</p>}
     {busy && <p role="status">{exportProgress || "이미지를 만들고 있어요."}</p>}
   </>;
+}
+
+function GiftVerdict({ recap }: { recap: RecapResponse }) {
+  const judgment = recap.judgment_cards?.find(card => card.kind === "JUDGMENT");
+  const giftEligible = recap.gift_eligible ?? (judgment?.kind === "JUDGMENT" ? judgment.gift_eligible : null) ?? recap.skin === "GIFT";
+  const giftOrder = giftEligible ? recap.delivery_sequence : null;
+  const giftSentence = recap.judgment_cards?.find(card => card.kind === "GIFT_SENTENCE");
+  const deliveryLabel = giftSentence?.kind === "GIFT_SENTENCE" ? giftSentence.delivery_label : null;
+  const legacyDelivery = deckDelivery(recap.cards);
+  const arrival = deliveryLabel || (legacyDelivery?.kind === "scheduled" ? `${legacyDelivery.date} ${legacyDelivery.time}` : null);
+  return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
+    <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{recap.score_text}<small>점</small></span></div>
+    <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
+    <div className="flow-gift-verdict-details">
+      <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
+      <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
+      {giftEligible && arrival && <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{arrival}</strong></div>}
+    </div>
+    <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
+    {!recap.recap_pending && <a className="flow-recap-cover-share" href="#recap-share-actions">결론 카드 공유하기 <span aria-hidden="true">↗</span></a>}
+  </section>;
 }
 
 /** Lines the writing slot steps through so the wait reads as work in progress (owner report 2026-12-15 "장부 왤케 느림"). */

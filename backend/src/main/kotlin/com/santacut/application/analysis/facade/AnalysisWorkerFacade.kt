@@ -88,7 +88,8 @@ class AnalysisWorkerFacade(
 
     /**
      * 조서를 미리 만들어 두고, 재사용을 켰고(santacut.analysis.reuse-same-digest) 채점 입력이 지난번과 같으면 지난 결과를 다시 쓴다. 아니면 같은 파일·같은 본인 이름으로 이미 받은 점수가
-     * (어느 닉네임이든) 있으면 그 점수를 그대로 쓰고, 없으면 AI 점수를 받는다. 어느 쪽이든 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
+     * (어느 닉네임이든) 있으면 그 점수를 그대로 쓴다. 그 평가가 참가자 삭제로 사라졌어도 같은 입력으로 처음 받은 점수(점수 캐시)가 남아 있으면 그 숫자를 쓰고,
+     * 둘 다 없을 때만 AI 점수를 받는다. 어느 쪽이든 결과를 먼저 기록한 뒤 팩폭 문장을 써 리캡을 완성한다.
      * 재사용은 기본으로 꺼져 있어, 같은 파일을 다시 올려도 팩폭 작가·장문 보고서는 새로 부른다. 점수만 처음 받은 값으로 고정한다.
      * 팩폭 준비(작가 입력 조립)는 작업 성공이 제출 원문을 지우기 전에 한다.
      * 지난 결과를 다시 쓸 때 지난 팩폭 결과를 그대로 옮길 수 없으면(없음, 모두 대체 문장) 트랜잭션 밖에서 작가를 한 번 부른 뒤 재사용한다.
@@ -101,7 +102,8 @@ class AnalysisWorkerFacade(
         val dossier = heldJobs.draftDossier(job)
         if (heldJobs.reusesSameDigest() && reuseSameDigest(job, attempt, dossier)) return
         val earlier = heldJobs.assessmentScoredAlike(attempt)
-        if (earlier != null) keepEarlierScore(job, attempt, earlier, dossier) else scoreFresh(job, attempt, dossier)
+        if (earlier != null) return keepEarlierScore(job, attempt, earlier, dossier)
+        recordScore(job, attempt, heldJobs.cachedScore(attempt) ?: scoreFresh(attempt), dossier)
     }
 
     /**
@@ -114,13 +116,20 @@ class AnalysisWorkerFacade(
         writeRecap(job, plan, assessmentId, dossier)
     }
 
-    /** AI 점수를 받아 결과를 먼저 기록한 뒤 리캡을 쓴다. */
-    private fun scoreFresh(job: AnalysisJob, attempt: ScoringAttempt, dossier: DossierDraft?) {
-        val scored = score(attempt)
-        val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier, scored.score.lowConfidence)
-        val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan))
+    /**
+     * AI 점수를 받는다. 같은 입력을 다른 작업이 동시에 채점해 그사이 점수 캐시가 생겼으면 먼저 남은 그 점수를 쓴다.
+     * 같은 파일을 거의 동시에 올려도 결과가 하나로 모이게 하려는 것이다.
+     */
+    private fun scoreFresh(attempt: ScoringAttempt): ScoredAssessment {
+        val fresh = score(attempt)
         budget.recordSuccess()
-        assessmentId ?: return
+        return heldJobs.cachedScore(attempt) ?: fresh
+    }
+
+    /** 채점 결과 [scored](AI 답이나 점수 캐시)를 먼저 기록한 뒤 리캡을 쓴다. */
+    private fun recordScore(job: AnalysisJob, attempt: ScoringAttempt, scored: ScoredAssessment, dossier: DossierDraft?) {
+        val plan = roasts.prepare(job, scored.score.hundredths, scored.score.components, dossier, scored.score.lowConfidence)
+        val assessmentId = heldJobs.complete(attempt, scored, dossier, plan.fallback, reports.isPlanned(plan)) ?: return
         writeRecap(job, plan, assessmentId, dossier)
     }
 

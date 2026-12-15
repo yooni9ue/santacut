@@ -26,6 +26,7 @@ import com.santacut.domain.prompt.model.Prompt
 import com.santacut.domain.prompt.model.PromptName
 import com.santacut.infrastructure.analysis.client.ScoreClient
 import com.santacut.infrastructure.analysis.repository.AiUsageDayRepository
+import com.santacut.infrastructure.analysis.repository.ScoreCacheRepository
 import com.santacut.infrastructure.analysis.repository.AnalysisJobRepository
 import com.santacut.infrastructure.prompt.repository.PromptRepository
 import org.junit.jupiter.api.BeforeEach
@@ -80,12 +81,14 @@ class AnalysisWorkerSamplingFacadeTest @Autowired constructor(
     private val analysisJobRepository: AnalysisJobRepository,
     private val promptRepository: PromptRepository,
     private val aiUsageDayRepository: AiUsageDayRepository,
+    private val scoreCacheRepository: ScoreCacheRepository,
     private val aiBudgetService: AiBudgetService,
 ) {
     @BeforeEach
     fun setUp() {
         analysisJobRepository.deleteAll()
         aiUsageDayRepository.deleteAll()
+        scoreCacheRepository.deleteAll()
         promptRepository.deleteAll()
         promptRepository.save(Prompt.initial(PromptName.SCORE, PROMPT, OPEN_TIME))
         clock.moveTo(OPEN_TIME)
