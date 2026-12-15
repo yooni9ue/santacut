@@ -92,20 +92,24 @@ object DossierFormat {
     fun masked(text: String): String = text.replace(DIGIT, MASK)
 
     /**
-     * 선물 도착 표시(한국 시각). 날짜와 대략의 때(0~5시 새벽, 6~11시 오전, 12~17시 오후, 18~20시 저녁, 21~23시 밤)만 쓴다.
-     * 도착 시각은 재미용 시뮬레이션이라 분 단위로 찍으면 실제 배송 예정처럼 읽혀(2026-12-10 오너 보고) 시·분을 빼고 '12월 26일 새벽'처럼 쓴다.
+     * 선물 도착 표시(한국 시각). 배송 순서 알고리즘이 정한 시각을 분까지 찍는다: '12월 25일 새벽 2:24'.
+     * 때 이름은 0시 밤, 1~5시 새벽, 6~11시 오전, 12시 낮, 13~17시 오후, 18~20시 저녁, 21~23시 밤이고 시는 12시간제다.
+     * 2026-12-10에 '실제 배송처럼 읽힌다'는 지적으로 때만 남겼다가, 2026-12-15 오너 결정으로 분 단위 시각을 되살렸다.
      * 리캡 판정 카드와 조서 판결 장이 그대로 찍는다.
      */
     fun deliveryLabel(eta: Instant): String {
         val local = eta.atZone(SeoulTime.ZONE)
         val period = when {
+            local.hour == 0 -> "밤"
             local.hour <= DAWN_END -> "새벽"
             local.hour < NOON -> "오전"
+            local.hour == NOON -> "낮"
             local.hour < EVENING_START -> "오후"
             local.hour < NIGHT_START -> "저녁"
             else -> "밤"
         }
-        return "${local.monthValue}월 ${local.dayOfMonth}일 $period"
+        val hour = (local.hour % NOON).takeIf { it != 0 } ?: NOON
+        return "${local.monthValue}월 ${local.dayOfMonth}일 $period $hour:${"%02d".format(local.minute)}"
     }
 
     private fun grouped(value: Long): String = String.format(Locale.ROOT, "%,d", value)

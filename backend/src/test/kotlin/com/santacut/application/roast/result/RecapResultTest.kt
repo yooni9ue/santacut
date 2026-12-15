@@ -363,7 +363,7 @@ class RecapResultTest {
 
         assertEquals(GiftVerdict(GIFT).stamp(), verdict.stamp)
         assertEquals(AT, verdict.deliveryEta)
-        assertEquals("11월 1일 오전", verdict.deliveryLabel)
+        assertEquals("11월 1일 오전 9:00", verdict.deliveryLabel)
         assertEquals("참가자 ${result.top.total}명 중 3등", result.top.rankLabel())
         assertEquals("참가자 4명 중 2등", RecapTopResult(2, null, 4L, false).rankLabel())
         assertEquals("참가자 중 3등", RecapTopResult(RANK, null, null, false).rankLabel())
