@@ -49,11 +49,11 @@ test("the scope notice mentions sampling only when part of the period was scored
   expect(scopeDetails({ ...scope, file_first_date: "2026-02-01" }).some(line => line.endsWith("제외"))).toBe(false);
 });
 
-test("the result opens with the deck (no separate verdict card) and keeps scope details and definitions folded below the deck", async () => {
+test("the result opens with the gift verdict and keeps scope details and definitions folded below the deck", async () => {
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, definitions });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(region).queryByRole("region", { name: "산타 판정" })).toBeNull();
-  expect(region.firstElementChild).toHaveClass("flow-recap-top");
+  expect(within(region).getByRole("region", { name: "산타 판정" })).toHaveTextContent("착한 아이");
+  expect(region.firstElementChild).toHaveClass("flow-gift-verdict");
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
   const context = region.querySelector("details.flow-recap-context");
   expect(context).not.toHaveAttribute("open");
