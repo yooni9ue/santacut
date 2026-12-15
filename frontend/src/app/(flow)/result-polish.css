@@ -326,9 +326,7 @@
 /* The saved conclusion is a compact editorial summary, with a single red accent. */
 .flow-recap-card.is-conclusion { border: 1px solid #dededb; border-radius: 14px; background: #fff; }
 .flow-recap-card.is-conclusion .flow-recap-kicker { margin-top: 11px !important; color: #b9362d; font-size: 11px; letter-spacing: .08em; }
-.flow-recap-card.is-conclusion .flow-recap-copy { gap: 9px; padding: 14px 0 12px; justify-content: flex-start; }
-.flow-recap-card.is-conclusion .flow-recap-copy > :first-child { margin-top: 0 !important; }
-.flow-recap-card.is-conclusion .flow-recap-copy > :last-child { margin-bottom: 0 !important; }
+.flow-recap-card.is-conclusion .flow-recap-copy { gap: 9px; padding: 14px 0 12px; }
 .flow-recap-summary-head { align-items: flex-end; flex-wrap: nowrap; padding-bottom: 14px; border-bottom: 2px solid #242424; }
 .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { color: #242424; font-size: clamp(25px, 8cqi, 32px); line-height: 1.2; }
 .flow-recap-copy .flow-recap-summary-score { white-space: nowrap; color: #b9362d; }

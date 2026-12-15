@@ -301,7 +301,7 @@ export function RecapFace({ card, deckRank, skin, pending, live = false }: { car
   const rank = card.rank_label || deckRank;
   const side = isEvidence(card) ? evidenceSide(card) : null;
   return <>
-    <div className="flow-recap-card-top"><span>산타컷</span><RankText label={rank} pending={pending} /></div>
+    <div className="flow-recap-card-top"><span>산타컷</span>{card.kind === "CONCLUSION" ? <span>2026 RECAP</span> : <RankText label={rank} pending={pending} />}</div>
     {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{recapCardName(card)}</span></p>
       : <p className="flow-recap-kicker">{recapCardName(card)}</p>}
     <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} /></div>
