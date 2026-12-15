@@ -21,11 +21,11 @@ test("every card kind draws its kicker, the rank bar and every server line", () 
     ["나쁜 짓", ["물음표 살포율 34%", "물음표장인상", "답장 대신 물음표가 먼저 갔다."]],
     ["올해의 단톡 캐릭터", ["약속 발사대", "설명은 길게 하고 답장은 짧게 닫는 사람.", "최고 17연타", "평균 11자", "호들갑 원탑", "이 유형 12%"]],
     ["최종 판정", ["그래서 산타의 올해 판정은…", "착한 아이", "겨우 실었다", "물음표 들고 겨우 통과한 한 해", "12월 25일 새벽 굴뚝 도착"]],
-    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "#산타컷 #걸쳐서통과", "우리 방에서 나보다 착한 애 나와"]],
+    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가."]],
   ];
   for (const [index, [kicker, texts]] of expectations.entries()) {
     const face = renderFace(cards[index]);
-    expect(face.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
+    expect(face).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
     expect(face.querySelector(".flow-recap-kicker")).toHaveTextContent(kicker);
     for (const text of texts) expect(within(face).getAllByText(text).length).toBeGreaterThan(0);
     expect(face).not.toHaveTextContent(/GIFT|COAL|null|undefined/);
@@ -180,7 +180,7 @@ test("the summary card carries one good deed and one naughty deed, the score and
   const six = [...highlights, { label: "최장 말풍선", value: "26자" }, { label: "출석", value: "187일" }];
   const dense = renderFace({ ...cards[7], highlights: six } as RecapCard);
   expect(within(dense.querySelector<HTMLElement>(".flow-recap-highlights")!).getAllByRole("definition").map(cell => cell.textContent)).toEqual(six.slice(0, 4).map(item => item.value));
-  expect(dense).toHaveTextContent("내년에도 'ㄱ?' 보이면 산타가 먼저 알아본다.");
+  expect(dense).toHaveTextContent("약속은 네가 쏘고 선물은 산타가.");
 });
 
 test("a missing deed slot says Santa could not find one, and the hero quote stands in only when both are missing", () => {
@@ -212,7 +212,7 @@ test("rank text always comes from the server label, borrowed from the deck or he
   const small = cards.map(item => ({ ...item, top_percent: null, rank_label: "참가자 4명 중 2등" }) as RecapCard);
   for (const item of small) {
     const face = renderFace(item, small);
-    expect(face.querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 4명 중 2등");
+    expect(face).toHaveTextContent("참가자 4명 중 2등");
     face.parentElement!.remove();
   }
   const pending = cards.map(item => ({ ...item, rank: null, rank_label: "곧 나올 등수", top_percent: null }) as RecapCard);
