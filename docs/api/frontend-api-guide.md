@@ -22,7 +22,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 표시가 없는 항목은 모두 지금 동작하는 API에 화면을 붙이는 프론트 작업이다.
 
-- [x] **리캡이 다 만들어질 때까지 춤 화면 유지, 그 뒤 자동 이동**(프론트 작업, 2026-12-15 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받은 뒤에도 `recap_pending`이 `false`가 될 때까지 춤을 이어 가다가 `/result`로 넘어간다(`router.replace`). 리캡 스트림을 먼저 듣고, 끊기면 2.5초마다 다시 부른다. 상한은 110초이고, 넘기면 결과 화면의 쓰는 중 자리 카드와 다시 부르기가 이어받는다. 덱이 반쪽으로 열리지 않게 하려는 것이다(리캡 덱 설계 F8). 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
+- [x] **덱이 저장될 때까지 춤 화면 유지, 그 뒤 바로 이동**(프론트 작업, 2026-12-15 오후 다시 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 `recap_pending`을 기다리지 않고 바로 `/result`로 넘어간다(`router.replace`). 오너가 "장부 왤케 느림"이라고 해서, 같은 날 오전에 넣은 "카드 문장까지 춤 유지(상한 110초)"와 25초 뒤 `먼저 결과 보기` 링크를 되돌렸다. 아직 쓰는 카드는 결과 화면 덱 끝의 쓰는 중 자리 카드가 기다리고, 리캡 스트림과 다시 부르기로 그 자리에 채운다. 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
 - [x] **착한 짓·나쁜 짓 리캡 덱**(2026-12-15 추가, 프론트 반영 `feat/recap-deck`) `GET /v1/me/recap`: 근거 카드에 `side`(`"NICE"`·`"NAUGHTY"`)와 `sent_at`이, `CONCLUSION`에 `best_nice`·`worst_naughty`가 붙는다. 넷 다 더하기만 한 nullable 필드라 없어도 화면은 돈다. `side`가 없으면 `kind`로 쪽을 정하고(`REASON`·`KEEP`은 착한 짓, `CUT`은 나쁜 짓), 요약 칸 필드가 아예 없는 옛 덱은 덱의 첫 착한 짓·나쁜 짓 카드에서 옮겨 쓴다. 덱 순서와 그리는 규칙은 [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15)에 있다.
 - [ ] **API 주소**: Vercel Preview·Development에 `https://api-dev.santacut.me`, Production은 운영 서버를 켠 뒤 `https://api.santacut.me`(0절).
 - [ ] **도메인 연결**: Vercel Settings → Domains에 `santacut.me`, `www.santacut.me`(main), `dev.santacut.me`(develop)를 추가한다. DNS는 백엔드가 Route 53에 걸어 두었다.
@@ -430,8 +430,12 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 - 근거 카드는 딱지 → 상 이름(`label`) → 말풍선(`quote`, 없으면 `chip_text`를 크게) → `chip_text` → `chip_note` → `sent_at` → `line` 순이다. 빈 값은 자리를 남기지 않고, `null` 글자도 찍지 않는다.
 - 요약 카드는 구간 이름·점수·`rank_label` → 착한 짓 칸 → 나쁜 짓 칸 → `{title} · {archetype_name}` → `highlights` 앞 4칸(2×2) → `final_line` → 칩 → `santa_memo` → `friend_call` → 해시태그 순이다. `hero_quote`는 두 칸이 모두 null일 때만 찍는다. 이 카드가 공유 PNG다.
 - `best_nice`·`worst_naughty`가 응답에 아예 없으면(필드가 생기기 전의 옛 덱) 화면이 덱의 첫 착한 짓·나쁜 짓 카드에서 `label`·`quote`·`chip_text`를 옮긴다. 서버가 null로 보내면 그대로 비워 둔다.
-- 판정 카드에는 `{score_text}점`, `선물 컷 {cut}점`, `컷 {cut_distance}` 칩과 순위 칩(`rank_label`)을 찍는다. `delivery_label`이 있으면 `{delivery_label} 굴뚝 도착` 바로 아래에 `재미로 보는 배송 시뮬레이션이에요`를 둔다.
-- 덱 아래에는 접힌 칸 `분석 범위와 기준 확인` 하나를 두고, 분석 범위(`scope`) → 점수와 지표 기준(`definitions`) → 배송 시뮬레이션 안내 → 입버릇 기록(`phrase_facts`) → 생성 시간(`timing`, `점수 6.4초`) 순으로 싣는다.
+- 판정 카드에는 `{score_text}점`, `선물 컷 {cut}점`, `컷 {cut_distance}` 칩과 순위 칩(`rank_label`)을 찍는다. 도착이 있으면 `선물 도착 예정 {날짜} {때}`(`delivery_label`, 없으면 `delivery_eta`로 같은 꼴)를 찍고 옆에 `재미로 보는 배송 시뮬레이션이에요`를 둔다.
+- **착한 아이·나쁜 아이와 도착(2026-12-15 오후 추가)**: 오너가 "선물받는날짜 어디감", "착한아이 나쁜아이 어디감"이라고 해서 판정 카드와 요약(공유) 카드에도 큰 글자로 `착한 아이`·`나쁜 아이`를 찍고, 선물이면 `선물 도착 예정 {날짜} {때}`를 찍는다. 판정 카드의 큰 글자는 이제 서버 `verdict`가 아니라 이 낱말이다. `verdict`가 다르면(컷 아래 `"내년 유망주"`) 구간 이름 뒤에 `· 내년 유망주`로 붙인다. 요약 카드는 `착한 아이`·점수 → 구간 이름 → 도착 줄 → 순위 순으로 시작한다. 320px 카드에서는 요약 칸 4개를 한 줄로 놓는다. 공유 PNG도 같은 카드를 그리므로 두 줄이 그대로 들어간다.
+  - 착한 아이인지는 그 카드의 `gift_eligible` → `VERDICT`의 `gift_eligible` → 응답의 `gift_eligible` → `skin`(`GIFT`면 착한 아이) 순으로 고른다. 카드의 `gift_eligible`(`VERDICT`·`CONCLUSION`)은 백엔드가 2026-12-15에 더하는 선택 필드라 없어도 된다.
+  - 도착은 요약 카드의 `delivery_label`(2026-12-15에 더하는 선택 필드) → `VERDICT`의 `delivery_label`·`delivery_eta` 순이다. 나쁜 아이면 예정 도착을 찍지 않는다. 도착이 없고 `delivery_note`가 있으면(컷 아래) 그 글을 그대로 찍는다.
+- 덱 아래에는 접힌 칸 `분석 범위와 기준 확인` 하나를 두고, 분석 범위(`scope`) → 점수와 지표 기준(`definitions`) → 배송 시뮬레이션 안내 → 생성 시간(`timing`, `점수 6.4초`) 순으로 싣는다. 입버릇 기록(`phrase_facts`)은 오너가 "입버릇기록은 또 왜함"이라고 해서 2026-12-15에 화면에서 뺐다. 필드는 응답에 남아 있어도 된다.
+- 카드 문장을 쓰는 동안(`recap_pending: true`) 덱 끝의 쓰는 중 자리 카드는 `산타가 착한 짓·나쁜 짓 장부를 정리하는 중`, `벌써 카드 N장 도착`, 2.5초마다 넘어가는 세 단계(착한 짓 장부 → 나쁜 짓 장부 → 판정문 도장)를 보여 준다. 줄인 움직임 설정이면 첫 단계에 머문다. 자동 넘김은 이 자리에서 멈춘다.
 
 #### 컷 아래 덱 문구
 
@@ -557,7 +561,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `speaker_counts` | 분석 기간 안 화자별 메시지 수 `[{ speaker, count }]`(이슈 #217 추가, nullable). `speaker`는 `본인`, `상대`(한 명) 또는 파일에 처음 나온 순서의 `상대1`, `상대2`이고 실제 이름은 담지 않는다. 본인이 맨 앞이고 `count`를 모두 더하면 `analyzed_message_count`와 같다. 이 값을 세기 전 결과는 `null`이다 |
 | `first_message_at`, `last_message_at` | 분석 기간 첫·마지막 메시지를 보낸 때(한국 시각 `YYYY-MM-DD HH:mm`, 본인과 상대 모두, 이슈 #226 추가, nullable). 이 값을 세기 전 결과는 `null`이다 |
 
-`phrase_facts`(이슈 #226 추가): 본인 입버릇 기록 `[{ phrase, count, first_at, first_text }]`. 분석 기간 본인 말풍선 전부로 센 입버릇을 실제로 친 꼴의 횟수가 많은 순으로 10개까지 싣는다. `count`는 나온 자리를 모두 센 값이라 'ㅇㅋ' 횟수에는 'ㅇㅋㅇㅋ' 안의 ㅇㅋ 두 번이 들어가고 'ㅇㅋㅇㅋ'는 따로 한 줄로 온다. `first_at`은 처음 쓴 때(한국 시각 `MM-dd HH:mm`, nullable)다. 조서 집계가 없거나 이 기능 전 결과면 빈 배열이다. `first_text`(2026-12-11 이슈 #232 추가, nullable)는 처음 쓴 때 보낸 본인 말풍선이다. 근거 카드처럼 이름을 ○○로 가리고 20자 안으로 자른 표시이고, 찾지 못했거나 그 전 결과면 `null`이다. 화면은 분석 범위 아래 "입버릇 기록"에 "ㄱㄱ 24번 · 첫 03.16 13:56 '4월첫재쭈 ㄱㄱㅍ'"처럼 찍는다(`first_text`가 없으면 따옴표 부분을 뺀다).
+`phrase_facts`(이슈 #226 추가): 본인 입버릇 기록 `[{ phrase, count, first_at, first_text }]`. 분석 기간 본인 말풍선 전부로 센 입버릇을 실제로 친 꼴의 횟수가 많은 순으로 10개까지 싣는다. `count`는 나온 자리를 모두 센 값이라 'ㅇㅋ' 횟수에는 'ㅇㅋㅇㅋ' 안의 ㅇㅋ 두 번이 들어가고 'ㅇㅋㅇㅋ'는 따로 한 줄로 온다. `first_at`은 처음 쓴 때(한국 시각 `MM-dd HH:mm`, nullable)다. 조서 집계가 없거나 이 기능 전 결과면 빈 배열이다. `first_text`(2026-12-11 이슈 #232 추가, nullable)는 처음 쓴 때 보낸 본인 말풍선이다. 근거 카드처럼 이름을 ○○로 가리고 20자 안으로 자른 표시이고, 찾지 못했거나 그 전 결과면 `null`이다. 2026-12-15부터 화면은 이 필드를 찍지 않는다(오너 지적 "입버릇기록은 또 왜함"). 그 전에는 분석 범위 아래 "입버릇 기록"에 "ㄱㄱ 24번 · 첫 03.16 13:56 '4월첫재쭈 ㄱㄱㅍ'"처럼 찍었다.
 
 화면은 `scope`가 있으면 결과 화면 맨 위에 "2026년 대화만 분석했어요" 아래로 "분석 메시지 880개(전체 10,909개 중) · 파일 기간 2019.04.01~2026.12.07 · 2019.04.01~2025.12.31은 제외"를 찍고, `sampled`면 "메시지가 많아 일부만 골라 분석(6,000개)"을 덧붙인다. 보고서 절 제목 아래에는 "2026년 대화 기준"을 작게 둔다.
 
