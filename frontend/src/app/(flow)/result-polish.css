@@ -291,3 +291,94 @@
  .flow-recap-card.is-staged .flow-recap-side { animation: none !important; }
 }
 .flow-recap-copy .flow-recap-rarity { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: #242424; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+/* Verdict card, the climax of the deck (owner report 2026-12-15): kid word, grade, score vs cut gauge, deed tally, rank, arrival, Santa's quote. */
+.flow-recap-card.is-verdict { background: #fff7e8; border-color: #ecd9b8; }
+.flow-recap-card.is-verdict .flow-recap-card-bottom { border-top-color: #ecd9b8; background: #fff1d8; color: #8a6a3a; }
+.flow-recap-card.is-verdict .flow-recap-copy { gap: clamp(6px, 3.6cqi, 12px); padding-top: 2px; }
+/* No illustration on this card, so the group sits in the middle instead of resting on an art slot. */
+.flow-recap-card.is-verdict .flow-recap-copy > :last-child { margin-bottom: auto; }
+.flow-recap-copy .flow-recap-verdict-teaser { color: #8a6a3a; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.flow-recap-card.is-verdict .flow-recap-verdict { position: relative; display: block; margin-top: 2px; }
+.flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: clamp(42px, 19cqi, 64px); line-height: 1; letter-spacing: -.01em; }
+.flow-recap-card.is-verdict .flow-recap-stamp { position: absolute; right: 0; top: -6px; padding: 3px 8px; background: #fff7e8e6; font-size: 15px; transform: rotate(-7deg); }
+.flow-recap-card.is-verdict .flow-recap-copy .flow-recap-grade { color: #9a6b12; font-size: 15px; line-height: 1.3; }
+.flow-recap-gauge { margin: 4px 0 0; padding: 10px 12px 8px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #ecd9b8; }
+.flow-recap-gauge-score { display: flex; align-items: baseline; gap: 3px; }
+.flow-recap-gauge-score b { color: #d9362b; font-family: 'Santa Headline', sans-serif; font-size: clamp(30px, 11cqi, 38px); line-height: 1; font-variant-numeric: tabular-nums; }
+.flow-recap-gauge-score span { font-size: 13px; font-weight: 800; }
+.flow-recap-gauge-score em { margin-left: auto; padding: 3px 8px; border-radius: 999px; background: #d9362b; color: #fff; font-size: 12px; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.flow-recap-gauge.is-below .flow-recap-gauge-score b { color: #3a3835; }
+.flow-recap-gauge.is-below .flow-recap-gauge-score em { background: #3a3835; }
+.flow-recap-gauge-track { position: relative; height: 10px; margin: 10px 0 4px; border-radius: 999px; background: #f0e4cf; }
+.flow-recap-gauge-track i { position: absolute; top: 0; display: block; }
+.flow-recap-gauge-fill { left: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f4a196, #d9362b); }
+.flow-recap-gauge.is-below .flow-recap-gauge-fill { background: linear-gradient(90deg, #a8a49c, #3a3835); }
+.flow-recap-gauge-cut { top: -5px !important; width: 0; height: 20px; border-left: 2px dashed #242424; transform: translateX(-1px); }
+.flow-recap-gauge-me { top: 50% !important; width: 18px; height: 18px; border: 3px solid #d9362b; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #0003; transform: translate(-50%, -50%); }
+.flow-recap-gauge.is-below .flow-recap-gauge-me { border-color: #3a3835; }
+.flow-recap-gauge figcaption { position: relative; display: flex; justify-content: space-between; color: #8a8378; font-size: 10px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.flow-recap-gauge figcaption .flow-recap-gauge-cut-label { position: absolute; top: 0; color: #242424; white-space: nowrap; transform: translateX(-50%); }
+.flow-recap-tally { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.flow-recap-tally-bar { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; }
+.flow-recap-tally-bar i { flex: 1 1 0; min-width: 8px; border-radius: 999px; background: #d9362b; }
+.flow-recap-tally-bar i.is-naughty { background: #242424; }
+.flow-recap-tally-side { min-width: 0; }
+.flow-recap-tally-side.is-naughty { text-align: right; }
+.flow-recap-tally-side p { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; line-height: 1.2; }
+.flow-recap-tally-side.is-naughty p { justify-content: flex-end; }
+.flow-recap-tally-side.is-nice p { color: #d9362b; }
+.flow-recap-tally-side p b { font-size: 20px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.flow-recap-tally-side .flow-side-mark { width: 14px; height: 14px; flex: none; }
+.flow-recap-tally-side > span { display: block; overflow: hidden; color: #6f675c; font-size: 11px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.flow-recap-copy .flow-recap-verdict-rank { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.flow-recap-verdict-rank > span:first-child { flex: none; padding: 2px 7px; border-radius: 999px; background: #242424; color: #fff; font-size: 10px; }
+.flow-recap-delivery.is-none span { color: #62625b; font-size: 12px; }
+.flow-recap-verdict-quote { margin: 0; padding: 2px 0 2px 10px; border-left: 3px solid #d9362b; }
+.flow-recap-copy .flow-recap-verdict-quote p { font-family: 'Santa Pen', cursive; font-size: 18px; line-height: 1.3; word-break: keep-all; }
+.flow-recap-verdict-quote p::before { content: "“"; }
+.flow-recap-verdict-quote p::after { content: "”"; }
+.flow-recap-verdict-quote cite { display: block; margin-top: 2px; color: #8a6a3a; font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .08em; }
+.flow-recap-verdict-quote cite::before { content: "— "; }
+/* Coal deck: charcoal card, cream text. */
+.flow-recap-card.is-verdict.is-coal { background: #242424; border-color: #242424; color: #f6efe2; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-card-top span:last-child { color: #f1efe9; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-kicker { color: #e6c8a6; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-card-bottom { border-top-color: #ffffff26; background: #1a1918; color: #ffffffb3; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-rank-skeleton { background-color: #ffffff40; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-copy .flow-recap-kid.is-coal { color: #fff5e4; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-stamp { border-color: #ff7a6e; background: #242424e6; color: #ff7a6e; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-copy .flow-recap-verdict-teaser, .flow-recap-card.is-verdict.is-coal .flow-recap-copy .flow-recap-grade { color: #e6c8a6; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge { background: #33312e; box-shadow: inset 0 0 0 1px #ffffff1f; color: #f6efe2; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge-score b { color: #fff5e4; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge-score em { background: #ff7a6e; color: #242424; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge-track { background: #4a4743; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge-fill { background: linear-gradient(90deg, #6d6a64, #b9b4aa); }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge-cut { border-color: #fff5e4; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge-me { border-color: #ff7a6e; background: #242424; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge figcaption { color: #b9b4aa; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-gauge figcaption .flow-recap-gauge-cut-label { color: #fff5e4; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-tally-bar i.is-naughty { background: #8a8780; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-tally-side.is-nice p { color: #ff7a6e; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-tally-side > span, .flow-recap-card.is-verdict.is-coal .flow-recap-delivery span { color: #cfc8bb; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-verdict-rank > span:first-child { background: #f6efe2; color: #242424; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-verdict-quote { border-color: #ff7a6e; }
+.flow-recap-card.is-verdict.is-coal .flow-recap-verdict-quote cite { color: #e6c8a6; }
+/* The gauge fills up to the score and the marker slides in, only while the card plays its reveal. */
+.flow-recap-card.is-staged .flow-recap-gauge-fill { animation: flow-recap-gauge-fill .9s cubic-bezier(.2, .8, .2, 1) calc(var(--beat, 0s) + .2s) both; }
+.flow-recap-card.is-staged .flow-recap-gauge-me { animation: flow-recap-gauge-me .9s cubic-bezier(.2, .8, .2, 1) calc(var(--beat, 0s) + .2s) both; }
+@keyframes flow-recap-gauge-fill { from { width: 0; } }
+@keyframes flow-recap-gauge-me { from { left: 0; } }
+@container recap (max-width: 270px) {
+ .flow-recap-card.is-verdict .flow-recap-copy { gap: 6px; }
+ .flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: 40px; }
+ .flow-recap-card.is-verdict .flow-recap-stamp { font-size: 13px; }
+ .flow-recap-gauge { padding: 8px 10px 6px; }
+ .flow-recap-gauge-score b { font-size: 28px; }
+ .flow-recap-gauge-track { margin: 8px 0 3px; }
+ .flow-recap-tally-side p b { font-size: 18px; }
+ .flow-recap-copy .flow-recap-verdict-quote p { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .flow-recap-card.is-staged .flow-recap-gauge-fill, .flow-recap-card.is-staged .flow-recap-gauge-me { animation: none !important; }
+}

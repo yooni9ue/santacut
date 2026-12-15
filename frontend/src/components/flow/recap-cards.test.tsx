@@ -142,16 +142,39 @@ test("the stat chart lights only the highlight bar and unknown stats keep the sa
   expect(screen.getByRole("img", { name: "달별 말풍선 막대 그래프" }).querySelectorAll("i.is-current")).toHaveLength(1);
 });
 
-test("the verdict card shows the score, the 65 cut, the rank with its population, the delivery and the simulation note", () => {
+test("the verdict card shows the score against the 65 cut, the deed tally, the rank with its population, the delivery and Santa's quote", () => {
   const face = renderFace(cards[6]);
-  const current = screen.getByRole("list", { name: "산타컷 구간표" }).querySelectorAll("[aria-current=true]");
-  expect(current).toHaveLength(1);
-  expect(current[0]).toHaveTextContent("굴뚝에 걸쳐서 통과");
-  expect(current[0]).toHaveTextContent("나 72.40점");
+  expect(within(face).getByRole("heading", { level: 3 })).toHaveTextContent(/^착한 아이$/);
+  expect(face.querySelector(".flow-recap-stamp")).toHaveTextContent("겨우 실었다");
+  // Score and cut on one gauge: the marker sits at the score, the dashed line at the cut.
+  expect(within(face).getByRole("img", { name: "점수 72.40점, 선물 컷 65점과 차이 +7.40점" })).toBeInTheDocument();
+  expect(face.querySelector(".flow-recap-gauge")).toHaveClass("is-above");
+  expect(face.querySelector(".flow-recap-gauge-score")).toHaveTextContent("72.40점컷 +7.40");
+  expect(face.querySelector<HTMLElement>(".flow-recap-gauge-me")!.style.left).toBe("72.4%");
+  expect(face.querySelector<HTMLElement>(".flow-recap-gauge-cut")!.style.left).toBe("65%");
   expect(screen.getByText("선물 컷 65")).toBeInTheDocument();
-  expect(face.querySelector(".flow-recap-rank-chip.is-big")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
-  expect([...face.querySelectorAll(".flow-recap-chips span")].map(chip => chip.textContent)).toEqual(["72.40점", "선물 컷 65점", "컷 +7.40"]);
+  // The deck holds one good and one naughty deed card; the tally names each side's award.
+  const tally = within(face).getByRole("region", { name: "착한 짓 1장, 나쁜 짓 1장" });
+  expect(tally).toHaveTextContent("약속발사상");
+  expect(tally).toHaveTextContent("물음표장인상");
+  expect(face.querySelector(".flow-recap-verdict-rank")).toHaveTextContent("순위참가자 126,000명 중 48,213등 · 상위 38%");
   expect(face.querySelector(".flow-recap-delivery")).toHaveTextContent("선물 도착 예정 12월 25일 새벽재미로 보는 배송 시뮬레이션이에요");
+  expect(face.querySelector(".flow-recap-verdict-quote")).toHaveTextContent("물음표 들고 겨우 통과한 한 해산타");
+  // The band list and the score chips were noise next to the gauge (owner report 2026-12-15).
+  expect(screen.queryByRole("list", { name: "산타컷 구간표" })).toBeNull();
+  expect(face.querySelector(".flow-recap-chips")).toBeNull();
+  expect(face.querySelector(".flow-recap-art")).toBeNull();
+});
+
+test("the verdict card for a coal deck says no gift, marks the score below the cut and skips an empty tally", () => {
+  const verdict = { ...cards[6], verdict: "나쁜 아이", passed: false, score: 48.1, score_text: "48.10", cut_distance: "-16.90", cut_distance_value: -16.9, grade: "대기만성형", delivery_label: null, delivery_eta: null, delivery_note: null, gift_eligible: false } as RecapCard;
+  const face = renderFace(verdict, [verdict], { skin: "COAL" });
+  expect(face).toHaveClass("is-verdict", "is-coal");
+  expect(face.querySelector(".flow-recap-gauge")).toHaveClass("is-below");
+  expect(within(face).getByRole("img", { name: "점수 48.10점, 선물 컷 65점과 차이 -16.90점" })).toBeInTheDocument();
+  expect(face.querySelector(".flow-recap-delivery")).toHaveTextContent("올해 선물은 없어요");
+  expect(face).not.toHaveTextContent("선물 도착 예정");
+  expect(face.querySelector(".flow-recap-tally")).toBeNull();
 });
 
 test("the below-cut deck keeps the server words and never draws the delivery chip", () => {
@@ -255,7 +278,7 @@ test("rank text always comes from the server label, borrowed from the deck or he
   }
   const mixed = cards.map((item, index) => ({ ...item, rank: 2, top_percent: 12, rank_label: index === 3 ? "참가자 4명 중 2등" : null }) as RecapCard);
   expect(renderFace(mixed[0], mixed).querySelector(".flow-recap-card-top")).toHaveTextContent("참가자 4명 중 2등");
-  expect(renderFace(mixed[6], mixed).querySelector(".flow-recap-rank-chip.is-big")).toHaveTextContent("참가자 4명 중 2등");
+  expect(renderFace(mixed[6], mixed).querySelector(".flow-recap-verdict-rank")).toHaveTextContent("참가자 4명 중 2등");
   expect(screen.queryByText(/전국 2등/)).not.toBeInTheDocument();
 });
 
