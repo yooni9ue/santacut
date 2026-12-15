@@ -126,6 +126,26 @@ test("a tap on a staged card skips its reveal to the final state", async () => {
   expect(card()).not.toHaveClass("is-staged");
 });
 
+test("a card first shown off screen keeps its final state, and only a card that first shows on screen plays its reveal (owner report 2026-12-15)", async () => {
+  setOnScreenRatio(0);
+  renderDeck(recap);
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(card()).not.toHaveClass("is-staged");
+  expect(card()).toHaveTextContent("3,412개");
+  act(() => setOnScreenRatio(.5));
+  act(() => setOnScreenRatio(1));
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("다음 →");
+  expect(card()).toHaveClass("is-staged");
+  act(() => setOnScreenRatio(.3));
+  goTo("다음 →");
+  expect(card()).not.toHaveClass("is-staged");
+  act(() => setOnScreenRatio(1));
+  expect(card()).not.toHaveClass("is-staged");
+  goTo("← 이전");
+  expect(card()).not.toHaveClass("is-staged");
+});
+
 test("a revisited card does not replay, and Enter or Space skips a reveal", async () => {
   renderDeck(recap);
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
@@ -412,7 +432,7 @@ test("the deck moves on by itself after the dwell time, pauses on the pause butt
   expect(screen.getByRole("button", { name: /처음부터 다시 보기/ })).toBeInTheDocument();
 });
 
-test("the deck neither reveals nor moves on until at least half of the stage is on screen, and stops again when scrolled away", async () => {
+test("the deck does not move on until at least half of the stage is on screen, and stops again when scrolled away", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   setOnScreenRatio(.4);
   renderDeck({ ...recap, scope, cards: cards.slice(0, 3) });
@@ -424,7 +444,8 @@ test("the deck neither reveals nor moves on until at least half of the stage is 
   expect(counter()).toHaveTextContent("01 / 04");
   expect(progress().querySelector(".is-active i")).toHaveClass("is-paused");
   act(() => setOnScreenRatio(.6));
-  expect(card()).toHaveClass("is-staged");
+  // The cover was already painted in its final state, so scrolling it into view never hides its text again.
+  expect(card()).not.toHaveClass("is-staged");
   expect(progress().querySelector(".is-active i")).toHaveClass("is-running");
   act(() => setOnScreenRatio(0));
   await act(() => vi.advanceTimersByTimeAsync(first * 2));
@@ -432,6 +453,8 @@ test("the deck neither reveals nor moves on until at least half of the stage is 
   act(() => setOnScreenRatio(1));
   await act(() => vi.advanceTimersByTimeAsync(first + 100));
   expect(counter()).toHaveTextContent("02 / 04");
+  // A card that first shows while the stage is on screen plays its reveal.
+  expect(card()).toHaveClass("is-staged");
   expect(within(region).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveAttribute("tabindex", "0");
 });
 

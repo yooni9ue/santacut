@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type RecapCard, type RecapResponse, type RecapSide } from "@/lib/results";
 
 import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type DeliveryReveal, type GiftLine } from "./recap-cards";
@@ -25,6 +25,12 @@ const clock = () => Date.now();
 const LONG_PRESS_MS = 400;
 /** Share of the stage that must be on screen before the deck plays its reveal or moves on by itself. */
 const STAGE_VISIBLE_RATIO = .5;
+/** Whether at least half of the stage is on screen right now; with no layout box (jsdom) the observer's last answer stands. */
+function stageOnScreen(stage: HTMLElement | null, fallback: boolean) {
+  const box = stage?.getBoundingClientRect();
+  if (!box || box.height <= 0) return fallback;
+  return (Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0)) / box.height >= STAGE_VISIBLE_RATIO;
+}
 
 /** One slide of the deck: the screen's cover, a server card, or the writing slot while the card writer is still going. */
 type Slide = { type: "cover"; scope: AnalysisScope } | { type: "card"; card: RecapCard } | { type: "writing" };
@@ -94,9 +100,13 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const [skippedSlide, setSkippedSlide] = useState<string>();
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
-  // The deck sits below the gift verdict card: it only reveals and auto-advances while at least half of the stage is on screen.
+  // The deck sits below the gift verdict card: it only auto-advances while at least half of the stage is on screen.
   const [inView, setInView] = useState(false);
-  const [viewed, setViewed] = useState(false);
+  const inViewRef = useRef(false);
+  // The one slide allowed to play its reveal, chosen when it first shows (owner report 2026-12-15 "보였다가 사라졌다").
+  // A card painted in its final state is never put back to the hidden start of a reveal.
+  const [revealKey, setRevealKey] = useState<string>();
+  const decidedKey = useRef<string | undefined>(undefined);
   const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionNow, () => true);
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -109,13 +119,13 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   useEffect(() => () => { if (swipeTimer.current) clearTimeout(swipeTimer.current); }, []);
 
   const hasDeck = Boolean(recap);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(entries => {
       const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= STAGE_VISIBLE_RATIO);
+      inViewRef.current = visible;
       setInView(visible);
-      if (visible) setViewed(true);
     }, { threshold: [0, STAGE_VISIBLE_RATIO] });
     observer.observe(stage);
     return () => observer.disconnect();
@@ -137,7 +147,14 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const slideKey = (index: number) => `${recap?.assessment_id}-${index}`;
   const activeKey = slideKey(activeIndex);
   const stagedKind = activeSlide?.type === "cover" || (activeSlide?.type === "card" && STAGED_KINDS.has(activeSlide.card.kind));
-  const staged = !reducedMotion && viewed && stagedKind && !seenSlides.has(activeKey) && skippedSlide !== activeKey;
+  const staged = !reducedMotion && revealKey === activeKey && skippedSlide !== activeKey;
+  // Before the first paint of each slide: it plays its reveal only if it has one, was never shown, and the stage is on screen now.
+  // Otherwise it shows its final state for good, so text that was on screen never fades out and waits for a tap.
+  useLayoutEffect(() => {
+    if (!hasDeck || decidedKey.current === activeKey) return;
+    decidedKey.current = activeKey;
+    setRevealKey(stagedKind && !seenSlides.has(activeKey) && stageOnScreen(stageRef.current, inViewRef.current) ? activeKey : undefined);
+  }, [hasDeck, activeKey, stagedKind, seenSlides]);
   // Sharing uses the conclusion card, and only once the whole deck is written.
   const shareIndex = recap ? Math.max(0, recap.cards.findIndex(card => card.kind === "CONCLUSION")) : 0;
   const shareCard = recap?.cards[shareIndex];
