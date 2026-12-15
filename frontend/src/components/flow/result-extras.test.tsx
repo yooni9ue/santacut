@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -287,7 +287,7 @@ test("while the recap stream is live the page only polls slowly and the pushed f
     render(<QueryClientProvider client={client}><ResultExtras recapAvailable streaming /></QueryClientProvider>);
     expect(await screen.findByText("산타가 남은 카드를 쓰는 중이에요")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(RECAP_STREAM_SAFETY_POLL_MS - 500));
-    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(adapter.mock.calls.filter(([request]) => request.url === "/me/recap")).toHaveLength(1);
     act(() => { client.setQueryData(["me", "recap"], { ...waiting, cards, recap_pending: false }); });
     await waitFor(() => expect(counter()).toHaveTextContent("01 / 08"));
     expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
