@@ -12,7 +12,7 @@ import { FlowSelect } from "./flow-select";
 import { sourceName, usePreview } from "./preview-context";
 import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant, participantKey } from "@/lib/participants";
-import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError, waitForSettledRecap } from "@/lib/results";
+import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError } from "@/lib/results";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
@@ -204,26 +204,18 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // Keep dancing after the deck is saved until the card text is written (recap_pending false) or the wait cap passes, so the deck never
-  // opens half written (recap deck design F8, 2026-12-15). The last answer seeds the result page's cache. The long-form report is off.
-  const client = useQueryClient();
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!recapReady) return;
-    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); });
-  }, [recapReady, client]);
-  useEffect(() => { if (settled) router.replace("/result"); }, [settled, router]);
-  const writingCards = recapReady && !settled;
-  // SSE first; if it drops (network, stream cap, 5-minute server close) keep waiting by polling instead of stopping.
+  // The result page already renders cards as they arrive. A late recap must not trap a finished analysis here.
+  useEffect(() => { if (recapReady) router.replace("/result"); }, [recapReady, router]);
+  // Poll alongside SSE so a silently stalled stream cannot hide the finished status.
   useEffect(() => { if (!jobId || !hasStatus || done || polling || stopped) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling, stopped]);
   useEffect(() => {
-    if (!jobId || done || !polling || stopped) return;
+    if (!jobId || done || stopped) return;
     return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, (failure, fatal) => { if (fatal) fail(failure); else setUnstable(true); });
-  }, [jobId, done, polling, stopped]);
+  }, [jobId, done, stopped]);
   if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
-  const title = writingCards ? "산타가 카드를 쓰는 중." : !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
+  const title = !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
-  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingCards ? "카드를 다 쓰면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={settled ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
+  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={recapReady ? "결과 화면으로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
       <SantaDance active={!failed && !error} />
       <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}

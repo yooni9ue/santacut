@@ -319,7 +319,7 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect.poll(() => recapRequests).toBe(2);
 });
 
-test("리캡 카드 문장을 다 쓸 때까지 산타 춤 화면에 머물고 다 쓰면 반쪽 덱 없이 결과로 넘어간다", async ({ page }) => {
+test("판정이 끝나면 카드 작성이 늦어도 결과로 넘어가고 그곳에서 카드를 채운다", async ({ page }) => {
   // The 30s fake-clock walk is slow on a dev server; give it headroom over the 30s default.
   test.setTimeout(60_000);
   let stage = "RECAP";
@@ -344,17 +344,15 @@ test("리캡 카드 문장을 다 쓸 때까지 산타 춤 화면에 머물고 �
   await page.clock.runFor(30_000);
   await expect(page).toHaveURL(/\/analysis$/);
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toHaveCount(0);
-  // The deck is saved but its card text is still being written: keep dancing.
+  // The deck is saved but its card text is still being written: the result page takes over.
   stage = "RANKING_PENDING";
   await page.clock.runFor(3_100);
-  await expect(page.getByRole("heading", { name: "산타가 카드를 쓰는 중." })).toBeVisible();
-  await page.clock.runFor(6_000);
-  await expect(page).toHaveURL(/\/analysis$/);
-  written = true;
-  await page.clock.runFor(3_000);
   await expect(page).toHaveURL(/\/result$/);
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck).toBeVisible();
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toBeVisible();
+  written = true;
+  await page.clock.runFor(3_000);
   await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await expect(deck.getByRole("region", { name: "산타 판정" }).getByRole("heading", { name: "착한 아이" })).toBeVisible();
