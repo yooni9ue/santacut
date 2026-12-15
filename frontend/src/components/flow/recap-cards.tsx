@@ -189,7 +189,7 @@ function RecapContent({ card, rank, pending, live, gift }: { card: RecapCard; ra
         {card.santa_aside && <p className="flow-recap-aside flow-beat" style={after(5)}>{card.santa_aside}</p>}
       </>;
     }
-    case "VERDICT": return <VerdictBody card={card} rank={rank} pending={pending} gift={gift} />;
+    case "VERDICT": return <VerdictBody card={card} gift={gift} />;
     case "CUTLINE": {
       const cutPosition = card.bands.findIndex(band => BELOW_CUT_CODES.has(band.code));
       return <>
@@ -274,9 +274,9 @@ const gaugeAt = (value: number) => `${Math.min(94, Math.max(6, value))}%`;
 /**
  * Climax of the deck (owner report 2026-12-15 "최종판정 UI 구리고 내용도 구려"), one line of hierarchy like a Wrapped summary card:
  * 착한 아이 / 나쁜 아이 with the server stamp, the grade, the score against the gift cut on one gauge, the deck's 착한 짓 vs 나쁜 짓 tally,
- * the rank with its population, the arrival (a simulation), and the server's verdict line as Santa's quote.
+ * the arrival (a simulation), and the server's verdict line as Santa's quote.
  */
-function VerdictBody({ card, rank, pending, gift }: { card: Extract<RecapCard, { kind: "VERDICT" }>; rank: string | null; pending: boolean; gift: GiftLine }) {
+function VerdictBody({ card, gift }: { card: Extract<RecapCard, { kind: "VERDICT" }>; gift: GiftLine }) {
   const valueAt = card.teaser ? 0.8 : 0;
   const rest = (step: number) => beat(valueAt + 0.5 + step * 0.2);
   // The big word is always 착한 아이 or 나쁜 아이; the server's own verdict ("내년 유망주") rides on the grade line.
@@ -306,7 +306,6 @@ function VerdictBody({ card, rank, pending, gift }: { card: Extract<RecapCard, {
       <div className="flow-recap-tally-side is-nice"><p><SideMark side="NICE" />착한 짓 <b>{tally.nice}</b></p>{tally.topNice && <span>{tally.topNice}</span>}</div>
       <div className="flow-recap-tally-side is-naughty"><p>나쁜 짓 <b>{tally.naughty}</b><SideMark side="NAUGHTY" /></p>{tally.topNaughty && <span>{tally.topNaughty}</span>}</div>
     </section>}
-    <p className="flow-recap-verdict-rank flow-beat" style={rest(3)}><span>순위</span><RankText label={rank} pending={pending} /></p>
     {gift.gift || gift.delivery ? <DeliveryLine delivery={gift.delivery} style={rest(3)} />
       : <p className="flow-recap-delivery is-none flow-beat" style={rest(3)}><b>올해 선물은 없어요</b><span>다음 크리스마스에 다시 도전해 봐요</span></p>}
     {card.verdict_line && <blockquote className="flow-recap-verdict-quote flow-beat" style={rest(4)}><p>{card.verdict_line}</p><cite>산타</cite></blockquote>}
