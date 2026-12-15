@@ -162,7 +162,6 @@
 .flow-recap-card.is-stat-time { background: #18213d; border-color: #18213d; }
 .flow-recap-card.is-stat-days { background: #2a1f1a; border-color: #2a1f1a; }
 .flow-recap-card.is-persona { background: #fff4d6; }
-.flow-recap-card.is-verdict { background: #fff; }
 .flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-card-top span:last-child { color: #fff; }
 /* Safe centering: spare room splits above and below, but tall copy starts at the top instead of clipping. */
 .flow-recap-copy > :first-child { margin-top: auto !important; }
@@ -191,22 +190,9 @@
 .flow-recap-bars.is-bar12 { gap: 4px; }
 .flow-recap-copy .flow-recap-teaser { color: #62625b; font-size: 14px; font-weight: 800; }
 .flow-recap-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.flow-recap-card.is-verdict .flow-recap-copy { gap: 8px; padding-top: 4px; }
-.flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: clamp(40px, 13cqi, 50px); }
-.flow-recap-card.is-verdict .flow-recap-stamp { font-size: 17px; }
-.flow-recap-card.is-verdict .flow-recap-line { font-size: 15px; line-height: 1.5; }
-.flow-recap-rank-chip.is-big { display: inline-block; padding: 8px 14px; font-size: 17px; }
 .flow-recap-copy .flow-recap-delivery { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 13px; line-height: 1.4; }
 .flow-recap-delivery b { font-size: 15px; font-weight: 900; }
 .flow-recap-delivery span { color: #62625b; font-size: 12px; }
-.flow-recap-minibands { display: grid; gap: 2px; margin: 2px 0 0; padding: 0; list-style: none; }
-.flow-recap-minibands li { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: #f1f1ec; color: #62625b; font-size: 11px; line-height: 1.35; }
-.flow-recap-minibands li span { flex: 1; font-weight: 700; }
-.flow-recap-minibands li b { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.flow-recap-minibands li em { padding-left: 6px; font-style: normal; font-size: 10px; font-weight: 900; }
-.flow-recap-minibands li.is-current { background: #d9362b; color: #fff; }
-.flow-recap-minibands li.is-below-cut { margin-top: 13px; }
-.flow-recap-minibands li small { position: absolute; left: 0; right: 0; top: -12px; border-top: 1.5px dashed #d9362b; color: #d9362b; font-size: 10px; font-weight: 800; line-height: 1.2; text-align: right; }
 .flow-recap-card.is-persona .flow-recap-copy { gap: 12px; }
 .flow-recap-copy .flow-recap-persona { color: #d9362b; font-size: clamp(40px, 13cqi, 52px); line-height: 1.1; }
 .flow-recap-copy .flow-recap-persona-line { font-size: 18px; font-weight: 800; line-height: 1.45; }
@@ -268,13 +254,6 @@
  .flow-recap-burst { min-height: 136px; padding: 24px 20px; }
  .flow-recap-card.is-numbers .flow-recap-art { flex-basis: 104px; height: 104px; }
  .flow-recap-copy .flow-recap-aside { font-size: 17px; }
- .flow-recap-card.is-verdict .flow-recap-copy { gap: 5px; }
- .flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: 36px; }
- .flow-recap-card.is-verdict .flow-recap-stamp { padding: 2px 8px; font-size: 15px; }
- .flow-recap-card.is-verdict .flow-recap-line { font-size: 14px; line-height: 1.4; }
- .flow-recap-rank-chip.is-big { padding: 6px 12px; font-size: 15px; }
- .flow-recap-minibands li { padding: 2px 8px; font-size: 10px; }
- .flow-recap-minibands li.is-below-cut { margin-top: 11px; }
  .flow-recap-card.is-persona .flow-recap-copy { gap: 7px; }
  .flow-recap-copy .flow-recap-persona { font-size: clamp(34px, 12cqi, 46px); }
  .flow-recap-copy .flow-recap-persona-line { font-size: 16px; line-height: 1.4; }

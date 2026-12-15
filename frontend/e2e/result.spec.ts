@@ -133,6 +133,10 @@ test("새 결과는 선물 판정 카드 아래에 리캡 덱을 카드 캐러�
   await openCard(page, /최종 판정$/);
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("최종 판정");
   await expect(deck.locator(".flow-recap-stage").getByRole("heading", { name: "착한 아이" })).toBeVisible();
+  // The verdict card puts the score against the cut on one gauge and counts the deck's good and naughty deeds.
+  await expect(deck.locator(".flow-recap-stage").getByRole("img", { name: "점수 72.40점, 선물 컷 65점과 차이 +7.40점" })).toBeVisible();
+  await expect(deck.locator(".flow-recap-stage").getByRole("region", { name: "착한 짓 1장, 나쁜 짓 1장" })).toContainText("약속발사상");
+  await expect(deck.locator(".flow-recap-stage .flow-recap-verdict-quote")).toContainText("물음표 들고 다니다 결국 판을 다 깔아 준 한 해");
   await openCard(page, /착한 짓 · 약속발사상$/);
   await expect(deck.locator(".flow-recap-stage .flow-recap-card")).toHaveClass(/is-side-nice/);
   await expect(deck.locator(".flow-recap-stage").getByText("○○이는 언제 가능?")).toBeVisible();
@@ -227,6 +231,70 @@ test("리캡 덱은 화면에 보이면 6초 남짓 뒤 저절로 넘어가고 �
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await page.clock.runFor(20_000);
   await expect(counter).toContainText("02 / 09");
+});
+
+/**
+ * Watches the live card's copy for [ms] without any input: every block that was once fully shown must stay shown,
+ * and by the end every block is shown. Returns the blocks that faded out again and those still hidden at the end.
+ */
+async function watchCard(page: Page, ms = 3_000) {
+  return page.evaluate(duration => new Promise<{ faded: string[]; hidden: string[]; text: string }>(resolve => {
+    const card = document.querySelector(".flow-recap-stage .flow-recap-card")!;
+    const blocks = Array.from(card.querySelectorAll<HTMLElement>(".flow-recap-copy > *"));
+    const name = (block: HTMLElement) => `${block.className}: ${block.textContent?.slice(0, 20)}`;
+    const shown = new Set<HTMLElement>();
+    const faded = new Set<string>();
+    const opacity = (block: HTMLElement) => { let value = 1; for (let node: HTMLElement | null = block; node && node !== card; node = node.parentElement) value *= Number(getComputedStyle(node).opacity); return value; };
+    const start = performance.now();
+    const tick = () => {
+      for (const block of blocks) {
+        const value = opacity(block);
+        if (value >= .5) shown.add(block);
+        else if (shown.has(block) && value < .5) faded.add(name(block));
+      }
+      if (performance.now() - start < duration) requestAnimationFrame(tick);
+      else resolve({ faded: [...faded], hidden: blocks.filter(block => opacity(block) < .5).map(name), text: card.textContent ?? "" });
+    };
+    tick();
+  }), ms);
+}
+
+test("리캡 카드 글은 클릭하지 않아도 사라지지 않는다: 첫 장, 반쯤 걸친 덱, 다음 장 (owner report 2026-12-15)", async ({ page }) => {
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("reveal-stays") }));
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const stage = deck.locator(".flow-recap-stage");
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
+  // Landing: the deck sits below the gift verdict card, its first card already in its final state.
+  let watched = await watchCard(page);
+  expect(watched.faded).toEqual([]);
+  expect(watched.hidden).toEqual([]);
+  expect(watched.text).toContain("3,412개");
+  // Half of the stage on screen, then all of it: the text that was shown never fades out again.
+  await stage.evaluate(element => { const box = element.getBoundingClientRect(); window.scrollBy(0, box.top + box.height * .5 - window.innerHeight); });
+  watched = await watchCard(page);
+  expect(watched.faded).toEqual([]);
+  expect(watched.hidden).toEqual([]);
+  await stage.scrollIntoViewIfNeeded();
+  watched = await watchCard(page);
+  expect(watched.faded).toEqual([]);
+  expect(watched.hidden).toEqual([]);
+  await expect(stage.locator(".flow-recap-card")).not.toHaveClass(/is-staged/);
+  // The next card may animate in, but nothing it shows goes away and it is whole within 3 seconds.
+  await deck.getByRole("button", { name: "다음 →" }).click();
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("02 / 09");
+  watched = await watchCard(page);
+  expect(watched.faded).toEqual([]);
+  expect(watched.hidden).toEqual([]);
+  expect(watched.text).toContain("밤 11시");
+  // With the stage scrolled half off the top, the next card still ends up whole.
+  await stage.evaluate(element => { const box = element.getBoundingClientRect(); window.scrollBy(0, box.top + box.height * .6); });
+  await deck.locator(".flow-recap-stage").press("ArrowRight");
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("03 / 09");
+  watched = await watchCard(page);
+  expect(watched.faded).toEqual([]);
+  expect(watched.hidden).toEqual([]);
 });
 
 test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 공유 도구를 감췄다가 다 쓰면 채운다", async ({ page }) => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import { evidenceSide, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type RecapBand, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapResponse, type RecapSide, type RecapSlot } from "@/lib/results";
+import { evidenceSide, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapResponse, type RecapSide, type RecapSlot } from "@/lib/results";
 
 type EvidenceCard = Extract<RecapCard, { kind: RecapEvidenceKind }>;
 export const isEvidence = (card: RecapCard): card is EvidenceCard => card.kind === "REASON" || card.kind === "CUT" || card.kind === "KEEP";
@@ -63,10 +63,10 @@ const DELIVERY_SIM_NOTE = "재미로 보는 배송 시뮬레이션이에요";
 // Big values are up to 10 characters (emoji count as one); longer ones step down so they stay on one or two lines.
 const bigSize = (value: string) => { const length = Array.from(value).length; return length > 8 ? "is-long" : length > 5 ? "is-medium" : ""; };
 
-/** Reveal timeline in seconds: teaser first, the big value about 1.2s later, then the rest in order. */
-const VALUE_AT = 1.2;
+/** Reveal timeline in seconds: teaser first, the big value about 0.9s later, then the rest in order, all in place within 3s. */
+const VALUE_AT = 0.9;
 const beat = (seconds: number) => ({ "--beat": `${seconds}s` }) as CSSProperties;
-const after = (step: number) => beat(VALUE_AT + 0.6 + step * 0.25);
+const after = (step: number) => beat(VALUE_AT + 0.4 + step * 0.2);
 
 function prefersReducedMotion() {
   return typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -108,14 +108,6 @@ function BarChart({ chart }: { chart: RecapChart }) {
   return <div className={`flow-recap-bars is-${String(chart.type).replace(/[^a-z0-9-]/gi, "")}`} role="img" aria-label={name}>
     {values.map((value, index) => <i key={index} className={index === chart.highlight ? "is-current" : undefined} style={{ height: `${Math.max(4, (value / max) * 100)}%` }} />)}
   </div>;
-}
-
-function MiniBands({ bands, scoreText, cut }: { bands: RecapBand[]; scoreText: string; cut: number }) {
-  const cutPosition = bands.findIndex(band => BELOW_CUT_CODES.has(band.code));
-  return <ol className="flow-recap-minibands" aria-label="산타컷 구간표">{bands.map((band, index) => <li key={band.code} className={`${band.current ? "is-current" : ""} ${index === cutPosition ? "is-below-cut" : ""}`} aria-current={band.current ? "true" : undefined}>
-    {index === cutPosition && <small>선물 컷 {cut}</small>}
-    <span>{band.label}</span><b>{band.range}</b>{band.current && <em>나 {scoreText}점</em>}
-  </li>)}</ol>;
 }
 
 function Highlights({ items }: { items: RecapHighlight[] }) {
@@ -197,26 +189,7 @@ function RecapContent({ card, rank, pending, live, gift }: { card: RecapCard; ra
         {card.santa_aside && <p className="flow-recap-aside flow-beat" style={after(5)}>{card.santa_aside}</p>}
       </>;
     }
-    case "VERDICT": {
-      const valueAt = card.teaser ? 1 : 0;
-      const rest = (step: number) => beat(valueAt + 0.5 + step * 0.2);
-      // The big word is always 착한 아이 or 나쁜 아이 (owner report 2026-12-15); the server's own verdict ("내년 유망주") rides on the grade line.
-      const kid = KID_WORD[String(gift.gift) as "true" | "false"];
-      return <>
-        {card.teaser && <p className="flow-recap-teaser flow-beat" style={beat(0)}>{card.teaser}</p>}
-        <div className="flow-recap-verdict flow-beat is-pop" style={beat(valueAt)}>
-          <h3 className={`flow-recap-hero flow-recap-kid is-${gift.gift ? "gift" : "coal"}`}>{kid}</h3>
-          {card.stamp && <span className="flow-recap-stamp">{card.stamp}</span>}
-        </div>
-        <p className="flow-recap-grade flow-beat" style={rest(0)}>{card.grade}{card.verdict && card.verdict !== kid ? ` · ${card.verdict}` : ""}</p>
-        <div className="flow-beat" style={rest(1)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip is-big" /></div>
-        <p className="flow-recap-line flow-beat" style={rest(2)}>{card.verdict_line}</p>
-        <div className="flow-recap-chips flow-beat" style={rest(3)}><span>{card.score_text}점</span><span>선물 컷 {card.cut}점</span><span>컷 {card.cut_distance}</span></div>
-        {/* The arrival is a fun simulation and nothing is shipped, so the note sits right under it (owner report 2026-12-10). */}
-        <DeliveryLine delivery={gift.delivery} style={rest(3)} />
-        {card.bands && card.bands.length > 0 && <div className="flow-beat" style={rest(4)}><MiniBands bands={card.bands} scoreText={card.score_text} cut={card.cut} /></div>}
-      </>;
-    }
+    case "VERDICT": return <VerdictBody card={card} gift={gift} />;
     case "CUTLINE": {
       const cutPosition = card.bands.findIndex(band => BELOW_CUT_CODES.has(band.code));
       return <>
@@ -295,6 +268,50 @@ function RecapContent({ card, rank, pending, live, gift }: { card: RecapCard; ra
 
 const KID_WORD = { true: "착한 아이", false: "나쁜 아이" } as const;
 
+/** Where a score sits on the 0–100 gauge, kept off the very edges so the marker label stays inside the card. */
+const gaugeAt = (value: number) => `${Math.min(94, Math.max(6, value))}%`;
+
+/**
+ * Climax of the deck (owner report 2026-12-15 "최종판정 UI 구리고 내용도 구려"), one line of hierarchy like a Wrapped summary card:
+ * 착한 아이 / 나쁜 아이 with the server stamp, the grade, the score against the gift cut on one gauge, the deck's 착한 짓 vs 나쁜 짓 tally,
+ * the arrival (a simulation), and the server's verdict line as Santa's quote.
+ */
+function VerdictBody({ card, gift }: { card: Extract<RecapCard, { kind: "VERDICT" }>; gift: GiftLine }) {
+  const valueAt = card.teaser ? 0.8 : 0;
+  const rest = (step: number) => beat(valueAt + 0.5 + step * 0.2);
+  // The big word is always 착한 아이 or 나쁜 아이; the server's own verdict ("내년 유망주") rides on the grade line.
+  const kid = KID_WORD[String(gift.gift) as "true" | "false"];
+  const score = Number.isFinite(card.score) ? card.score : Number(card.score_text);
+  const above = score >= card.cut;
+  const tally = gift.tally;
+  const total = tally ? tally.nice + tally.naughty : 0;
+  return <>
+    {card.teaser && <p className="flow-recap-verdict-teaser flow-beat" style={beat(0)}>{card.teaser}</p>}
+    <div className="flow-recap-verdict flow-beat is-pop" style={beat(valueAt)}>
+      <h3 className={`flow-recap-hero flow-recap-kid is-${gift.gift ? "gift" : "coal"}`}>{kid}</h3>
+      {card.stamp && <span className="flow-recap-stamp">{card.stamp}</span>}
+    </div>
+    <p className="flow-recap-grade flow-beat" style={rest(0)}>{card.grade}{card.verdict && card.verdict !== kid ? ` · ${card.verdict}` : ""}</p>
+    <figure className={`flow-recap-gauge flow-beat ${above ? "is-above" : "is-below"}`} style={rest(1)}>
+      <div className="flow-recap-gauge-score"><b>{card.score_text}</b><span>점</span><em>컷 {card.cut_distance}</em></div>
+      <div className="flow-recap-gauge-track" role="img" aria-label={`점수 ${card.score_text}점, 선물 컷 ${card.cut}점과 차이 ${card.cut_distance}점`}>
+        <i className="flow-recap-gauge-fill" style={{ width: gaugeAt(score) }} />
+        <i className="flow-recap-gauge-cut" style={{ left: `${card.cut}%` }} />
+        <i className="flow-recap-gauge-me" style={{ left: gaugeAt(score) }} />
+      </div>
+      <figcaption><span>0</span><span className="flow-recap-gauge-cut-label" style={{ left: `${card.cut}%` }}>선물 컷 {card.cut}</span><span>100</span></figcaption>
+    </figure>
+    {tally && total > 0 && <section className="flow-recap-tally flow-beat" style={rest(2)} aria-label={`착한 짓 ${tally.nice}장, 나쁜 짓 ${tally.naughty}장`}>
+      <div className="flow-recap-tally-bar" aria-hidden="true"><i className="is-nice" style={{ flexGrow: tally.nice }} /><i className="is-naughty" style={{ flexGrow: tally.naughty }} /></div>
+      <div className="flow-recap-tally-side is-nice"><p><SideMark side="NICE" />착한 짓 <b>{tally.nice}</b></p>{tally.topNice && <span>{tally.topNice}</span>}</div>
+      <div className="flow-recap-tally-side is-naughty"><p>나쁜 짓 <b>{tally.naughty}</b><SideMark side="NAUGHTY" /></p>{tally.topNaughty && <span>{tally.topNaughty}</span>}</div>
+    </section>}
+    {gift.gift || gift.delivery ? <DeliveryLine delivery={gift.delivery} style={rest(3)} />
+      : <p className="flow-recap-delivery is-none flow-beat" style={rest(3)}><b>올해 선물은 없어요</b><span>다음 크리스마스에 다시 도전해 봐요</span></p>}
+    {card.verdict_line && <blockquote className="flow-recap-verdict-quote flow-beat" style={rest(4)}><p>{card.verdict_line}</p><cite>산타</cite></blockquote>}
+  </>;
+}
+
 /** Arrival line on the verdict and summary cards: "선물 도착 예정 12월 25일 새벽" with the simulation note, or the server's deferred note. */
 function DeliveryLine({ delivery, style, compact = false }: { delivery: DeliveryReveal | null; style: CSSProperties; compact?: boolean }) {
   if (!delivery) return null;
@@ -321,7 +338,7 @@ export function RecapFace({ card, deckRank, skin, pending, live = false, gift }:
       : <p className="flow-recap-kicker">{recapCardName(card)}</p>}
     <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} gift={gift ?? giftLine(card, { cards: [card], skin })} /></div>
     {side ? <div className="flow-recap-art is-side" aria-hidden="true">{side === "NICE" ? <GiftArt /> : <CoalArt />}</div>
-      : card.kind !== "CUTLINE" && card.kind !== "CONCLUSION" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
+      : card.kind !== "CUTLINE" && card.kind !== "CONCLUSION" && card.kind !== "VERDICT" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
     <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
   </>;
 }
@@ -384,8 +401,17 @@ export function deckDelivery(cards: RecapCard[]): DeliveryReveal | null {
   return verdict ? deliveryOf(verdict) : null;
 }
 
-/** Good or naughty and the arrival printed on the verdict and summary cards. */
-export type GiftLine = { gift: boolean; delivery: DeliveryReveal | null };
+/** How many good and naughty deed cards the deck holds, with the award on the first card of each side. */
+export type DeedTally = { nice: number; naughty: number; topNice: string | null; topNaughty: string | null };
+/** Good or naughty, the arrival, and the deed tally printed on the verdict and summary cards. */
+export type GiftLine = { gift: boolean; delivery: DeliveryReveal | null; tally?: DeedTally };
+
+export function deedTally(cards: RecapCard[]): DeedTally {
+  const deeds = cards.filter(isEvidence);
+  const side = (want: RecapSide) => deeds.filter(card => evidenceSide(card) === want);
+  const top = (list: EvidenceCard[]) => list.find(card => card.label?.trim())?.label.trim() ?? null;
+  return { nice: side("NICE").length, naughty: side("NAUGHTY").length, topNice: top(side("NICE")), topNaughty: top(side("NAUGHTY")) };
+}
 
 /**
  * 착한 아이 / 나쁜 아이 and the arrival for one card (owner report 2026-12-15): the card's own gift_eligible and delivery_label first,
@@ -398,5 +424,5 @@ export function giftLine(card: RecapCard, recap: Pick<RecapResponse, "cards" | "
     : typeof recap.gift_eligible === "boolean" ? recap.gift_eligible : recap.skin === "GIFT";
   const ownDelivery = card.kind === "CONCLUSION" && card.delivery_label ? deliveryOf(card) : card.kind === "VERDICT" ? deliveryOf(card) : null;
   const delivery = ownDelivery ?? deckDelivery(recap.cards);
-  return { gift, delivery: delivery?.kind === "scheduled" && !gift ? null : delivery };
+  return { gift, delivery: delivery?.kind === "scheduled" && !gift ? null : delivery, tally: deedTally(recap.cards) };
 }
