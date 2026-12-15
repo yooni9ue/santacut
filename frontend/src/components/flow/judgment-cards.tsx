@@ -230,7 +230,7 @@ export function JudgmentFace({ card, tone, options, deck = [] }: { card: Judgmen
     {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{judgmentCardName(card)}</span></p>
       : <p className="flow-recap-kicker">{judgmentCardName(card)}</p>}
     <div className="flow-recap-copy flow-judge-copy"><Body card={card} tone={tone} options={options} deck={deck} /></div>
-    <p className="flow-recap-card-bottom">SANTA CUT · 착한 아이 심판 2026</p>
+    <p className="flow-recap-card-bottom">SANTA CUT · 착한 아이·나쁜 아이 심판 2026</p>
   </>;
 }
 
