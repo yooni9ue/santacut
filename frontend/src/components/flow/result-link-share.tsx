@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { createShare, resultError } from "@/lib/results";
 import { trackEvent } from "@/lib/analytics";
+import { formatDeliveryTime } from "@/lib/delivery-time";
 
-export function ResultLinkShare({ ranked }: { ranked: boolean }) {
+export function ResultLinkShare({ ranked, rankLabel, eta }: { ranked: boolean; rankLabel?: string | null; eta?: string | null }) {
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -48,6 +49,7 @@ export function ResultLinkShare({ ranked }: { ranked: boolean }) {
   return <div className="flow-recap-link-share">
     <h2>결과 링크 보내기</h2>
     <p>친구에게 산타의 판정을 보여줘요.</p>
+    <div className="flow-link-result-facts"><p><span>전체 등수</span><strong>{rankLabel || "순위를 정하고 있어요"}</strong></p><p><span>선물 도착 예정</span><strong>{eta ? formatDeliveryTime(eta) : "순위 계산 중"}</strong></p></div>
     <button type="button" className="flow-secondary" disabled={!ranked || pending} onClick={() => void shareLink()}>
       {pending ? "링크 만드는 중…" : "링크 공유하기"}<span aria-hidden="true">↗</span>
     </button>

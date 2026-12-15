@@ -85,7 +85,7 @@ const reducedMotionNow = () => typeof window.matchMedia === "function" && window
  * auto-advance and no tone switch. Everything that belongs to the owner is left out: save and share buttons, share toggles,
  * link management and the writing slot (a shared deck is always complete).
  */
-export function SharedDeck({ skin, cards, judgment, scoreText, etaLabel }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[]; scoreText: string; etaLabel: string }) {
+export function SharedDeck({ skin, cards, judgment, scoreText, etaLabel, rankLabel = "순위 계산 중" }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[]; scoreText: string; etaLabel: string; rankLabel?: string }) {
   const slides: Slide[] = judgment.length > 0 ? judgment.map(card => ({ type: "judgment", card }) as const) : cards.map(card => ({ type: "card", card }) as const);
   const slideCount = slides.length;
   const [activeIndex, setActiveIndex] = useState(0);
@@ -196,7 +196,7 @@ export function SharedDeck({ skin, cards, judgment, scoreText, etaLabel }: { ski
 
   if (slideCount === 0) return null;
   return <section className="flow-recap" aria-label="팩폭 산타 카드">
-    <SharedGiftVerdict skin={skin} cards={cards} judgment={judgment} scoreText={scoreText} etaLabel={etaLabel} />
+    <SharedGiftVerdict skin={skin} cards={cards} judgment={judgment} scoreText={scoreText} etaLabel={etaLabel} rankLabel={rankLabel} />
     <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
       <div className="flow-recap-top-actions">
         <button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>목차 <span aria-hidden="true">⌄</span></button>
@@ -246,17 +246,18 @@ export function SharedDeck({ skin, cards, judgment, scoreText, etaLabel }: { ski
  * The result page's gift verdict panel (ResultExtras GiftVerdict) for a shared link. The snapshot has no delivery order and others
  * only see the arrival date, so a gift result has no order row (a coal one reads 해당 없음 as on the result page) and the arrival is the date. No share shortcut.
  */
-function SharedGiftVerdict({ skin, cards, judgment, scoreText, etaLabel }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[]; scoreText: string; etaLabel: string }) {
+function SharedGiftVerdict({ skin, cards, judgment, scoreText, etaLabel, rankLabel }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[]; scoreText: string; etaLabel: string; rankLabel: string }) {
   const verdict = judgment.find(card => card.kind === "JUDGMENT");
   const giftEligible = (verdict?.kind === "JUDGMENT" ? verdict.gift_eligible : null) ?? skin === "GIFT";
   const sentence = judgment.find(card => card.kind === "GIFT_SENTENCE");
   const legacy = deckDelivery(cards);
-  const arrival = (sentence?.kind === "GIFT_SENTENCE" ? sentence.delivery_label : null) || (legacy?.kind === "scheduled" ? legacy.date : null) || etaLabel;
+  const arrival = etaLabel || (sentence?.kind === "GIFT_SENTENCE" ? sentence.delivery_label : null) || (legacy?.kind === "scheduled" ? legacy.date : null);
   return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
     <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{scoreText}<small>점</small></span></div>
     <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
     <div className="flow-gift-verdict-details">
       <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
+      <div><span>전체 등수</span><strong>{rankLabel}</strong></div>
       {giftEligible ? <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{arrival}</strong></div> : <div><span>선물 순서</span><strong>해당 없음</strong></div>}
     </div>
     <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>

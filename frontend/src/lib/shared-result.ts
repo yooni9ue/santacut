@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { formatDeliveryTime } from "./delivery-time";
 
 /**
  * One card of a shared deck as GET /v1/public/shares/{token} sends it: the snapshot frozen when the link was made, in the same
@@ -18,6 +19,9 @@ export interface PublicShare {
   comment: string;
   /** Seoul date "YYYY-MM-DD"; the exact time is never sent to others. */
   eta_date: string;
+  /** Exact simulated delivery time, frozen when the link was created. Older links may omit it. */
+  eta?: string | null;
+  participant_count?: number | null;
   stage: "PREVIEW" | "FINAL";
   archetype_name: string | null;
   top_percent: number | null;
@@ -57,6 +61,6 @@ export function shareEtaLabel(date: string) {
 /** Link-preview title and description, the same text the backend share page puts in its Open Graph tags. */
 export function shareMetaText(share: PublicShare) {
   const title = [`${share.nickname} · 산타컷 ${share.score_text}점`, share.archetype_name].filter(Boolean).join(" · ");
-  const rank = `${share.tied ? "공동 " : ""}${share.rank}위`;
-  return { title, description: `${rank} · 선물 도착 예정 ${shareEtaLabel(share.eta_date)} · ${share.verdict}` };
+  const rank = `${share.participant_count ? `참가자 ${share.participant_count.toLocaleString("ko-KR")}명 중 ` : ""}${share.tied ? "공동 " : ""}${share.rank}위`;
+  return { title, description: `${rank} · 선물 도착 예정 ${share.eta ? formatDeliveryTime(share.eta) : shareEtaLabel(share.eta_date)} · ${share.verdict}` };
 }

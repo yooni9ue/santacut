@@ -62,7 +62,7 @@ test("the gift verdict opens the result and every card has its own share and sav
   expect(region.firstElementChild).toHaveClass("flow-gift-verdict");
   expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
-  expect(within(region).getByRole("link", { name: /결론 카드 공유하기/ })).toHaveAttribute("href", "#recap-share-actions");
+  expect(within(region).getByRole("button", { name: /결론 카드 공유하기/ })).toBeEnabled();
   const share = screen.getByRole("button", { name: "올해의 숫자 카드 공유" });
   expect(share).toHaveTextContent("이 카드 공유");
   expect(region.querySelector("#recap-share-actions")).toContainElement(share);
@@ -260,7 +260,7 @@ test("a failed rank refresh stops polling and shows the error next to the last d
     .mockRejectedValue(failure);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><ResultExtras recapAvailable /></QueryClientProvider>);
-  expect(await screen.findByText("곧 나올 등수")).toBeInTheDocument();
+  expect((await screen.findAllByText("곧 나올 등수")).length).toBeGreaterThan(0);
   const query = client.getQueryCache().find<RecapResponse | null>({ queryKey: ["me", "recap"] })!;
   expect(recapRefetchInterval(query.state)).toBe(RECAP_POLL_MS);
   await act(() => client.refetchQueries({ queryKey: ["me", "recap"] }));
