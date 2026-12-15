@@ -55,15 +55,14 @@ test("the result is always the card carousel, even when an older result still ca
   expect(region).not.toHaveTextContent("보고서");
 });
 
-test("the deck opens the result with no separate gift verdict card, and every card has its own share and save buttons (2026-12-15)", async () => {
+test("the gift verdict opens the result and every card has its own share and save buttons", async () => {
   renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(region).queryByRole("region", { name: "산타 판정" })).toBeNull();
-  expect(region.querySelector(".flow-gift-verdict")).toBeNull();
-  expect(region.firstElementChild).toHaveClass("flow-recap-top");
+  expect(within(region).getByRole("region", { name: "산타 판정" })).toHaveTextContent("착한 아이");
+  expect(region.firstElementChild).toHaveClass("flow-gift-verdict");
   expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
-  expect(within(region).queryByRole("link", { name: "결론 카드 공유하기" })).toBeNull();
+  expect(within(region).getByRole("link", { name: /결론 카드 공유하기/ })).toHaveAttribute("href", "#recap-share-actions");
   const share = screen.getByRole("button", { name: "올해의 숫자 카드 공유" });
   expect(share).toHaveTextContent("이 카드 공유");
   expect(region.querySelector("#recap-share-actions")).toContainElement(share);
@@ -533,7 +532,7 @@ test("a v3 deck opens on the judgment card with no cover, in contract order, and
   expect(counter()).toHaveTextContent("01 / 11");
   expect(card()).toHaveClass("flow-judge-card", "is-judgment", "is-gift");
   expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("착한 아이");
-  expect(region.querySelector(".flow-gift-verdict")).toBeNull();
+  expect(region.querySelector(".flow-gift-verdict")).toHaveTextContent("착한 아이");
   goTo("목차");
   expect(within(screen.getByLabelText("카드 목차")).getAllByRole("button").map(button => button.textContent)).toEqual([
     "01산타의 판정", "02착한 짓 1위", "03나쁜 짓 1위", "04점수 계산서", "05방 안 칭호", "06올해의 장면", "07올해의 활동", "08올해의 단짝", "09최종 선고", "10판결 요약", "11우리 방 판결표",

@@ -3,9 +3,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StuckSanta } from "@/components/stuck-santa";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type JudgmentCard, type RecapCard, type RecapResponse, type RecapSide, type RecapTone } from "@/lib/results";
 
-import { COVER_NAME, CoverFace, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type GiftLine } from "./recap-cards";
+import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type GiftLine } from "./recap-cards";
 import { isShareCard, JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
 import { ResultLinkShare } from "./result-link-share";
 import { DeliveryNotice, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
@@ -91,7 +92,7 @@ type ExportPreview = { type: "card"; card: RecapCard; skin: string; width: numbe
   | { type: "judgment"; card: JudgmentCard; width: number; tone: RecapTone; options: JudgmentShareOptions };
 
 /**
- * Result page: the recap deck as a story (the separate gift verdict card is gone; the v3 deck opens with the JUDGMENT card) (recap deck design 2026-12-15):
+ * Result page: the gift verdict stays visible above the recap story; the v3 judgment deck follows it.
  * one segmented progress bar, taps on the left third or the rest of the card, swipes, arrow keys, a contents list, and auto-advance
  * that pauses on the auto-advance toggle, a held press, a hidden tab, an open contents list or a stage less than half on screen, and never runs under reduced motion.
  * The long-form report is off (owner decision 2026-12-14), so recap.report is ignored even when an older result still carries one.
@@ -348,6 +349,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
 
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
+      <GiftVerdict recap={recap} />
       {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
       <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
         <div className="flow-recap-top-actions">
@@ -420,6 +422,27 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     {message && <p role="status">{message}</p>}
     {busy && <p role="status">{exportProgress || "이미지를 만들고 있어요."}</p>}
   </>;
+}
+
+function GiftVerdict({ recap }: { recap: RecapResponse }) {
+  const judgment = recap.judgment_cards?.find(card => card.kind === "JUDGMENT");
+  const giftEligible = recap.gift_eligible ?? (judgment?.kind === "JUDGMENT" ? judgment.gift_eligible : null) ?? recap.skin === "GIFT";
+  const giftOrder = giftEligible ? recap.delivery_sequence : null;
+  const giftSentence = recap.judgment_cards?.find(card => card.kind === "GIFT_SENTENCE");
+  const deliveryLabel = giftSentence?.kind === "GIFT_SENTENCE" ? giftSentence.delivery_label : null;
+  const legacyDelivery = deckDelivery(recap.cards);
+  const arrival = deliveryLabel || (legacyDelivery?.kind === "scheduled" ? `${legacyDelivery.date} ${legacyDelivery.time}` : null);
+  return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
+    <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{recap.score_text}<small>점</small></span></div>
+    <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
+    <div className="flow-gift-verdict-details">
+      <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
+      <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
+      {giftEligible && arrival && <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{arrival}</strong></div>}
+    </div>
+    <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
+    {!recap.recap_pending && <a className="flow-recap-cover-share" href="#recap-share-actions">결론 카드 공유하기 <span aria-hidden="true">↗</span></a>}
+  </section>;
 }
 
 /** Lines the writing slot steps through so the wait reads as work in progress (owner report 2026-12-15 "장부 왤케 느림"). */

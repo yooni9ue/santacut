@@ -109,7 +109,7 @@ function recapDeck(assessment: string, top: Top = ranked) {
     ranking_pending: top.rank == null, gift_eligible: true, delivery_sequence: top.rank, cards };
 }
 
-test("새 결과는 따로 선 판정 카드 없이 리캡 덱을 카드 캐러셀로 보이고 결론 카드를 PNG로 저장한다", async ({ page }) => {
+test("새 결과는 선물 판정 카드와 리캡 덱을 보이고 결론 카드를 PNG로 저장한다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: {
     score_hundredths: 7240, verdict: "선물 실었다", rank: 2, tied: true, delivery_sequence: 3,
     eta: "2026-12-24T15:30:00Z", ranking_pending: false, recap_available: true,
@@ -117,8 +117,8 @@ test("새 결과는 따로 선 판정 카드 없이 리캡 덱을 카드 캐러�
   await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...recapDeck("test-assessment"), rank: 2, delivery_sequence: 3 } }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.getByRole("region", { name: "산타 판정" })).toHaveCount(0);
-  await expect(deck.locator(".flow-gift-verdict")).toHaveCount(0);
+  await expect(deck.getByRole("region", { name: "산타 판정" })).toContainText("착한 아이");
+  await expect(deck.locator(".flow-gift-verdict")).toHaveCount(1);
   await expect(deck.getByRole("button", { name: "올해의 숫자 카드 저장" })).toBeVisible();
   await expect(deck.getByText("자세한 분석 보기")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
@@ -519,7 +519,7 @@ for (const skin of ["GIFT", "COAL"] as const) {
       await page.goto("/result");
       // Measure with the real web fonts, not a wider fallback that is still loading.
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
-      await expect(page.getByRole("region", { name: "산타 판정" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "산타 판정" })).toHaveCount(1);
       const region = page.getByRole("region", { name: "팩폭 산타 카드" });
       const slides = ["COVER", ...deck.cards.map(card => card.kind)];
       await expect(region.locator(".flow-recap-top strong")).toContainText(`01 / ${slides.length}`);
@@ -645,7 +645,7 @@ for (const naughty of [false, true]) {
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
       const region = page.getByRole("region", { name: "팩폭 산타 카드" });
       await expect(region.locator(".flow-recap-top strong")).toContainText("01 / 11");
-      await expect(region.getByRole("region", { name: "산타 판정" })).toHaveCount(0);
+      await expect(region.getByRole("region", { name: "산타 판정" })).toHaveCount(1);
       const stage = region.locator(".flow-recap-stage");
       await expect(stage.getByRole("heading", { level: 3 })).toHaveText(naughty ? "나쁜 아이" : "착한 아이");
       for (const [index, card] of judgmentCards.entries()) {
