@@ -133,6 +133,24 @@ class RecapNiceNaughtyDeckTest {
     }
 
     @Test
+    fun `요약 카드의 착한 짓·나쁜 짓 칸도 되풀이 상한에 들고 넘치면 입버릇 없는 쪽 카드를 싣는다`() {
+        val fast = RoastChip("'빨리'", "41번")
+        val (first, second) = cards(EvidenceKind.REASON, 2)
+        val evidence = listOf(first.copy(chipKey = "phrase_ppalli", chip = fast, quote = "빨리 와"), second.copy(quote = "고생 많았어")) +
+            cards(EvidenceKind.CUT, 1).map { card -> card.copy(chipKey = "phrase_ppalli", chip = fast, quote = "빨리 정해") }
+        val base = contentOf(GiftVerdict(GIFT), evidence)
+        val content = base.copy(conclusion = base.conclusion?.copy(heroChipKey = "phrase_ppalli", heroChip = fast))
+        val result = resultOf(GIFT, emptyList(), base = content)
+
+        val decks = result.cards.values
+        val mentions = decks.count { card -> RecapCardTexts.of(card).any { text -> RecapRepeatBudget.mentionsWord(text, "빨리") } }
+        assertTrue(mentions <= RecapRepeatBudget.MAX_CARDS, decks.map { card -> card.kind.name to RecapCardTexts.of(card) }.toString())
+        val conclusion = decks.filterIsInstance<RecapConclusionCard>().single()
+        assertEquals("고생 많았어", conclusion.bestNice?.quote, "착한 짓 칸은 입버릇이 없는 착한 짓 카드다")
+        assertNull(conclusion.worstNaughty, "입버릇 없는 나쁜 짓 카드가 없으면 칸을 비운다")
+    }
+
+    @Test
     fun `말풍선도 칩도 없는 근거 카드는 싣지 않고 못 한 것을 짚는 카드도 싣지 않는다`() {
         val empty = RoastEvidence(EvidenceKind.CUT, null, "cut_empty", null, null, "빈상", "빈 카드.", RoastSource.AI)
         val thanks = RoastEvidence(EvidenceKind.CUT, null, "thanks_count", RoastChip("'고마워'", "0번"), null, "감사품절상", "고맙다는 말이 없다.", RoastSource.AI)

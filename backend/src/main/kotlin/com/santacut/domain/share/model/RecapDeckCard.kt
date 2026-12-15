@@ -58,6 +58,8 @@ import java.time.format.DateTimeFormatter
  * @property rarityLine 캐릭터 카드의 희귀도 줄(참가자 1,204명 중 12%가 같은 유형). 같은 유형 비율이 없으면 null이다.
  * @property bestNice 결론 카드의 착한 짓 칸(덱의 첫 착한 짓 카드). 착한 짓 카드가 없거나 이 필드 전에 공유했으면 null이다.
  * @property worstNaughty 결론 카드의 나쁜 짓 칸(덱의 첫 나쁜 짓 카드). 나쁜 짓 카드가 없거나 이 필드 전에 공유했으면 null이다.
+ * @property giftEligible 판정·결론 카드의 선물 여부(착한 아이면 true, 카드 내용 18판). 이 필드 전에 공유했으면 null이고 그때는 [passed]를 쓴다.
+ * @property deliveryLabel 판정·결론 카드의 선물 도착 표시(한국 시각, 날짜와 대략의 때, 카드 내용 18판). 컷 아래이거나 순위 계산 전이거나 이 필드 전에 공유했으면 null이다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -113,6 +115,8 @@ data class RecapDeckCard(
     val rarityLine: String? = null,
     val bestNice: RecapDeckSidePick? = null,
     val worstNaughty: RecapDeckSidePick? = null,
+    val giftEligible: Boolean? = null,
+    val deliveryLabel: String? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }

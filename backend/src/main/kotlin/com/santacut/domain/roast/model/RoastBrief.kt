@@ -927,6 +927,22 @@ class RoastBrief(
     }
 
     /**
+     * 착한 짓·나쁜 짓 한쪽이 덱에서 비면 채울 서버 카드 후보([RoastChipFacts.sideSpares]). 덱 카드 [taken]이 쓰지 않은 칩으로 만들고,
+     * 칩에 맞는 아직 쓰지 않은 본인 줄이 있으면 말풍선과 보낸 시각을 붙인다(없으면 말풍선 없이 칩만이다).
+     */
+    fun sideSpares(fallback: RoastFallback, taken: RoastEvidences): RoastEvidences {
+        val quotable = facts.keys().filter { key -> key != ThanksFactSpec.KEY && freeLineFor(key, taken.toList()) != null }.toSet()
+        val spares = facts.chipFacts().sideSpares(verdict.passed, fallback, taken, seed, quotable, avoidsRoom()) { fact, card ->
+            sharesHabit(fact.key, null, card.chipKey, card.quote)
+        }
+        val quotedCards = spares.toList().fold(emptyList<RoastEvidence>()) { cards, card ->
+            val lineId = freeLineFor(card.chipKey, taken.toList() + cards, card.kind)
+            cards + (lineId?.let { found -> card.copy(lineId = found, quote = quoteOf(found)) } ?: card)
+        }
+        return RoastEvidences(quotedCards).withSentAt(::reportSentAtOf)
+    }
+
+    /**
      * 말풍선을 붙인 대체 카드의 한 줄을 그 말풍선의 구체 낱말로 쓴 덱([RoastFallback.quotedLineOf]). 구체 낱말이 없거나 맞는 틀이 없으면 그 카드는 그대로다.
      * 작가 카드와 말풍선 없는 카드는 건드리지 않는다. 낱말과 틀 자리가 사람마다 달라 덱끼리 같은 대체 문장이 덜 찍힌다.
      * 낱말을 넣은 문장은 떨어뜨리는 검증 사유가 없을 때만 쓴다([isSafeLine]).

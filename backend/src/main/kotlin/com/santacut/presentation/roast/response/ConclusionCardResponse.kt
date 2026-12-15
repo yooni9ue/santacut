@@ -38,6 +38,16 @@ data class ConclusionCardResponse(
     val verdict: String,
     @field:Schema(description = "선물이면 true입니다. GIFT는 금색, COAL은 밤하늘(남색) 톤으로 그립니다.")
     val passed: Boolean,
+    @field:JsonProperty("gift_eligible")
+    @field:Schema(description = "올해 선물을 받는 착한 아이면 true, 받지 못하면 false입니다(응답 최상위 gift_eligible, passed와 같은 값). 화면의 착한 아이·나쁜 아이 표시를 이 값으로 고릅니다.")
+    val giftEligible: Boolean,
+    @field:JsonProperty("delivery_label")
+    @field:Schema(
+        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 판정 카드(VERDICT)의 delivery_label과 같은 값이고 그대로 찍습니다. 컷 아래이거나 순위 계산 전이면 null입니다.",
+        nullable = true,
+        example = "12월 25일 새벽",
+    )
+    val deliveryLabel: String?,
     @field:Schema(description = "구간 이름. 덱에서 가장 큰 글자입니다.", example = "굴뚝에 걸쳐서 통과")
     val grade: String,
     @field:JsonProperty("grade_code")
@@ -108,7 +118,7 @@ data class ConclusionCardResponse(
 
         fun from(card: RecapConclusionCard, top: RecapTopResult, scoreText: String): ConclusionCardResponse = ConclusionCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.verdict,
-            card.passed, card.grade, card.gradeCode, card.bandTag, card.bandPosition, card.title, card.archetypeCode, card.archetypeName,
+            card.passed, card.giftEligible, card.deliveryLabel, card.grade, card.gradeCode, card.bandTag, card.bandPosition, card.title, card.archetypeCode, card.archetypeName,
             card.archetypeSharePercent, card.heroQuote, card.heroChipText, card.finalLine, card.santaMemo, card.cutDistance,
             card.friendCall, HighlightResponses.from(card.highlights), card.bestNice?.let(SidePickResponse::from), card.worstNaughty?.let(SidePickResponse::from),
         )

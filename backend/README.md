@@ -223,13 +223,20 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 
   | 호출 | 생각 수준(기본) | 언제 부르나 |
   | --- | --- | --- |
-  | 작가(writer) | `MEDIUM` | 늘. 18차 뒤 HIGH로 올렸다가 dev 실측(HIGH 26~40초)으로 2026-12-08 MEDIUM으로 내렸다(MEDIUM 19~34초) |
-  | 편집(editor) | `MEDIUM` | 편집이 켜져 있고 첫 응답을 읽었을 때 |
+  | 작가(writer) | `LOW` | 늘. 18차 뒤 HIGH, dev 실측(HIGH 26~40초)으로 2026-12-08 MEDIUM, 운영 실측(MEDIUM 17~35초)으로 2026-12-15 LOW로 내렸다 |
+  | 편집(editor) | `MEDIUM` | 편집이 켜져 있고 첫 응답을 읽었을 때. 2026-12-15부터 기본은 꺼져 있다 |
   | 고쳐 쓰기(repair) | `LOW` | 판정 한 줄·근거 카드·칭호·마지막 한 줄 가운데 빈 것이 남았을 때만. 대표나 산타의 한마디만 비었으면 부르지 않고 서버 대체로 채운다 |
-  | 전체 다시 쓰기(rewrite) | `MEDIUM` | 직전 응답을 JSON으로 읽지 못했을 때(작가와 같은 수준) |
+  | 전체 다시 쓰기(rewrite) | `LOW` | 직전 응답을 JSON으로 읽지 못했을 때(작가와 같은 수준) |
 
   - 호출마다 INFO 로그 한 줄에 작업 ID, 호출 종류, 생각 수준, 걸린 시간(ms), 입력·캐시·출력·생각 토큰을 남긴다. 작가 단계 전체 시간(`팩폭 작가 단계 …ms(입력 조립 …ms)`)과 리캡 덱 완성 반영 여부(`리캡 덱 완성 반영 true|false`)도 남긴다. dev 실측(2026-12-08): 작가 19~34초, 편집 12~13초, 고쳐 쓰기 2~3초, 결과 화면까지 13~14초, 전체 덱 완성 46~59초.
   - 바꾼 뒤 리캡 단계 실측: 아직 없음(dev 배포 뒤 채운다). 목표는 중앙값 30초 이하다.
+  - 속도 우선 전환(2026-12-15 오너 결정, "장부 왤케 느림"): 2026-12-08에는 오너가 품질을 보고 작가 `MEDIUM`을 골랐지만 이제는 속도를 앞세운다. 운영 로그(2026-12-15, 작업 세 건)에서 카드 단계는 36~55초였다. 작가 `MEDIUM`이 17.7~35.3초(생각 토큰 1,774~4,884개), 편집 `MEDIUM`이 8.9~14.4초(생각 토큰 1,191~2,345개), 고쳐 쓰기 `LOW`가 2.6~4.5초(생각 토큰 0개)였다. 그래서 기본값을 작가 `LOW`(`ROAST_THINKING_LEVEL`), 편집 끔(`ROAST_EDITOR_ENABLED=false`), 고쳐 쓰기 한 번(`ROAST_MAX_REWRITES=1`)으로 바꿨다. 호출은 많아야 두 번(작가 + 고쳐 쓰기)이다. 같은 모델의 `LOW` 호출이 생각 토큰 없이 2.5~4.5초였으니 작가 `LOW`(출력 약 1,200토큰)는 6~9초, 고쳐 쓰기를 더해도 10~14초로 본다. 아직 잰 값이 아니라 어림이므로 배포 뒤 `팩폭 작가 단계 …ms` 로그로 확인한다. 고쳐 쓰기를 한 번만 하므로 빈 착한 짓·나쁜 짓 자리는 서버 카드가 채운다(아래 「착한 짓·나쁜 짓 쪽 규칙」). 품질 설정으로 되돌리려면 `ROAST_THINKING_LEVEL=MEDIUM`, `ROAST_EDITOR_ENABLED=true`, `ROAST_MAX_REWRITES=2`를 넣고 앱을 다시 띄운다.
+  - 착한 짓·나쁜 짓 쪽 규칙(2026-12-15 운영 피드백 "리캡 내용 별론데"): 운영 덱 하나가 착한 짓 세 장, 나쁜 짓 0장으로 끝났고(`worst_naughty` null), 착한 짓 카드에 `물음표 살포율 133개 · 43.6%`가 찍혔다. 이렇게 고쳤다.
+    - 칩마다 쪽이 있다(`roast/facts.json`의 `directions`, 입버릇은 `praise`·`negative`). 착한 짓(이유·살아남은 말)은 좋은 쪽(따뜻한 말, 칭찬·응원·수긍 입버릇, 빠른 답장 등), 나쁜 짓(깎인 말)은 나쁜 쪽(물음표 살포, 짧은 답, 재촉 입버릇, 새벽 출몰, 연타, 늦은 답장, '고마워' 0번) 칩만 쓴다. `question_ratio`가 많은 쪽을 좋은 쪽(`+`)에서 나쁜 쪽(`-`, 항목 `respectful_communication`)으로 옮겼다.
+    - 작가 입력에 `side_rule` 한 줄을 더해 칩 후보 `kinds`의 뜻을 글로 알린다(프롬프트 판은 그대로다). 검증은 전처럼 `kinds`를 어긴 카드를 떨어뜨린다.
+    - 조회 때 지금 칩 방향으로 쪽 규칙을 다시 건다(`RoastContent.withinPolarity`). 방향을 바꾸기 전에 저장한 결과의 착한 짓 물음표 카드는 덱에서 빠진다.
+    - 저장할 때 덱 카드가 쓰지 않은 칩으로 쪽마다 서버 카드 후보 두 장을 만들어 `content_json.spare_evidence`에 둔다(`RoastBrief.sideSpares`). 착한 짓은 좋은 쪽, 나쁜 짓은 나쁜 쪽 칩만 쓰고, 어느 쪽으로도 읽히는 칩, 0번 칩, 보통보다 적은 쪽 칩은 쓰지 않는다. 라벨과 한 줄은 칩별 대체 문장(`roast/fallback.json`의 상 이름)이고, 칩 값은 서버가 센 그대로다. 칩에 맞는 본인 줄이 남아 있으면 말풍선을 붙이고, 없으면 칩만 싣는다. 이 필드 전에 저장한 결과는 조회 때 조서 집계로 후보를 만든다(말풍선 없음). 조서 집계가 없으면 후보도 없어 덱을 지어내지 않는다.
+    - 덱(`RecapCards`)에 착한 짓이나 나쁜 짓이 한 장도 없으면 대표 말이 들지 않은 그 쪽 첫 후보로 한 장을 채운다. 대표 말 되풀이 상한(두 장)은 쪽에 여러 장인 근거 카드, 기록 카드, 쪽의 하나뿐인 근거 카드 순으로 뺀다. 그래도 한쪽이 비면 후보로 다시 채우고, 덱 상한을 넘으면 마지막 기록 카드를 뺀다.
   - 필드마다 후보 수를 줄이는 설정은 넣지 않았다. 23판 프롬프트가 '후보 세 개'와 각도 A·B·C를 글로 못 박고 있어 새 판 없이는 줄일 수 없다.
 
 설정(`application.yml`의 `santacut.ai.roast.*`):
@@ -239,10 +246,10 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 | `santacut.ai.roast.model` | `ROAST_MODEL` | `gemini-3.5-flash` | 작가 모델 ID. **비우면 작가를 부르지 않고 서버 대체 문장만 쓴다** |
 | `santacut.ai.roast.temperature` | - | `1.0` | 같은 사람에게도 매번 다른 문장이 나오게 높게 둔다 |
 | `santacut.ai.roast.max-output-tokens` | - | `16384` | 호출 한 번의 출력 상한. 생각 토큰도 이 한도를 함께 써서 넉넉히 둔다 |
-| `santacut.ai.roast.thinking-level` | `ROAST_THINKING_LEVEL` | `MEDIUM` | `MINIMAL`, `LOW`, `MEDIUM`, `HIGH` 중 하나. 비우면 모델 기본값. 18차 뒤 HIGH로 올렸다가, dev 실측에서 작가 호출이 HIGH로 26~40초 걸려 2026-12-08 MEDIUM으로 내렸다 |
+| `santacut.ai.roast.thinking-level` | `ROAST_THINKING_LEVEL` | `LOW` | `MINIMAL`, `LOW`, `MEDIUM`, `HIGH` 중 하나. 비우면 모델 기본값. 18차 뒤 HIGH, 2026-12-08 MEDIUM이었다가 2026-12-15 오너 결정(속도 우선)으로 LOW로 내렸다. 품질 설정은 `MEDIUM`이다 |
 | `santacut.ai.roast.call-timeout` | `ROAST_CALL_TIMEOUT` | `90s` | 호출 하나의 시간 상한. 생각 수준 HIGH에 맞춰 60초에서 늘렸다 |
-| `santacut.ai.roast.max-rewrites` | - | `2` | 첫 호출 뒤에 더 부르는 최대 횟수. 편집 호출과 좁은 고쳐 쓰기 호출이 함께 쓴다 |
-| `santacut.ai.roast.editor-enabled` | `ROAST_EDITOR_ENABLED` | `true` | 첫 호출 뒤 편집 호출(17판)을 부를지. 끄면 서버 벌점 순서로만 고른다 |
+| `santacut.ai.roast.max-rewrites` | `ROAST_MAX_REWRITES` | `1` | 첫 호출 뒤에 더 부르는 최대 횟수(0~2). 편집 호출과 좁은 고쳐 쓰기 호출이 함께 쓴다. 2026-12-15에 2에서 1로 내렸다. 편집을 켜면 2를 넣는다 |
+| `santacut.ai.roast.editor-enabled` | `ROAST_EDITOR_ENABLED` | `false` | 첫 호출 뒤 편집 호출(17판)을 부를지. 끄면 서버 벌점 순서로만 고른다. 2026-12-15 오너 결정(속도 우선)으로 기본을 껐다 |
 | `santacut.ai.roast.editor-thinking-level` | `ROAST_EDITOR_THINKING_LEVEL` | `MEDIUM` | 편집 호출에만 쓰는 생각 수준(13차). 비우면 `thinking-level`을 쓴다. 리캡 지연을 줄이려고 HIGH에서 MEDIUM으로 내렸다(2026-12-07). 생각 토큰은 출력 단가로 청구된다 |
 | `santacut.ai.roast.repair-thinking-level` | `ROAST_REPAIR_THINKING_LEVEL` | `LOW` | 좁은 고쳐 쓰기 호출(빈 필드만 맡김)에만 쓰는 생각 수준. 글자 수·베낌·낱말 고침이라 낮게 둔다. 비우면 `thinking-level`을 쓴다. 첫 응답을 읽지 못해 전체를 다시 쓰는 호출은 `thinking-level`이다 |
 | `santacut.ai.roast.report-enabled` | `RECAP_REPORT_ENABLED` | `false` | 채점 뒤 작가와 나란히 장문 보고서 호출을 부를지. 2026-12-14 오너 결정으로 기본을 껐고 2026-12-15에 다시 확인했다(#244의 `true` 되돌림은 취소, 아래 「리캡 장문 보고서」). 기본 리캡은 짧은 선물 판정(`gift_eligible`·`delivery_sequence`)과 카드만 보여 준다. 끄거나 `ROAST_MODEL`을 비우면 보고서 없이 카드만 나간다. 끄기 전에 저장한 보고서는 응답에 남지만 같은 입력 재제출로 옮겨 적지는 않는다. `true`를 넣으면 되살아난다 |
@@ -395,6 +402,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 덱 상한은 15장(`RecapCards.MAX_DECK_CARDS`, 11에서 올림)이고 말풍선 300개 아래는 12장(`MAX_QUIET_DECK_CARDS`, 9에서 올림)이다. 기록 카드는 많아야 4장(`MAX_STAT_CARDS`, 5에서 내림)이다. 입버릇(TOP 5), 시간대(가장 많이 보낸 시), 날짜(가장 불탄 날과 달), 스타일(물음표 비율처럼 가장 튀는 말투) 순으로 남기고 한 장에 기록 하나만 싣는다. 헤비 사용자는 숫자 1 + 기록 4 + 착한 짓·나쁜 짓 5 + 캐릭터·판정·결론 3으로 13장이다.
 - 착한 짓·나쁜 짓은 합쳐 많아야 5장이다(`RoastEvidences.RECAP_CARDS`, 2에서 올림). 종류마다 저장 상한(`limitOf`)까지 싣고 착한 짓을 먼저 둔다(`forRecap`). 고르는 순서(작가 문장, 말풍선, 대표 버릇 칩이 아닌 카드, 저장 순서)와 못 한 것 빼기(`isMissedHabit`)는 바꾸지 않았다. 말풍선 없는 항목 점수 카드는 다른 카드를 다 싣고도 두 장이 안 될 때만 싣는다. 저장한 카드로만 고르므로 옛 결과도 다시 분석하지 않고 같은 덱을 받는다.
 - 되풀이 상한(`RecapRepeatBudget`)을 건 뒤에도 대표 입버릇이 세 장 넘게 나오면 그 말이 든 근거 카드를 뒤에서부터 뺀다. 말풍선도 칩도 없는 근거 카드도 뺀다(`RecapCards.withSides`).
+- 결론 카드의 `best_nice`·`worst_naughty` 칸도 되풀이 상한에 든다. 칸의 말풍선과 칩을 결론 카드 글로 센다(`RecapCardTexts`). 첫 쪽 카드를 실어 대표 입버릇이 두 장을 넘게 되면, 말풍선과 칩에 그 입버릇이 없는 그 쪽 첫 카드를 싣고 그런 카드가 없으면 칸을 `null`로 둔다(`RecapCards.withSide`).
 - 새 응답 필드. 모두 더하기만 했다.
 
   | 필드 | 붙는 곳 | 값 |
@@ -404,11 +412,12 @@ Vercel 공식 문서 근거(2026-12-02 확인):
   | `ordinal` | 같은 곳 | 쪽 안 순번(1부터) |
   | `sent_at` | 같은 곳 | 말풍선 줄을 보낸 한국 시각(`yyyy-MM-dd HH:mm`). 새 평가부터 `RoastEvidence.sentAt`(저장 키 `sent_at`)에 저장한다(`RoastSheet.toContent`). 통계 카드와 옛 결과는 `null` |
   | `rarity_line` | `PERSONA` | `참가자 1,204명 중 12%가 같은 유형`. 순위 계산 참가자 수와 같은 유형 비율(`type_percent`, 참가자 30명 이상일 때만 있다)이 모두 있을 때만 오고 아니면 `null` |
-  | `best_nice` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 착한 짓 카드 값이고, 없으면 `null` |
-  | `worst_naughty` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 나쁜 짓 카드 값이고, 없으면 `null` |
+  | `best_nice` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 착한 짓 카드 값이고(되풀이 상한에 걸리면 대표 입버릇 없는 착한 짓 카드), 없으면 `null` |
+  | `worst_naughty` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 나쁜 짓 카드 값이고(되풀이 상한에 걸리면 대표 입버릇 없는 나쁜 짓 카드), 없으면 `null` |
 
 - 판정 첫 박자(`GiftVerdict.VERDICT_TEASER`)는 `착한 짓과 나쁜 짓을 달아 봤어요`다.
 - 공유 스냅숏(`RecapDeckCard`)에 `side`, `sentAt`, `rarityLine`, `bestNice`, `worstNaughty`를 더했고 카드 내용 판(`RecapDeck.REVISION`)을 17로 올렸다. 옛 공유 링크는 저장한 그대로 열린다. `/s/{token}`은 `side`가 있는 덱이면 키커에 순번을 다시 붙이지 않고, 캐릭터 희귀도 줄과 요약 카드의 착한 짓·나쁜 짓 줄을 그린다.
+- 판정·결론 카드의 선물 여부와 도착 표시(2026-12-15): `VERDICT`와 `CONCLUSION`에 `gift_eligible`(착한 아이면 `true`, `passed`·응답 최상위 `gift_eligible`과 같은 값)을, `CONCLUSION`에 `delivery_label`(판정 카드 값을 옮긴 것, 컷 아래이거나 순위 계산 전이면 `null`)을 더했다. 프론트는 이 두 값으로 결론 카드에서도 착한 아이·나쁜 아이 표시와 선물 도착일을 그린다. 공유 스냅숏(`RecapDeckCard`)에도 `giftEligible`·`deliveryLabel`을 싣고 카드 내용 판을 18로 올렸다. 17판 이전 스냅숏은 두 값 없이 그대로 읽힌다(`null`). 다시 쓰는 공유 링크는 옛 판으로 보고 지금 규칙으로 다시 만든다.
 
 #### 리캡 2판 덱 모양(S3)
 

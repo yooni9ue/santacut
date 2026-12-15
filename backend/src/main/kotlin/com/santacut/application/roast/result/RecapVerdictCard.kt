@@ -45,12 +45,15 @@ data class RecapVerdictCard(
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.VERDICT
 
+    /** 올해 선물을 받는 착한 아이인지. 판정([passed])과 같다. 화면이 착한 아이·나쁜 아이 표시를 이 값으로 고른다. */
+    val giftEligible: Boolean get() = passed
+
     override fun at(index: Int): RecapCard = copy(index = index)
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.VERDICT, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, verdictLine = verdictLine, deliveryEta = deliveryEta?.toString(), bands = bands.toDeckBands(), teaser = teaser,
-        bandPosition = bandPosition, deliveryNote = deliveryNote,
+        bandPosition = bandPosition, deliveryNote = deliveryNote, giftEligible = giftEligible, deliveryLabel = deliveryLabel,
     )
 
     companion object {

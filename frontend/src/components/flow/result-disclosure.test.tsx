@@ -3,10 +3,10 @@ import { render, screen, within } from "@testing-library/react";
 import { type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
-import { formatDeliveryDate, formatKoreanDate, phraseFactLine, scopeDetails, speakerCountLine, timingLine, type AnalysisScope, type RecapDefinitions, type RecapReport, type RecapResponse, type ScoreFormula } from "@/lib/results";
+import { formatDeliveryDate, formatKoreanDate, scopeDetails, speakerCountLine, timingLine, type AnalysisScope, type RecapDefinitions, type RecapReport, type RecapResponse, type ScoreFormula } from "@/lib/results";
 import { rankingBasis } from "@/lib/rankings";
 import { recap } from "@/test/recap-deck";
-import { LowConfidenceNote, PhraseRecord, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
+import { LowConfidenceNote, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 import { ResultExtras } from "./result-extras";
 
 const original = api.defaults.adapter;
@@ -65,14 +65,15 @@ test("the result opens with the verdict and keeps scope details and definitions 
   expect(region.querySelectorAll("details")).toHaveLength(1);
 });
 
-test("one folded box below the deck holds scope, criteria, the delivery notice, the phrase record and timing in that order", async () => {
+test("one folded box below the deck holds scope, criteria, the delivery notice and timing in that order, with no phrase record (2026-12-15)", async () => {
   renderDeck({ ...recap, recap_pending: false, scope, definitions, phrase_facts: [{ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56" }], timing: { scored_ms: 6420, report_ms: null } });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const context = region.querySelector<HTMLElement>("details.flow-recap-context")!;
   expect(context.querySelector("summary")).toHaveTextContent("분석 범위와 기준 확인");
   expect(context.compareDocumentPosition(region.querySelector(".flow-recap-stage")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   const order = [...context.querySelectorAll("section, .flow-recap-timing")].map(node => node.getAttribute("aria-label") ?? node.className);
-  expect(order).toEqual(["분석 범위", "점수와 지표 기준", "배송 시뮬레이션 안내", "입버릇 기록", "flow-recap-timing"]);
+  expect(order).toEqual(["분석 범위", "점수와 지표 기준", "배송 시뮬레이션 안내", "flow-recap-timing"]);
+  expect(region).not.toHaveTextContent("입버릇 기록");
   expect(within(context).getByRole("region", { name: "배송 시뮬레이션 안내" })).toHaveTextContent("실제 선물은 보내지 않아요");
   expect(context).not.toHaveTextContent("보고서");
 });
@@ -122,25 +123,6 @@ test("the scope notice shows the first message of the analysed period and leaves
   expect(scopeDetails({ ...scope, first_message_at: "2026-01-16 21:13" })).toContain("2026년 첫 메시지 2026.01.16 21:13");
   expect(scopeDetails({ ...scope, first_message_at: null }).join(" ")).not.toContain("첫 메시지");
   expect(scopeDetails(scope).join(" ")).not.toContain("첫 메시지");
-});
-
-test("the phrase record lists counts with first use and renders nothing without facts (#226)", () => {
-  const facts = [{ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56" }, { phrase: "ㅇㅋ", count: 21, first_at: null }];
-  expect(phraseFactLine(facts[0])).toBe("ㄱㄱ 24번 · 첫 03.16 13:56");
-  expect(phraseFactLine(facts[1])).toBe("ㅇㅋ 21번");
-  const { container, rerender } = render(<PhraseRecord facts={facts} />);
-  const record = screen.getByRole("region", { name: "입버릇 기록" });
-  expect(within(record).getAllByRole("listitem").map(item => item.textContent)).toEqual(["ㄱㄱ 24번 · 첫 03.16 13:56", "ㅇㅋ 21번"]);
-  rerender(<PhraseRecord facts={[]} />);
-  expect(container).toBeEmptyDOMElement();
-  rerender(<PhraseRecord facts={undefined} />);
-  expect(container).toBeEmptyDOMElement();
-});
-
-test("the phrase record shows the first bubble next to its first use when the server sent it (#232)", () => {
-  expect(phraseFactLine({ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56", first_text: "4월첫재쭈 ㄱㄱㅍ" })).toBe("ㄱㄱ 24번 · 첫 03.16 13:56 '4월첫재쭈 ㄱㄱㅍ'");
-  expect(phraseFactLine({ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56", first_text: null })).toBe("ㄱㄱ 24번 · 첫 03.16 13:56");
-  expect(phraseFactLine({ phrase: "ㅇㅋ", count: 21, first_at: null, first_text: "ㅇㅋ" })).toBe("ㅇㅋ 21번");
 });
 
 test("the new counting definitions show in the collapsible criteria in server order", () => {

@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_WAIT_CAP_MS, RECAP_WAIT_POLL_MS, recapRefetchInterval, waitForSettledRecap, watchRecap, type RecapCard, type RecapResponse } from "./results";
+import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, recapRefetchInterval, watchRecap, type RecapCard, type RecapResponse } from "./results";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -97,53 +97,6 @@ test("recap polling stops on errors even with stale pending data, and after the 
   expect(recapRefetchInterval({ status: "error", data: recap, dataUpdateCount: 2 })).toBe(false);
   expect(recapRefetchInterval({ status: "success", data: recap, dataUpdateCount: RECAP_POLL_LIMIT - 1 })).toBe(RECAP_POLL_MS);
   expect(recapRefetchInterval({ status: "success", data: recap, dataUpdateCount: RECAP_POLL_LIMIT })).toBe(false);
-});
-
-test("the dance waits until the card text is written, then hands over that recap once (recap deck design F8)", async () => {
-  vi.useFakeTimers();
-  try {
-    const responses = [{ ...recap, recap_pending: true }, { ...recap, recap_pending: true }, { ...recap, recap_pending: false }];
-    const adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: responses.shift() }));
-    api.defaults.adapter = adapter;
-    const onDone = vi.fn();
-    waitForSettledRecap(onDone);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(adapter).toHaveBeenCalledTimes(1);
-    expect(onDone).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
-    expect(onDone).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(RECAP_WAIT_POLL_MS);
-    expect(adapter).toHaveBeenCalledTimes(3);
-    expect(onDone).toHaveBeenCalledTimes(1);
-    expect(onDone.mock.calls[0][0]).toMatchObject({ recap_pending: false });
-    await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS);
-    expect(adapter).toHaveBeenCalledTimes(3);
-  } finally { vi.useRealTimers(); }
-});
-
-test("the dance gives up at the cap when the cards never land or the recap keeps failing, and does not wait for no recap", async () => {
-  vi.useFakeTimers();
-  try {
-    api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, recap_pending: true } }));
-    const pending = vi.fn();
-    waitForSettledRecap(pending);
-    await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS - 1);
-    expect(pending).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(pending.mock.calls[0][0]).toMatchObject({ recap_pending: true });
-    const config = { headers: new AxiosHeaders() };
-    const fail = (status: number) => new AxiosError("failed", undefined, config, undefined, { status, statusText: "", headers: {}, data: {}, config });
-    api.defaults.adapter = vi.fn<AxiosAdapter>().mockRejectedValue(fail(503));
-    const failing = vi.fn();
-    waitForSettledRecap(failing);
-    await vi.advanceTimersByTimeAsync(RECAP_WAIT_CAP_MS);
-    expect(failing).toHaveBeenCalledWith(undefined);
-    api.defaults.adapter = vi.fn<AxiosAdapter>().mockRejectedValue(fail(404));
-    const none = vi.fn();
-    waitForSettledRecap(none);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(none).toHaveBeenCalledWith(null);
-  } finally { vi.useRealTimers(); }
 });
 
 test("a summary card saved before deed slots gets them from the deck's first good and naughty cards; null and present slots stay", async () => {

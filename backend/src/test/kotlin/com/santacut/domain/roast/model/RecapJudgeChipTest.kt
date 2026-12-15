@@ -119,12 +119,12 @@ class RecapJudgeChipTest {
         assertNull(metricOrNull("burst_avg", 1.2, VERY_LOW))
         assertNull(metricOrNull("burst_avg", 2.9, VERY_HIGH))
         assertNotNull(metricOrNull("burst_avg", 3.4, VERY_HIGH))
-        val facts = RoastFacts(listOf(metric("month_ratio", 20.0, VERY_HIGH), metric("night_ratio", 0.3, VERY_HIGH), metric("question_ratio", 0.3, VERY_HIGH)))
+        val facts = RoastFacts(listOf(metric("month_ratio", 20.0, VERY_HIGH), metric("night_ratio", 0.3, VERY_HIGH), metric("question_ratio", 0.3, VERY_HIGH), metric("kind_words_density", 26.6, VERY_HIGH)))
 
         val cards = facts.chipFacts().fallbackEvidence(RoastSlots(0, 2, 1), catalog.fallback)
 
-        assertEquals(listOf("night_ratio", "question_ratio"), cards.toList().map(RoastEvidence::chipKey))
-        assertEquals(listOf(EvidenceKind.CUT, EvidenceKind.KEEP), cards.toList().map(RoastEvidence::kind))
+        assertEquals(listOf("night_ratio", "question_ratio", "kind_words_density"), cards.toList().map(RoastEvidence::chipKey), "물음표 살포율은 2026-12-15부터 나쁜 쪽이다")
+        assertEquals(listOf(EvidenceKind.CUT, EvidenceKind.CUT, EvidenceKind.KEEP), cards.toList().map(RoastEvidence::kind))
     }
 
     @Test
@@ -215,11 +215,12 @@ class RecapJudgeChipTest {
 
     @Test
     fun `칩 방향에 따라 근거 카드 영역 태그용 항목을 싣는다`() {
-        assertEquals("cooperation_sharing", metric("question_ratio", 0.3, VERY_HIGH).dimension)
+        assertEquals("respectful_communication", metric("question_ratio", 0.3, VERY_HIGH).dimension)
+        assertEquals("care_empathy", metric("kind_words_density", 26.6, VERY_HIGH).dimension)
         assertEquals("respectful_communication", thanks().dimension)
         val brief = briefOf(GIFT, metric("question_ratio", 0.3, VERY_HIGH), quotes = listOf(LineQuote(ASK, "내일 저녁 가능??")))
-        val evidence = assertNotNull(EvidenceDraft("reason", ASK, "question_ratio", "물음표총대상", "물음표로 약속을 굴린다. 루돌프가 놀랐다.").toEvidence(brief))
-        assertEquals("cooperation_sharing", evidence.dimension)
+        val evidence = assertNotNull(EvidenceDraft("cut", ASK, "question_ratio", "물음표살포상", "물음표로 약속을 굴린다. 루돌프가 놀랐다.").toEvidence(brief))
+        assertEquals("respectful_communication", evidence.dimension)
     }
 
     private fun metric(key: String, value: Double, percentile: Double): RoastFact = assertNotNull(metricOrNull(key, value, percentile), key)

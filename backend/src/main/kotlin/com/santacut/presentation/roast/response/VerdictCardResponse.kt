@@ -29,6 +29,9 @@ data class VerdictCardResponse(
     val verdict: String,
     @field:Schema(description = "선물을 받으면(65점 이상) true입니다. 재심은 없습니다.")
     val passed: Boolean,
+    @field:JsonProperty("gift_eligible")
+    @field:Schema(description = "올해 선물을 받는 착한 아이면 true, 받지 못하면 false입니다(응답 최상위 gift_eligible, passed와 같은 값). 화면의 착한 아이·나쁜 아이 표시를 이 값으로 고릅니다.")
+    val giftEligible: Boolean,
     @field:Schema(description = "총점(점, 소수 둘째 자리). 점수 칩에 씁니다.", example = "73.73")
     val score: BigDecimal,
     @field:Schema(description = "선물 컷(점)", example = "65")
@@ -86,7 +89,7 @@ data class VerdictCardResponse(
 
         fun from(card: RecapVerdictCard, top: RecapTopResult, scoreText: String): VerdictCardResponse = VerdictCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, card.verdict,
-            card.passed, card.score, card.cut, card.cutDistance, card.cutDistanceValue, card.grade, card.gradeCode, card.verdictLine,
+            card.passed, card.giftEligible, card.score, card.cut, card.cutDistance, card.cutDistanceValue, card.grade, card.gradeCode, card.verdictLine,
             card.deliveryEta?.toString(), card.deliveryLabel, top.cardLabel(), card.stamp, card.teaser, card.bandPosition, BandResponses.from(card.bands),
             card.deliveryNote,
         )

@@ -23,6 +23,8 @@ import com.santacut.domain.analysis.model.ScoreComponents
  * @property groupChat 여럿이 나눈 대화면 true, 둘이 나눈 대화(1:1)면 false다. 결론 카드 친구 소환 문구를 대화 종류에 맞춘다. 모르거나 이 필드 전에 저장한 결과면 null이다.
  * @property cutDropped 선물 덱에서 말풍선 없는 항목 점수 깎인 말을 바꿀 버릇 칩이 없어 일부러 뺐으면 true다(12차, [RoastBrief.finishedDeck]). 조회 때 깎인 말을 다시 채우지 않는다.
  * 그 밖에는 null이라 저장하지 않는다.
+ * @property spares 착한 짓·나쁜 짓 한쪽이 덱에서 비면 채울 서버 카드 후보([RoastBrief.sideSpares], 2026-12-15). 저장할 때 본인 말풍선까지 붙여 두고,
+ * 이 필드 전에 저장한 결과면 null이라 조회 때 조서 집계로 다시 만든다([withSpares]). 저장 JSON 키는 spare_evidence다.
  * @property phraseFirsts 입버릇마다 처음 쓴 본인 말풍선 표시(이슈 #232, 근거 카드와 같은 가림·자르기). 없거나 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -41,6 +43,8 @@ data class RoastContent(
     @JsonProperty("cut_dropped") val cutDropped: Boolean? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("phrase_firsts") val phraseFirsts: PhraseFirstQuotes? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("spare_evidence") val spares: RoastEvidences? = null,
 ) {
     /** 'ㅇㅇ만 치는 애' 유형의 근거가 있는지. */
     fun isShortReplier(): Boolean = shortReplier == true
@@ -56,6 +60,15 @@ data class RoastContent(
 
     /** 근거 카드 칩에 비교 문구가 없으면 사실 후보 [facts]로 채운 내용([RoastEvidences.withChipNotes]). */
     fun withChipNotes(facts: RoastFacts): RoastContent = copy(evidence = evidence.withChipNotes(facts))
+
+    /**
+     * 칩 쪽 규칙을 지금 사실 후보 [facts]의 방향으로 다시 건 내용([RoastEvidences.withinPolarity]). 저장 뒤 방향을 바꾼 칩('물음표 살포율'을 2026-12-15에 나쁜 쪽으로 옮겼다)이
+     * 옛 결과의 착한 짓 카드에 남아 있으면 근거 카드와 서버 카드 후보에서 뺀다.
+     */
+    fun withinPolarity(facts: RoastFacts): RoastContent = copy(evidence = evidence.withinPolarity(facts), spares = spares?.withinPolarity(facts))
+
+    /** 서버 카드 후보가 없으면(이 필드 전에 저장한 결과) [build]로 만든 후보를 채운 내용. 이미 있으면 그대로다. */
+    fun withSpares(build: (RoastEvidences) -> RoastEvidences): RoastContent = if (spares != null) this else copy(spares = build(evidence))
 
     /**
      * 덱에 실을 내용. 옛 결과면 짝의 칩으로 통계 카드를 만들고 구간별 대체 결론을 붙인다.
