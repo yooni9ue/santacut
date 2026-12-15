@@ -125,6 +125,10 @@ test("the scope notice shows the first message of the analysed period and leaves
   expect(scopeDetails(scope).join(" ")).not.toContain("첫 메시지");
 });
 
+test("the first message of the period names its real speaker label when the server sends it (#260)", () => {
+  expect(scopeDetails({ ...scope, first_message_at: "2026-01-16 21:13", first_message_speaker: "상대1" })).toContain("2026년 첫 메시지 2026.01.16 21:13 · 상대1");
+});
+
 test("the new counting definitions show in the collapsible criteria in server order", () => {
   const items = [{ key: "message_count", title: "메시지 수", text: "말풍선 하나가 하나예요." }, { key: "phrase_count", title: "입버릇 횟수", text: "나온 자리를 모두 세요." }, { key: "question_ratio", title: "물음표 비율", text: "물음표가 든 내 말풍선 수예요." }];
   const { container } = render(<ScoreDefinitions definitions={{ ...definitions, items }} />);

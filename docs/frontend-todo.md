@@ -193,6 +193,9 @@
 
 ## 완료
 
+- [x] **덱 도입부를 한 장으로**(2026-12-15, 오너 요구, `fix/issue-260`): 새 덱은 기록 카드(`STAT`) 없이 숫자 카드 한 장으로 시작한다. 숫자 카드가 입버릇 TOP 5(`ranking`, `phrase_facts`의 처음 쓴 때 포함)와 시간대 한 줄(`peak_line`)을 함께 그린다. 320px에 맞추려고 숫자 카드에는 막대 그래프를 그리지 않는다. `drawableRecap`이 `phrase_facts`를 순위가 있는 `NUMBERS` 카드에도 붙인다. `STAT` 카드가 든 옛 덱은 그대로 그린다.
+- [x] **카드 숫자·날짜 바로잡기 화면 몫**(2026-12-15, 이슈 #260, `fix/issue-260`): 입버릇 기록 카드 TOP 5 줄마다 `phrase_facts`의 처음 쓴 때와 말을 붙이고, 목록 아래에 세는 기준("나온 자리를 모두 센 값")을 찍는다. `drawableRecap`이 응답의 `phrase_facts`를 그 카드로 옮긴다. 분석 범위의 2026년 첫 메시지 뒤에는 `first_message_speaker`(`상대1` 등)를 붙인다. 결론 카드 착한 짓·나쁜 짓 칸의 접근성 이름도 실제 줄 수(`TOP 1`)에 맞췄다. 숫자 카드 비교의 방 순위는 서버가 빼서 프론트 작업이 없다. 테스트: `recap-cards.test.tsx`, `result-disclosure.test.tsx`.
+
 API 가이드 체크리스트에서 이미 체크된 항목과 프론트가 끝낸 항목이다. 2026-12-02 항목은 `feat/fe-recap-v2` 브랜치에서 했고 PR 번호는 PR을 열 때 붙인다.
 
 - [x] **심판 덱 UI(`deck_version: 3`)**(2026-12-15 밤, `feat/recap-judgment-deck`): 오너 지시는 "리캡은 연말 결산이 아니라 선물을 받을 만큼 착한 아이였나를 가리는 심판"이다. [리캡 심판 덱 계약](design/recap-judgment-deck.md)의 11종 카드를 새 렌더러로 그렸다([API 가이드 「심판 덱」](api/frontend-api-guide.md#심판-덱-deck_version-3-2026-12-15)).

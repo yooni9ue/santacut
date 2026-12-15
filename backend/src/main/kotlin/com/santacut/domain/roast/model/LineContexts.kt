@@ -55,6 +55,9 @@ class LineContexts(
     /** [word]가 창 안에서 어림으로 가린 상대 쪽 성명('김윤아')인지. 차단 목록에는 넣지 않지만 작가 문장에 나오면 이름 의심으로 떨어뜨린다. */
     fun hidesName(word: String): Boolean = word in hiddenNames
 
+    /** [lineId]번 줄 앞뒤 창 메시지를 보낸 날(월·일, 이슈 #260). 창이 없거나 보낸 때를 모르면 빈 집합이다. */
+    fun daysOf(lineId: Int?): Set<MonthDay> = lineId?.let(values::get).orEmpty().mapNotNull { line -> line.at?.let(MonthDay::from) }.toSet()
+
     /** [lineId]번 줄 앞뒤 메시지 본문. [selfOnly]면 본인 메시지만이다. 창이 없으면 빈 목록이다. */
     fun textsOf(lineId: Int?, selfOnly: Boolean = false): List<String> =
         lineId?.let(values::get).orEmpty().filter { line -> !selfOnly || line.self }.map(ContextLine::text)

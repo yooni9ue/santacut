@@ -26,6 +26,19 @@ data class ScoringMessage(
     fun isPlaceholder(): Boolean = text.isBlank() || PLACEHOLDER.matches(text.trim())
 
     /**
+     * 이 말풍선이 담은 사진 장 수와 이모티콘 수(이슈 #260). `사진`은 1, `사진 3장`은 3, `이모티콘`은 1이고 그 밖(글, 동영상, 파일, 삭제 안내)은 0이다.
+     */
+    fun mediaCount(): Int {
+        val trimmed = text.trim()
+        if (trimmed == EMOTICON) return SINGLE_MEDIA
+        val photo = PHOTO.matchEntire(trimmed) ?: return 0
+        return photo.groupValues[1].toIntOrNull() ?: SINGLE_MEDIA
+    }
+
+    /** 링크를 빼고 앞뒤 공백을 뗀 본문의 글자 수(코드 포인트). 최장 메시지 길이는 직접 친 글자로 잰다(이슈 #260: 링크 주소가 길이를 124자로 부풀렸다). */
+    fun typedLength(): Int = text.replace(URL, "").trim().let { typed -> typed.codePointCount(0, typed.length) }
+
+    /**
      * 뜻을 잃지 않게 줄인 본문. 링크는 `(링크)`로 바꾸고, 줄바꿈과 겹친 공백을 공백 하나로 바꾸고, ㅋ·ㅎ는 세 개,
      * ㅠ·ㅜ와 문장 부호, 잇단 이모지는 두 개까지만 남긴다. 그래도 본인은 [MAX_TEXT_LENGTH]자, 상대는 [MAX_PARTNER_TEXT_LENGTH]자를
      * 넘으면 앞부분만 두고 `(긴 글 생략)`을 붙인다.
@@ -59,6 +72,9 @@ data class ScoringMessage(
 
         /** [text]에 물음표(반각 ?, 전각 ？)가 하나라도 있는지. */
         fun asks(text: String): Boolean = QUESTION_MARK.containsMatchIn(text)
+        private const val EMOTICON = "이모티콘"
+        private const val SINGLE_MEDIA = 1
+        private val PHOTO = Regex("""사진(?: (\d+)장)?""")
         private val PLACEHOLDER = Regex("""사진( \d+장)?|동영상|이모티콘|파일(: .*)?|음성메시지|삭제된 메시지입니다\.|메시지가 삭제되었습니다\.""")
         private val WHITESPACE = Regex("""\s+""")
         private val REPEATED_LAUGH = Regex("""([ㅋㅎ])\1{3,}""")

@@ -33,6 +33,8 @@ export interface AnalysisScope {
   speaker_counts?: Array<{ speaker: string; count: number }> | null;
   /** First and last message in the analysed period (#226), Seoul time "YYYY-MM-DD HH:mm". Older results omit them or send null. */
   first_message_at?: string | null;
+  /** Speaker label (본인, 상대1, …) of the first message, as in speaker_counts (#260); older results omit it. */
+  first_message_speaker?: string | null;
   last_message_at?: string | null;
 }
 /**
@@ -66,9 +68,11 @@ export interface RecapHighlight { label: string; value: string }
 // rank_label is on every card since 2026-12-02 ("곧 나올 등수" while ranking is pending); older decks may omit it.
 // gift_eligible on VERDICT and CONCLUSION and delivery_label on CONCLUSION arrived 2026-12-15; older decks omit them and the screen falls back.
 // top_nice / top_naughty (up to 3 each, same shape as best_nice) arrived later on 2026-12-15; decks without them use the deck's deed cards.
+// phrase_facts on a STAT/NUMBERS card is not sent by the server: drawableRecap copies the recap's phrase_facts onto the catchphrase card (#260) so its TOP 5 shows each first use.
+// Since 2026-12-15 new decks carry no STAT card: the NUMBERS card holds the catchphrase TOP 5 (ranking) and the peak hour (peak_line, chart). Older decks still send STAT cards.
 export type RecapCard = ({ index: number; score_text: string; width: number; height: number; rank: number | null; rank_label?: string | null; top_percent?: number | null } & (
-  | { kind: "NUMBERS"; total?: number | null; teaser: string; message_count: number; big_value: string; comparison: string | null; longest_streak_days: number | null; streak_line: string | null; santa_aside: string; details?: string[]; room_member_count?: number | null; room_rank?: number | null; room_share_percent?: number | null }
-  | { kind: "STAT"; total?: number | null; stat: string; metric_key: string; teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null; secondary_metric_key?: string | null; santa_aside: string; chart: RecapChart | null; reveal: string; details?: string[]; ranking?: string[] }
+  | { kind: "NUMBERS"; total?: number | null; teaser: string; message_count: number; big_value: string; comparison: string | null; longest_streak_days: number | null; streak_line: string | null; santa_aside: string; details?: string[]; room_member_count?: number | null; room_rank?: number | null; room_share_percent?: number | null; ranking?: string[]; peak_line?: string | null; chart?: RecapChart | null; phrase_facts?: PhraseFact[] }
+  | { kind: "STAT"; total?: number | null; stat: string; metric_key: string; teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null; secondary_metric_key?: string | null; santa_aside: string; chart: RecapChart | null; reveal: string; details?: string[]; ranking?: string[]; phrase_facts?: PhraseFact[] }
   | { kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number; cut_distance: string; cut_distance_value: number; grade: string; grade_code: string; verdict_line: string; delivery_eta: string | null; delivery_label?: string | null; stamp?: string; teaser?: string; bands?: RecapBand[]; band_position?: number; delivery_note?: string | null; gift_eligible?: boolean | null }
   | { kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string; band_position: number; bands: RecapBand[] }
   | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string | null; dim_tag: string | null; chip_note?: string | null; kicker?: string; side?: RecapSide | null; sent_at?: string | null }
@@ -175,7 +179,9 @@ function drawableRecap(recap: RecapResponse): RecapResponse | null {
     return judgment.length > 0 ? { ...recap, cards: [], judgment_cards: judgment, report: null } : null;
   }
   // Skip card kinds this build does not know so a newer server deck still renders.
-  const cards = withSummarySlots((recap.cards ?? []).filter(card => recapKinds.has(card.kind)));
+  const facts = recap.phrase_facts ?? [];
+  const cards = withSummarySlots((recap.cards ?? []).filter(card => recapKinds.has(card.kind)))
+    .map(card => (card.kind === "STAT" || card.kind === "NUMBERS") && card.ranking?.length && facts.length ? { ...card, phrase_facts: facts } : card);
   // A deck with nothing this build can draw is treated like no recap at all.
   // A report without sections cannot be drawn, so the screen falls back to the cards.
   const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
@@ -269,7 +275,8 @@ export function scopeDetails(scope: AnalysisScope) {
   const details = [`분석 메시지 ${count(scope.analyzed_message_count)}개(전체 ${count(scope.file_message_count)}개 중)`];
   if (scope.file_first_date && scope.file_last_date) details.push(`파일 기간 ${dotted(scope.file_first_date)}~${dotted(scope.file_last_date)}`);
   if (scope.file_first_date && scope.file_first_date < scope.period_start) details.push(`${dotted(scope.file_first_date)}~${dotted(dayBefore(scope.period_start))}은 제외`);
-  if (scope.first_message_at) details.push(`${scopeYear(scope)}년 첫 메시지 ${dotted(scope.first_message_at)}`);
+  // The first message can be anyone's, so the speaker label (본인, 상대1, …) rides along when the server sends it (#260).
+  if (scope.first_message_at) details.push(`${scopeYear(scope)}년 첫 메시지 ${dotted(scope.first_message_at)}${scope.first_message_speaker ? ` · ${scope.first_message_speaker}` : ""}`);
   if (scope.sampled) details.push(`메시지가 많아 일부만 골라 분석(${count(scope.sampled_message_count)}개)`);
   return details;
 }
@@ -284,6 +291,11 @@ export function timingLine(timing: RecapTiming | null | undefined) {
 /** Side of an evidence card: the server's side, or for decks saved before it the kind (REASON and KEEP are NICE, CUT is NAUGHTY). */
 export const evidenceSide = (card: { kind: RecapEvidenceKind; side?: RecapSide | null }): RecapSide =>
   card.side === "NICE" || card.side === "NAUGHTY" ? card.side : card.kind === "CUT" ? "NAUGHTY" : "NICE";
+/** "3월 16일 13:56" from a phrase fact's first use, the server's Seoul "MM-dd HH:mm" (#260); null when missing or in any other shape. */
+export function firstUseLabel(value: string | null | undefined) {
+  const match = value ? /^(\d{2})-(\d{2}) (\d{2}:\d{2})$/.exec(value.trim()) : null;
+  return match ? `${Number(match[1])}월 ${Number(match[2])}일 ${match[3]}` : null;
+}
 /** "3월 16일 13:56" from the server's Seoul "YYYY-MM-DD HH:mm"; null when missing or in any other shape, so nothing half-formed is printed. */
 export function sentAtLabel(value: string | null | undefined) {
   const match = value ? /^\d{4}-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(value.trim()) : null;

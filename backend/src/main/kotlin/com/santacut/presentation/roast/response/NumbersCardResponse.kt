@@ -69,10 +69,24 @@ data class NumbersCardResponse(
     @field:Schema(description = "방 전체 말풍선 가운데 본인 몫(%, 반올림 0~100). 방 집계가 없으면 null입니다.", nullable = true, example = "41")
     val roomSharePercent: Int?,
     @field:Schema(
-        description = "(2026-12-02 16차 추가) 보조 사실 줄. 0~3줄이고 줄마다 18자 이하이며 '이름 값' 꼴입니다(예: 이 방 5명 중 1위). 한 사실은 덱에서 두 장을 넘지 않습니다. 비었으면 빈 배열입니다.",
+        description = "(2026-12-02 16차 추가) 보조 사실 줄. 0~3줄(2026-12-15부터 많아야 2줄)이고 줄마다 18자 이하이며 '이름 값' 꼴입니다(예: 이 방 5명 중 1위). 한 사실은 덱에서 두 장을 넘지 않습니다. 비었으면 빈 배열입니다.",
         example = "[\"이 방 5명 중 1위\", \"사진·이모티콘 42개\"]",
     )
     val details: List<String>,
+    @field:Schema(
+        description = "(2026-12-15 추가) 입버릇 TOP 5 순위 줄. 많이 친 순서이고 서버가 센 횟수입니다. 덱 도입부를 한 장으로 합치며 옛 HABIT 기록 카드의 ranking을 옮겼습니다. 입버릇이 세 개 미만이면 가장 많이 친 입버릇 한 줄이고, 입버릇 기록이 없으면 빈 배열입니다.",
+        example = "[\"'ㄱㄱ' 24번\", \"'ㅇㅋ' 17번\", \"'ㅋㅋ' 12번\"]",
+    )
+    val ranking: List<String>,
+    @field:JsonProperty("peak_line")
+    @field:Schema(
+        description = "(2026-12-15 추가) 가장 많이 보낸 시간대 한 줄(시간대 큰 값과 설명, ' · '로 잇습니다). 옛 TIME 기록 카드의 big_value와 caption입니다. 시간대 기록이 없으면 null입니다.",
+        nullable = true,
+        example = "새벽 2시 · 남들 잘 때 제일 말 많았음",
+    )
+    val peakLine: String?,
+    @field:Schema(description = "(2026-12-15 추가) 시간대 막대 그래프(bar24). 시간대 기록이 없거나 옛 집계면 null입니다.", nullable = true)
+    val chart: StatChartResponse?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "NUMBERS"
@@ -80,7 +94,8 @@ data class NumbersCardResponse(
         fun from(card: RecapNumbersCard, top: RecapTopResult, scoreText: String): NumbersCardResponse = NumbersCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.total,
             top.cardLabel(), card.teaser, card.messageCount, card.bigValue, card.comparison, card.longestStreakDays, card.streakLine, card.santaAside,
-            card.roomMemberCount, card.roomRank, card.roomSharePercent, card.details,
+            card.roomMemberCount, card.roomRank, card.roomSharePercent, card.details, card.ranking, card.peakLine,
+            card.chart?.let(StatChartResponse::from),
         )
     }
 }

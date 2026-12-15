@@ -103,6 +103,40 @@ test("supporting facts draw as a dot list and the catchphrase TOP 5 as a numbere
   expect(within(plain).queryByRole("list", { name: "보조 기록" })).toBeNull();
 });
 
+test("the catchphrase TOP 5 shows each phrase's first use and how the counts were made (#260)", () => {
+  const facts = [
+    { phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56", first_text: "4월첫재쭈 ㄱㄱㅍ" },
+    { phrase: "ㄱ?", count: 22, first_at: "02-10 12:02", first_text: null },
+  ];
+  const habit = { ...cards[2], ranking: ["'ㄱㄱ' 24번", "'ㄱ?' 22번", "'ㅇㅋ' 21번"], phrase_facts: facts } as RecapCard;
+  const face = renderFace(habit);
+  const rows = within(within(face).getByRole("list", { name: "입버릇 TOP 5" })).getAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("첫 3월 16일 13:56 '4월첫재쭈 ㄱㄱㅍ'");
+  expect(rows[1]).toHaveTextContent("첫 2월 10일 12:02");
+  expect(rows[1]).not.toHaveTextContent("'null'");
+  expect(rows[2]).not.toHaveTextContent("첫 ");
+  expect(face).toHaveTextContent("횟수는 내 말풍선에 나온 자리를 모두 센 값");
+});
+
+test("the merged intro NUMBERS card (2026-12-15) shows the catchphrase TOP 5 with first use and the peak line", () => {
+  const facts = [{ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56", first_text: "4월첫재쭈 ㄱㄱㅍ" }];
+  const intro = { ...cards[0], ranking: ["'ㄱㄱ' 24번", "'ㅇㅋ' 17번"], peak_line: "새벽 2시 · 남들 잘 때 제일 말 많았음", phrase_facts: facts } as RecapCard;
+  const face = renderFace(intro);
+  const rows = within(within(face).getByRole("list", { name: "입버릇 TOP 5" })).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent("첫 3월 16일 13:56 '4월첫재쭈 ㄱㄱㅍ'");
+  expect(face).toHaveTextContent("새벽 2시 · 남들 잘 때 제일 말 많았음");
+  expect(face).toHaveTextContent("횟수는 내 말풍선에 나온 자리를 모두 센 값");
+  expect(face).toHaveClass("is-numbers", "is-dense");
+});
+
+test("an older NUMBERS card without ranking or peak line keeps its old layout, and older STAT cards still render", () => {
+  const face = renderFace(cards[0]);
+  expect(within(face).queryByRole("list", { name: "입버릇 TOP 5" })).toBeNull();
+  expect(face.querySelector(".flow-recap-secondary")).toBeNull();
+  expect(renderFace(cards[1])).toHaveClass("is-stat");
+});
+
 test("a stat card with one number and nothing under it gets the big solo layout", () => {
   expect(renderFace(cards[2])).toHaveClass("is-solo");
   expect(renderFace(cards[1])).not.toHaveClass("is-solo");

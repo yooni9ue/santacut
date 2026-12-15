@@ -24,6 +24,9 @@ class AnalysisEvents @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     /** 가장 이른 이벤트 시각. 이벤트가 없으면 null이다. */
     fun firstAt(): Instant? = values.minOfOrNull { it.occurredAt }
 
+    /** 가장 이른 이벤트를 보낸 사람의 화자 표시(본인은 [SpeakerCount.SELF], 다른 사람은 `상대1` 꼴, 이슈 #260). 이벤트가 없으면 null이다. */
+    fun firstSpeaker(): String? = values.minByOrNull { it.occurredAt }?.let { event -> event.partner ?: SpeakerCount.SELF }
+
     /** 가장 늦은 이벤트 시각. 이벤트가 없으면 null이다. */
     fun lastAt(): Instant? = values.maxOfOrNull { it.occurredAt }
 

@@ -33,6 +33,9 @@ object RecapSlot {
     const val EMOJI2_COUNT = "emoji2_count"
     const val BUSIEST = "busiest"
     const val MONTH = "month"
+
+    /** 최다일 날짜(3월 17일, 이슈 #260). 날을 세기 전 집계면 달(3월)이다. */
+    const val BUSIEST_DATE = "busiest_date"
     const val ACTIVE = "active"
     const val WEEKDAY = "weekday"
     const val BUSY_MONTH = "busy_month"
@@ -49,7 +52,7 @@ object RecapSlot {
     /** 문구에 쓸 수 있는 슬롯 이름. 여기 없는 슬롯을 쓰면 앱을 띄우지 않는다. */
     val ALL = setOf(
         ROOM, CROWD, HOUR, PEAK_COUNT, PEAK_SHARE, RATIO_LABEL, RATIO_VALUE, RATIO_NOTE, PHRASE, COUNT, PHRASE2, COUNT2, PHRASE3, COUNT3, TOP_PHRASE,
-        TOP_COUNT, ALT_PHRASE, ALT_COUNT, LAUGH, RUN, RUN_MONTH, RUN_HOUR, EMOJI, EMOJI_COUNT, EMOJI2, EMOJI2_COUNT, BUSIEST, MONTH, ACTIVE, WEEKDAY,
+        TOP_COUNT, ALT_PHRASE, ALT_COUNT, LAUGH, RUN, RUN_MONTH, RUN_HOUR, EMOJI, EMOJI_COUNT, EMOJI2, EMOJI2_COUNT, BUSIEST, MONTH, BUSIEST_DATE, ACTIVE, WEEKDAY,
         BUSY_MONTH, BUSY_MONTH_COUNT, VALUE, CHIP, BURST, BURST_AVG, AVG, LONGEST, KIND, THANKS,
     )
 }

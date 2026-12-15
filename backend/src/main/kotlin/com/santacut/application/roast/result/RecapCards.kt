@@ -22,15 +22,15 @@ import com.santacut.domain.share.model.RecapDeckCards
 import java.time.Instant
 
 /**
- * 리캡 카드 덱의 순서. 카드 종류 순서를 정하는 유일한 곳이다. 덱의 뼈대는 착한 짓 → 나쁜 짓 → 산타 판정이고, 숫자와 기록은 그 앞의 도입부다(리캡 덱 설계, 2026-12-15).
- * 숫자 카드, 기록 카드(입버릇, 시간대, 날짜, 스타일 가운데 데이터가 받쳐 주는 것), 착한 짓 카드(선물 덱은 이유, 컷 아래 덱은 살아남은 말),
+ * 리캡 카드 덱의 순서. 카드 종류 순서를 정하는 유일한 곳이다. 덱의 뼈대는 착한 짓 → 나쁜 짓 → 산타 판정이고, 숫자 카드 한 장이 그 앞의 도입부다(리캡 덱 설계, 2026-12-15).
+ * 숫자 카드(입버릇 TOP 5와 시간대 기록을 함께 싣는다, [INTRO_KINDS]), 착한 짓 카드(선물 덱은 이유, 컷 아래 덱은 살아남은 말),
  * 나쁜 짓 카드(깎인 말, [RoastEvidences.forRecap]), 캐릭터 카드, 판정(미니 컷 표를 싣는다), 결론(요약) 순이다.
- * 조서 집계가 없으면 숫자·기록 카드가 빠지고, 특징도 캐릭터 한 줄도 없으면 캐릭터 카드가 빠진다.
+ * 조서 집계가 없으면 숫자 카드가 빠지고, 특징도 캐릭터 한 줄도 없으면 캐릭터 카드가 빠진다.
  * 덱은 [MAX_DECK_CARDS]장을 넘지 않고(2026-12-15 오너 요구 "국밥처럼 채워"로 11장에서, "착한 짓 나쁜 짓 항목 더"로 15장에서 늘렸다), 말수 적은 사람([RecapNumbers.isQuiet])은 [MAX_QUIET_DECK_CARDS]장을 넘지 않는다.
- * 착한 짓·나쁜 짓 카드가 먼저 자리를 잡고, 남는 자리만큼 기록 카드를 많아야 [MAX_STAT_CARDS]장, 우선순위(입버릇, 시간대, 날짜, 스타일)로 싣는다.
- * 헤비 사용자는 숫자 1 + 기록 4 + 착한 짓 4·나쁜 짓 4 + 캐릭터·판정·결론 3 = 16장이다.
- * 기록 카드는 데이터가 받쳐 줄 때만 생기고(큰 값과 설명 한 줄이 없으면 뺀다, [RecapStat.isShowable]) 상한보다 적을 수 있다.
- * 숫자·기록 카드에는 보조 사실을 두세 줄씩 나눠 싣고([RecapDetails]), 덱 되풀이 상한([RecapRepeatBudget])으로 대표 입버릇이 두 장 넘게 나오지 않게 한 뒤,
+ * 기록 카드(STAT)는 2026-12-15 오너 요구("가장 불탔던 하루, 말풍선 평균 길이 빼고 그 앞 세 장을 하나로")로 덱에 싣지 않는다.
+ * 헤비 사용자는 숫자 1 + 착한 짓 4·나쁜 짓 4 + 캐릭터·판정·결론 3 = 12장이다.
+ * 입버릇·시간대 기록은 데이터가 받쳐 줄 때만 숫자 카드에 붙는다(큰 값과 설명 한 줄이 없으면 뺀다, [RecapStat.isShowable]).
+ * 숫자 카드에는 보조 사실을 많아야 [RecapNumbersCard.MAX_DETAILS]줄 싣고([RecapDetails]), 덱 되풀이 상한([RecapRepeatBudget])으로 대표 입버릇이 두 장 넘게 나오지 않게 한 뒤,
  * 그래도 넘치면 그 입버릇이 든 카드를 뒤에서부터 뺀다(쪽의 하나뿐인 근거 카드는 기록 카드보다 늦게 뺀다). 말풍선도 칩도 없는 근거 카드는 뺀다.
  * 조서 집계가 있으면 착한 짓·나쁜 짓 쪽마다 [RoastEvidences.MAX_PER_SIDE]장이 안 되는 자리를 서버 카드 후보([RoastContent.spares], 서버가 센 칩과 대체 문장)로 채운다.
  * 후보가 모자라면 그만큼 적게 싣는다(숫자를 지어내지 않는다).
@@ -70,11 +70,11 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         /** 결론 카드의 착한 짓·나쁜 짓 요약 목록(top_nice, top_naughty)에 싣는 쪽마다의 카드 수 상한. */
         const val TOP_PICKS = 3
 
-        /** 기록 카드 뒤에 늘 붙는 캐릭터·판정·결론 카드 수. 캐릭터 카드가 빠지는 옛 결과는 한 자리가 남지만 기록 카드도 없다. */
-        private const val TAIL_CARDS = 3
-
-        /** 기록 카드 장수 상한. Wrapped처럼 한 장에 기록 하나를 싣는다. */
-        const val MAX_STAT_CARDS = 4
+        /**
+         * 도입부 숫자 카드에 합쳐 싣는 기록 종류(입버릇 TOP 5, 시간대). 2026-12-15 오너 요구("가장 불탔던 하루, 말풍선 평균 길이 빼고 그 앞 세 장을 하나로")로
+         * 기록 카드를 덱에서 빼고, 날짜·스타일 기록은 캐릭터 특징과 결론 요약 재료로만 쓴다.
+         */
+        private val INTRO_KINDS = setOf(RecapStatKind.HABIT, RecapStatKind.TIME)
 
         /**
          * 판정 [gift], 덱에 맞춘 팩폭 내용 [content], 꾸밈 값 [profile], 선물 도착 예정 시각 [eta]로 덱을 만든다. [seed]는 참가자마다 다른 값으로,
@@ -102,7 +102,7 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             val spares = content.spares?.toList().orEmpty()
             val picked = content.evidence.forRecap(gift.passed, content.conclusion?.heroChipKey).toList().filterNot(::isMissedHabit)
             val evidence = withSpareSides(picked, spares.filter { card -> RoastEvidences.limitOf(card.kind, gift.passed) > 0 }, heroWordsOf(allStats, content))
-            val shown = allStats.limitedTo(statRoomOf(numbers, (if (numbers == null) 0 else 1) + evidence.size))
+            val shown = RecapStats(allStats.toList().filter { stat -> stat.kind in INTRO_KINDS })
             val summary = RecapSummary(
                 shown, allStats.except(shown), numbers, stats?.extraFacts().orEmpty(), evidence.map(RoastEvidence::chipKey).toSet(), content.conclusion?.heroChipKey,
             )
@@ -115,13 +115,12 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
                 )
             }
             val details = RecapDetails(stats?.detailFacts().orEmpty(), usedKeysOf(shown, summary, evidence), heroWords.toSet())
-            val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed, details.next(null, NUMBERS_KEYS)) })
-            val statCards = shown.toList().map { stat -> RecapStatCard.of(stat, details.next(stat.kind, stat.coveredKeys())) }
+            val head = listOfNotNull(numbers?.let { found -> RecapNumbersCard.of(found, groupChat, seed, details.next(null, NUMBERS_KEYS + shown.coveredKeys()), shown) })
             val verdict = RecapVerdictCard.of(gift, content.verdictLine.text, eta)
             val tail = evidence.mapIndexed { position, item -> evidenceCard(item, evidence.take(position)) } +
                 listOfNotNull(persona, verdict, conclusion?.copy(deliveryLabel = verdict.deliveryLabel))
             val serverMade = replacements.plus(serverTextsOf(content, rank))
-            val budgeted = RecapRepeatBudget(heroWords, serverMade, groupChat == false, sceneWordsOf(evidence, heroWords)).applyTo(head + statCards + tail)
+            val budgeted = RecapRepeatBudget(heroWords, serverMade, groupChat == false, sceneWordsOf(evidence, heroWords)).applyTo(head + tail)
             val cards = RecapFactBudget.applyTo(RecapPlainLines(serverMade, seed, stats?.let { builder -> builder::accepts } ?: { true }).applyTo(budgeted))
             val deckLimit = if (numbers?.isQuiet() == true) MAX_QUIET_DECK_CARDS else MAX_DECK_CARDS
             return RecapCards(withSides(cards, heroWords, spares, deckLimit).mapIndexed { index, card -> card.at(index) }, groupChat == false)
@@ -284,10 +283,8 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             return texts + listOfNotNull(finalLine) + lines
         }
 
-        /** 숫자 카드가 보여 주는 사실 key(말풍선 수, 최장 연속, 방 지분·순위). 숫자 카드 보조 사실에서 뺀다. */
-        private val NUMBERS_KEYS = setOf(
-            DossierMetric.MESSAGE_COUNT.key, RecapDetailFacts.STREAK_KEY, RecapNumbers.ROOM_SHARE_KEY, RecapDetailFacts.ROOM_RANK_KEY,
-        )
+        /** 숫자 카드가 보여 주는 사실 key(말풍선 수, 최장 연속, 방 지분). 숫자 카드 보조 사실에서 뺀다. */
+        private val NUMBERS_KEYS = setOf(DossierMetric.MESSAGE_COUNT.key, RecapDetailFacts.STREAK_KEY, RecapNumbers.ROOM_SHARE_KEY)
 
         /** 덱에서 보조 사실 말고 이미 사실을 보여 준 자리의 key(기록 카드마다, 요약 칸·특징, 근거 칩, 숫자 카드). 카드마다 한 번씩 센다. */
         private fun usedKeysOf(shown: RecapStats, summary: RecapSummary, evidence: List<RoastEvidence>): List<String> =
@@ -334,12 +331,6 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
 
         /** 대표 말로 세는 칩 이름의 최소 길이. 'ㅋ'처럼 짧은 이름은 다른 글에 흔히 섞인다. */
         private const val MIN_LABEL_WORD = 3
-
-        /** 기록 카드 자리. 덱 상한(말수 적은 사람은 [MAX_QUIET_DECK_CARDS])에서 앞뒤 카드 [others]장과 캐릭터·판정·결론을 뺀 만큼, 많아야 [MAX_STAT_CARDS]장이다. */
-        private fun statRoomOf(numbers: RecapNumbers?, others: Int): Int {
-            val deckLimit = if (numbers?.isQuiet() == true) MAX_QUIET_DECK_CARDS else MAX_DECK_CARDS
-            return (deckLimit - others - TAIL_CARDS).coerceAtMost(MAX_STAT_CARDS)
-        }
 
         /**
          * 결론 카드. 대표 칩이 덱의 다른 카드에 이미 나왔으면 대표 칩 자리에 덜 쓴 다른 사실을 싣는다([RecapSummary.spareHeroFact]). 저장한 결론이 없으면 null이다.

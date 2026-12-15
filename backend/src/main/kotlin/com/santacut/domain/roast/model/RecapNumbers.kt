@@ -37,20 +37,17 @@ data class RecapNumbers(
 
     /**
      * 비교 한 줄. 방 집계 [room]이 있으면 같은 방과 견준다(13차 판정이 가장 크게 본 개선). 방 평균은 본인을 뺀 사람들의 한 사람 평균이다([RoomStats.averageMultipleOf]).
-     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다)이다. 여럿이면 방 순위("이 방 참여자 6명 중 2위")를 늘 붙인다(오너 규칙: 순위는 늘 보인다, 15차 리뷰).
-     * 방 평균의 [ChipNote.ofRoomAverage] 배수가 되면 분모를 밝힌 "나를 뺀 4명 평균의 2.4배 · 이 방 참여자 5명 중 1위", 방 평균 이상이면 "단톡 지분 41% · 이 방 참여자 6명 중 2위",
-     * 방 평균보다 적게 보냈으면 지분 대신 축하 톤의 짝 문구를 붙인 "이 방 참여자 6명 중 5위 · 말은 아껴 씀"이다. 방 순위의 모집단은 분석 기간에 한 번이라도 말한 사람([RoomStats.memberCount])이고
-     * "이 방 참여자"로 밝혀 상단 바의 산타컷 참가자 순위와 가른다. 방 집계가 없으면 견줄 실제 집단이 없어 null이다(손으로 정한 기준 분포와는 견주지 않는다).
+     * 둘이 나눈 대화면 "대화의 58%가 내 말"(1~99%로 자른다)이다. 여럿이면 방 평균의 [ChipNote.ofRoomAverage] 배수가 되면 분모를 밝힌 "나를 뺀 4명 평균의 2.4배",
+     * 방 평균 이상이면 "단톡 지분 41%"이고, 방 평균보다 적게 보냈으면 축하하는 자리라 비운다. 방 집계가 없으면 견줄 실제 집단이 없어 null이다(손으로 정한 기준 분포와는 견주지 않는다).
+     * 순위는 덱 어디서나 산타컷 참가자 순위('참가자 4명 중 2등', 카드 상단 바) 하나만 쓴다. 이슈 #260 전에는 방 말풍선 순위('이 방 참여자 3명 중 2위')를 함께 붙여
+     * 같은 덱에 기준이 다른 두 순위가 섞였다.
      */
     fun comparison(): String? {
         val found = room ?: return null
         val share = sharePercent() ?: return null
         if (found.isPair()) return PAIR_SHARE_PREFIX + share + PERCENT_UNIT + PAIR_SHARE_SUFFIX
-        val rank = ROOM_PREFIX + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX
-        val multiple = found.averageMultipleOf(messageCount) ?: return rank
-        if (multiple < AT_AVERAGE) return rank + RANK_JOIN + QUIET_RANK_NOTE
-        ChipNote.ofRoomAverage(multiple, found)?.let { note -> return note + RANK_JOIN + rank }
-        return GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT + RANK_JOIN + rank
+        val multiple = found.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE } ?: return null
+        return ChipNote.ofRoomAverage(multiple, found) ?: (GROUP_SHARE_LABEL + SPACE + share + PERCENT_UNIT)
     }
 
     /**
@@ -106,7 +103,6 @@ data class RecapNumbers(
         val multiple = group?.averageMultipleOf(messageCount)?.takeIf { value -> value >= AT_AVERAGE }
         return Slots.of(
             VolumeBucket.COUNT to bigValue(),
-            VolumeBucket.RANK to group?.let { found -> ROOM_PREFIX + found.memberCount + RANK_INFIX + found.selfRank + RANK_SUFFIX },
             VolumeBucket.SHARE to sharePercent()?.takeIf { multiple != null }?.let { share -> share.toString() + PERCENT_UNIT },
             VolumeBucket.STREAK to streakValue(),
         )
@@ -153,7 +149,6 @@ data class RecapNumbers(
 
     companion object {
         /** 방 평균보다 적게 보낸 사람의 순위 뒤에 붙는 짝 문구. 순위를 깎아내리는 말로 읽히지 않게 한다. */
-        private const val QUIET_RANK_NOTE = "말은 아껴 씀"
         private const val MIN_SHARE_PERCENT = 1
 
         /** 방 평균과 같은 배수. 이보다 적게 보냈으면 단톡 지분을 싣지 않는다. */
@@ -175,14 +170,10 @@ data class RecapNumbers(
 
         /** [text]가 둘이 나눈 대화의 내 말 지분("대화의 58%가 내 말", "내 말 지분 58%")을 품는지. 공유 링크에서 뺄 때 쓴다. */
         fun isPairShare(text: String): Boolean = PAIR_SHARE_SUFFIX in text || PAIR_SHARE_LABEL in text
-        private const val RANK_JOIN = " · "
         /**
          * 방 순위 앞말. 상단 바의 산타컷 참가자 순위('참가자 4명 중 4등')와 헷갈리지 않게 방 순위임을 밝히고(16차 프론트 확인),
          * 모집단이 분석 기간에 이 방에서 한 번이라도 말한 사람임을 밝힌다(2026-12-10).
          */
-        private const val ROOM_PREFIX = "이 방 참여자 "
-        private const val RANK_INFIX = "명 중 "
-        private const val RANK_SUFFIX = "위"
 
         /** 연속 한 줄에 찍는 일수 상한. 세 자리면 가장 긴 문구도 20자 안이다. */
         private const val MAX_SHOWN_DAYS = 999

@@ -38,12 +38,12 @@ class RecapNiceNaughtyDeckTest {
     private val fallback = TestRoasts.catalog.fallback
 
     @Test
-    fun `선물 덱은 숫자, 기록 넷, 착한 짓 넷, 나쁜 짓 셋, 캐릭터, 판정, 결론 순이고 18장을 넘지 않는다`() {
+    fun `선물 덱은 숫자, 착한 짓 넷, 나쁜 짓 셋, 캐릭터, 판정, 결론 순이고 18장을 넘지 않는다`() {
         val result = resultOf(GIFT, cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 3), numbers = NUMBERS, stats = RICH)
         val kinds = result.cards.values.map { card -> card.kind.name }
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "REASON", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "REASON", "REASON", "REASON", "REASON", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             kinds,
         )
         assertTrue(kinds.size <= RecapCards.MAX_DECK_CARDS)
@@ -161,15 +161,31 @@ class RecapNiceNaughtyDeckTest {
     }
 
     @Test
-    fun `기록 카드는 많아야 네 장이고 입버릇·시간대·날짜·스타일 순으로 고른다`() {
+    fun `2026-12-15 오너 요구 - 기록 카드 없이 숫자 카드 한 장이 입버릇 TOP 5와 시간대 한 줄을 함께 싣는다`() {
         val result = resultOf(GIFT, cards(EvidenceKind.REASON, 1), numbers = NUMBERS, stats = RICH)
-        val stats = result.cards.values.filterIsInstance<RecapStatCard>()
         val all = RICH.cards(true, 0, Int.MAX_VALUE).toList()
+        val habit = all.first { stat -> stat.kind == RecapStatKind.HABIT }
+        val time = all.first { stat -> stat.kind == RecapStatKind.TIME }
+        val numbers = result.cards.values.filterIsInstance<RecapNumbersCard>().single()
 
-        assertTrue(all.size > RecapCards.MAX_STAT_CARDS, "재료는 다섯 장이 나온다: ${all.map { stat -> stat.kind }}")
-        assertEquals(RecapCards.MAX_STAT_CARDS, stats.size)
-        assertEquals(listOf("TIME", "HABIT", "DAYS", "STYLE"), stats.map(RecapStatCard::stat))
-        assertTrue(stats.all { card -> card.bigValue.isNotBlank() && listOfNotNull(card.caption, card.comparison, card.secondaryLine, card.santaAside).any(String::isNotBlank) })
+        assertTrue(result.cards.values.none { card -> card is RecapStatCard }, result.cards.values.map { card -> card.kind.name }.toString())
+        assertEquals(0, numbers.index)
+        assertEquals(habit.ranking, numbers.ranking)
+        assertTrue(numbers.ranking.isNotEmpty())
+        assertEquals(time.bigValue, numbers.peakValue)
+        assertEquals(time.bigValue + listOfNotNull(time.caption).joinToString("") { caption -> " · $caption" }, numbers.peakLine)
+        assertEquals("bar24", numbers.chart?.type)
+        assertTrue(numbers.details.size <= RecapNumbersCard.MAX_DETAILS, numbers.details.toString())
+    }
+
+    @Test
+    fun `입버릇·시간대 기록이 없으면 숫자 카드는 순위와 시간대 칸이 빈 옛 숫자 카드다`() {
+        val numbers = resultOf(GIFT, cards(EvidenceKind.REASON, 1), numbers = NUMBERS).cards.values.filterIsInstance<RecapNumbersCard>().single()
+
+        assertTrue(numbers.ranking.isEmpty())
+        assertNull(numbers.peakValue)
+        assertNull(numbers.peakLine)
+        assertNull(numbers.chart)
     }
 
     @Test

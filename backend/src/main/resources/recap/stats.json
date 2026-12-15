@@ -486,9 +486,9 @@
     "하루 {busiest}"
    ],
    "captions": [
-    "{month}의 어느 날이었음",
-    "{month}에 찍힌 올해 최고 기록",
-    "{month} 그날은 할 말이 많았음"
+    "{busiest_date}, 올해 제일 바빴던 날",
+    "{busiest_date}에 찍힌 올해 최고 기록",
+    "{busiest_date} 그날은 할 말이 많았음"
    ],
    "secondary": [
     "올해 출석 {active}"
@@ -514,9 +514,9 @@
     "하루 {busiest}"
    ],
    "captions": [
-    "{month}의 어느 날이었음",
-    "{month} 어느 날, 엄지가 폭주함",
-    "{month} 그날은 할 말이 많았음"
+    "{busiest_date}, 올해 제일 바빴던 날",
+    "{busiest_date} 어느 날, 엄지가 폭주함",
+    "{busiest_date} 그날은 할 말이 많았음"
    ],
    "secondary": [
     "올해 출석 {active}"
@@ -542,9 +542,9 @@
     "하루 {busiest}"
    ],
    "captions": [
-    "{month}의 어느 날이었음",
-    "{month} 어느 날, 엄지가 폭주함",
-    "{month} 그날 기록이 아직 안 깨짐"
+    "{busiest_date}, 올해 제일 바빴던 날",
+    "{busiest_date} 어느 날, 엄지가 폭주함",
+    "{busiest_date} 그날 기록이 아직 안 깨짐"
    ],
    "secondary": [
     "올해 출석 {active}"

@@ -270,11 +270,14 @@ data class RoastRules(
      * 고른 말풍선을 보낸 시 [sentHour]를 알면 그 시간대가 받쳐 주는 시각 말('새벽 두 시')은 빼고 본다([ClockPhrase]).
      * 근거 글 [sources](칩 값, 고른 말풍선, 그 앞뒤 본인 메시지)에 그대로 있는 숫자·셈말은 지어낸 수가 아니라 빼고 본다('프레임 144' 말풍선의 144).
      * 숫자는 앞뒤에 다른 숫자가 붙지 않은 통째로 같아야 한다('53번' 칩이 '5번'을 받쳐 주지 않는다).
+     * 횟수·개수 단위([COUNT_UNIT])가 붙은 수('6회', '하루 6개')는 근거 글에도 같은 수에 횟수·개수 단위가 붙어 있어야 받는다(이슈 #260).
+     * 앞뒤 창의 '6시'가 '하루 6개'를, '1시'가 'ㄱ? 1회'를 받쳐 주어 서버가 센 값과 다른 횟수가 카드에 실렸다.
      */
     fun numberIn(text: String, sentHour: Int? = null, sources: List<String> = emptyList()): String? {
         val allowed = allowedNumbers.replace(ClockPhrase.withoutSupported(text, sentHour), "")
         val stripped = DIGIT_RUN.replace(allowed) { run ->
-            val whole = Regex("(?<![0-9０-９,])" + Regex.escape(run.value) + "(?![0-9０-９,])")
+            val counted = COUNT_UNIT_AHEAD.containsMatchIn(allowed.substring(run.range.last + 1))
+            val whole = Regex("(?<![0-9０-９,])" + Regex.escape(run.value) + "(?![0-9０-９,])" + if (counted) COUNT_UNIT.pattern else "")
             if (sources.any(whole::containsMatchIn)) "" else run.value
         }
         return numbers.findAll(stripped).map { match -> match.value }
@@ -888,6 +891,12 @@ data class RoastRules(
 
         private val TRAILING_PERIOD = Regex("[\\s.]+$")
         private val DIGIT_RUN = Regex("[0-9０-９][0-9０-９,]*")
+
+        /** 수 바로 뒤의 횟수·개수 단위(이슈 #260). 날짜('18일'), 시각('7시'), 달('6개월')은 대화에 나온 수를 옮겨 써도 되어 넣지 않는다. */
+        private val COUNT_UNIT = Regex("\\s?(?:개(?!월)|번|회|자|장|명|위|등|배|연타|%|퍼센트)")
+
+        /** 글 맨 앞의 [COUNT_UNIT]. */
+        private val COUNT_UNIT_AHEAD = Regex("^" + COUNT_UNIT.pattern)
         private const val FULL_NAME = 3
         private const val MIN_OWNED_STEM = 2
 
