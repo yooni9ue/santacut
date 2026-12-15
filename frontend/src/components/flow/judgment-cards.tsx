@@ -45,6 +45,8 @@ function speakerLabel(speaker: unknown, mask: boolean, self = false) {
   return mask ? "○○" : label;
 }
 const beat = (seconds: number) => ({ "--beat": `${seconds}s` }) as CSSProperties;
+const weightPercent = (weight: number, weightSum: number | null | undefined) =>
+  weightSum && weightSum > 0 && weightSum !== 100 ? Number(((weight * 100) / weightSum).toFixed(1)) : weight;
 const bigSize = (value: string) => { const length = Array.from(value).length; return length > 8 ? "is-long" : length > 5 ? "is-medium" : ""; };
 const giftOf = (card: { gift_eligible?: boolean | null; verdict_word?: string | null }) =>
   typeof card.gift_eligible === "boolean" ? card.gift_eligible : text(card.verdict_word) !== "나쁜 아이";
@@ -114,7 +116,7 @@ function Body({ card, tone, options, deck }: { card: JudgmentCard; tone: RecapTo
         <Big value={total} unit="점" at={0.2} />
         {gap && <p className="flow-judge-line flow-beat" style={beat(0.6)}>선물 컷 {count(card.cut) ?? 65}점과 {gap}점 차이</p>}
         {items.length > 0 && <ol className="flow-judge-ledger flow-beat" style={beat(0.9)} aria-label="점수 항목">{items.map((item, index) => <li key={`${item.name}-${index}`}>
-          <span>{item.name}</span><em>{item.score} × {item.weight}%</em><b>{typeof item.contribution === "number" ? item.contribution.toFixed(2) : item.contribution}</b>
+          <span>{item.name}</span><em>{item.score} × {weightPercent(item.weight, card.weight_sum)}%</em><b>{typeof item.contribution === "number" ? item.contribution.toFixed(2) : item.contribution}</b>
         </li>)}</ol>}
         {excluded.length > 0 && <p className="flow-judge-small flow-beat" style={beat(1.1)}>{excluded.map(item => `${item.name} 제외${text(item.reason) ? `(${text(item.reason)})` : ""}`).join(" · ")}</p>}
         {text(card.formula) && <p className="flow-judge-formula flow-beat" style={beat(1.2)}>{text(card.formula)}</p>}
