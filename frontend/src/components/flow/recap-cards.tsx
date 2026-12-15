@@ -303,8 +303,11 @@ export function RecapFace({ card, deckRank, skin, pending, live = false }: { car
   return <>
     <div className="flow-recap-card-top"><span>산타컷</span>{card.kind === "CONCLUSION" ? <span>2026 RECAP</span> : <RankText label={rank} pending={pending} />}</div>
     {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{recapCardName(card)}</span></p>
-      : <p className="flow-recap-kicker">{recapCardName(card)}</p>}
-    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} /></div>
+      : card.kind !== "CONCLUSION" && <p className="flow-recap-kicker">{recapCardName(card)}</p>}
+    <div className="flow-recap-copy">
+      {card.kind === "CONCLUSION" && <p className="flow-recap-kicker">{recapCardName(card)}</p>}
+      <RecapContent card={card} rank={rank} pending={pending} live={live} />
+    </div>
     {side ? <div className="flow-recap-art is-side" aria-hidden="true">{side === "NICE" ? <GiftArt /> : <CoalArt />}</div>
       : card.kind !== "CUTLINE" && card.kind !== "CONCLUSION" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
     <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
