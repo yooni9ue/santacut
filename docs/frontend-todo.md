@@ -193,6 +193,12 @@
 
 ## 완료
 
+- [x] **공유 링크 페이지를 결과 화면과 같은 모양으로**(2026-12-15, 오너 요구, `feat/share-page-like-result`): 오너 요구는 "링크로 공유하기 페이지를 본 결과페이지랑 똑같이 생기도록, 단 본 결과페이지는 절대로 건드리지 마"였다. `/s/{token}`을 프론트 화면(`app/(flow)/s/[token]/page.tsx`)으로 옮겼다. 결과 화면의 틀(`FlowFrame`), 카드 얼굴(`JudgmentFace`, `RecapFace`), 진행 막대·자동 넘김·스와이프를 그대로 쓴다. 새 덱 컴포넌트(`shared-deck.tsx`)는 읽기 전용이라 톤 토글, 카드 저장·공유, 이름 가리기·인용문 숨기기, 링크 관리가 없다. 결과 화면 파일은 한 줄도 바꾸지 않았다.
+  - 데이터: 새 API `GET /v1/public/shares/{token}`([API 가이드](api/frontend-api-guide.md))을 서버에서 읽는다. 링크 미리보기 메타 태그(제목·설명·1200×630 이미지)는 `generateMetadata`가 백엔드 페이지와 같은 문구로 만든다. 이미지는 여전히 백엔드의 `/s/{token}/image.png`다.
+  - 라우팅: `next.config.ts`의 `/s/:path*` rewrite를 `fallback`으로 옮겼다. 화면이 있는 `/s/{token}`은 프론트가 받고, `image.png`와 글꼴은 백엔드가 받는다.
+  - 남은 차이: 표지 카드가 없고 톤은 매운맛으로 고정이다. 21판 전에 만든 심판 덱 링크에는 구조 값이 없어 막대·표 자리가 빈다(다시 공유하면 채워진다). 링크가 없을 때 안내 화면은 같지만 응답 코드는 `200`이다.
+  - 테스트: `shared-result-screen.test.tsx`, `next-config.test.ts`.
+
 - [x] **덱 도입부를 한 장으로**(2026-12-15, 오너 요구, `fix/issue-260`): 새 덱은 기록 카드(`STAT`) 없이 숫자 카드 한 장으로 시작한다. 숫자 카드가 입버릇 TOP 5(`ranking`, `phrase_facts`의 처음 쓴 때 포함)와 시간대 한 줄(`peak_line`)을 함께 그린다. 320px에 맞추려고 숫자 카드에는 막대 그래프를 그리지 않는다. `drawableRecap`이 `phrase_facts`를 순위가 있는 `NUMBERS` 카드에도 붙인다. `STAT` 카드가 든 옛 덱은 그대로 그린다.
 - [x] **카드 숫자·날짜 바로잡기 화면 몫**(2026-12-15, 이슈 #260, `fix/issue-260`): 입버릇 기록 카드 TOP 5 줄마다 `phrase_facts`의 처음 쓴 때와 말을 붙이고, 목록 아래에 세는 기준("나온 자리를 모두 센 값")을 찍는다. `drawableRecap`이 응답의 `phrase_facts`를 그 카드로 옮긴다. 분석 범위의 2026년 첫 메시지 뒤에는 `first_message_speaker`(`상대1` 등)를 붙인다. 결론 카드 착한 짓·나쁜 짓 칸의 접근성 이름도 실제 줄 수(`TOP 1`)에 맞췄다. 숫자 카드 비교의 방 순위는 서버가 빼서 프론트 작업이 없다. 테스트: `recap-cards.test.tsx`, `result-disclosure.test.tsx`.
 
