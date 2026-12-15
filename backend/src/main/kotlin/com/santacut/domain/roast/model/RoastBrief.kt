@@ -539,6 +539,10 @@ class RoastBrief(
     /** [lineId]번 본인 줄을 보낸 시(0~23, 한국 시각). 보낸 시각을 모르면 null이다. 근거 한 줄의 시각 말을 받쳐 줄 때 쓴다([ClockPhrase]). */
     fun hourOfLine(lineId: Int?): Int? = lineId?.let(lineQuotes::lineOf)?.localTime?.hour
 
+    /** [lineId]번 줄과 그 앞뒤 창 메시지를 보낸 날(이슈 #260). 근거 한 줄의 `N월 N일`은 이 날만 쓸 수 있다. 줄이 없으면 빈 집합이다. */
+    fun sceneDaysOf(lineId: Int?): Set<MonthDay> =
+        listOfNotNull(lineId?.let(lineQuotes::lineOf)?.localTime?.let(MonthDay::from)).toSet() + contexts.daysOf(lineId)
+
     /**
      * 떨어진 근거 카드 [draft]를 지우지 않고 바꿔 끼울 칩 key(13차). 그 카드 종류에 쓸 수 있고, 같은 말풍선(없으면 말풍선 없이 쓰는 칩)에 맞고,
      * 덱이 이미 쓴 칩 [used]가 아니며, 고마워 칩·횟수 적은 칩이 아닌 칩이다. 입버릇 칩을 먼저 본다.

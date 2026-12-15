@@ -54,51 +54,48 @@ class RecapResultTest {
     }
 
     @Test
-    fun `헤비 선물 덱은 숫자, 기록 셋, 착한 짓 넷, 나쁜 짓 셋, 캐릭터, 판정, 결론으로 열네 장이다`() {
+    fun `헤비 선물 덱은 숫자, 착한 짓 넷, 나쁜 짓 셋, 캐릭터, 판정, 결론으로 열한 장이다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 3), numbers = NUMBERS, stats = HEAVY)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "REASON", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "REASON", "REASON", "REASON", "REASON", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
-        assertEquals(listOf("TIME", "HABIT", "DAYS"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat))
         assertEquals((0 until HEAVY_DECK).toList(), result.cards.values.map(RecapCard::index))
     }
 
     @Test
-    fun `16차 리뷰 H2 - 기록 재료가 넉넉한 헤비 덱도 기록 카드는 네 장이고 서로 다른 지표다`() {
+    fun `기록 재료가 넉넉한 헤비 덱도 기록 카드 없이 날짜·스타일 기록은 덱에 싣지 않는다`() {
         val rich = TestRecapStats.builderOf(TestRecapStats.heavy.copy(style = MessageStyle(RICH_AVG, RICH_SHORT, RICH_BURST_AVG, RICH_BURST, RICH_QUESTION, RICH_EXCLAIM, RICH_LONGEST)))
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2), numbers = NUMBERS, stats = rich)
-        val stats = result.cards.values.filterIsInstance<RecapStatCard>()
 
         assertTrue(result.cards.values.size <= RecapCards.MAX_DECK_CARDS, result.cards.values.map { card -> card.kind.name }.toString())
-        assertEquals(RecapCards.MAX_STAT_CARDS, stats.size, stats.map(RecapStatCard::metricKey).toString())
-        assertEquals(stats.size, stats.map(RecapStatCard::metricKey).toSet().size, "기록 카드는 서로 다른 지표다")
+        assertTrue(result.cards.values.none { card -> card is RecapStatCard })
+        assertEquals("NUMBERS", result.cards.values.first().kind.name)
     }
 
     @Test
-    fun `헤비 컷 아래 덱은 숫자, 기록 셋, 착한 짓(살아남은 말) 둘, 나쁜 짓(깎인 말) 셋, 캐릭터, 판정, 결론이다`() {
+    fun `헤비 컷 아래 덱은 숫자, 착한 짓(살아남은 말) 둘, 나쁜 짓(깎인 말) 셋, 캐릭터, 판정, 결론이다`() {
         val result = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 3) + cards(EvidenceKind.KEEP, 2), numbers = NUMBERS, stats = HEAVY)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "KEEP", "KEEP", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "KEEP", "KEEP", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
     }
 
     @Test
-    fun `말수 적은 사람은 착한 짓·나쁜 짓이 여덟 장이면 기록 카드를 두 장까지만 실어 덱이 열네 장을 넘지 않는다`() {
+    fun `말수 적은 사람도 착한 짓·나쁜 짓 여덟 장을 싣고 기록은 숫자 카드에 합쳐 덱이 열네 장을 넘지 않는다`() {
         val stats = TestRecapStats.builderOf(TestRecapStats.quiet)
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 4), numbers = QUIET, stats = stats)
 
-        assertTrue(stats.cards(null, 0, RecapCards.MAX_STAT_CARDS).size() >= 2)
+        assertTrue(stats.cards(null, 0, Int.MAX_VALUE).size() >= 2)
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT") + List(4) { "REASON" } + List(4) { "CUT" } + listOf("PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS") + List(4) { "REASON" } + List(4) { "CUT" } + listOf("PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
             "2026-12-15: 착한 짓·나쁜 짓 여덟 장을 싣고 말수 적은 덱 상한을 열네 장으로 늘렸다",
         )
-        assertEquals(RecapCards.MAX_QUIET_DECK_CARDS, result.cards.values.size)
-        assertEquals(listOf("TIME", "HABIT"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat).take(2), "15차: 말풍선 124개도 시간대 카드를 받는다")
+        assertNotNull(result.cards.values.filterIsInstance<RecapNumbersCard>().single().peakLine, "15차: 말풍선 124개도 시간대 기록을 받는다")
         assertTrue(result.cards.values.filterIsInstance<RecapPersonaCard>().single().traits.size in 2..3, "18차: 사실 문장과 겹친 특징은 사실 되풀이 상한이 덜어 낸다")
     }
 
@@ -117,7 +114,7 @@ class RecapResultTest {
         val result = resultOf(GIFT, "[90,80,70,50]", emptyList(), numbers = NUMBERS, stats = HEAVY, base = legacy)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "REASON", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
         result.cards.values.filterIsInstance<RecapPersonaCard>().single().personaLine?.let { line ->
@@ -199,7 +196,7 @@ class RecapResultTest {
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
 
         assertNull(persona.heroChipText)
-        assertNull(conclusion.heroChipText, "헤비 덱은 남은 사실이 모두 이미 두 장에 나와 대표 칩 자리를 비운다")
+        assertEquals("평균 11자", conclusion.heroChipText, "2026-12-15: 스타일 기록 카드가 빠져 덜 쓴 사실(평균 길이)이 대표 칩 자리에 온다")
     }
 
     @Test
@@ -237,11 +234,11 @@ class RecapResultTest {
 
         assertEquals(
             listOf(
-                RecapHighlightResult("말풍선", "3,412개"), RecapHighlightResult("최장 연속", "23일"), RecapHighlightResult("올해 ㅋㅎ", "4,210개"),
-                RecapHighlightResult("최고 연타", "17연타"), RecapHighlightResult("불탄 날", "하루 214개"),
+                RecapHighlightResult("말풍선", "3,412개"), RecapHighlightResult("최장 연속", "23일"), RecapHighlightResult("불탄 날", "하루 214개"),
+                RecapHighlightResult("올해 ㅋㅎ", "4,210개"), RecapHighlightResult("평균 길이", "11자"), RecapHighlightResult("출몰", "밤 11시"),
             ),
             conclusion.highlights.values,
-            "16차: 다섯째 칸부터는 특징에도 없는 사실로 채우고, 한 사실이 두 장을 넘지 않으면 다섯 칸에서 멈춘다",
+            "2026-12-15: 날짜·스타일 기록 카드가 빠져 그 사실로 요약 칸을 채우고, 숫자 카드에만 나온 시간대도 두 번째 자리로 싣는다",
         )
         assertTrue(legacy.cards.values.filterIsInstance<RecapConclusionCard>().single().highlights.values.isEmpty())
         assertTrue(legacy.toDeck().cards.convertEach { card -> card.highlights }.all { highlights -> highlights == null })
@@ -383,7 +380,7 @@ class RecapResultTest {
         val pending = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1), snapshot = null, participants = 0, numbers = numbers)
 
         val ranked = (gift.toDeck().cards.convertEach { card -> card } + coal.toDeck().cards.convertEach { card -> card })
-        assertEquals(RecapDeckKind.entries.toSet() - RecapDeckKind.CUTLINE, ranked.map { card -> card.kind }.toSet())
+        assertEquals(RecapDeckKind.entries.toSet() - RecapDeckKind.CUTLINE - RecapDeckKind.STAT - JUDGMENT_DECK_KINDS, ranked.map { card -> card.kind }.toSet(), "2026-12-15: 새 덱에는 기록 카드가 없다")
         assertTrue(ranked.all { card -> card.rankLabel == "참가자 ${PARTICIPANTS}명 중 ${RANK}등" }, ranked.toString())
         assertTrue(pending.toDeck().cards.convertEach { card -> card.rankLabel }.all { label -> label == RecapTopResult.PENDING_RANK })
         assertEquals(RecapTopResult.PENDING_RANK, RecapTopResult(null, null, null, true).cardLabel())
@@ -470,6 +467,9 @@ class RecapResultTest {
     private fun snapshot(rank: Int): ResultSnapshot = ResultSnapshot("s", "me", "me", rank, rank, AT, AT)
 
     companion object {
+        /** 심판 덱(3판) 카드 종류. 덱 2판 결과에는 없다. */
+        private val JUDGMENT_DECK_KINDS = RecapDeckKind.entries.dropWhile { kind -> kind != RecapDeckKind.JUDGMENT }.toSet()
+
         private const val GIFT = 7373
         private const val RANKED_FINAL = "'고마워' 남발로 {rank} 확정."
         private const val COAL = 4200
@@ -478,7 +478,7 @@ class RecapResultTest {
         private const val MIN_DECK = 2
         private val FACT = Regex("[0-9]|'[^']+'")
         private const val MAX_DECK = 15
-        private const val HEAVY_DECK = 14
+        private const val HEAVY_DECK = 11
         private const val RICH_AVG = 40.0
         private const val RICH_SHORT = 0.05
         private const val RICH_BURST_AVG = 6.0
@@ -486,10 +486,10 @@ class RecapResultTest {
         private const val RICH_QUESTION = 0.45
         private const val RICH_EXCLAIM = 0.35
         private const val RICH_LONGEST = 900
-        private const val HEAVY_HIGHLIGHTS = 5
+        private const val HEAVY_HIGHLIGHTS = 6
         private const val GIFT_GRADES = 6
         private val GRADE_SCORES = listOf(9500, 8000, 7000, 6000, 5200, 4000)
-        private val HEAVY_TRAITS = listOf("평균 11자", "밤 11시 출몰", "'ㄱㄱ' 141번")
+        private val HEAVY_TRAITS = listOf("출석 187일", "주로 금요일 출몰", "최고 17연타")
         private const val PERSONA_LINE = "새벽 두 시에 혼자 '빨리'를 외치는 사람."
         private val NUMBERS = RecapNumbers(3_412, null, 23)
         private const val PAIR_OTHERS = 3_000

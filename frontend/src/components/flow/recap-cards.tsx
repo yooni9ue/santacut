@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import { evidenceSide, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapResponse, type RecapSide, type RecapSlot } from "@/lib/results";
+import { evidenceSide, firstUseLabel, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type PhraseFact, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapResponse, type RecapSide, type RecapSlot } from "@/lib/results";
 
 type EvidenceCard = Extract<RecapCard, { kind: RecapEvidenceKind }>;
 export const isEvidence = (card: RecapCard): card is EvidenceCard => card.kind === "REASON" || card.kind === "CUT" || card.kind === "KEEP";
@@ -147,16 +147,31 @@ function Details({ items, step }: { items?: string[]; step: number }) {
   return <ul className="flow-recap-details flow-beat" style={after(step)} aria-label="보조 기록">{facts.map((fact, index) => <li key={`${fact}-${index}`}>{fact}</li>)}</ul>;
 }
 
-/** Catchphrase TOP 5 in the style of a music recap chart. The count (last word) sits on the right. */
-function Ranking({ items, step }: { items?: string[]; step: number }) {
+/**
+ * Catchphrase TOP 5 in the style of a music recap chart. The count (last word) sits on the right.
+ * With the recap's phrase facts (#260) each row also shows when that phrase was first used and the bubble it came in,
+ * and one line under the list says how the counts were made (every occurrence in my bubbles).
+ */
+function Ranking({ items, facts, step }: { items?: string[]; facts?: PhraseFact[]; step: number }) {
   const rows = (items ?? []).filter(Boolean).slice(0, 5);
   if (rows.length === 0) return null;
-  return <ol className="flow-recap-ranking flow-beat" style={after(step)} aria-label="입버릇 TOP 5">{rows.map((row, index) => {
-    const split = /^(.*\S)\s+(\S*\d\S*)$/.exec(row);
-    return <li key={`${row}-${index}`} className={index === 0 ? "is-top" : undefined}>
-      <b aria-hidden="true">{index + 1}</b>{split ? <><span>{split[1]}</span><em>{split[2]}</em></> : <span>{row}</span>}
-    </li>;
-  })}</ol>;
+  const firstOf = (row: string) => {
+    const phrase = /^'(.+)'/.exec(row)?.[1];
+    const fact = phrase ? facts?.find(item => item.phrase === phrase) : undefined;
+    const at = firstUseLabel(fact?.first_at);
+    return at ? `첫 ${at}${fact?.first_text ? ` '${fact.first_text}'` : ""}` : null;
+  };
+  return <>
+    <ol className="flow-recap-ranking flow-beat" style={after(step)} aria-label="입버릇 TOP 5">{rows.map((row, index) => {
+      const split = /^(.*\S)\s+(\S*\d\S*)$/.exec(row);
+      const first = firstOf(row);
+      return <li key={`${row}-${index}`} className={index === 0 ? "is-top" : undefined}>
+        <b aria-hidden="true">{index + 1}</b>{split ? <><span>{split[1]}</span><em>{split[2]}</em></> : <span>{row}</span>}
+        {first && <small>{first}</small>}
+      </li>;
+    })}</ol>
+    {facts?.length ? <p className="flow-recap-ranking-note flow-beat" style={after(step)}>횟수는 내 말풍선에 나온 자리를 모두 센 값</p> : null}
+  </>;
 }
 
 /** Card body. `live` turns on the reveal timeline; exports and tests pass false and get the final state. */
@@ -167,8 +182,11 @@ function RecapContent({ card, rank, pending, live, gift }: { card: RecapCard; ra
       <div className="flow-recap-burst flow-beat is-pop" style={beat(VALUE_AT)}><strong className={`flow-recap-big ${bigSize(card.big_value)}`}><CountUp text={card.big_value} animate={live} /></strong></div>
       {card.comparison && <p className="flow-recap-boxcap is-accent flow-beat" style={after(0)}>{card.comparison}</p>}
       {card.streak_line && <p className="flow-recap-streak flow-beat" style={after(1)}>{card.streak_line}</p>}
-      <Details items={card.details} step={2} />
-      {card.santa_aside && <p className="flow-recap-aside flow-beat" style={after(3)}>{card.santa_aside}</p>}
+      {/* Since 2026-12-15 the intro is one card: the catchphrase TOP 5 and the peak hour ride here; the bar chart is left out to keep it fitting at 320px. */}
+      <Ranking items={card.ranking} facts={card.phrase_facts} step={2} />
+      {card.peak_line && <p className="flow-recap-secondary flow-beat" style={after(3)}>{card.peak_line}</p>}
+      <Details items={card.details} step={4} />
+      {card.santa_aside && <p className="flow-recap-aside flow-beat" style={after(5)}>{card.santa_aside}</p>}
     </>;
     case "STAT": {
       const reveal = card.reveal === "COUNT_UP" ? "count-up" : card.reveal === "SLOT" ? "slot" : card.reveal === "FLIP" ? "flip" : "plain";
@@ -176,7 +194,7 @@ function RecapContent({ card, rank, pending, live, gift }: { card: RecapCard; ra
         <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
         <strong className={`flow-recap-big flow-beat is-${reveal} ${bigSize(card.big_value)}`} style={beat(VALUE_AT)}><CountUp text={card.big_value} animate={live && reveal === "count-up"} /></strong>
         {card.chart && <div className="flow-beat" style={after(0)}><BarChart chart={card.chart} /></div>}
-        <Ranking items={card.ranking} step={0} />
+        <Ranking items={card.ranking} facts={card.phrase_facts} step={0} />
         {card.caption && <p className="flow-recap-caption flow-beat" style={after(1)}>{card.caption}</p>}
         {card.comparison && <p className="flow-recap-boxcap is-accent flow-beat" style={after(2)}>{card.comparison}</p>}
         {card.secondary_line && <p className="flow-recap-secondary flow-beat" style={after(3)}>{card.secondary_line}</p>}
@@ -391,7 +409,7 @@ export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "REASON", "CUT", "KEEP",
 /** Article classes shared by the live card and the export copy so both paint the same skin. */
 export function recapCardClass(card: RecapCard, skin: string) {
   const stat = card.kind === "STAT" ? ` is-stat-${String(card.stat ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
-  const dense = (card.kind === "STAT" && ((card.ranking?.length ?? 0) > 0 || (card.details?.length ?? 0) > 1)) || (card.kind === "NUMBERS" && (card.details?.length ?? 0) > 1) ? " is-dense" : "";
+  const dense = (card.kind === "STAT" && ((card.ranking?.length ?? 0) > 0 || (card.details?.length ?? 0) > 1)) || (card.kind === "NUMBERS" && ((card.ranking?.length ?? 0) > 0 || (card.details?.length ?? 0) > 1)) ? " is-dense" : "";
   // One stat and nothing under it (no chart, no TOP 5, at most one fact) gets the big centred Wrapped layout.
   const solo = card.kind === "STAT" && !card.chart && !(card.ranking?.length) && (card.details?.length ?? 0) <= 1 ? " is-solo" : "";
   const side = isEvidence(card) ? ` is-side-${evidenceSide(card).toLowerCase()}` : "";

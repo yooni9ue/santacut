@@ -153,7 +153,7 @@ class RecapStatCopyTest {
             RecapSlot.PHRASE3 to phrase, RecapSlot.COUNT3 to count, RecapSlot.TOP_PHRASE to phrase, RecapSlot.TOP_COUNT to count,
             RecapSlot.LAUGH to "9,999개", RecapSlot.RUN to "999", RecapSlot.RUN_MONTH to "12월", RecapSlot.RUN_HOUR to "새벽 5시",
             RecapSlot.EMOJI to "👨‍👩‍👧‍👦", RecapSlot.EMOJI_COUNT to "9,999번", RecapSlot.EMOJI2 to "🎄", RecapSlot.EMOJI2_COUNT to "9,999번",
-            RecapSlot.BUSIEST to "9,999개", RecapSlot.MONTH to "12월", RecapSlot.ACTIVE to "366일", RecapSlot.WEEKDAY to "월", RecapSlot.VALUE to "100%",
+            RecapSlot.BUSIEST to "9,999개", RecapSlot.MONTH to "12월", RecapSlot.BUSIEST_DATE to "12월 31일", RecapSlot.ACTIVE to "366일", RecapSlot.WEEKDAY to "월", RecapSlot.VALUE to "100%",
             RecapSlot.CHIP to "한 번에 9.9개", RecapSlot.BURST to "999", RecapSlot.BURST_AVG to "99.9개", RecapSlot.AVG to "99.9자",
             RecapSlot.LONGEST to "9,999자", RecapSlot.KIND to "9,999번", RecapSlot.THANKS to "9,999개", RecapSlot.BUSY_MONTH to "12월",
             RecapSlot.BUSY_MONTH_COUNT to "9,999개",

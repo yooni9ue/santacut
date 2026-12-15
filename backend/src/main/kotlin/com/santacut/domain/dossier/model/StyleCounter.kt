@@ -36,14 +36,14 @@ class StyleCounter {
         if (message.asksQuestion()) questionCount++
     }
 
-    /** 앞뒤 공백을 뗀 글 메시지 [text]의 모양을 더한다. */
-    fun addText(text: String) {
+    /** 앞뒤 공백을 뗀 글 메시지 [text]의 모양을 더한다. 최장 길이는 링크를 뺀 글자 수 [typedLength]로 잰다(이슈 #260). */
+    fun addText(text: String, typedLength: Int = text.codePointCount(0, text.length)) {
         val length = text.codePointCount(0, text.length)
         textCount++
         totalLength += length
         if (length <= SHORT_LENGTH) shortCount++
         if (EXCLAIM in text) exclaimCount++
-        longest = maxOf(longest, length)
+        longest = maxOf(longest, typedLength)
     }
 
     /** 자리표시와 빈 메시지를 뺀 글 메시지 수. 밀도와 비율의 분모다. */

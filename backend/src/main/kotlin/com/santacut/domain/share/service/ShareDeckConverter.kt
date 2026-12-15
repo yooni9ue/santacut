@@ -52,6 +52,10 @@ object ShareDeckConverter {
             slide(card, card.label.orEmpty()).copy(label = evidenceLabelOf(card), rows = evidenceRows(card))
         RecapDeckKind.PERSONA -> slide(card, card.title.orEmpty()).copy(label = card.kicker ?: card.kind.label, rows = personaRows(card))
         RecapDeckKind.CONCLUSION -> slide(card, card.grade.orEmpty()).copy(rows = conclusionRows(card))
+        RecapDeckKind.JUDGMENT, RecapDeckKind.NICE_TOP, RecapDeckKind.NAUGHTY_TOP, RecapDeckKind.SCORE_BREAKDOWN, RecapDeckKind.ROOM_TITLES,
+        RecapDeckKind.SCENE_OF_YEAR, RecapDeckKind.ACTIVITY, RecapDeckKind.RELATION, RecapDeckKind.GIFT_SENTENCE, RecapDeckKind.SHARE_SUMMARY,
+        RecapDeckKind.GROUP_TABLE,
+        -> slide(card, card.title.orEmpty()).copy(rows = judgmentRows(card))
     }
 
     /**
@@ -79,9 +83,13 @@ object ShareDeckConverter {
         return "$RANK_PREFIX$rank$RANK_SUFFIX$percent"
     }
 
-    /** 숫자 카드. 첫 박자 문구를 제목으로 두고 그 아래 큰 숫자, 비교·연속 한 줄·보조 사실·산타 혼잣말을 차례로 둔다. 서버 페이지는 연출 없이 마지막 상태로 그린다. */
+    /**
+     * 숫자 카드. 첫 박자 문구를 제목으로 두고 그 아래 큰 숫자, 비교·연속 한 줄, 입버릇 순위, 시간대 한 줄, 보조 사실, 산타 혼잣말을 차례로 둔다.
+     * 순위와 시간대 한 줄은 덱 도입부를 한 장으로 합친 2026-12-15부터 싣고, 그 전에 공유한 덱은 비어 옛 모습 그대로다. 서버 페이지는 연출과 그래프 없이 마지막 상태로 그린다.
+     */
     private fun numbersRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
-        (listOfNotNull(card.bigValue, card.comparison, card.streakLine) + card.details.orEmpty() + listOfNotNull(card.santaAside)).map { text -> ShareSlideRow(EMPTY, text) },
+        (listOfNotNull(card.bigValue, card.comparison, card.streakLine) + card.ranking.orEmpty() + listOfNotNull(card.peakLine) + card.details.orEmpty() + listOfNotNull(card.santaAside))
+            .map { text -> ShareSlideRow(EMPTY, text) },
     )
 
     /** 기록 카드. 첫 박자 문구를 제목으로 두고 큰 값, 한 줄, 비교, 덧붙는 사실, 입버릇 순위, 보조 사실, 산타 혼잣말을 차례로 둔다. 그래프와 연출은 서버 페이지에서 그리지 않는다. */
@@ -111,6 +119,16 @@ object ShareDeckConverter {
                 card.rarityLine?.let { ShareSlideRow(EMPTY, it) },
                 card.heroQuote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
             ),
+    )
+
+    /** 심판 덱 카드(카드 내용 20판). 제목 아래 판정 글자, 한 줄, 본인 말풍선, 서버가 만든 표시 줄을 차례로 둔다. */
+    private fun judgmentRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
+        listOfNotNull(
+            card.verdict?.let { ShareSlideRow(EMPTY, it) },
+            card.line?.let { ShareSlideRow(EMPTY, it) },
+            card.quote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
+            card.chipText?.let { ShareSlideRow(CHIP_LABEL, it) },
+        ) + card.details.orEmpty().map { text -> ShareSlideRow(EMPTY, text) },
     )
 
     private fun cutlineRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(

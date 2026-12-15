@@ -43,6 +43,6 @@ class DayCounts(private val values: MutableMap<LocalDate, Int> = HashMap()) {
                     .thenByDescending { entry -> entry.key },
             )
             .firstOrNull()
-            ?.let { entry -> BusiestDay(entry.value, entry.key.monthValue) }
+            ?.let { entry -> BusiestDay(entry.value, entry.key.monthValue, entry.key.dayOfMonth) }
     }
 }

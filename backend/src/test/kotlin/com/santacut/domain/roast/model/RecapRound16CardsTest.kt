@@ -105,7 +105,7 @@ class RecapRound16CardsTest {
             assertTrue(Slots.namesIn(aside).isNotEmpty(), aside)
             assertTrue(retired.none(aside::contains), aside)
         }
-        val slots = Slots.of(VolumeBucket.COUNT to "569개", VolumeBucket.RANK to "4명 중 1위", VolumeBucket.SHARE to "43%")
+        val slots = Slots.of(VolumeBucket.COUNT to "569개", VolumeBucket.SHARE to "43%")
         val picked = (0 until SEEDS).map { seed -> VolumeBucket.TOP.asideOf(seed, slots, DirectionWord.acceptor(busy)) }
         assertTrue(picked.all { aside -> aside.length <= VolumeBucket.MAX_ASIDE_LENGTH && '{' !in aside }, picked.toString())
         assertTrue(picked.all { aside -> DirectionWord.contradictionOf(aside, busy) == null }, picked.toString())

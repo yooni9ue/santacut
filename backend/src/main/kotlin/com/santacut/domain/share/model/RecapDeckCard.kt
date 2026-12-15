@@ -51,7 +51,8 @@ import java.time.format.DateTimeFormatter
  * @property caption 기록 카드의 한 줄
  * @property secondaryLine 기록 카드의 덧붙는 사실. 없으면 null이다.
  * @property details 숫자·기록 카드의 보조 사실 줄(16차). 이 필드 전에 공유했거나 없으면 null이다.
- * @property ranking 입버릇 기록 카드의 TOP 5 순위 줄(16차). 없으면 null이다.
+ * @property ranking 입버릇 TOP 5 순위 줄(16차). 옛 덱은 입버릇 기록 카드에, 2026-12-15부터는 숫자 카드에 싣는다. 없으면 null이다.
+ * @property peakLine 숫자 카드의 시간대 한 줄(2026-12-15, 예: 새벽 2시 · 남들 잘 때 제일 말 많았음). 이 필드 전에 공유했거나 없으면 null이다.
  * @property side 근거 카드의 쪽(NICE 착한 짓, NAUGHTY 나쁜 짓, 리캡 덱 17판). 이 필드 전에 공유했으면 null이고 그때는 [kind]로 쪽을 정한다.
  * 이 값이 있으면 [kicker]에 쪽 순번이 이미 들어 있다(착한 짓 2).
  * @property sentAt 근거 카드 말풍선 줄을 보낸 한국 시각(`yyyy-MM-dd HH:mm`). 통계 카드이거나 모르면 null이다.
@@ -112,6 +113,7 @@ data class RecapDeckCard(
     val secondaryLine: String? = null,
     val details: List<String>? = null,
     val ranking: List<String>? = null,
+    val peakLine: String? = null,
     val side: String? = null,
     val sentAt: String? = null,
     val rarityLine: String? = null,

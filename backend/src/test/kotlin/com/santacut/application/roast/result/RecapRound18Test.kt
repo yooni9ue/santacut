@@ -177,6 +177,7 @@ class RecapRound18Test {
             is RecapConclusionCard -> listOfNotNull(card.title, card.finalLine, card.santaMemo)
             is RecapPersonaCard -> listOfNotNull(card.personaLine)
             is RecapEvidenceCard -> listOfNotNull(card.line)
+            else -> emptyList()
         }
     }
 

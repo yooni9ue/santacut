@@ -23,6 +23,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 표시가 없는 항목은 모두 지금 동작하는 API에 화면을 붙이는 프론트 작업이다.
 
 - [x] **덱이 저장될 때까지 춤 화면 유지, 그 뒤 바로 이동**(프론트 작업, 2026-12-15 오후 다시 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 `recap_pending`을 기다리지 않고 바로 `/result`로 넘어간다(`router.replace`). 오너가 "장부 왤케 느림"이라고 해서, 같은 날 오전에 넣은 "카드 문장까지 춤 유지(상한 110초)"와 25초 뒤 `먼저 결과 보기` 링크를 되돌렸다. 아직 쓰는 카드는 결과 화면 덱 끝의 쓰는 중 자리 카드가 기다리고, 리캡 스트림과 다시 부르기로 그 자리에 채운다. 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
+- [x] **심판 덱(`deck_version: 3`)**(2026-12-15 추가, 프론트 반영 `feat/recap-judgment-deck`) `GET /v1/me/recap`: 응답의 `deck_version`이 3 이상이면 `cards`가 판정 카드(`JUDGMENT`)로 시작하는 11종 심판 덱이다. 화면은 새 렌더러로 그리고, 덱 위에 따로 두던 선물 판정 카드는 없앴다. `deck_version`이 없거나 3보다 작으면 지금까지의 렌더러로 그린다. 카드 종류·필드·톤 문구·정규화 규칙은 [심판 덱](#심판-덱-deck_version-3-2026-12-15)에 있다. 백엔드가 `deck_version: 3`을 보내야 새 화면이 켜진다.
 - [x] **결론 카드 착한 짓·나쁜 짓 TOP 3**(2026-12-15 추가, 프론트 반영 `feat/recap-conclusion-redesign`) `GET /v1/me/recap`: 근거 카드가 착한 짓 최대 4장·나쁜 짓 최대 4장으로 늘고, `CONCLUSION`에 선택 필드 `top_nice`·`top_naughty`(각각 최대 3개, `best_nice`와 같은 `{label, quote, chip_text}`)가 붙는다. 화면은 결론 포스터의 두 칸에 번호를 매겨 찍고, 칩을 먼저 쓰며 칩이 없으면 인용문을 쓴다. 필드가 없거나 `null`이면 덱의 착한 짓·나쁜 짓 카드 앞 세 장, 그마저 없으면 `best_nice`·`worst_naughty`로 채운다. 빈 배열이면 그 칸에 "산타가 못 찾았어요"를 찍는다.
 - [x] **착한 짓·나쁜 짓 리캡 덱**(2026-12-15 추가, 프론트 반영 `feat/recap-deck`) `GET /v1/me/recap`: 근거 카드에 `side`(`"NICE"`·`"NAUGHTY"`)와 `sent_at`이, `CONCLUSION`에 `best_nice`·`worst_naughty`가 붙는다. 넷 다 더하기만 한 nullable 필드라 없어도 화면은 돈다. `side`가 없으면 `kind`로 쪽을 정하고(`REASON`·`KEEP`은 착한 짓, `CUT`은 나쁜 짓), 요약 칸 필드가 아예 없는 옛 덱은 덱의 첫 착한 짓·나쁜 짓 카드에서 옮겨 쓴다. 덱 순서와 그리는 규칙은 [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15)에 있다.
 - [ ] **API 주소**: Vercel Preview·Development에 `https://api-dev.santacut.me`, Production은 운영 서버를 켠 뒤 `https://api.santacut.me`(0절).
@@ -52,6 +53,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 - [ ] **결론 카드 `final_line` 순위 포함**(2026-11-30 추가, 프론트 작업): `CONCLUSION`의 `final_line`에 서버가 순위를 넣어 보낸다(`"'빨리' 독촉 끝에 참가자 4명 중 4등 찍음."`). 순위는 `rank_label`과 같은 값이고, 순위 반영 전에는 `곧 나올 등수`가 들어간다. `ranking_pending`으로 다시 부를 때 `final_line`도 새로 찍고, 30자 안팎까지 두 줄을 허용한다([프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **결론 카드 산타의 한마디 `santa_memo`**(2026-11-29 추가, 프론트 작업): `CONCLUSION` 카드에 `santa_memo`(40자 이하, 늘 있음)를 손글씨 느낌의 "산타의 한마디" 메모로 찍는다. 결론 카드에도 순위를 크게 보인다. 순위 글은 그 카드의 `rank_label`을 그대로 찍는다(순위 반영 전에는 `"곧 나올 등수"`).
 - [ ] **모든 카드의 `rank_label`**(2026-12-02 바뀜, 프론트 작업): `rank_label`이 이제 모든 카드(`NUMBERS`, `STAT`, `REASON`, `CUT`, `KEEP`, `PERSONA`, `VERDICT`, `CONCLUSION`)에 늘 온다. 값은 `"전국 3등 · 상위 12%"`, `"참가자 4명 중 2등"`, `"전국 3등"` 가운데 하나이고, 순위 반영 전(`ranking_pending: true`)에는 `null` 대신 `"곧 나올 등수"`다. 상단 바와 순위 칩은 각 카드의 `rank_label`을 그대로 찍고, `null` 분기와 스켈레톤 분기는 옛 응답 대비로만 남긴다. 순위는 늘 보인다(오너 규칙).
+- [ ] **덱 도입부를 한 장으로**(2026-12-15 바뀜, 프론트 작업 끝) `GET /v1/me/recap`: 새 덱에는 `STAT` 카드가 오지 않는다. `NUMBERS`에 `ranking`(입버릇 TOP 5, 입버릇이 셋 미만이면 한 줄, 빈 배열일 수 있음), nullable `peak_line`(시간대 한 줄, 예: `"새벽 2시 · 남들 잘 때 제일 말 많았음"`), nullable `chart`(bar24)가 붙고 `details`는 많아야 2줄이다. 가장 불탔던 하루·스타일 기록은 카드로 오지 않는다. 옛 결과와 옛 공유 덱에는 `STAT`이 남아 있을 수 있어 그리기는 지운다(7절 [`NUMBERS` 숫자 카드](#numbers-숫자-카드)).
 - [ ] **기록 카드 `STAT`**(2026-12-02 추가, 프론트 작업) `GET /v1/me/recap`: `NUMBERS` 뒤, 근거 카드 앞에 기록 카드가 최대 세 장 온다. `stat`(`TIME`, `HABIT`, `DAYS`, `STYLE`)이 달라도 필드 모양은 같아 컴포넌트 하나로 그린다. 모르는 `stat` 값도 같은 모양으로 그린다. 덱은 아홉 장(말풍선 300개 아래면 여덟 장)을 넘지 않아서 말수 적은 사용자는 기록 카드가 두 장까지다(7절 [`STAT` 기록 카드](#stat-기록-카드), [프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **리캡 2판 덱 모양**(2026-12-02 바뀜, 프론트 작업) `GET /v1/me/recap`: 덱이 "올해의 단톡 리캡" 순서로 바뀌었다. 숫자 → 기록(최대 3) → "산타 픽" 근거 카드(2) → 새 `PERSONA`(올해의 단톡 캐릭터) → `VERDICT`(뒤로 옮김, 미니 컷 표 포함) → `CONCLUSION`(요약 칸 `highlights` 포함)이고 4~9장이다. `CUTLINE` 카드는 더 오지 않는다(옛 공유 링크에만 남음). 근거 카드 키커는 서버 `kicker`를 그대로 찍고 `dim_tag`는 늘 `null`이다. 판정 큰 글자를 덱 첫 장으로 가정하지 않는다(7절 [리캡 2판 덱 모양](#리캡-2판-덱-모양), [프론트엔드 할 일](../frontend-todo.md)).
 - [ ] **숫자 카드 방 비교·기록 카드 표기**(2026-12-02 13차 바뀜, 프론트 작업 없음·선택) `GET /v1/me/recap`: `NUMBERS`에 nullable `room_member_count`, `room_rank`, `room_share_percent`가 붙고 `comparison`이 같은 방과 견준 글(`"방 평균의 2.4배 · 5명 중 1위"`, `"대화의 58%가 내 말"`)이 된다. 기준 분포 비교 글은 `"남들의"` 대신 `"보통 사람의"`다. `STAT` `HABIT`의 입버릇은 본인이 실제로 가장 많이 친 꼴과 그 횟수(`"'고마워' 55번"`)다. 글은 그대로 찍으면 되고 새 필드는 쓰지 않아도 된다(7절 [`NUMBERS` 숫자 카드](#numbers-숫자-카드)).
@@ -400,9 +402,46 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 - `PERSONA`(2026-12-02 추가)는 칭호와 특징(또는 캐릭터 한 줄)이 있을 때만 붙는다. 조서 집계가 없는 옛 결과에는 없다.
 - `index`는 0부터 순서대로다. 모르는 `kind`가 오면 그 카드는 건너뛰고 나머지를 그린다.
 
+#### 심판 덱 (`deck_version` 3, 2026-12-15)
+
+오너 지시(2026-12-15): 리캡은 연말 결산이 아니라 "선물을 받을 만큼 착한 아이였나, 나쁜 아이였나"를 가리는 심판이고, 모든 카드는 그 판정의 증거다. 계약은 [리캡 심판 덱 계약](../design/recap-judgment-deck.md)이고, 여기에는 화면이 읽는 순서와 필드, 화면이 응답을 다루는 규칙만 적는다. 구현 기준은 `frontend/src/lib/results.ts`의 `JudgmentCard`·`isJudgmentDeck`·`drawableRecap`과 `frontend/src/components/flow/judgment-cards.tsx`다.
+
+응답 최상위에 `deck_version`(number, 없을 수 있음)이 붙는다. `3`이면 `cards`가 아래 순서의 심판 덱이다. 카드는 10~12장이고, 재료가 없는 카드는 서버가 뺀다. 결과 화면에는 표지가 없고 판정 카드가 첫 장이다. 덱 위에 따로 두던 선물 판정 카드(`GiftVerdict`, #242·#243)는 판정 카드와 내용이 겹쳐 없앴다. 이 덱에서는 결과 화면에 카드 덱과 덱 아래 접힌 안내만 있다.
+
+| 순서 | `kind` | 화면 이름 | 핵심 숫자 | 필드 |
+| --- | --- | --- | --- | --- |
+| 1 | `JUDGMENT` | 산타의 판정 | 총점 | `gift_eligible`, `verdict_word`(`착한 아이`/`나쁜 아이`), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`*, `rank_label` |
+| 2 | `NICE_TOP` | 착한 짓 1위 | 근거 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`, `line`* |
+| 3 | `NAUGHTY_TOP` | 나쁜 짓 1위 | 근거 횟수 | `NICE_TOP`과 같다 |
+| 4 | `SCORE_BREAKDOWN` | 점수 계산서 | 총점 | `items[{name, score, weight, contribution}]`, `excluded[{name, reason}]`, `total`, `cut`, `cut_distance`, `formula` |
+| 5 | `ROOM_TITLES` | 방 안 칭호 | 방 안 순위 | `titles[{title, rank, of, value_text}]`, `headline` |
+| 6 | `SCENE_OF_YEAR` | 올해의 장면 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(3~6줄), `line`* |
+| 7 | `ACTIVITY` | 올해의 활동 | 가장 바쁜 달·시간대 | `big_value`, `big_label`, `months[{month, count}]`, `hours[{hour, count}]` |
+| 8 | `RELATION` | 올해의 단짝 | 주고받은 횟수 | `partner`(가린 라벨), `exchange_count`, `median_reply_minutes`, `line`* |
+| 9 | `GIFT_SENTENCE` | 최종 선고 | 도착 시각 | `gift_eligible`, `gift_name`(나쁜 아이면 `"석탄"`), `delivery_label`, `sentence_line`* |
+| 10 | `SHARE_SUMMARY` | 판결 요약 | 총점 | `verdict_word`, `type_title`, `headline_title`, `score_text`, `nice_label`, `naughty_label`, `delivery_label` |
+| 11 | `GROUP_TABLE` | 우리 방 판결표 | 방 인원 | `rows[{speaker, verdict_word, score_text, type_title, is_self}]`, `basis` |
+
+- 모든 카드에는 [카드 공통 필드](#카드-공통-필드)의 `index`, `score_text`, `width`, `height`, `rank`, `rank_label`, `top_percent`가 올 수 있다. 화면은 이 덱에서 `rank_label`을 `JUDGMENT`에만 찍는다.
+- **톤 문구**(* 표시): `type_line`, `line`, `sentence_line`은 서버가 두 톤으로 보낸다(`type_line_mild`·`type_line_spicy`처럼 `<필드>_mild`·`<필드>_spicy`). 화면은 고른 톤의 필드 → 꼬리 없는 `<필드>` → 다른 톤 순으로 처음 있는 값을 찍는다. 톤은 덱 위 `매운맛`/`순한맛` 버튼으로 바꾸고 기본은 매운맛이다. 고른 톤은 브라우저 `localStorage`의 `santacut.recap.tone`에 남는다. 저장소를 못 쓰는 브라우저에서도 그 방문 동안은 고른 톤을 유지한다. 저장·공유 PNG도 지금 고른 톤으로 그린다.
+- **인용문**: `quote`·`lines`는 파일에 실제로 있는 메시지이고 `sent_at`(서울 `"YYYY-MM-DD HH:mm"`)과 `speaker`(본인은 `"본인"`, 상대는 `"상대1"` 같은 가린 라벨)가 함께 온다. 화면은 날짜를 `3월 16일 13:56` 꼴로 찍고 꼴이 다르면 날짜를 뺀다.
+- **숫자**: 숫자는 모두 서버가 센 값이고 화면은 숫자를 만들지 않는다. `cut_distance`는 문자열(`"+7.40"`)이면 그대로, 숫자면 부호를 붙여 소수 둘째 자리로 찍는다. `SCORE_BREAKDOWN`의 `total`·`contribution`도 소수 둘째 자리로 찍고, `total`이 없으면 `score_text`를 쓴다. `GIFT_SENTENCE`에 `gift_name`이 없을 때 나쁜 아이면 `석탄`을 찍고, 착한 아이면 선물 이름 줄을 뺀다.
+- **착한 아이인지**는 그 카드의 `gift_eligible`로 정한다. 없으면 `verdict_word`가 `나쁜 아이`일 때만 나쁜 아이로 본다. `JUDGMENT`·`GIFT_SENTENCE`·`SHARE_SUMMARY`는 착한 아이면 크림·빨강, 나쁜 아이면 숯색으로 칠한다.
+- **공유 토글**: `SHARE_SUMMARY`·`GROUP_TABLE`이 보일 때만 공유 버튼 위에 `이름 가리기`·`인용문 숨기기` 토글(`aria-pressed`)이 있다. 이름 가리기를 켜면 본인 줄은 `나`, 다른 사람은 `○○`로 찍고, 인용문 숨기기를 켜면 인용 말풍선과 대화 줄을 뺀다. 두 토글은 이 두 카드의 화면과 PNG에만 걸린다. 두 카드에는 인용문 필드가 없으므로, 판결 요약은 덱의 `NICE_TOP`·`NAUGHTY_TOP` 실제 인용문(`quote`)을 칭호 아래 함께 싣고 `인용문 숨기기`를 켜면 뺀다. 이름 가리기는 `GROUP_TABLE`의 `speaker`에 걸린다.
+- **저장·공유**: 카드마다 `이 카드 공유`·`이 카드 저장` 버튼이 있다(덱이 다 써진 뒤, `recap_pending: false`). 둘 다 지금 카드의 최종 상태 사본을 PNG로 만든다. 공유는 브라우저가 파일 공유를 받으면(`navigator.canShare({ files })`) Web Share로 PNG 파일과 `share_text`를 보내고, 받지 않으면 PNG를 내려받는다. 파일 이름은 `santacut-recap-{순번 두 자리}.png`다. `전체 N장 개별 저장`은 덱의 모든 카드를 차례로 저장한다.
+- 카드는 320×569(9:16) 무대에서도 넘치지 않게 그리고, 덱 위 버튼과 토글의 누르는 곳은 높이 44px 이상이다.
+
+화면이 응답을 다루는 규칙(`drawableRecap`):
+
+- `deck_version`이 3 이상이면 `cards`에서 위 11종만 서버 순서대로 골라 `judgment_cards`에 담고, `cards`는 비운다. 옛 렌더러가 이 카드를 잘못 집어 그리는 일이 없다. 장문 보고서(`report`)는 무시한다.
+- `deck_version`이 없거나 1·2면 지금까지처럼 `cards`를 옛 렌더러로 그린다([카드 순서](#카드-순서), [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15)).
+- 모르는 `kind`는 건너뛴다. 고른 뒤 남는 카드가 하나도 없으면 리캡이 없는 것처럼 다룬다.
+- 필드는 모두 없어도 되게 그린다. 값이 없거나 빈 문자열이거나 `"null"`·`"undefined"`라는 글자면 그 줄을 자리째 빼고, 화면과 PNG에 `null`·`undefined`를 찍지 않는다. 배열 안에서도 이름(`name`, `title`, `text`, `speaker`)이 없는 항목은 버린다.
+- 카드 문장을 쓰는 동안(`recap_pending: true`)에는 덱 끝에 쓰는 중 자리 카드를 둔다. 이 동작은 앞 덱과 같다.
+
 #### 착한 짓·나쁜 짓 덱 (2026-12-15)
 
-오너 결정(2026-12-15, "착한 짓·나쁜 짓 관점이 핵심, 대기업 리캡 참고")에 따른 덱이다. 설계 기준은 [리캡 덱 설계](../design/recap-deck.md)이고, 여기에는 화면이 읽는 순서와 필드만 적는다. 장문 보고서는 꺼져 있어서 결과 화면에는 선물 판정 카드, 카드 덱, 덱 아래 접힌 안내 하나만 있다.
+오너 결정(2026-12-15, "착한 짓·나쁜 짓 관점이 핵심, 대기업 리캡 참고")에 따른 덱이다. 설계 기준은 [리캡 덱 설계](../design/recap-deck.md)이고, 여기에는 화면이 읽는 순서와 필드만 적는다. `deck_version`이 없거나 3보다 작은 응답은 지금도 이 규칙으로 그린다. 장문 보고서는 꺼져 있어서 결과 화면에는 카드 덱과 덱 아래 접힌 안내 하나만 있다. 덱 위에 있던 선물 판정 카드는 심판 덱 작업(2026-12-15)에서 없앴다. 착한 아이·나쁜 아이와 도착은 판정·요약 카드에서 본다.
 
 | # | 카드 | 종류 | 장수 | 없으면 |
 | --- | --- | --- | --- | --- |
@@ -522,11 +561,12 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 최상위 필드
 
-현재 결과 화면은 `gift_eligible`로 착한 아이/나쁜 아이와 선물 여부를 먼저 보여 주고, 선물을 받는 경우에만 `delivery_sequence`를 “N번째”로 표시한다. 그 아래에 리캡 카드 캐러셀을 둔다. 장문 보고서 생성은 기본으로 꺼져 있고(2026-12-14 오너 결정), 예전에 저장한 `report`가 와도 화면은 그리지 않는다. 2026-12-15에 오너가 이 결정을 다시 확인했다. develop의 #244(보고서 기본 켜기, 판정 아래 보고서 본문·작성 중 안내·카드로 만든 대체 보고서)는 `feat/recap-only`와 합치면서 되돌렸고, 결과 화면은 판정 카드와 리캡 카드 캐러셀뿐이다. "리캡이 너무 짧다"는 지적은 다음 작업인 착한 아이·나쁜 아이 덱([`docs/design/recap-deck.md`](../design/recap-deck.md), 근거 카드를 더 싣는다)으로 푼다. 카드의 `verdict` 문구는 공유 덱의 기존 표현을 유지한다.
+2026-12-15 심판 덱 작업부터 결과 화면은 리캡 카드 덱만 둔다. 덱 위에서 `gift_eligible`·`delivery_sequence`로 착한 아이/나쁜 아이와 선물 순서("N번째")를 보여 주던 선물 판정 카드는 없앴다. 착한 아이·나쁜 아이는 판정 카드(심판 덱은 `JUDGMENT`, 옛 덱은 `VERDICT`)와 요약 카드에서 보여 주고, `delivery_sequence`는 지금 화면에 찍지 않는다([심판 덱](#심판-덱-deck_version-3-2026-12-15)). 장문 보고서 생성은 기본으로 꺼져 있고(2026-12-14 오너 결정), 예전에 저장한 `report`가 와도 화면은 그리지 않는다. 2026-12-15에 오너가 이 결정을 다시 확인했다. develop의 #244(보고서 기본 켜기, 판정 아래 보고서 본문·작성 중 안내·카드로 만든 대체 보고서)는 `feat/recap-only`와 합치면서 되돌렸고, 결과 화면은 리캡 카드 캐러셀뿐이다(덱 위 판정 카드는 2026-12-15 심판 덱 작업에서 없앴다). "리캡이 너무 짧다"는 지적은 다음 작업인 착한 아이·나쁜 아이 덱([`docs/design/recap-deck.md`](../design/recap-deck.md), 근거 카드를 더 싣는다)으로 푼다. 카드의 `verdict` 문구는 공유 덱의 기존 표현을 유지한다.
 
 | 필드 | 타입 | null | 설명 |
 | --- | --- | --- | --- |
 | `assessment_id` | string | 아님 | 카드를 만든 결과(평가) ID. 최신 평가다 |
+| `deck_version` | number | 가능 | 덱 모양 판(2026-12-15 추가). `3`이면 [심판 덱](#심판-덱-deck_version-3-2026-12-15)이다. 그 전 덱은 필드가 없거나 `1`·`2`이고, 화면은 옛 렌더러로 그린다 |
 | `skin` | string | 아님 | `GIFT`(착한 아이) 또는 `COAL`(컷 아래, 내년 유망주). `COAL`은 스킨 코드일 뿐이니 화면에 글자로 찍지 않고 밤하늘 톤으로 그린다 |
 | `score` | number | 아님 | 총점(소수 둘째 자리) |
 | `score_text` | string | 아님 | 총점 표시(`"72.40"`) |
@@ -561,8 +601,9 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `sampled_message_count`, `sampled_self_count` | 채점에 넘긴 메시지 수(전체, 본인). `sampled`가 `false`면 분석 기간 수와 같다 |
 | `speaker_counts` | 분석 기간 안 화자별 메시지 수 `[{ speaker, count }]`(이슈 #217 추가, nullable). `speaker`는 `본인`, `상대`(한 명) 또는 파일에 처음 나온 순서의 `상대1`, `상대2`이고 실제 이름은 담지 않는다. 본인이 맨 앞이고 `count`를 모두 더하면 `analyzed_message_count`와 같다. 이 값을 세기 전 결과는 `null`이다 |
 | `first_message_at`, `last_message_at` | 분석 기간 첫·마지막 메시지를 보낸 때(한국 시각 `YYYY-MM-DD HH:mm`, 본인과 상대 모두, 이슈 #226 추가, nullable). 이 값을 세기 전 결과는 `null`이다 |
+| `first_message_speaker` | 분석 기간 첫 메시지를 보낸 사람의 화자 표시(`speaker_counts`의 `speaker`와 같은 `본인`, `상대1` 등, 이슈 #260 추가, nullable). 화면은 `2026년 첫 메시지 2026.01.16 21:13 · 상대1`처럼 붙인다. 이 값을 세기 전 결과는 `null`이다 |
 
-`phrase_facts`(이슈 #226 추가): 본인 입버릇 기록 `[{ phrase, count, first_at, first_text }]`. 분석 기간 본인 말풍선 전부로 센 입버릇을 실제로 친 꼴의 횟수가 많은 순으로 10개까지 싣는다. `count`는 나온 자리를 모두 센 값이라 'ㅇㅋ' 횟수에는 'ㅇㅋㅇㅋ' 안의 ㅇㅋ 두 번이 들어가고 'ㅇㅋㅇㅋ'는 따로 한 줄로 온다. `first_at`은 처음 쓴 때(한국 시각 `MM-dd HH:mm`, nullable)다. 조서 집계가 없거나 이 기능 전 결과면 빈 배열이다. `first_text`(2026-12-11 이슈 #232 추가, nullable)는 처음 쓴 때 보낸 본인 말풍선이다. 근거 카드처럼 이름을 ○○로 가리고 20자 안으로 자른 표시이고, 찾지 못했거나 그 전 결과면 `null`이다. 2026-12-15부터 화면은 이 필드를 찍지 않는다(오너 지적 "입버릇기록은 또 왜함"). 그 전에는 분석 범위 아래 "입버릇 기록"에 "ㄱㄱ 24번 · 첫 03.16 13:56 '4월첫재쭈 ㄱㄱㅍ'"처럼 찍었다.
+`phrase_facts`(이슈 #226 추가): 본인 입버릇 기록 `[{ phrase, count, first_at, first_text }]`. 분석 기간 본인 말풍선 전부로 센 입버릇을 실제로 친 꼴의 횟수가 많은 순으로 10개까지 싣는다. `count`는 나온 자리를 모두 센 값이라 'ㅇㅋ' 횟수에는 'ㅇㅋㅇㅋ' 안의 ㅇㅋ 두 번이 들어가고 'ㅇㅋㅇㅋ'는 따로 한 줄로 온다. `first_at`은 처음 쓴 때(한국 시각 `MM-dd HH:mm`, nullable)다. 조서 집계가 없거나 이 기능 전 결과면 빈 배열이다. `first_text`(2026-12-11 이슈 #232 추가, nullable)는 처음 쓴 때 보낸 본인 말풍선이다. 근거 카드처럼 이름을 ○○로 가리고 20자 안으로 자른 표시이고, 찾지 못했거나 그 전 결과면 `null`이다. 2026-12-15부터 화면은 이 필드를 찍지 않는다(오너 지적 "입버릇기록은 또 왜함"). 이슈 #260부터는 따로 된 입버릇 기록 칸 대신, 입버릇 기록 카드(`STAT` 가운데 `ranking`이 있는 카드)의 TOP 5 줄마다 이 필드의 처음 쓴 때와 말을 `첫 3월 16일 13:56 '4월첫재쭈 ㄱㄱㅍ'`처럼 붙인다. 목록 아래에는 "횟수는 내 말풍선에 나온 자리를 모두 센 값"을 찍는다. 순위 줄 따옴표 안의 입버릇과 `phrase`가 같은 항목을 쓴다. 그 전에는 분석 범위 아래 "입버릇 기록"에 "ㄱㄱ 24번 · 첫 03.16 13:56 '4월첫재쭈 ㄱㄱㅍ'"처럼 찍었다.
 
 화면은 `scope`가 있으면 결과 화면 맨 위에 "2026년 대화만 분석했어요" 아래로 "분석 메시지 880개(전체 10,909개 중) · 파일 기간 2019.04.01~2026.12.07 · 2019.04.01~2025.12.31은 제외"를 찍고, `sampled`면 "메시지가 많아 일부만 골라 분석(6,000개)"을 덧붙인다. 보고서 절 제목 아래에는 "2026년 대화 기준"을 작게 둔다.
 
@@ -584,7 +625,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `question_ratio` | 물음표 비율: 물음표(? 또는 ？)가 든 내 말풍선 수 ÷ 분석 기간 내 말풍선 전부(사진·이모티콘 포함)(이슈 #217 추가). 여러 줄 말풍선은 모든 줄에서 찾고, 백분율은 소수 둘째 자리에서 반올림해 소수 첫째 자리까지 쓴다(82 ÷ 244 = 33.6%, 이슈 #226) |
 | `burst` | 연타: 사이에 다른 사람 말이 끼지 않고 앞 말풍선과 3분 안에 이어진 본인 말풍선 묶음 |
 | `room_average` | '나를 뺀 N명 평균'은 분석 기간에 말풍선 10개 이상 보낸 다른 참여자 N명의 한 사람 평균, 시간대 비교는 나를 뺀 사람들 말풍선을 합친 비율(방 집계가 없으면 빠짐) |
-| `room_rank` | '이 방 참여자 N명 중 M위'는 분석 기간에 이 방에서 한 번이라도 말한 N명 사이 말풍선 수 순위(단톡만) |
+| `room_rank` | 2026-12-15(이슈 #260)부터 보내지 않는다. 덱의 순위는 상단 바의 참가자 순위 하나다. 그 전 결과에는 남아 있을 수 있다 |
 | `service_rank` | '참가자 N명 중 M등'은 순위 계산 시각 기준 산타컷에서 점수를 받은 참가자 N명 사이 총점 순위(순위 계산 전이면 빠짐) |
 | `comparison` | 비교는 실제로 센 같은 방 사람들하고만 하고 분모를 밝힌다는 것 |
 | `delivery` | 실제 선물은 배송되지 않고 점수와 배송 시각은 재미용 시뮬레이션이라는 것 |
@@ -593,13 +634,13 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 - 비교 문구는 늘 분모를 밝힌다. `"방 평균의 2.4배"`는 `"나를 뺀 4명 평균의 2.4배"`, 시간대 비교는 `"나를 뺀 5명 비율의 2.1배"`가 된다. 1:1의 `"상대의 N배"`는 그대로다.
 - 손으로 정한 기준 분포와 견준 `"보통 사람의 N배"`, `"상위 N%급"`, `"하위 N%급"`, `"100명 중 N명꼴"`은 새 결과의 칩·카드에 오지 않는다(검증하지 않은 비교 집단 금지). 그 자리는 `null`이거나 본인 값만 쓰는 `"말풍선 N개 중 1개꼴"`이다. 저장해 둔 예전 결과에는 남아 있을 수 있다.
-- 방 순위는 `"이 방 참여자 5명 중 1위"`, 상단 바 순위(`rank_label`)는 `"참가자 48,213명 중 3등 · 상위 1%"`처럼 모집단을 밝힌다(`전국`을 쓰지 않는다). 결론 마지막 한 줄의 순위 자리는 길이 때문에 참가자가 많으면 `"참가자 중 3등"`이다.
+- (이슈 #260부터 덱에 방 순위를 싣지 않는다.) 방 순위는 `"이 방 참여자 5명 중 1위"`, 상단 바 순위(`rank_label`)는 `"참가자 48,213명 중 3등 · 상위 1%"`처럼 모집단을 밝힌다(`전국`을 쓰지 않는다). 결론 마지막 한 줄의 순위 자리는 길이 때문에 참가자가 많으면 `"참가자 중 3등"`이다.
 - `STAT`의 `comparison` 상한을 14자에서 20자로 늘렸다(분모를 밝힌 `"나를 뺀 12명 평균의 10배 이상"`).
 - `VERDICT`의 `delivery_label`은 날짜·때 이름·시분을 쓴다(`"12월 25일 새벽 2:24"`, 2026-12-15 오너 결정으로 시분을 되살림). 화면이 `delivery_eta`로 직접 만들 때도 같은 꼴로 찍는다.
 
 #### 장문 보고서 `report`
 
-**2026-12-14 오너 결정으로 끔(2026-12-15 재확인, #244의 다시 켜기는 되돌림).** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱 위 선물 판정 카드(`gift_eligible`·`delivery_sequence`, #242·#243)에 크게 찍고, 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
+**2026-12-14 오너 결정으로 끔(2026-12-15 재확인, #244의 다시 켜기는 되돌림).** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱의 판정 카드(심판 덱은 첫 장 `JUDGMENT`)에 크게 찍고(덱 위 선물 판정 카드(#242·#243)는 2026-12-15 심판 덱 작업에서 없앴다), 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
 
 2026-12-08 추가(백엔드 PR 머지 후). 카드 덱은 숫자와 한 줄 농담만 보여 줘서 내용이 얇다는 오너 지적에 따라, 같은 결과를 긴 분석 글로도 준다. 채점 뒤 AI가 카드와 따로 쓴 글이고 카드에 싣지 못한 기록과 네 항목 점수까지 다룬다.
 
@@ -665,6 +706,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `rank_label` | string | (2026-12-02부터 모든 카드) 서버가 만든 순위 표시. 모든 카드에 같은 값이 늘 있다. `top_percent`가 있으면 `"전국 3등 · 상위 12%"`, 100명 아래 모집단이면 `"참가자 4명 중 2등"`, 참가자 수를 모르면 `"전국 3등"`, 순위 반영 전(`ranking_pending`)이면 `"곧 나올 등수"`다. 순위를 숨기는 경우는 없다(오너 규칙) |
 
 #### `NUMBERS` 숫자 카드
+
+2026-12-15부터 덱 도입부는 이 카드 한 장이다. 아래 표에 더해 `ranking`(string 배열, 입버릇 TOP 5 순위 줄, 옛 `STAT` `HABIT`의 `ranking`과 같은 꼴), `peak_line`(string 또는 null, 시간대 큰 값과 설명을 ` · `로 이은 한 줄), `chart`(`STAT`과 같은 모양 또는 null, bar24)가 온다. `details`는 많아야 2줄이다. 화면은 `teaser`, `big_value`, `comparison`, `streak_line`, 입버릇 TOP 5(줄마다 `phrase_facts`의 처음 쓴 때), `peak_line`, `details`, `santa_aside` 순으로 그린다.
 
 2026-12-02에 더한 카드로, 덱 맨 앞에서 판정보다 먼저 큰 숫자 하나와 보통 사람과의 비교 하나, 연속 기록 하나를 보여 준다. 모든 값은 서버가 조서 집계로 만들고 AI를 부르지 않는다. 화면은 받은 글을 그대로 찍는다.
 

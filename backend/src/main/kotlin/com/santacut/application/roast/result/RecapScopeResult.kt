@@ -20,6 +20,7 @@ import java.time.LocalDateTime
  * @property speakerCounts 분석 기간 안 화자별 메시지 수(합은 [analyzedMessageCount]). 이 값을 세기 전 결과는 null이다.
  * @property firstMessageAt 분석 기간 첫 메시지를 보낸 때(한국 시각, 분 단위). 이 값을 세기 전 결과는 null이다.
  * @property lastMessageAt 분석 기간 마지막 메시지를 보낸 때(한국 시각, 분 단위). 이 값을 세기 전 결과는 null이다.
+ * @property firstMessageSpeaker 분석 기간 첫 메시지를 보낸 사람의 화자 표시(본인, 상대1 등). 이 값을 세기 전 결과는 null이다.
  */
 data class RecapScopeResult(
     val fileMessageCount: Int,
@@ -35,12 +36,14 @@ data class RecapScopeResult(
     val speakerCounts: RecapSpeakerCountResults? = null,
     val firstMessageAt: LocalDateTime? = null,
     val lastMessageAt: LocalDateTime? = null,
+    val firstMessageSpeaker: String? = null,
 ) {
     companion object {
         fun from(scope: AnalysisScope): RecapScopeResult = RecapScopeResult(
             scope.fileMessageCount, scope.fileFirstDate, scope.fileLastDate, scope.periodStart, scope.periodEnd,
             scope.analyzedMessageCount, scope.analyzedSelfCount, scope.sampled, scope.sampledMessageCount, scope.sampledSelfCount,
             scope.speakerCounts?.let(RecapSpeakerCountResults::from), scope.firstMessageAt, scope.lastMessageAt,
+            scope.firstMessageSpeaker,
         )
     }
 }

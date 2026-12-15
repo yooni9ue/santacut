@@ -3,7 +3,6 @@ package com.santacut.domain.roast.model
 import com.santacut.domain.dossier.model.DossierFormat
 import com.santacut.domain.dossier.model.DossierMetric
 import com.santacut.domain.dossier.model.DossierStats
-import com.santacut.domain.dossier.model.RoomStats
 import kotlin.math.roundToInt
 
 /**
@@ -18,7 +17,6 @@ object RecapDetailFacts {
     const val MAX_LENGTH = 18
 
     const val BUSIEST_MONTH_KEY = "busiest_month"
-    const val ROOM_RANK_KEY = "room_rank"
     const val STREAK_KEY = "longest_streak_days"
     const val THANKS_KEY = "thanks_count"
 
@@ -45,7 +43,7 @@ object RecapDetailFacts {
 
     /** 집계 [stats]의 보조 사실 후보. 입버릇은 내세우지 않는 말 [unheadlined]을 빼고 많이 친 순으로 [MAX_PHRASES]개까지다. 순서가 곧 쓰는 순서다. */
     fun of(stats: DossierStats, unheadlined: Set<String> = emptySet()): List<RecapDetail> =
-        (time(stats) + days(stats) + habit(stats, unheadlined) + style(stats) + room(stats.room, stats.messageCount()))
+        (time(stats) + days(stats) + habit(stats, unheadlined) + style(stats))
             .filter { detail -> detail.fact.trait.length <= MAX_LENGTH }
 
     private fun time(stats: DossierStats): List<RecapDetail> {
@@ -72,7 +70,7 @@ object RecapDetailFacts {
         }
         return listOfNotNull(
             month,
-            volume.busiestDay?.let { day -> detail(DossierMetric.BUSIEST_DAY_MULTIPLE.key, "최다일", DossierFormat.month(day.month) + DOT + amount(day.count), RecapStatKind.DAYS) },
+            volume.busiestDay?.let { day -> detail(DossierMetric.BUSIEST_DAY_MULTIPLE.key, "최다일", day.dateLabel() + DOT + amount(day.count), RecapStatKind.DAYS) },
             volume.activeDays.takeIf { days -> days > 0 }?.let { days -> detail(DossierMetric.ACTIVE_DAYS.key, "출석", DossierFormat.amount(days.toDouble(), DAYS), RecapStatKind.DAYS) },
             volume.longestStreakDays?.takeIf { days -> days >= MIN_STREAK }?.let { days ->
                 detail(STREAK_KEY, "최장 연속", DossierFormat.amount(days.toDouble(), DAYS), RecapStatKind.DAYS)
@@ -106,7 +104,7 @@ object RecapDetailFacts {
             style.burstMax.takeIf { count -> count >= MIN_BURST }?.let { count -> detail(DossierMetric.BURST_MAX.key, "최고", count.toString() + "연타", RecapStatKind.STYLE) },
             question(stats),
             counted(DossierMetric.EXCLAIM_RATIO.key, "느낌표", style.exclaimRatio, texts),
-            (stats.messageCount() - texts).takeIf { count -> count > 0 }?.let { count ->
+            stats.volume.mediaCount?.takeIf { count -> count > 0 }?.let { count ->
                 detail(DossierMetric.MEDIA_RATIO.key, "사진·이모티콘", amount(count), RecapStatKind.STYLE)
             },
             stats.words.thanksCount?.takeIf { count -> count > 0 }?.let { count -> detail(THANKS_KEY, "고맙다는 말", DossierFormat.times(count), RecapStatKind.STYLE) },
@@ -115,15 +113,6 @@ object RecapDetailFacts {
             },
             stats.reply.medianMinutes?.takeIf { minutes -> minutes <= MAX_REPLY_MINUTES }?.let { minutes -> detail(DossierMetric.REPLY_MEDIAN_MINUTES.key, "답장 보통", DossierFormat.minutes(minutes), RecapStatKind.STYLE) },
         )
-    }
-
-    /**
-     * 방 순위(여럿이 나눈 대화). 둘이면 상대 말에서 나온 비교라 싣지 않는다. 모집단은 분석 기간에 이 방에서 한 번이라도 말한 사람([RoomStats.memberCount])이라
-     * "이 방 참여자 5명 중 1위"로 밝힌다.
-     */
-    private fun room(room: RoomStats?, messageCount: Int): List<RecapDetail> {
-        val group = room?.takeUnless(RoomStats::isPair)?.takeIf { messageCount > 0 } ?: return emptyList()
-        return listOf(detail(ROOM_RANK_KEY, "이 방 참여자", group.memberCount.toString() + "명 중 " + group.selfRank + "위", null))
     }
 
     /**

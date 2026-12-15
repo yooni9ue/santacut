@@ -400,3 +400,89 @@
  .flow-concl-rows { gap: 5px; }
  .flow-concl-facts > div { padding: 4px 0; }
 }
+
+/* Judgment deck v3 (docs/design/recap-judgment-deck.md): one big number and one line per card, verdict first. */
+.flow-recap-tone { min-height: 44px; border-radius: 999px; font-weight: 800; }
+.flow-recap-tone[aria-pressed="true"] { background: #d9362b; color: #fff; }
+.flow-recap-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.flow-recap-toggles button, .flow-recap-tools .flow-extra-actions button { min-height: 44px; }
+.flow-recap-toggles button { flex: 1; border: 1.5px solid #31231d; border-radius: 999px; background: #fff; color: #31231d; font-weight: 700; }
+.flow-recap-toggles button[aria-pressed="true"] { background: #31231d; color: #fff; }
+.flow-judge-card { background: #fffaf0; }
+.flow-judge-card.is-coal { background: #f1efe9; }
+.flow-judge-card.is-judgment.is-coal, .flow-judge-card.is-share-summary.is-coal { background: #2a2927; color: #f6f3ea; }
+.flow-judge-card.is-judgment.is-coal .flow-recap-card-top span, .flow-judge-card.is-share-summary.is-coal .flow-recap-card-top span { color: #f6f3ea; }
+.flow-judge-card.is-judgment.is-coal .flow-recap-card-bottom, .flow-judge-card.is-share-summary.is-coal .flow-recap-card-bottom { border-top-color: #ffffff2e; background: #0000002e; color: #ffffffb3; }
+.flow-judge-card.is-judgment.is-coal .flow-recap-kicker, .flow-judge-card.is-share-summary.is-coal .flow-recap-kicker { color: #ffd166; }
+.flow-judge-copy { gap: 8px; justify-content: center; min-height: 0; }
+.flow-judge-copy > * { margin: 0 !important; }
+.flow-judge-eyebrow { font-size: 13px; font-weight: 700; color: inherit; opacity: .8; }
+.flow-judge-big { display: flex; align-items: baseline; gap: 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.flow-judge-big b { font-size: clamp(44px, 19cqi, 68px); font-weight: 900; letter-spacing: -.04em; }
+.flow-judge-big.is-medium b { font-size: clamp(36px, 15cqi, 54px); }
+.flow-judge-big.is-long b { font-size: clamp(28px, 11cqi, 40px); }
+.flow-judge-big span { font-size: 16px; font-weight: 800; }
+.flow-judge-line { font-size: 15px; font-weight: 700; line-height: 1.4; }
+.flow-judge-small { font-size: 12px; line-height: 1.4; opacity: .78; }
+.flow-judge-chip { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #31231d14; font-size: 12px; font-weight: 800; }
+.flow-judge-card.is-coal .flow-judge-chip { background: #ffffff1f; }
+.flow-judge-title { font-size: 22px; font-weight: 900; line-height: 1.2; letter-spacing: -.03em; }
+.flow-judge-title.is-big { font-size: clamp(30px, 12cqi, 40px); color: #d9362b; }
+.flow-judge-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.flow-judge-verdict h3 { margin: 0; font-size: clamp(38px, 15cqi, 52px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+.flow-judge-verdict.is-gift h3 { color: #c93429; }
+.flow-judge-verdict.is-coal h3 { color: #ffd166; }
+.flow-judge-card:not(.is-coal) .flow-judge-verdict.is-coal h3 { color: #31231d; }
+.flow-judge-stamp { padding: 3px 8px; border: 2px solid currentColor; border-radius: 6px; font-size: 12px; font-weight: 900; transform: rotate(-6deg); }
+.flow-judge-stamp.is-gift { color: #2f7d4a; }
+.flow-judge-stamp.is-coal { color: #ff8a65; }
+.flow-judge-type { display: flex; align-items: baseline; gap: 8px; }
+.flow-judge-type span { font-size: 12px; font-weight: 700; opacity: .7; }
+.flow-judge-type b { font-size: 20px; font-weight: 900; }
+.flow-judge-quote { margin: 0; padding: 10px 12px; border-radius: 14px 14px 14px 4px; background: #fff; color: #242424; box-shadow: 0 1px 0 #31231d22; }
+.flow-judge-quote blockquote { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.flow-judge-quote figcaption { display: flex; gap: 8px; margin-top: 6px; font-size: 11px; color: #62625b; }
+.flow-judge-ledger { display: grid; gap: 4px; padding: 0; list-style: none; font-size: 12px; }
+.flow-judge-ledger li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; padding-bottom: 3px; border-bottom: 1px dashed #31231d33; }
+.flow-judge-ledger em { font-style: normal; opacity: .7; font-variant-numeric: tabular-nums; }
+.flow-judge-ledger b { font-variant-numeric: tabular-nums; }
+.flow-judge-formula { font-size: 11px; line-height: 1.4; opacity: .7; }
+.flow-judge-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.flow-judge-tags li { padding: 3px 8px; border-radius: 999px; background: #31231d12; font-size: 12px; font-weight: 700; }
+.flow-judge-dialogue { display: grid; gap: 5px; padding: 0; list-style: none; }
+.flow-judge-dialogue li { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.35; }
+.flow-judge-dialogue li span { flex: none; min-width: 34px; font-weight: 800; opacity: .7; }
+.flow-judge-dialogue li p { margin: 0; padding: 4px 8px; border-radius: 10px; background: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.flow-judge-dialogue li.is-self p { background: #ffe5a7; }
+.flow-judge-chart { display: grid; gap: 3px; font-size: 11px; font-weight: 700; opacity: .9; }
+.flow-judge-bars { display: flex; align-items: flex-end; gap: 2px; height: 44px; }
+.flow-judge-bars i { flex: 1; border-radius: 2px 2px 0 0; background: #31231d33; }
+.flow-judge-bars i.is-current { background: #d9362b; }
+.flow-judge-sentence { margin: 0; font-size: clamp(34px, 14cqi, 50px); font-weight: 900; line-height: 1.05; letter-spacing: -.04em; }
+.flow-judge-sentence.is-gift { color: #c93429; }
+.flow-judge-sentence.is-coal { color: #31231d; }
+.flow-judge-delivery { display: flex; flex-direction: column; gap: 2px; }
+.flow-judge-delivery span { font-size: 12px; font-weight: 700; opacity: .7; }
+.flow-judge-delivery b { font-size: 18px; font-weight: 900; }
+.flow-judge-gavel { font-size: 12px; font-weight: 900; letter-spacing: .3em; opacity: .55; }
+.flow-judge-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+.flow-judge-sides div { padding: 8px; border-radius: 10px; background: #31231d10; }
+.flow-judge-card.is-coal .flow-judge-sides div { background: #ffffff14; }
+.flow-judge-sides dt { display: flex; gap: 4px; align-items: center; font-size: 11px; font-weight: 700; opacity: .75; }
+.flow-judge-sides dd { margin: 2px 0 0; font-size: 14px; font-weight: 900; }
+.flow-judge-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.flow-judge-table th, .flow-judge-table td { padding: 4px 3px; border-bottom: 1px solid #31231d1f; text-align: left; vertical-align: top; }
+.flow-judge-table thead th { font-size: 11px; opacity: .65; }
+.flow-judge-table tbody th small { display: block; font-size: 10px; font-weight: 500; opacity: .7; }
+.flow-judge-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; }
+.flow-judge-table tr.is-self { background: #ffe5a7; }
+.flow-judge-table tr.is-coal td:nth-child(2) { color: #6b6863; }
+.flow-judge-table tr.is-gift td:nth-child(2) { color: #c93429; font-weight: 800; }
+@container recap (max-width: 300px) {
+  .flow-judge-copy { gap: 5px; }
+  .flow-judge-line { font-size: 13px; }
+  .flow-judge-quote blockquote { font-size: 13px; -webkit-line-clamp: 2; }
+  .flow-judge-dialogue li p { -webkit-line-clamp: 1; }
+  .flow-judge-table th, .flow-judge-table td { padding: 2px; font-size: 11px; }
+}
+.flow-judge-sides dd q { display: -webkit-box; margin-top: 3px; font-size: 11px; font-weight: 500; line-height: 1.35; opacity: .85; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

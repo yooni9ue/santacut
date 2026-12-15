@@ -49,11 +49,11 @@ test("the scope notice mentions sampling only when part of the period was scored
   expect(scopeDetails({ ...scope, file_first_date: "2026-02-01" }).some(line => line.endsWith("제외"))).toBe(false);
 });
 
-test("the result opens with the verdict and keeps scope details and definitions folded below the deck", async () => {
+test("the result opens with the deck (no separate verdict card) and keeps scope details and definitions folded below the deck", async () => {
   renderDeck({ ...recap, report, report_pending: false, recap_pending: false, scope, definitions });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(region.firstElementChild).toHaveAccessibleName("산타 판정");
-  expect(within(region).getByRole("heading", { name: "착한 아이" })).toBeInTheDocument();
+  expect(within(region).queryByRole("region", { name: "산타 판정" })).toBeNull();
+  expect(region.firstElementChild).toHaveClass("flow-recap-top");
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
   const context = region.querySelector("details.flow-recap-context");
   expect(context).not.toHaveAttribute("open");
@@ -123,6 +123,10 @@ test("the scope notice shows the first message of the analysed period and leaves
   expect(scopeDetails({ ...scope, first_message_at: "2026-01-16 21:13" })).toContain("2026년 첫 메시지 2026.01.16 21:13");
   expect(scopeDetails({ ...scope, first_message_at: null }).join(" ")).not.toContain("첫 메시지");
   expect(scopeDetails(scope).join(" ")).not.toContain("첫 메시지");
+});
+
+test("the first message of the period names its real speaker label when the server sends it (#260)", () => {
+  expect(scopeDetails({ ...scope, first_message_at: "2026-01-16 21:13", first_message_speaker: "상대1" })).toContain("2026년 첫 메시지 2026.01.16 21:13 · 상대1");
 });
 
 test("the new counting definitions show in the collapsible criteria in server order", () => {

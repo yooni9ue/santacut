@@ -33,6 +33,7 @@ import com.santacut.domain.roast.model.ReportSectionKind
 import com.santacut.domain.roast.model.RoastReport
 import com.santacut.domain.roast.model.RoastReportQuote
 import com.santacut.domain.roast.model.RoastReportSection
+import com.santacut.domain.roast.model.RecapSummary
 import com.santacut.domain.roast.service.RecapReportService
 import com.santacut.domain.roast.service.RoastService
 import jakarta.servlet.http.Cookie
@@ -241,27 +242,22 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[0].santa_aside").isString)
             .andExpect(jsonPath("$.cards[0].rank").value(notNullValue()))
             .andExpect(jsonPath("$.cards[0].rank_label").isString)
-            .andExpect(jsonPath("$.cards[1].kind").value("STAT"))
+            .andExpect(jsonPath("$.cards[1].kind").value(not("STAT")))
             .andExpect(jsonPath("$.cards[1].index").value(1))
     }
 
     @Test
-    fun `조서 집계가 있으면 숫자 카드 뒤, 근거 카드 앞에 기록 카드를 서버 값으로 싣고 덱은 열다섯 장을 넘지 않는다`() {
+    fun `조서 집계가 있으면 기록 카드 없이 숫자 카드 한 장에 입버릇 순위와 시간대 한 줄을 서버 값으로 싣는다(2026-12-15)`() {
         val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
 
         mockMvc.perform(get(RECAP_PATH).cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.cards.length()").value(lessThanOrEqualTo(MAX_DECK_CARDS)))
             .andExpect(jsonPath("$.cards[0].kind").value("NUMBERS"))
-            .andExpect(jsonPath("$.cards[1].kind").value("STAT"))
-            .andExpect(jsonPath("$.cards[1].stat").value(`in`(listOf("TIME", "HABIT", "DAYS", "STYLE"))))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].teaser", everyItem(endsWith("…"))))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].big_value", everyItem(notNullValue())))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].santa_aside", everyItem(notNullValue())))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].reveal", everyItem(`in`(listOf("COUNT_UP", "SLOT", "FLIP")))))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
-            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')].metric_key", everyItem(notNullValue())))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'STAT')]").isEmpty)
+            .andExpect(jsonPath("$.cards[0].ranking").isArray)
+            .andExpect(jsonPath("$.cards[0].peak_line").isString)
+            .andExpect(jsonPath("$.cards[0].details.length()").value(lessThanOrEqualTo(2)))
             .andExpect(jsonPath("$.cards[?(@.kind == 'VERDICT')].index", everyItem(greaterThanOrEqualTo(2))))
     }
 
@@ -297,7 +293,7 @@ class RecapApiTest @Autowired constructor(
                 .andExpect(jsonPath("$.cards[-2].band_position").isNumber)
                 .andExpect(jsonPath("$.cards[-1].highlights[0].label").value("말풍선"))
                 .andExpect(jsonPath("$.cards[-1].highlights[0].value").value("2,000개"))
-                .andExpect(jsonPath("$.cards[-1].highlights.length()").value(allOf(greaterThanOrEqualTo(2), lessThanOrEqualTo(4))))
+                .andExpect(jsonPath("$.cards[-1].highlights.length()").value(allOf(greaterThanOrEqualTo(2), lessThanOrEqualTo(RecapSummary.MAX_HIGHLIGHTS))))
                 .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kind", hasSize<String>(allOf(greaterThanOrEqualTo(1), lessThanOrEqualTo(5)))))
                 .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kicker", everyItem(anyOf(startsWith("착한 짓"), startsWith("나쁜 짓")))))
                 .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].dim_tag", everyItem(nullValue())))
