@@ -22,8 +22,13 @@ data class PublicShareResponse(
     @field:Schema(description = "공유 당시 판정 한 줄")
     val comment: String,
     @field:JsonProperty("eta_date")
-    @field:Schema(description = "선물 도착 예정일(서울 날짜). 남이 보는 값이라 시각은 싣지 않습니다.", format = "date", example = "2026-12-25")
+    @field:Schema(description = "선물 도착 예정일(서울 날짜). 이전 클라이언트 호환용입니다.", format = "date", example = "2026-12-25")
     val etaDate: String,
+    @field:Schema(description = "공유 당시 선물 도착 예정 시각(UTC, ISO-8601)", format = "date-time")
+    val eta: String,
+    @field:JsonProperty("participant_count")
+    @field:Schema(description = "공유 당시 전체 참가자 수. 이전 링크에는 없습니다.", nullable = true)
+    val participantCount: Long?,
     @field:Schema(description = "공유 당시 순위 상태", allowableValues = ["PREVIEW", "FINAL"])
     val stage: String,
     @field:JsonProperty("archetype_name")
@@ -58,7 +63,7 @@ data class PublicShareResponse(
 ) {
     companion object {
         fun from(result: PublicShareResult): PublicShareResponse = PublicShareResponse(
-            result.nickname, result.scoreText, result.rank, result.tied, result.verdict, result.comment, result.etaDate, result.stage,
+            result.nickname, result.scoreText, result.rank, result.tied, result.verdict, result.comment, result.etaDate, result.eta, result.participantCount, result.stage,
             result.archetypeName, result.topPercent, result.quote, result.sharedAt, result.skin, result.cardsJson, result.url, result.imageUrl,
         )
     }

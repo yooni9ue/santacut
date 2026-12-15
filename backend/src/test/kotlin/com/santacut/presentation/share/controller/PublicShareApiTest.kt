@@ -64,11 +64,13 @@ class PublicShareApiTest @Autowired constructor(
         assertEquals(JsonPath.read<String>(stored, "$.skin"), JsonPath.read<String>(body, "$.skin"))
         assertTrue(JsonPath.read<List<String>>(body, "$.cards[*].score_text").isNotEmpty())
         assertTrue(Regex("\\d{4}-\\d{2}-\\d{2}").matches(JsonPath.read<String>(body, "$.eta_date")))
+        assertTrue(JsonPath.read<String>(body, "$.eta").contains("T"))
+        assertTrue(JsonPath.read<Int>(body, "$.participant_count") > 0)
         assertTrue(JsonPath.read<String>(body, "$.image_url").endsWith("/s/$token/image.png"))
     }
 
     @Test
-    fun `공개 결과에는 상대 말, 조서 문장, 정확한 도착 시각, 고르지 않은 한마디가 없다`() {
+    fun `공개 결과에는 상대 말, 조서 문장, 고르지 않은 한마디가 없다`() {
         val token = createShare(participantWithResult(withRoast = true))
 
         val body = publicOf(token)
@@ -90,7 +92,7 @@ class PublicShareApiTest @Autowired constructor(
         assertEquals(30, JsonPath.read<Int>(body, "$.cards[0].items[0].weight"))
         assertEquals(0, BigDecimal("82.00").compareTo(BigDecimal(JsonPath.read<Any>(body, "$.cards[0].items[0].score").toString())))
         assertEquals("12월 25일", JsonPath.read<String>(body, "$.cards[1].delivery_label"))
-        assertFalse(body.contains("2:24"), "분까지 찍힌 도착 표시가 남았습니다.")
+        assertFalse(JsonPath.read<Map<String, Any>>(body, "$.cards[1]").toString().contains("2:24"), "카드에 분까지 찍힌 도착 표시가 남았습니다.")
         assertEquals(true, JsonPath.read<Boolean>(body, "$.cards[2].rows[0].is_self"))
         assertEquals("상대1", JsonPath.read<String>(body, "$.cards[2].rows[1].speaker"))
     }
