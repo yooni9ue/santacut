@@ -111,24 +111,23 @@ class RecapSideGuaranteeTest {
     }
 
     @Test
-    fun `선물 덱에 나쁜 짓 카드가 없으면 서버 카드로 한 장 채우고 결론 나쁜 짓 칸도 찬다`() {
+    fun `선물 덱에 나쁜 짓 카드가 없으면 나쁜 쪽 칩 서버 카드로 있는 만큼 채우고 결론 나쁜 짓 칸도 찬다`() {
         val result = resultOf(GIFT, quoted(EvidenceKind.REASON, 3), spares = CHIP_FACTS.sideSpares(true, fallback))
         val evidence = result.cards.values.filterIsInstance<RecapEvidenceCard>()
         val naughty = evidence.filter { card -> card.side == RecapSide.NAUGHTY }
 
-        assertEquals(1, naughty.size, evidence.map(RecapEvidenceCard::kind).toString())
-        assertEquals("물음표 살포율 133개 · 43.6%", naughty.single().chipText)
-        assertNull(naughty.single().quote, "조회 때 만든 후보는 말풍선 없이 칩만이다")
-        assertEquals(listOf(RecapSide.NICE, RecapSide.NICE, RecapSide.NICE, RecapSide.NAUGHTY), evidence.map(RecapEvidenceCard::side))
+        assertEquals(listOf("물음표 살포율 133개 · 43.6%", "짧은 말풍선 212개 · 51.0%"), naughty.map(RecapEvidenceCard::chipText), evidence.map(RecapEvidenceCard::kind).toString())
+        assertTrue(naughty.all { card -> card.quote == null }, "조회 때 만든 후보는 말풍선 없이 칩만이다")
+        assertEquals(List(4) { RecapSide.NICE } + List(2) { RecapSide.NAUGHTY }, evidence.map(RecapEvidenceCard::side), "착한 짓도 좋은 쪽 칩 후보로 네 장까지 찬다")
         assertNotNull(result.cards.values.filterIsInstance<RecapConclusionCard>().single().worstNaughty)
     }
 
     @Test
-    fun `컷 아래 덱에 착한 짓 카드가 없으면 좋은 쪽 칩 서버 카드로 살아남은 말 한 장을 앞에 채운다`() {
+    fun `컷 아래 덱에 착한 짓 카드가 없으면 좋은 쪽 칩 서버 카드로 살아남은 말을 앞에 채운다`() {
         val result = resultOf(COAL, quoted(EvidenceKind.CUT, 2), spares = CHIP_FACTS.sideSpares(false, fallback))
         val evidence = result.cards.values.filterIsInstance<RecapEvidenceCard>()
 
-        assertEquals(listOf("KEEP", "CUT", "CUT"), evidence.map { card -> card.kind.name })
+        assertEquals(listOf("KEEP", "CUT", "CUT", "CUT", "CUT"), evidence.map { card -> card.kind.name }, "나쁜 짓도 나쁜 쪽 칩 후보로 네 장까지 찬다")
         assertEquals("따뜻한 말 41번", evidence.first().chipText)
         assertNotNull(result.cards.values.filterIsInstance<RecapConclusionCard>().single().bestNice)
     }
@@ -171,7 +170,7 @@ class RecapSideGuaranteeTest {
             assertEquals(verdict.deliveryLabel, card.deliveryLabel)
         }
         assertEquals(RecapDeck.REVISION, gift.toDeck().revision)
-        assertEquals(18, RecapDeck.REVISION)
+        assertEquals(19, RecapDeck.REVISION)
         val json = TestRoasts.mapper.valueToTree<JsonNode>(RecapCardResponses.from(gift))
         val conclusionJson = json.values().first { node -> node.path("kind").asString() == "CONCLUSION" }
         assertTrue(conclusionJson.path("gift_eligible").asBoolean())

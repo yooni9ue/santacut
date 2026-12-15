@@ -88,7 +88,7 @@ class RoastContentTest {
 
         val deck = content.forDeck(GiftVerdict(GIFT), STRONG, fallback)
 
-        assertEquals(List(3) { EvidenceKind.REASON } + List(2) { EvidenceKind.CUT }, deck.evidence.toList().map(RoastEvidence::kind))
+        assertEquals(List(4) { EvidenceKind.REASON } + List(3) { EvidenceKind.CUT }, deck.evidence.toList().map(RoastEvidence::kind), "쪽마다 네 장까지(2026-12-15)")
     }
 
     @Test

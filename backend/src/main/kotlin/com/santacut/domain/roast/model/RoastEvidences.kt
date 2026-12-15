@@ -100,7 +100,7 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
 
     /**
      * 리캡 덱에 싣는 근거 카드(착한 짓·나쁜 짓 카드) 많아야 [RECAP_CARDS]장. [completedFor]로 채운 카드를 조회할 때 같은 모양으로 고른다.
-     * 종류마다 저장 상한([limitOf])까지 싣는다: 선물 덱은 이유 3·깎인 말 2, 컷 아래 덱은 살아남은 말 1·깎인 말 3이다. 판정과 맞지 않는 종류는 싣지 않는다.
+     * 종류마다 저장 상한([limitOf])까지 싣는다: 선물 덱은 이유 4·깎인 말 4, 컷 아래 덱은 살아남은 말 4·깎인 말 4다(2026-12-15 오너 요구 "착한 짓 나쁜 짓 항목 더"). 판정과 맞지 않는 종류는 싣지 않는다.
      * - 같은 종류 안에서는 작가 문장, 본인 말풍선이 있는 카드, 대표 버릇 칩([heroChipKey])이 아닌 카드, 저장 순서 순으로 고른다.
      *   대표 버릇은 결론·캐릭터 카드가 이미 보여 주므로 근거 카드는 새 사실을 하나 더 보탠다.
      * - 말풍선 없는 항목 점수 대체 카드(`dimension_`)는 작가가 쓴 말풍선 카드를 밀어내지 않는다. 다른 카드를 다 싣고도 [MIN_CARDS]장이 안 될 때만 싣는다.
@@ -165,15 +165,18 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         /** 저장·조회할 때 채우는 근거 카드 최소 수. 리캡 덱은 말풍선 없는 항목 점수 카드를 이 수까지만 채워 싣는다([forRecap]). */
         const val MIN_CARDS = 2
 
-        /** 리캡 덱 근거 카드(착한 짓·나쁜 짓) 상한. 선물 덱 이유 3 + 깎인 말 2, 컷 아래 덱 살아남은 말 1 + 깎인 말 3까지 실린다. */
-        const val RECAP_CARDS = 5
+        /** 쪽(착한 짓·나쁜 짓)마다 근거 카드 상한. 선물 덱은 이유·깎인 말, 컷 아래 덱은 살아남은 말·깎인 말이 각각 이 수까지다. */
+        const val MAX_PER_SIDE = 4
+
+        /** 리캡 덱 근거 카드(착한 짓·나쁜 짓) 상한. 쪽마다 [MAX_PER_SIDE]장, 모두 여덟 장까지 실린다. */
+        const val RECAP_CARDS = MAX_PER_SIDE * 2
 
         /** 항목 점수 칩 key 머리말. */
         const val DIMENSION_KEY_PREFIX = "dimension_"
-        private const val MAX_GIFT_REASONS = 3
-        private const val MAX_GIFT_CUTS = 2
-        private const val MAX_COAL_CUTS = 3
-        private const val MAX_COAL_KEEPS = 1
+        private const val MAX_GIFT_REASONS = MAX_PER_SIDE
+        private const val MAX_GIFT_CUTS = MAX_PER_SIDE
+        private const val MAX_COAL_CUTS = MAX_PER_SIDE
+        private const val MAX_COAL_KEEPS = MAX_PER_SIDE
         private const val DIMENSION_CHIP_SUFFIX = " 점수"
         private const val POINT_UNIT = "점"
         private val CUT_POINTS: BigDecimal = BigDecimal(GiftVerdict.CUT_POINTS)
@@ -181,7 +184,7 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         /** 모든 항목 점수 칩 key. */
         fun dimensionKeys(): List<String> = ScoreDimension.entries.map { dimension -> DIMENSION_KEY_PREFIX + dimension.key }
 
-        /** 판정([passed])마다 [kind] 근거 카드 상한. 선물 덱은 이유 셋·깎인 말 둘, 석탄 덱은 깎인 말 셋·살아남은 말 하나다. */
+        /** 판정([passed])마다 [kind] 근거 카드 상한. 선물 덱은 이유·깎인 말, 석탄 덱은 깎인 말·살아남은 말이 각각 [MAX_PER_SIDE]장이고 판정과 맞지 않는 종류는 0이다. */
         fun limitOf(kind: EvidenceKind, passed: Boolean): Int = when (kind) {
             EvidenceKind.REASON -> if (passed) MAX_GIFT_REASONS else 0
             EvidenceKind.CUT -> if (passed) MAX_GIFT_CUTS else MAX_COAL_CUTS

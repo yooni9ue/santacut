@@ -65,6 +65,7 @@ export interface RecapChart { type: string; values: number[]; highlight: number 
 export interface RecapHighlight { label: string; value: string }
 // rank_label is on every card since 2026-12-02 ("곧 나올 등수" while ranking is pending); older decks may omit it.
 // gift_eligible on VERDICT and CONCLUSION and delivery_label on CONCLUSION arrived 2026-12-15; older decks omit them and the screen falls back.
+// top_nice / top_naughty (up to 3 each, same shape as best_nice) arrived later on 2026-12-15; decks without them use the deck's deed cards.
 export type RecapCard = ({ index: number; score_text: string; width: number; height: number; rank: number | null; rank_label?: string | null; top_percent?: number | null } & (
   | { kind: "NUMBERS"; total?: number | null; teaser: string; message_count: number; big_value: string; comparison: string | null; longest_streak_days: number | null; streak_line: string | null; santa_aside: string; details?: string[]; room_member_count?: number | null; room_rank?: number | null; room_share_percent?: number | null }
   | { kind: "STAT"; total?: number | null; stat: string; metric_key: string; teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null; secondary_metric_key?: string | null; santa_aside: string; chart: RecapChart | null; reveal: string; details?: string[]; ranking?: string[] }
@@ -72,7 +73,7 @@ export type RecapCard = ({ index: number; score_text: string; width: number; hei
   | { kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string; band_position: number; bands: RecapBand[] }
   | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string | null; dim_tag: string | null; chip_note?: string | null; kicker?: string; side?: RecapSide | null; sent_at?: string | null }
   | { kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[]; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; rarity_line?: string | null }
-  | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string | null; highlights?: RecapHighlight[]; best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null; gift_eligible?: boolean | null; delivery_label?: string | null }
+  | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string | null; highlights?: RecapHighlight[]; best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null; top_nice?: RecapSlot[] | null; top_naughty?: RecapSlot[] | null; gift_eligible?: boolean | null; delivery_label?: string | null }
 ));
 export interface RecapResponse {
   assessment_id: string;
@@ -116,17 +117,23 @@ export interface RecapReport { title: string; lead: string; summary_points?: str
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
 /**
  * Decks saved before best_nice/worst_naughty (absent, not null) get them the way the server builds them: copied from the deck's first
- * NICE and NAUGHTY cards. A null from the server means Santa found none and stays null.
+ * NICE and NAUGHTY cards. A null from the server means Santa found none and stays null. top_nice / top_naughty fall back to the deck's
+ * first three NICE and NAUGHTY cards.
  */
 function withSummarySlots(cards: RecapCard[]): RecapCard[] {
-  const slotOf = (side: RecapSide): RecapSlot | null => {
-    const card = cards.find((item): item is Extract<RecapCard, { kind: RecapEvidenceKind }> => (item.kind === "REASON" || item.kind === "CUT" || item.kind === "KEEP") && evidenceSide(item) === side);
-    return card ? { label: card.label, quote: card.quote, chip_text: card.chip_text || null } : null;
-  };
-  return cards.map(card => card.kind !== "CONCLUSION" ? card : {
-    ...card,
-    best_nice: card.best_nice !== undefined ? card.best_nice : slotOf("NICE"),
-    worst_naughty: card.worst_naughty !== undefined ? card.worst_naughty : slotOf("NAUGHTY"),
+  const slotsOf = (side: RecapSide): RecapSlot[] => cards
+    .filter((item): item is Extract<RecapCard, { kind: RecapEvidenceKind }> => (item.kind === "REASON" || item.kind === "CUT" || item.kind === "KEEP") && evidenceSide(item) === side)
+    .map(card => ({ label: card.label, quote: card.quote, chip_text: card.chip_text || null }));
+  return cards.map(card => {
+    if (card.kind !== "CONCLUSION") return card;
+    const nice = slotsOf("NICE");
+    const naughty = slotsOf("NAUGHTY");
+    const best_nice = card.best_nice !== undefined ? card.best_nice : nice[0] ?? null;
+    const worst_naughty = card.worst_naughty !== undefined ? card.worst_naughty : naughty[0] ?? null;
+    // TOP 3 lists: the server's when sent, else the deck's deed cards in order, else the one summary slot.
+    const top = (sent: RecapSlot[] | null | undefined, deck: RecapSlot[], slot: RecapSlot | null) =>
+      Array.isArray(sent) ? sent.slice(0, 3) : deck.length > 0 ? deck.slice(0, 3) : slot ? [slot] : [];
+    return { ...card, best_nice, worst_naughty, top_nice: top(card.top_nice, nice, best_nice), top_naughty: top(card.top_naughty, naughty, worst_naughty) };
   });
 }
 /** The recap as this build can draw it, from GET /v1/me/recap or a recap stream event. */

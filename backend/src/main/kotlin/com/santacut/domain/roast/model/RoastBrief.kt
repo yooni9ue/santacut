@@ -982,11 +982,11 @@ class RoastBrief(
     }
 
     /**
-     * 깎인 말이 한 장도 없는 선물 덱에 '굳이 하나 꼽자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [MIN_WRITTEN_CARDS]개 이상일 때만 더하고,
+     * 깎인 말이 한 장도 없는 선물 덱에 '굳이 하나 꼽자면' 깎인 말([nitpickCard]) 한 장을 더한 덱(13차). 근거로 놓을 수 있는 버릇 묶음이 [NITPICK_MIN_TOPICS]개 이상일 때만 더하고,
      * 붙일 칩·줄이 없으면 그대로다. 12차 실측 선물 덱 둘이 이유 카드 두 장으로만 나가 놀림이 하나도 없었다.
      */
     private fun withNitpickCut(cards: RoastEvidences, fallback: RoastFallback, reserved: Set<Int>): RoastEvidences {
-        if (!verdict.passed || cards.countOf(EvidenceKind.CUT) > 0 || placeableTopicCount() < MIN_WRITTEN_CARDS) return cards
+        if (!verdict.passed || cards.countOf(EvidenceKind.CUT) > 0 || placeableTopicCount() < NITPICK_MIN_TOPICS) return cards
         val nitpick = nitpickCard(cards, null, fallback, reserved) ?: return cards
         return RoastEvidences(cards.toList() + nitpick).inDeckOrder()
     }
@@ -1344,14 +1344,18 @@ class RoastBrief(
         /**
          * 근거로 쓸 말풍선이 [RICH_LINES]줄 이상인 사람에게 맡기는 근거 카드 최소 수(놓을 칩이 모자라면 [RoastSlots.limitedTo]가 다시 줄인다).
          * 10차 실측 nightowl(말풍선 535개)이 근거 카드 두 장으로 끝났다. 말풍선이 적은 사람은 항목 점수로 정한 수 그대로다.
+         * 2026-12-15 오너 요구("착한 짓 나쁜 짓 항목 더")로 세 장에서 여섯 장(쪽마다 세 장 안팎)으로 늘렸다.
          */
-        private const val MIN_WRITTEN_CARDS = 3
+        private const val MIN_WRITTEN_CARDS = 6
+
+        /** '굳이 하나 꼽자면' 깎인 말을 더하는 데 필요한 놓을 수 있는 버릇 묶음 수([withNitpickCut], 13차). 근거 카드 최소 수를 늘리기 전 값(3) 그대로다. */
+        private const val NITPICK_MIN_TOPICS = 3
 
         /**
          * 근거로 쓸 말풍선이 [HEAVY_LINES]줄 이상인 사람에게 맡기는 근거 카드 최소 수(21판). 15차 오너 리뷰가 리캡이 부실하다고 봤다.
-         * 말풍선이 넉넉하면 근거 카드를 네 장까지 맡긴다(놓을 칩·줄이 모자라면 [RoastSlots.limitedTo]가 다시 줄인다).
+         * 말풍선이 넉넉하면 착한 짓·나쁜 짓을 [RoastEvidences.MAX_PER_SIDE]장씩 여덟 장까지 맡긴다(2026-12-15, 놓을 칩·줄이 모자라면 [RoastSlots.limitedTo]가 다시 줄인다).
          */
-        private const val HEAVY_WRITTEN_CARDS = 4
+        private const val HEAVY_WRITTEN_CARDS = RoastSlots.MAX_CARDS
         private const val HEAVY_LINES = 60
 
         /** 말풍선을 붙일 칩이 넉넉할 때 말풍선(line_id)을 붙여 써야 하는 근거 카드 수(19판, [minQuotedCards]). */
