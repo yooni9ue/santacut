@@ -45,6 +45,7 @@ import com.santacut.infrastructure.analysis.client.ScoreClient
 import com.santacut.infrastructure.roast.client.RoastClient
 import com.santacut.infrastructure.roast.repository.RoastRepository
 import com.santacut.infrastructure.analysis.repository.AiUsageDayRepository
+import com.santacut.infrastructure.analysis.repository.ScoreCacheRepository
 import com.santacut.infrastructure.analysis.repository.AnalysisJobRepository
 import com.santacut.infrastructure.analysis.repository.AssessmentRepository
 import com.santacut.infrastructure.dossier.repository.DossierRepository
@@ -129,6 +130,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     private val promptRepository: PromptRepository,
     private val assessmentRepository: AssessmentRepository,
     private val aiUsageDayRepository: AiUsageDayRepository,
+    private val scoreCacheRepository: ScoreCacheRepository,
     private val aiBudgetService: AiBudgetService,
     private val dossierRepository: DossierRepository,
     private val dossierService: DossierService,
@@ -141,6 +143,7 @@ class AnalysisWorkerFacadeTest @Autowired constructor(
     fun setUp() {
         analysisJobRepository.deleteAll()
         aiUsageDayRepository.deleteAll()
+        scoreCacheRepository.deleteAll()
         promptRepository.deleteAll()
         promptRepository.save(Prompt.initial(PromptName.SCORE, FIRST_PROMPT, OPEN_TIME))
         clock.moveTo(OPEN_TIME)

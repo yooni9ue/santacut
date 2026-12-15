@@ -8,6 +8,7 @@ import com.santacut.application.analysis.command.AnalysisEventCommands
 import com.santacut.application.analysis.command.AnalysisJobCommand
 import com.santacut.application.analysis.command.SubmitAnalysisCommand
 import com.santacut.application.analysis.result.AnalysisStatusResult
+import com.santacut.application.participant.command.DeleteParticipantCommand
 import com.santacut.application.participant.command.RegisterParticipantCommand
 import com.santacut.application.participant.facade.ParticipantFacade
 import com.santacut.application.ranking.command.MyResultCommand
@@ -28,6 +29,7 @@ import com.santacut.infrastructure.analysis.client.ScoreClient
 import com.santacut.infrastructure.analysis.repository.AiUsageDayRepository
 import com.santacut.infrastructure.analysis.repository.AnalysisJobRepository
 import com.santacut.infrastructure.analysis.repository.AssessmentRepository
+import com.santacut.infrastructure.analysis.repository.ScoreCacheRepository
 import com.santacut.infrastructure.prompt.repository.PromptRepository
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -40,6 +42,7 @@ import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.math.BigDecimal
 import java.time.Duration
@@ -49,6 +52,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * 같은 입력 재사용(santacut.analysis.reuse-same-digest)이 기본값(끔)일 때, 같은 채점 입력으로 다시 내면(다른 닉네임이어도)
@@ -83,11 +87,14 @@ class AnalysisWorkerFreshScoringTest @Autowired constructor(
     private val promptRepository: PromptRepository,
     private val aiUsageDayRepository: AiUsageDayRepository,
     private val aiBudgetService: AiBudgetService,
+    private val scoreCacheRepository: ScoreCacheRepository,
+    private val jdbcTemplate: JdbcTemplate,
 ) {
     @BeforeEach
     fun setUp() {
         analysisJobRepository.deleteAll()
         aiUsageDayRepository.deleteAll()
+        scoreCacheRepository.deleteAll()
         promptRepository.deleteAll()
         promptRepository.save(Prompt.initial(PromptName.SCORE, PROMPT, OPEN_TIME))
         clock.moveTo(OPEN_TIME)
@@ -141,6 +148,48 @@ class AnalysisWorkerFreshScoringTest @Autowired constructor(
         assertFalse(merged.rankingPending)
     }
 
+    @Test
+    fun `참가자를 지운 뒤 새 참가자로 같은 파일을 내도 AI가 다른 점수를 줄 수 있는데도 점수 캐시로 같은 총점과 유형과 항목 점수를 준다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(answerOf(FIRST_SCORES), answerOf(SECOND_SCORES))
+        val deleted = registerParticipant()
+        rankedStatus(submitAnalysis(deleted).also { analysisWorkerFacade.processNextJob() })
+        val firstView = scoreViewOf(deleted)
+        participantFacade.deleteMyData(DeleteParticipantCommand(deleted))
+        assertTrue(assessmentRepository.findAll().none { assessment -> assessment.userId == deleted.toString() }, "참가자를 지우면 평가도 지워진다")
+        clock.moveTo(OPEN_TIME.plus(Duration.ofMinutes(1)))
+        val fresh = registerParticipant()
+
+        assertEquals("SUCCEEDED", rankedStatus(submitAnalysis(fresh).also { analysisWorkerFacade.processNextJob() }).status)
+
+        verify(scoreClient, times(1)).requestAnswer(anyChunk(), anyString())
+        assertEquals(firstView, scoreViewOf(fresh))
+        assertEquals(1, scoreCacheRepository.count())
+    }
+
+    @Test
+    fun `점수 캐시에는 해시와 숫자와 항목 키만 있고 대화 원문은 없으며 참가자를 지워도 원문 흔적이 남지 않는다`() {
+        given(scoreClient.requestAnswer(anyChunk(), anyString())).willReturn(answerOf(FIRST_SCORES))
+        val participantId = registerParticipant()
+        rankedStatus(submitAnalysis(participantId).also { analysisWorkerFacade.processNextJob() })
+        participantFacade.deleteMyData(DeleteParticipantCommand(participantId))
+
+        val rows = jdbcTemplate.queryForList("SELECT * FROM score_caches")
+        val row = rows.single()
+        assertEquals(CACHE_COLUMNS, row.keys.map { column -> column.lowercase() }.toSet())
+        assertTrue(Regex("[0-9a-f]{64}").matches(row.getValue("digest_hash").toString()), "열쇠는 SHA-256 해시다")
+        val stored = rows.toString()
+        assertFalse(SAMPLE_TEXT in stored || "고마웠어" in stored, stored)
+        assertTrue(Regex("""\[[0-9.,]+]""").matches(row.getValue("components").toString()))
+        val leftovers = jdbcTemplate.queryForList(TEXT_TRACE_SQL, Int::class.java).single()
+        assertEquals(0, leftovers, "지운 참가자의 작업·평가에 원문이 남지 않는다")
+    }
+
+    /** 같은 입력이면 같아야 하는 결과 화면 값(총점, 판정, 유형, 항목 점수, 근거 부족 항목, 총점 공식). 순위·시각·ID는 뺀다. */
+    private fun scoreViewOf(participantId: UUID): List<Any?> {
+        val result = resultFacade.getMyResult(MyResultCommand(participantId))
+        return listOf(result.scoreHundredths, result.verdict, result.archetypeCode, result.dimensionBars, result.lowConfidenceDimensions, result.scoreFormula)
+    }
+
     private fun scoreOf(participantId: UUID): Int = resultFacade.getMyResult(MyResultCommand(participantId)).scoreHundredths
 
     private fun storedDigest(job: AnalysisJobCommand): String =
@@ -159,6 +208,10 @@ class AnalysisWorkerFreshScoringTest @Autowired constructor(
         val command = SubmitAnalysisCommand(participantId, "key-" + UUID.randomUUID(), DataSource.KAKAO.name, events)
         return AnalysisJobCommand(participantId, UUID.fromString(analysisFacade.submit(command).id))
     }
+
+    /** 항목마다 [scores] 점수이고 근거는 첫 표본 줄인 답. */
+    private fun answerOf(scores: List<String>): ScoreAnswer =
+        ScoreAnswer.of(scores.map(::BigDecimal), List(DIMENSION_COUNT) { listOf(1) }, "test", USAGE)
 
     /** 모든 항목이 [score]점이고 근거는 첫 표본 줄인 답. */
     private fun answerOf(score: Int): ScoreAnswer =
@@ -188,6 +241,13 @@ class AnalysisWorkerFreshScoringTest @Autowired constructor(
         private const val DIMENSION_COUNT = 4
         private const val FIRST_SCORE = 100
         private const val SECOND_SCORE = 40
+        private val FIRST_SCORES = listOf("71.3", "66.45", "58.05", "62.9")
+        private val SECOND_SCORES = listOf("52.1", "48.7", "60.25", "44.4")
+        private val CACHE_COLUMNS = setOf(
+            "digest_hash", "score_hundredths", "components", "raw_components", "low_confidence", "playfulness", "score_before_hundredths", "created_at",
+        )
+        private const val TEXT_TRACE_SQL =
+            "SELECT (SELECT COUNT(*) FROM analysis_jobs WHERE payload LIKE '%고마웠어%') + (SELECT COUNT(*) FROM assessments WHERE quote LIKE '%고마웠어%')"
         private val USAGE = ModelUsage(4_000, 90, "end_turn")
         private val ESTIMATE = ModelUsage(40_000, 250, "ESTIMATE")
         private val OPEN_TIME: Instant = Instant.parse("2099-11-01T00:00:00Z")

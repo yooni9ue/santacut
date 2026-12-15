@@ -2,6 +2,7 @@ package com.santacut.application.roast.result
 
 import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.GiftVerdict
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.JudgmentStats
@@ -18,7 +19,7 @@ import java.math.RoundingMode
  * 심판 덱(리캡 덱 3판, `docs/design/recap-judgment-deck.md`)의 순서와 값. 판정 → 착한 짓 → 나쁜 짓 → 점수 내역 → 방 칭호 → 장면 → 활동 → 단짝 → 선고 → 요약 → 단체 판정표 순이다.
  * 카드의 숫자는 모두 서버가 원본 파일에서 센 값(조서 집계, 평가의 항목 점수)이고, 판정 유형·선물·문구는 규칙과 고정 틀로 정해 같은 입력이면 늘 같은 덱이다.
  * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가, 착한 짓·나쁜 짓 근거가 없으면 그 쪽 카드가,
- * 표시한 항목 점수로 다시 계산한 값이 총점과 다르면(옛 공식 평가) 점수 내역 카드가 빠진다.
+ * 표시한 항목 점수로 다시 계산한 값이 총점과 다르면(정밀 값으로 총점을 낸 옛 평가) 점수 내역 카드가 빠진다.
  * 착한 짓·나쁜 짓 대표는 덱 2판([RecapCards])이 검증·정리한 첫 근거 카드를 옮긴다.
  */
 object RecapJudgmentDeck {
@@ -95,19 +96,29 @@ object RecapJudgmentDeck {
     }
 
     /**
-     * 점수 내역. 넣은 항목의 점수 × 가중치 합을 넣은 가중치 합으로 나눠 반올림한 값이 총점과 같을 때만 싣는다(옛 공식 평가는 빠진다).
-     * 항목마다 보탠 점수는 100분의 1점 단위로 내림한 뒤 남은 몫을 소수 부분이 큰 항목부터 1씩 더해 합이 총점과 같게 한다.
+     * 점수 내역. 넣은 항목의 점수 × 가중치 합을 넣은 가중치 합으로 나눠 반올림한 값이 총점과 같을 때만 싣는다.
+     * 넣는 항목은 근거 부족 항목을 뺀 것이 먼저이고, 맞지 않으면 모든 항목(근거 부족 항목을 빼지 않던 옛 공식 평가)으로 다시 맞춰 본다.
+     * 새 평가는 표시하는 항목 점수(소수 둘째 자리)로 총점을 내므로 늘 맞는다([com.santacut.domain.analysis.model.Score.shrunk]).
+     * 둘 다 맞지 않는 옛 평가(정밀 값으로 총점을 내 0.01점 어긋난 평가)만 빠진다.
      */
     private fun breakdownOf(gift: GiftVerdict, latest: Assessment): RecapScoreBreakdownCard? {
-        val scores = latest.dimensionScores()
         val lowConfidence = latest.lowConfidenceDimensions()
-        val kept = ScoreDimension.entries.filterNot { dimension -> dimension in lowConfidence }.ifEmpty { ScoreDimension.entries }
+        val withoutLow = ScoreDimension.entries.filterNot { dimension -> dimension in lowConfidence }.ifEmpty { ScoreDimension.entries }
+        return listOf(withoutLow, ScoreDimension.entries).distinct().firstNotNullOfOrNull { kept -> breakdownWith(gift, latest, kept) }
+    }
+
+    /**
+     * [kept] 항목으로 낸 점수 내역. 다시 계산한 값이 총점과 다르면 null이다.
+     * 항목마다 보탠 점수는 100분의 1점 단위로 내림한 뒤 남은 몫을 소수 부분이 큰 항목부터 1씩 더해 합이 총점과 같게 한다.
+     */
+    private fun breakdownWith(gift: GiftVerdict, latest: Assessment, kept: List<ScoreDimension>): RecapScoreBreakdownCard? {
+        val scores = latest.dimensionScores()
         val weightSum = kept.sumOf(ScoreDimension::weight)
-        val exact = kept.map { dimension -> scores.scoreOf(dimension).multiply(BigDecimal(dimension.weight * HUNDRED)).divide(BigDecimal(weightSum), PRECISION, RoundingMode.HALF_UP) }
-        val total = exact.fold(BigDecimal.ZERO, BigDecimal::add).setScale(0, RoundingMode.HALF_UP).intValueExact()
+        val total = scores.weightedHundredthsWithout(LowConfidenceDimensions(ScoreDimension.entries - kept.toSet()))
         if (total != latest.scoreHundredths) return null
+        val exact = kept.map { dimension -> scores.scoreOf(dimension).multiply(BigDecimal(dimension.weight * HUNDRED)).divide(BigDecimal(weightSum), PRECISION, RoundingMode.HALF_UP) }
         val floors = exact.map { value -> value.setScale(0, RoundingMode.FLOOR).intValueExact() }
-        val bonus = exact.indices.sortedWith(compareByDescending<Int> { at -> exact[at] - BigDecimal(floors[at]) }.thenBy { at -> at }).take(total - floors.sum()).toSet()
+        val bonus = exact.indices.sortedWith(compareByDescending<Int> { at -> exact[at] - BigDecimal(floors[at]) }.thenBy { at -> at }).take((total - floors.sum()).coerceAtLeast(0)).toSet()
         val items = kept.mapIndexed { at, dimension ->
             RecapScoreItem(dimension.label, scores.scoreOf(dimension).setScale(HUNDREDTHS_SCALE, RoundingMode.HALF_UP), dimension.weight, points(floors[at] + if (at in bonus) 1 else 0))
         }
