@@ -35,7 +35,7 @@ class RoastServiceRepairTest {
     )
     private val prompt = Prompt.initial(PromptName.ROAST, "작가 프롬프트", Instant.EPOCH)
 
-    private fun serviceOf(model: ScriptedChatModel, properties: RoastModelProperties = RoastModelProperties()): RoastService {
+    private fun serviceOf(model: ScriptedChatModel, properties: RoastModelProperties = QUALITY): RoastService {
         return RoastService(
             mock(RoastRepository::class.java), RoastClient(ChatClient.builder(model), properties), TestRoasts.catalog, TestRoasts.dossier,
             TestRoasts.mapper, properties, Clock.systemUTC(), TestRecapStats.copy,
@@ -48,7 +48,7 @@ class RoastServiceRepairTest {
         val sheet = serviceOf(model).ask(brief, prompt) { }
 
         assertFalse(RoastChecks.VERDICT_LINE_FIELD in sheet.missingFields(), sheet.missingFields().toString())
-        assertTrue(model.userTexts.size in 2..RoastModelProperties().maxCalls(), model.userTexts.size.toString())
+        assertTrue(model.userTexts.size in 2..QUALITY.maxCalls(), model.userTexts.size.toString())
         val repair = model.userTexts[1]
         assertTrue("\"task\":\"repair\"" in repair, repair)
         assertTrue("\"field\":\"verdict_line\"" in repair, repair)
@@ -72,7 +72,7 @@ class RoastServiceRepairTest {
         serviceOf(model).ask(brief, prompt) { }
 
         assertEquals(MAX_CALLS, model.userTexts.size)
-        assertEquals(MAX_CALLS, RoastModelProperties().maxCalls())
+        assertEquals(MAX_CALLS, QUALITY.maxCalls())
     }
 
     @Test
@@ -102,7 +102,7 @@ class RoastServiceRepairTest {
     @Test
     fun `편집 호출이 실패하거나 읽을 수 없는 답이면 첫 응답 고르기를 그대로 쓰고 호출은 세 번을 넘지 않는다`() {
         val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
-        val plain = serviceOf(ScriptedChatModel(listOf(FIRST, REPAIR)), RoastModelProperties(editorEnabled = false)).ask(brief, prompt) { }
+        val plain = serviceOf(ScriptedChatModel(listOf(FIRST, REPAIR)), RoastModelProperties(editorEnabled = false, maxRewrites = RoastModelProperties.MAX_REWRITES)).ask(brief, prompt) { }
 
         listOf(ScriptedChatModel.FAIL, "읽을 수 없는 답").forEach { editReply ->
             val model = ScriptedChatModel(listOf(FIRST, editReply, REPAIR))
@@ -119,7 +119,7 @@ class RoastServiceRepairTest {
     fun `편집이 꺼져 있으면 편집 프롬프트가 있어도 편집 호출을 하지 않는다`() {
         val model = ScriptedChatModel(listOf(FIRST, REPAIR))
         val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
-        serviceOf(model, RoastModelProperties(editorEnabled = false)).ask(brief, prompt, editor) { }
+        serviceOf(model, RoastModelProperties(editorEnabled = false, maxRewrites = RoastModelProperties.MAX_REWRITES)).ask(brief, prompt, editor) { }
 
         assertTrue(model.userTexts.none { text -> "\"task\":\"edit\"" in text }, model.userTexts.toString())
     }
@@ -151,8 +151,8 @@ class RoastServiceRepairTest {
     @Test
     fun `편집 뒤에 남은 호출이 없거나 막은 필드가 너무 많으면 막음을 풀고 첫 응답 후보를 쓴다`() {
         val editor = Prompt.initial(PromptName.ROAST_EDITOR, "편집 프롬프트", Instant.EPOCH)
-        val plain = serviceOf(ScriptedChatModel(listOf(FIRST, EDIT)), RoastModelProperties(maxRewrites = 1)).ask(brief, prompt, editor) { }
-        val noCallsLeft = serviceOf(ScriptedChatModel(listOf(FIRST, DROP_CARD)), RoastModelProperties(maxRewrites = 1)).ask(brief, prompt, editor) { }
+        val plain = serviceOf(ScriptedChatModel(listOf(FIRST, EDIT)), RoastModelProperties(editorEnabled = true, maxRewrites = 1)).ask(brief, prompt, editor) { }
+        val noCallsLeft = serviceOf(ScriptedChatModel(listOf(FIRST, DROP_CARD)), RoastModelProperties(editorEnabled = true, maxRewrites = 1)).ask(brief, prompt, editor) { }
         assertEquals(plain.keptEvidence().toKept(), noCallsLeft.keptEvidence().toKept(), "다시 쓸 호출이 없으면 막지 않는다")
 
         val model = ScriptedChatModel(listOf(FIRST, DROP_MANY, REPAIR))
@@ -169,6 +169,12 @@ class RoastServiceRepairTest {
         private const val EDIT = """{"picks":[]}"""
         private const val GIFT = 7600
         private const val MAX_CALLS = 3
+
+        /**
+         * 편집과 고쳐 쓰기를 모두 켠 품질 설정(2026-12-08 오너 결정, `ROAST_EDITOR_ENABLED=true`, `ROAST_MAX_REWRITES=2`). 2026-12-15부터 기본값은 속도 우선이라
+         * 편집을 끄고 고쳐 쓰기를 한 번만 하지만, 되돌릴 수 있는 설정이라 이 경로를 그대로 검사한다.
+         */
+        private val QUALITY = RoastModelProperties(editorEnabled = true, maxRewrites = RoastModelProperties.MAX_REWRITES)
         private const val KIND = "kind_words_density"
 
         /** 판정 한 줄 후보가 모두 숫자 표현으로 떨어지는 첫 응답(15판 후보 배열). */
