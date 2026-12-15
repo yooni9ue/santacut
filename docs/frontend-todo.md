@@ -141,11 +141,6 @@
 
 ## 개선(P2)
 
-- [ ] **`인용문 숨기기` 토글이 공유 카드에서 실제로 무언가를 숨기게 하기**(2026-12-15 추가, 계약 결정 필요)
-  - 왜: 토글은 계약대로 공유 카드(`SHARE_SUMMARY`·`GROUP_TABLE`)에만 있다. 그런데 지금 계약에서 두 카드에는 인용문 필드가 없어서, 켜도 바뀌는 글이 없다. 인용문이 있는 카드는 `NICE_TOP`·`NAUGHTY_TOP`(`quote`)과 `SCENE_OF_YEAR`(`lines`)다. `이름 가리기`도 지금은 `GROUP_TABLE`의 `speaker`에만 걸린다(`RELATION`의 `partner`, 인용문의 `speaker`에는 걸리지 않는다).
-  - 고를 것: (1) 두 토글을 인용문·상대 라벨이 있는 카드에도 건다. (2) 백엔드가 `SHARE_SUMMARY`에 인용 필드를 더한다. (3) 쓸모가 없으면 `인용문 숨기기`를 뺀다. 오너 결정을 받은 뒤 [리캡 심판 덱 계약](design/recap-judgment-deck.md)과 함께 고친다.
-  - 어디: `frontend/src/components/flow/result-extras.tsx`(`isShareCard` 조건, `shareOptions`), `frontend/src/components/flow/judgment-cards.tsx`(`Quote`, `speakerLabel`)
-
 - [ ] **리캡 문장을 쓰는 동안 자리 카드 보여 주기**(선택, 2026-12-08 백엔드 바뀜)
   - 무엇: 채점 직후 `GET /v1/me/recap`은 `recap_pending: true`와 함께 앞부분(`NUMBERS`, `STAT`)만 준다. 지금 화면도 `ranking_pending`(이때 함께 `true`)으로 다시 불러 나머지 카드를 붙이므로 고칠 것은 없다. 다듬는다면 `recap_pending`이 `true`인 동안 덱 끝에 "산타가 나머지 카드를 쓰는 중" 자리 카드를 두고, 공유·전체 저장 버튼은 `false`가 된 뒤에 켠다.
   - 근거: [API 연동 가이드 7절 리캡 카드 덱](api/frontend-api-guide.md#리캡-카드-덱-get-v1merecap)의 전체 흐름 5번과 `recap_pending` 필드
@@ -205,11 +200,11 @@ API 가이드 체크리스트에서 이미 체크된 항목과 프론트가 끝�
   - 덱 위 선물 판정 카드(`GiftVerdict`)를 지웠다. 판정 카드와 내용이 겹친다. `ResultExtras`의 `deliverySequence` prop도 함께 뺐다. 옛 덱에서도 선물 판정 카드는 더 나오지 않고, 착한 아이·도착은 판정·요약 카드에서 본다.
   - 저장·공유: 결론 카드 한 장만 공유하던 버튼을 카드마다 `이 카드 공유`·`이 카드 저장`으로 바꿨다(옛 덱도 같다). 지금 카드의 최종 상태 사본을 PNG로 만들고, 공유는 브라우저가 파일 공유를 받으면 Web Share로 PNG 파일을 보내며 받지 않으면 내려받는다. `전체 N장 개별 저장`은 그대로다.
   - 톤: 덱 위 `매운맛`/`순한맛` 버튼(기본 매운맛)이 `type_line`·`line`·`sentence_line`의 `_mild`·`_spicy`를 고른다. 고른 톤은 `localStorage`(`santacut.recap.tone`)에 남고, 저장소를 못 쓰면 그 방문 동안만 유지한다. PNG도 고른 톤으로 그린다.
-  - 공유 토글: `SHARE_SUMMARY`·`GROUP_TABLE`이 보일 때만 `이름 가리기`(본인 `나`, 나머지 `○○`)와 `인용문 숨기기`가 나온다(`aria-pressed`). PNG에도 그대로 들어간다.
+  - 공유 토글: `SHARE_SUMMARY`·`GROUP_TABLE`이 보일 때만 `이름 가리기`(본인 `나`, 나머지 `○○`)와 `인용문 숨기기`가 나온다(`aria-pressed`). PNG에도 그대로 들어간다. 판결 요약에는 덱의 `NICE_TOP`·`NAUGHTY_TOP` 실제 인용문을 칭호 아래 함께 싣고, `인용문 숨기기`를 켜면 뺀다.
   - 옛 덱 대체: `deck_version`이 없거나 3보다 작으면 지금까지의 렌더러로 그린다. 심판 덱에서는 모르는 `kind`를 건너뛰고, 없는 필드는 그 줄을 자리째 숨긴다. 빈 문자열과 `"null"`·`"undefined"` 글자도 없는 값으로 보아 찍지 않는다.
   - 크기: 320×569 카드에 맞췄고, 덱 위 톤 버튼·공유 토글·저장 버튼의 누르는 곳은 높이 44px 이상이다.
   - 어디: `frontend/src/lib/results.ts`(`JudgmentCard`, `RecapTone`, `isJudgmentDeck`, `drawableRecap`의 `judgment_cards`), `frontend/src/components/flow/judgment-cards.tsx`(새 파일), `frontend/src/components/flow/result-extras.tsx`, `frontend/src/components/flow/screens.tsx`, `frontend/src/app/(flow)/result-polish.css`(`flow-judge-*`, `flow-recap-tone`, `flow-recap-toggles`), 테스트 덱 `frontend/src/test/judgment-deck.ts`.
-  - 남은 것: 백엔드가 `deck_version: 3`을 보내야 새 화면이 켜진다(P1 「심판 덱이 실제 응답으로 켜지는지 확인」). `인용문 숨기기`는 인용문이 있는 카드에만 효과가 있는데, `SHARE_SUMMARY`에는 인용문 필드가 없다(P2).
+  - 남은 것: 백엔드가 `deck_version: 3`을 보내야 새 화면이 켜진다(P1 「심판 덱이 실제 응답으로 켜지는지 확인」).
 
 - [x] **결론 카드를 연말 포스터로 새로 그리기, 착한 짓·나쁜 짓 TOP 3**(2026-12-15 밤, `feat/recap-conclusion-redesign`): 오너 지적은 "결론이 병신이야 아예 새롭게 바꿔", "착한 짓 나쁜 짓 항목 더 추가"였다. Spotify Wrapped 마지막 요약 카드처럼 한 장에 다 보이고 캡처해서 돌리기 좋은 포스터로 바꿨다. 결론 카드 공유·저장 PNG(1080×1920)도 같은 모양이다.
   - 위에서 아래로: 빨강(선물)·숯검정(석탄) 띠에 "착한 아이"/"나쁜 아이" 도장, 점수, 등급과 `컷 65 · {거리}`. 그 아래 "착한 짓 TOP 3"(크림 바탕·빨간 리본)과 "나쁜 짓 TOP 3"(숯색 바탕·석탄 표시)을 두 칸으로 나란히 놓고 번호·상 이름·짧은 칩을 찍는다. 375px 화면과 내보내기 사본에서는 칩 옆 인용문도 한 줄 더 보인다. 마지막으로 캐릭터(`title`), 순위(`rank_label`), "선물 도착 예정 …" 또는 석탄 안내를 장부 줄로 찍고, 맨 아래는 `santacut.me · 2026`이다.

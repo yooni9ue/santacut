@@ -79,12 +79,12 @@ function CoalStamp({ gift }: { gift: boolean }) {
   return <span className={`flow-judge-stamp is-${gift ? "gift" : "coal"}`}>{gift ? "선물 명단 등재" : "석탄 배송 확정"}</span>;
 }
 
-function Body({ card, tone, options }: { card: JudgmentCard; tone: RecapTone; options: JudgmentShareOptions }) {
+function Body({ card, tone, options, deck }: { card: JudgmentCard; tone: RecapTone; options: JudgmentShareOptions; deck: JudgmentCard[] }) {
   switch (card.kind) {
     case "JUDGMENT": {
       const gift = giftOf(card);
       const word = text(card.verdict_word) ?? (gift ? "착한 아이" : "나쁜 아이");
-      const gap = distance(card.cut_distance);
+      const gap = text(card.cut_distance_text) ?? distance(card.cut_distance);
       const cut = count(card.cut);
       return <>
         <p className="flow-judge-eyebrow flow-beat" style={beat(0)}>산타가 올해 대화를 다 읽고 내린 결론</p>
@@ -114,7 +114,7 @@ function Body({ card, tone, options }: { card: JudgmentCard; tone: RecapTone; op
         <Big value={total} unit="점" at={0.2} />
         {gap && <p className="flow-judge-line flow-beat" style={beat(0.6)}>선물 컷 {count(card.cut) ?? 65}점과 {gap}점 차이</p>}
         {items.length > 0 && <ol className="flow-judge-ledger flow-beat" style={beat(0.9)} aria-label="점수 항목">{items.map((item, index) => <li key={`${item.name}-${index}`}>
-          <span>{item.name}</span><em>{item.score} × {item.weight}</em><b>{typeof item.contribution === "number" ? item.contribution.toFixed(2) : item.contribution}</b>
+          <span>{item.name}</span><em>{item.score} × {item.weight}%</em><b>{typeof item.contribution === "number" ? item.contribution.toFixed(2) : item.contribution}</b>
         </li>)}</ol>}
         {excluded.length > 0 && <p className="flow-judge-small flow-beat" style={beat(1.1)}>{excluded.map(item => `${item.name} 제외${text(item.reason) ? `(${text(item.reason)})` : ""}`).join(" · ")}</p>}
         {text(card.formula) && <p className="flow-judge-formula flow-beat" style={beat(1.2)}>{text(card.formula)}</p>}
@@ -186,14 +186,21 @@ function Body({ card, tone, options }: { card: JudgmentCard; tone: RecapTone; op
       const gift = text(card.verdict_word) !== "나쁜 아이";
       const nice = text(card.nice_label);
       const naughty = text(card.naughty_label);
+      // The deck's own NICE_TOP / NAUGHTY_TOP quotes ride along under the labels; 인용문 숨기기 drops them.
+      const quoteOf = (kind: "NICE_TOP" | "NAUGHTY_TOP") => {
+        const top = deck.find(item => item.kind === kind);
+        return !options.hideQuotes && top && (top.kind === "NICE_TOP" || top.kind === "NAUGHTY_TOP") ? text(top.quote) : null;
+      };
+      const niceQuote = quoteOf("NICE_TOP");
+      const naughtyQuote = quoteOf("NAUGHTY_TOP");
       return <>
         <div className={`flow-judge-verdict is-${gift ? "gift" : "coal"} is-poster`}><h3>{text(card.verdict_word) ?? (gift ? "착한 아이" : "나쁜 아이")}</h3><CoalStamp gift={gift} /></div>
         <Big value={text(card.score_text)} unit="점" at={0} />
         {text(card.type_title) && <p className="flow-judge-type"><span>유형</span><b>{text(card.type_title)}</b></p>}
         {text(card.headline_title) && <p className="flow-judge-line">방 안 칭호 · {text(card.headline_title)}</p>}
         {(nice || naughty) && <dl className="flow-judge-sides">
-          {nice && <div className="is-nice"><dt><SideMark side="NICE" />착한 짓</dt><dd>{nice}</dd></div>}
-          {naughty && <div className="is-naughty"><dt><SideMark side="NAUGHTY" />나쁜 짓</dt><dd>{naughty}</dd></div>}
+          {nice && <div className="is-nice"><dt><SideMark side="NICE" />착한 짓</dt><dd>{nice}{niceQuote && <q>{niceQuote}</q>}</dd></div>}
+          {naughty && <div className="is-naughty"><dt><SideMark side="NAUGHTY" />나쁜 짓</dt><dd>{naughty}{naughtyQuote && <q>{naughtyQuote}</q>}</dd></div>}
         </dl>}
         {text(card.delivery_label) && <p className="flow-judge-delivery"><span>{gift ? "선물 도착" : "석탄 도착"}</span><b>{text(card.delivery_label)}</b></p>}
       </>;
@@ -216,13 +223,13 @@ function Body({ card, tone, options }: { card: JudgmentCard; tone: RecapTone; op
 }
 
 /** One judgment card face. The reveal timeline runs only through the parent's is-staged class, so the face itself is always final. */
-export function JudgmentFace({ card, tone, options }: { card: JudgmentCard; tone: RecapTone; options: JudgmentShareOptions }) {
+export function JudgmentFace({ card, tone, options, deck = [] }: { card: JudgmentCard; tone: RecapTone; options: JudgmentShareOptions; deck?: JudgmentCard[] }) {
   const side = card.kind === "NICE_TOP" ? "NICE" : card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
   return <>
     <div className="flow-recap-card-top"><span>산타컷</span><span>{card.kind === "SHARE_SUMMARY" || card.kind === "GROUP_TABLE" ? "santacut.me ✳" : "산타 심판 2026"}</span></div>
     {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{judgmentCardName(card)}</span></p>
       : <p className="flow-recap-kicker">{judgmentCardName(card)}</p>}
-    <div className="flow-recap-copy flow-judge-copy"><Body card={card} tone={tone} options={options} /></div>
+    <div className="flow-recap-copy flow-judge-copy"><Body card={card} tone={tone} options={options} deck={deck} /></div>
     <p className="flow-recap-card-bottom">SANTA CUT · 착한 아이 심판 2026</p>
   </>;
 }

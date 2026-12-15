@@ -147,3 +147,22 @@ test("cards with every optional field missing or null print no null, undefined o
   }
   expect(screen.queryByText(/null|undefined/)).toBeNull();
 });
+
+test("SHARE_SUMMARY carries the deck's real NICE_TOP and NAUGHTY_TOP quotes, and 인용문 숨기기 drops them", () => {
+  const summary = of("SHARE_SUMMARY");
+  const shown = render(<article><JudgmentFace card={summary} tone="spicy" options={plain} deck={judgmentCards} /></article>);
+  expect(shown.container.querySelectorAll(".flow-judge-sides q")).toHaveLength(2);
+  expect(shown.container).toHaveTextContent("토요일 7시 강남역 ㄱ? 내가 예약할게");
+  shown.unmount();
+  const hidden = render(<article><JudgmentFace card={summary} tone="spicy" options={{ maskNames: false, hideQuotes: true }} deck={judgmentCards} /></article>);
+  expect(hidden.container.querySelectorAll(".flow-judge-sides q")).toHaveLength(0);
+  expect(hidden.container).toHaveTextContent("약속발사상");
+});
+
+test("SCORE_BREAKDOWN prints weights as the formula's percent and JUDGMENT prefers cut_distance_text", () => {
+  const breakdown = face(of("SCORE_BREAKDOWN"));
+  expect(breakdown.article).toHaveTextContent("80 × 30%");
+  breakdown.unmount();
+  const judgment = face({ ...of("JUDGMENT"), cut_distance: 7.4, cut_distance_text: "+5.63" });
+  expect(judgment.article.querySelector(".flow-judge-chip")).toHaveTextContent("선물 컷 65 · +5.63");
+});

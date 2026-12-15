@@ -485,3 +485,4 @@
   .flow-judge-dialogue li p { -webkit-line-clamp: 1; }
   .flow-judge-table th, .flow-judge-table td { padding: 2px; font-size: 11px; }
 }
+.flow-judge-sides dd q { display: -webkit-box; margin-top: 3px; font-size: 11px; font-weight: 500; line-height: 1.35; opacity: .85; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

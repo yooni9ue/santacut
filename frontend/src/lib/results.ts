@@ -86,9 +86,9 @@ export interface JudgmentQuoteLine { speaker?: string | null; text?: string | nu
  */
 type JudgmentBase = { index?: number; score_text?: string | null; width?: number; height?: number; rank?: number | null; rank_label?: string | null; top_percent?: number | null };
 export type JudgmentCard = JudgmentBase & (
-  | ({ kind: "JUDGMENT"; gift_eligible?: boolean | null; verdict_word?: string | null; score?: number | null; cut?: number | null; cut_distance?: string | number | null; type_title?: string | null } & Toned<"type_line">)
+  | ({ kind: "JUDGMENT"; gift_eligible?: boolean | null; verdict_word?: string | null; score?: number | null; cut?: number | null; cut_distance?: string | number | null; cut_distance_text?: string | null; type_title?: string | null } & Toned<"type_line">)
   | ({ kind: "NICE_TOP" | "NAUGHTY_TOP"; label?: string | null; quote?: string | null; sent_at?: string | null; speaker?: string | null; chip_text?: string | null } & Toned<"line">)
-  | { kind: "SCORE_BREAKDOWN"; items?: Array<{ name: string; score: number; weight: number; contribution: number }> | null; excluded?: Array<{ name: string; reason: string }> | null; total?: number | null; cut?: number | null; cut_distance?: string | number | null; formula?: string | null }
+  | { kind: "SCORE_BREAKDOWN"; items?: Array<{ name: string; score: number; weight: number; contribution: number }> | null; excluded?: Array<{ name: string; reason: string }> | null; total?: number | null; weight_sum?: number | null; cut?: number | null; cut_distance?: string | number | null; formula?: string | null }
   | { kind: "ROOM_TITLES"; titles?: Array<{ title: string; rank: number; of: number; value_text?: string | null }> | null; headline?: string | null }
   | ({ kind: "SCENE_OF_YEAR"; date?: string | null; message_count?: number | null; lines?: JudgmentQuoteLine[] | null } & Toned<"line">)
   | { kind: "ACTIVITY"; big_value?: string | null; big_label?: string | null; months?: Array<{ month: number; count: number }> | null; hours?: Array<{ hour: number; count: number }> | null }

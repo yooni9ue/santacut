@@ -5,16 +5,16 @@ import type { JudgmentCard, RecapResponse } from "@/lib/results";
  * the server's (masked labels, Seoul "YYYY-MM-DD HH:mm"); numbers are consistent (4 items re-add to the 72.40 total).
  */
 export const judgmentCards: JudgmentCard[] = [
-  { kind: "JUDGMENT", gift_eligible: true, verdict_word: "착한 아이", score: 72.4, score_text: "72.40", cut: 65, cut_distance: "+7.40", type_title: "총대 메는 애",
+  { kind: "JUDGMENT", gift_eligible: true, verdict_word: "착한 아이", score: 72.4, score_text: "72.40", cut: 65, cut_distance: "+7.40", cut_distance_text: "+7.40", type_title: "총대 메는 애",
     type_line_mild: "약속은 늘 네가 먼저 잡았어. 산타가 고마워해.", type_line_spicy: "약속 잡는 건 너, 정작 늦는 것도 너. 그래도 선물은 준다.", rank_label: "우리 방 5명 중 2등 · 참가자 1,284명 중 311등" },
   { kind: "NICE_TOP", label: "약속발사상", quote: "토요일 7시 강남역 ㄱ? 내가 예약할게", sent_at: "2026-03-16 13:56", speaker: "본인", chip_text: "약속 제안 19번",
     line_mild: "판은 늘 여기서 열렸다.", line_spicy: "거절은 받아 본 적 없다. 받아 줄 사람이 없었을 뿐." },
   { kind: "NAUGHTY_TOP", label: "읽씹장인상", quote: "아 미안 지금 봤어 ✳ 내일 답할게", sent_at: "2026-08-02 02:24", speaker: "본인", chip_text: "하루 넘긴 답장 23번",
     line_mild: "답장이 조금 느렸던 한 해.", line_spicy: "'지금 봤어'가 23번. 산타도 지금 봤다." },
   { kind: "SCORE_BREAKDOWN", items: [
-    { name: "공감", score: 80, weight: 0.3, contribution: 24 }, { name: "응원", score: 70, weight: 0.3, contribution: 21 },
-    { name: "존중", score: 68, weight: 0.2, contribution: 13.6 }, { name: "협력", score: 69, weight: 0.2, contribution: 13.8 },
-  ], excluded: [], total: 72.4, cut: 65, cut_distance: "+7.40", formula: "항목 점수 × 가중치를 모두 더한 값" },
+    { name: "공감", score: 80, weight: 30, contribution: 24 }, { name: "응원", score: 70, weight: 30, contribution: 21 },
+    { name: "존중", score: 68, weight: 20, contribution: 13.6 }, { name: "협력", score: 69, weight: 20, contribution: 13.8 },
+  ], excluded: [], total: 72.4, weight_sum: 100, cut: 65, cut_distance: "+7.40", formula: "항목 점수 × 가중치를 모두 더한 값" },
   { kind: "ROOM_TITLES", headline: "선톡왕", titles: [
     { title: "선톡왕", rank: 1, of: 5, value_text: "대화의 41%를 먼저 열었어요" }, { title: "수다왕", rank: 2, of: 5, value_text: "3,412개" },
     { title: "답장 속도왕", rank: 4, of: 5, value_text: "보통 18분" }, { title: "올빼미", rank: 1, of: 5, value_text: "새벽 메시지 31%" },
@@ -41,7 +41,7 @@ export const judgmentCards: JudgmentCard[] = [
 
 /** A 나쁜 아이 deck: same cards with the coal verdict, coal sentence and coal summary. */
 export const naughtyJudgmentCards: JudgmentCard[] = judgmentCards.map(card => {
-  if (card.kind === "JUDGMENT") return { ...card, gift_eligible: false, verdict_word: "나쁜 아이", score: 58.3, score_text: "58.30", cut_distance: "-6.70", type_title: "읽고 튀는 애",
+  if (card.kind === "JUDGMENT") return { ...card, gift_eligible: false, verdict_word: "나쁜 아이", score: 58.3, score_text: "58.30", cut_distance: "-6.70", cut_distance_text: "-6.70", type_title: "읽고 튀는 애",
     type_line_spicy: "읽음 표시는 빨랐는데 답장은 내년에 온다고 한다.", type_line_mild: "답장만 조금 빨랐다면 붙었을 거야." };
   if (card.kind === "GIFT_SENTENCE") return { ...card, gift_eligible: false, gift_name: "석탄", sentence_line_spicy: "석탄 한 덩이. 난방비는 아꼈다.", sentence_line_mild: "올해는 석탄이지만 내년은 모른다." };
   if (card.kind === "SHARE_SUMMARY") return { ...card, verdict_word: "나쁜 아이", score_text: "58.30", type_title: "읽고 튀는 애" };

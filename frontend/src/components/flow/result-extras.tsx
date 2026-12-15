@@ -339,7 +339,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     if (!recap || !slide) return null;
     if (slide.type === "writing") return <WritingCard recap={recap} animate={!reducedMotion && slide === activeSlide} />;
     if (slide.type === "cover") return <CoverFace scope={slide.scope} live={live} />;
-    if (slide.type === "judgment") return <JudgmentFace card={slide.card} tone={tone} options={isShareCard(slide.card) ? shareOptions : NO_SHARE_OPTIONS} />;
+    if (slide.type === "judgment") return <JudgmentFace card={slide.card} tone={tone} options={isShareCard(slide.card) ? shareOptions : NO_SHARE_OPTIONS} deck={recap.judgment_cards} />;
     return <RecapFace card={slide.card} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} live={live} gift={giftLine(slide.card, recap)} />;
   };
   const slideClass = (slide: Slide | undefined) => !recap || !slide ? "" : slide.type === "card" ? recapCardClass(slide.card, recap.skin) : slide.type === "judgment" ? judgmentCardClass(slide.card)
@@ -411,7 +411,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     </section>}
     {exportPreview && <div className="flow-recap-export" aria-hidden="true" style={{ width: exportPreview.width }}>
       {exportPreview.type === "judgment" ? <article ref={exportRef} className={judgmentCardClass(exportPreview.card)}>
-        <JudgmentFace card={exportPreview.card} tone={exportPreview.tone} options={isShareCard(exportPreview.card) ? exportPreview.options : NO_SHARE_OPTIONS} />
+        <JudgmentFace card={exportPreview.card} tone={exportPreview.tone} options={isShareCard(exportPreview.card) ? exportPreview.options : NO_SHARE_OPTIONS} deck={recap?.judgment_cards} />
       </article> : <article ref={exportRef} className={recapCardClass(exportPreview.card, exportPreview.skin)}>
         <RecapFace card={exportPreview.card} deckRank={exportPreview.deckRank} skin={exportPreview.skin} pending={false} gift={exportPreview.gift} />
       </article>}
