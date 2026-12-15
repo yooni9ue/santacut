@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 // The recap stream (SSE) is unavailable in these tests, so the dance and the result page take the recap polling path they mock below.
@@ -58,6 +58,13 @@ test("결과 이미지를 저장하고 링크를 공유한다", async ({ page })
 });
 
 
+/** Opens the deck's contents list and picks the row whose name matches. */
+async function openCard(page: Page, name: RegExp) {
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  if (!(await deck.getByLabel("카드 목차").isVisible())) await deck.getByRole("button", { name: "목차", exact: true }).click();
+  await deck.getByLabel("카드 목차").getByRole("button", { name }).click();
+}
+
 type Top = { rank: number | null; top_percent: number | null; rank_label: string };
 const ranked: Top = { rank: 48213, top_percent: 38, rank_label: "참가자 126,000명 중 48,213등 · 상위 38%" };
 const pendingTop: Top = { rank: null, top_percent: null, rank_label: "곧 나올 등수" };
@@ -80,9 +87,9 @@ const statCards = (top: Top) => [
     chart: { type: "bar12", values: [250, 240, 260, 270, 280, 290, 300, 420, 280, 270, 260, 292], highlight: 7 } },
 ];
 const evidenceCard = (top: Top, kind: string, quote: string | null) => ({ ...base(top), kind, ordinal: 1, quote, dim_tag: null,
-  kicker: kind === "REASON" ? "산타 픽 · 인정 부문" : kind === "CUT" ? "산타 픽 · 뻔뻔 부문" : "산타 픽 · 의외 부문",
-  chip_text: quote ? "'ㄱ?' 19번" : "'고마워' 0번", chip_note: quote ? "내 최다 입버릇" : "말풍선 1,204개 중 0번",
-  label: kind === "REASON" ? "약속발사상" : "감사품절상", line: "판은 늘 여기서 열렸다. 거절은 받아 본 적 없는 사람이다." });
+  kicker: kind === "CUT" ? "나쁜 짓" : "착한 짓", side: kind === "CUT" ? "NAUGHTY" : "NICE", sent_at: quote ? "2026-03-16 13:56" : null,
+  chip_text: quote ? "'ㄱ?' 19번" : "물음표 살포율 34%", chip_note: quote ? "내 최다 입버릇" : "말풍선 12개 중 1개꼴",
+  label: kind === "CUT" ? "물음표장인상" : "약속발사상", line: "판은 늘 여기서 열렸다. 거절은 받아 본 적 없는 사람이다." });
 const personaCard = (top: Top) => ({ ...base(top), kind: "PERSONA", kicker: "올해의 단톡 캐릭터", title: "약속 발사대", persona_line: "설명은 길게 하고 답장은 짧게 닫는 사람.",
   traits: ["최고 17연타", "ㅋㅎ 4,210개", "평균 11자"], archetype_code: "CAROL_LEADER", archetype_name: "갑자기 약속 잡는 애", type_percent: 12, hero_quote: "○○이는 언제 가능?", hero_chip_text: "'ㄱ?' 19번" });
 const verdictCard = (top: Top) => ({ ...base(top), kind: "VERDICT", teaser: "그래서 산타의 올해 판정은…", verdict: "착한 아이", passed: true, score: 72.4, cut: 65,
@@ -92,7 +99,8 @@ const conclusionCard = (top: Top) => ({ ...base(top), kind: "CONCLUSION", verdic
   band_tag: "걸쳐서통과", band_position: 2, title: "약속 발사대", archetype_code: "CAROL_LEADER", archetype_name: "갑자기 약속 잡는 애", type_percent: 12,
   hero_quote: "○○이는 언제 가능?", hero_chip_text: "ㅋㅎ 639개", final_line: `약속은 네가 쏘고 ${top.rank_label}.`, santa_memo: "내년에도 'ㄱ?' 소리 보이면 산타가 제일 먼저 알아본다.",
   cut_distance: "+7.40", friend_call: "우리 방에서 나보다 착한 애 나와",
-  highlights: [{ label: "말풍선", value: "3,412개" }, { label: "단톡 지분", value: "41%" }, { label: "최장 연속", value: "23일" }, { label: "올해 ㅋㅎ", value: "4,210개" }] });
+  highlights: [{ label: "말풍선", value: "3,412개" }, { label: "단톡 지분", value: "41%" }, { label: "최장 연속", value: "23일" }, { label: "올해 ㅋㅎ", value: "4,210개" }],
+  best_nice: { label: "약속발사상", quote: "○○이는 언제 가능?", chip_text: "'ㄱ?' 19번" }, worst_naughty: { label: "물음표장인상", quote: null, chip_text: "물음표 살포율 34%" } });
 function recapDeck(assessment: string, top: Top = ranked) {
   const cards = [numbersCard(top), ...statCards(top), evidenceCard(top, "REASON", "○○이는 언제 가능?"), evidenceCard(top, "CUT", null), personaCard(top), verdictCard(top), conclusionCard(top)]
     .map((card, index) => ({ ...card, index }));
@@ -120,15 +128,19 @@ test("새 결과는 선물 판정 카드 아래에 리캡 덱을 카드 캐러�
   await expect(deck.locator(".flow-recap-report")).toHaveCount(0);
   await expect(page.getByText("농담 빼고 보기")).toHaveCount(0);
   await expect(page.getByText("산타 조서 더 보기")).toHaveCount(0);
+  await expect(deck.getByRole("progressbar", { name: "카드 진행" })).toHaveAttribute("aria-valuetext", "9장 가운데 1장 · 올해의 숫자");
   // Find cards by their names instead of assuming fixed slots in the deck.
-  await deck.getByRole("button", { name: /번째 카드 최종 판정$/ }).click();
+  await openCard(page, /최종 판정$/);
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("최종 판정");
   await expect(deck.locator(".flow-recap-stage").getByRole("heading", { name: "착한 아이" })).toBeVisible();
-  await deck.getByRole("button", { name: /번째 카드 산타 픽 · 인정 부문$/ }).click();
+  await openCard(page, /착한 짓 · 약속발사상$/);
+  await expect(deck.locator(".flow-recap-stage .flow-recap-card")).toHaveClass(/is-side-nice/);
   await expect(deck.locator(".flow-recap-stage").getByText("○○이는 언제 가능?")).toBeVisible();
-  await deck.getByRole("button", { name: "전체 카드 보기" }).click();
-  await deck.getByLabel("전체 카드 목록").getByRole("button", { name: /^09\s*결론$/ }).click();
-  await expect(deck.getByLabel("전체 카드 목록")).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-stage").getByText("3월 16일 13:56")).toBeVisible();
+  await openCard(page, /나쁜 짓 · 물음표장인상$/);
+  await expect(deck.locator(".flow-recap-stage .flow-recap-card")).toHaveClass(/is-side-naughty/);
+  await openCard(page, /^09\s*결론$/);
+  await expect(deck.getByLabel("카드 목차")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("09 / 09");
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("결론");
   const [download] = await Promise.all([
@@ -169,9 +181,44 @@ test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", a
   await expect(deck.locator(".flow-recap-top strong")).toContainText("02 / 09");
   await expect(stage.locator(".flow-recap-slide.is-neighbor")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "← 이전" })).toBeEnabled();
-  await page.getByRole("button", { name: "9번째 카드 결론" }).click();
+  await openCard(page, /^09\s*결론$/);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("09 / 09");
   await expect(page.getByRole("button", { name: "다음 →" })).toBeDisabled();
+});
+
+test("리캡 카드는 오른쪽을 누르면 다음, 왼쪽 3분의 1을 누르면 이전 카드로 가고 화살표 키로도 넘긴다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("tap-zones") }));
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const card = deck.locator(".flow-recap-stage .flow-recap-card");
+  const counter = deck.locator(".flow-recap-top strong");
+  await expect(counter).toContainText("01 / 09");
+  const box = (await card.boundingBox())!;
+  await card.click({ position: { x: box.width * .8, y: box.height / 2 } });
+  await expect(counter).toContainText("02 / 09");
+  await card.click({ position: { x: box.width * .1, y: box.height / 2 } });
+  await expect(counter).toContainText("01 / 09");
+  await deck.locator(".flow-recap-stage").press("ArrowRight");
+  await expect(counter).toContainText("02 / 09");
+  await expect(deck.getByRole("button", { name: "멈춤" })).toHaveCount(0);
+});
+
+test("리캡 덱은 6초 남짓 뒤 저절로 넘어가고 멈춤 버튼을 누르면 멈춘다", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("auto-advance") }));
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  const counter = deck.locator(".flow-recap-top strong");
+  await expect(counter).toContainText("01 / 09");
+  await page.clock.runFor(8_200);
+  await expect(counter).toContainText("02 / 09");
+  await deck.getByRole("button", { name: "멈춤" }).click();
+  await expect(deck.getByRole("button", { name: "재생" })).toHaveAttribute("aria-pressed", "true");
+  await page.clock.runFor(20_000);
+  await expect(counter).toContainText("02 / 09");
 });
 
 test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 공유 도구를 감췄다가 다 쓰면 채운다", async ({ page }) => {
@@ -189,7 +236,7 @@ test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 �
   await expect(deck.getByRole("status")).toHaveText("산타가 남은 카드를 쓰는 중이에요");
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 05");
   await expect(deck.getByRole("button", { name: "결론 카드 저장" })).toHaveCount(0);
-  await deck.getByRole("button", { name: "5번째 카드 산타가 쓰는 중인 카드" }).click();
+  await openCard(page, /산타가 쓰는 중인 카드$/);
   await expect(deck.getByRole("article", { name: "산타가 쓰는 중인 카드" })).toBeVisible();
   written = true;
   await page.clock.runFor(3_100);
@@ -242,7 +289,7 @@ test("드문 한글이 든 카드에는 전체 글꼴을 불러온다", async ({
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: deck }));
   await page.goto("/result");
-  await page.getByRole("button", { name: "9번째 카드 결론" }).click();
+  await openCard(page, /^09\s*결론$/);
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" }).getByText(/뷁 테스트/)).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "결론 카드 저장" }).click()]);
   const image = await readFile(await download.path());
@@ -272,10 +319,11 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect.poll(() => recapRequests).toBe(2);
 });
 
-test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 덱이 저장되면 보고서나 카드 문장을 기다리지 않고 결과로 넘어간다", async ({ page }) => {
+test("판정이 끝나면 카드 작성이 늦어도 결과로 넘어가고 그곳에서 카드를 채운다", async ({ page }) => {
   // The 30s fake-clock walk is slow on a dev server; give it headroom over the 30s default.
   test.setTimeout(60_000);
   let stage = "RECAP";
+  let written = false;
   const status = () => ({ id: "analysis-recap", status: stage, error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null });
   await page.route("**/v1/me/analysis", route => route.fulfill({ json: status() }));
   await page.route("**/v1/analyses/analysis-recap", route => route.fulfill({ json: status() }));
@@ -285,22 +333,28 @@ test("리캡을 만드는 동안에는 산타 춤 화면에 머물고 덱이 저
     score_hundredths: 7240, verdict: "판정", comment: "평", rank: 3, tied: false,
     eta: null, ranking_pending: false, recap_available: true, dossier_available: false,
   } }));
-  // Even a result still flagged as writing (older server with the report switch on) does not hold the dance.
-  await page.route("**/v1/me/recap", route => { const full = recapDeck("recap-wait"); return route.fulfill({ json: { ...full, cards: full.cards.slice(0, 4), ranking_pending: true, recap_pending: true, report_pending: true, report: null } }); });
+  await page.route("**/v1/me/recap", route => {
+    const full = recapDeck("recap-wait");
+    return route.fulfill({ json: written ? { ...full, recap_pending: false, report_pending: false, report: null }
+      : { ...full, cards: full.cards.slice(0, 4), ranking_pending: true, recap_pending: true, report_pending: false, report: null } });
+  });
   await page.clock.install();
   await page.goto("/analysis");
   await expect(page.getByRole("heading", { name: "산타가 리캡 카드를 만드는 중." })).toBeVisible();
   await page.clock.runFor(30_000);
   await expect(page).toHaveURL(/\/analysis$/);
   await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toHaveCount(0);
+  // The deck is saved but its card text is still being written: the result page takes over.
   stage = "RANKING_PENDING";
   await page.clock.runFor(3_100);
   await expect(page).toHaveURL(/\/result$/);
-  await expect(page.getByText(/보고서를 쓰는 중/)).toHaveCount(0);
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck).toBeVisible();
-  await expect(deck.getByRole("status")).toHaveText("산타가 남은 카드를 쓰는 중이에요");
-  await expect(deck.getByRole("button", { name: "결론 카드 공유" })).toHaveCount(0);
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toBeVisible();
+  written = true;
+  await page.clock.runFor(3_000);
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await expect(deck.getByRole("region", { name: "산타 판정" }).getByRole("heading", { name: "착한 아이" })).toBeVisible();
 });
 
@@ -343,12 +397,10 @@ function worstDeck(skin: "GIFT" | "COAL") {
       case "STAT": return { ...card, teaser: "올해 가장 자주 출몰한 시간대는…", big_value: "'메리크리스마스'", caption: "자기 전 수다가 하루 중 최고치를 찍음",
         comparison: "보통 사람의 10배 이상", secondary_line: "새벽 비율 31% · 보통 사람의 5.2배", santa_aside: "내일의 나한테 졸음 떠넘기는 중임",
         details: ["이 방 참여자 12명 중 1위 · 지분 41%", "제일 바쁜 달 8월 · 1,240개", "주말 비율 41% · 일요일 최다"] };
-      case "REASON": case "CUT": return { ...card, kind: coal ? (card.kind === "REASON" ? "CUT" : "KEEP") : card.kind,
-        kicker: coal ? (card.kind === "REASON" ? "산타 픽 · 뻔뻔 부문" : "산타 픽 · 의외 부문") : (card.kind === "REASON" ? "산타 픽 · 인정 부문" : "산타 픽 · 뻔뻔 부문"),
-        quote, chip_text: "물음표 살포율 34% 기록함", chip_note: "말풍선 12개 중 1개꼴",
+      case "REASON": case "CUT": return { ...card, quote, chip_text: "물음표 살포율 34% 기록함", chip_note: "말풍선 12개 중 1개꼴", sent_at: "2026-12-31 23:59",
         label: "약속발사대장상", line: "토요일 약속 잡자마자 물음표부터 돌렸음. 달력 앱보다 일 잘하는 사람이 등장함." };
       case "PERSONA": return { ...card, title: "약속발사대장님", persona_line: "설명은 길게 하고 답장은 '오키' 한마디로 닫는 사람.",
-        traits: ["최장 연속 120일 출근", "ㅋㅎ 14,210개 쏟음", "최고 17연타 기록함"], archetype_name: "갑자기 약속 잡는 애", hero_quote: quote, hero_chip_text: "물음표 살포율 34%" };
+        traits: ["최장 연속 120일 출근", "ㅋㅎ 14,210개 쏟음", "최고 17연타 기록함"], archetype_name: "갑자기 약속 잡는 애", hero_quote: quote, hero_chip_text: "물음표 살포율 34%", rarity_line: "참가자 126,000명 중 12%가 같은 유형" };
       case "VERDICT": return coal
         ? { ...card, verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", stamp: "크게 될 상", cut_distance: "-32.00",
           verdict_line: "웃음 대신 단답으로 방을 지킨 한 해, 내년엔 판 뒤집는다", delivery_eta: null, delivery_label: null,
@@ -357,11 +409,23 @@ function worstDeck(skin: "GIFT" | "COAL") {
       case "CONCLUSION": return { ...card, title: "약속발사대장님", hero_quote: quote, final_line: "약속은 네가 쏘고 선물은 산타가, 참가자 4명 중 2등.",
         ...(coal ? { verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", band_tag: "대기만성형", friend_call: "이 방에 내년 유망주 또 있음?" } : {}),
         santa_memo: "내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다.",
+        best_nice: { label: "약속발사대장상", quote, chip_text: "물음표 살포율 34% 기록함" }, worst_naughty: { label: "답장독촉대장상", quote, chip_text: "물음표 살포율 34% 기록함" },
         highlights: [...conclusionCard(top).highlights, { label: "최장 말풍선", value: "126자" }, { label: "출석", value: "187일" }] };
       default: return card;
     }
   });
-  return { ...recapDeck("worst", top), skin, gift_eligible: skin === "GIFT", delivery_sequence: skin === "GIFT" ? top.rank : null, cards };
+  // Up to 15 server cards: extra one-number stat cards, then the deeds (gift deck 3 good + 2 naughty, coal deck 1 good + 3 naughty).
+  const pick = (kind: string) => cards.filter(card => card.kind === kind);
+  const deed = cards.find(card => card.kind === "REASON")!;
+  const deeds = (side: "NICE" | "NAUGHTY", count: number) => Array.from({ length: count }, (_, index) => ({ ...deed,
+    kind: side === "NAUGHTY" ? "CUT" : coal ? "KEEP" : "REASON", side, kicker: `${side === "NICE" ? "착한 짓" : "나쁜 짓"} ${index + 1}`,
+    ...(index === 1 ? { quote: null } : {}) }));
+  const soloStats = ["STYLE", "EMOJI", "LATE_REPLY"].map(stat => ({ ...pick("STAT")[0], stat, metric_key: stat.toLowerCase(), chart: null, ranking: undefined, details: ["이 방 참여자 12명 중 1위 · 지분 41%"] }));
+  const all = [...pick("NUMBERS"), ...pick("STAT"), ...soloStats, ...deeds("NICE", coal ? 1 : 3), ...deeds("NAUGHTY", coal ? 3 : 2), ...pick("PERSONA"), ...pick("VERDICT"), ...pick("CONCLUSION")]
+    .slice(0, 15).map((card, index) => ({ ...card, index }));
+  const scope = { file_message_count: 18_240_000, file_first_date: "2019-04-01", file_last_date: "2026-12-07", period_start: "2026-01-01", period_end: "2026-12-07",
+    analyzed_message_count: 18_240_000, analyzed_self_count: 4_120_000, sampled: true, sampled_message_count: 12_000, sampled_self_count: 4_000 };
+  return { ...recapDeck("worst", top), skin, gift_eligible: skin === "GIFT", delivery_sequence: skin === "GIFT" ? top.rank : null, scope, cards: all };
 }
 
 for (const skin of ["GIFT", "COAL"] as const) {
@@ -378,8 +442,13 @@ for (const skin of ["GIFT", "COAL"] as const) {
       const verdict = page.getByRole("region", { name: "산타 판정" });
       await expect(verdict).toHaveClass(/flow-gift-verdict/);
       await expect(verdict.getByRole("heading", { name: skin === "GIFT" ? "착한 아이" : "나쁜 아이" })).toBeVisible();
-      for (const [index, card] of deck.cards.entries()) {
-        await page.getByRole("button", { name: new RegExp(`^${index + 1}번째 카드 `) }).click();
+      const region = page.getByRole("region", { name: "팩폭 산타 카드" });
+      const slides = ["COVER", ...deck.cards.map(card => card.kind)];
+      await expect(region.locator(".flow-recap-top strong")).toContainText(`01 / ${slides.length}`);
+      for (const [index, kind] of slides.entries()) {
+        if (index > 0) await region.getByRole("button", { name: "다음 →" }).click();
+        await expect(region.locator(".flow-recap-top strong")).toContainText(`${String(index + 1).padStart(2, "0")} / `);
+        const card = { kind };
         const fit = await page.locator(".flow-recap-stage .flow-recap-card").evaluate(node => {
           const art = node.querySelector(".flow-recap-art")?.getBoundingClientRect();
           const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();

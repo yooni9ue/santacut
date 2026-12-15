@@ -52,6 +52,12 @@ import java.time.format.DateTimeFormatter
  * @property secondaryLine 기록 카드의 덧붙는 사실. 없으면 null이다.
  * @property details 숫자·기록 카드의 보조 사실 줄(16차). 이 필드 전에 공유했거나 없으면 null이다.
  * @property ranking 입버릇 기록 카드의 TOP 5 순위 줄(16차). 없으면 null이다.
+ * @property side 근거 카드의 쪽(NICE 착한 짓, NAUGHTY 나쁜 짓, 리캡 덱 17판). 이 필드 전에 공유했으면 null이고 그때는 [kind]로 쪽을 정한다.
+ * 이 값이 있으면 [kicker]에 쪽 순번이 이미 들어 있다(착한 짓 2).
+ * @property sentAt 근거 카드 말풍선 줄을 보낸 한국 시각(`yyyy-MM-dd HH:mm`). 통계 카드이거나 모르면 null이다.
+ * @property rarityLine 캐릭터 카드의 희귀도 줄(참가자 1,204명 중 12%가 같은 유형). 같은 유형 비율이 없으면 null이다.
+ * @property bestNice 결론 카드의 착한 짓 칸(덱의 첫 착한 짓 카드). 착한 짓 카드가 없거나 이 필드 전에 공유했으면 null이다.
+ * @property worstNaughty 결론 카드의 나쁜 짓 칸(덱의 첫 나쁜 짓 카드). 나쁜 짓 카드가 없거나 이 필드 전에 공유했으면 null이다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -102,6 +108,11 @@ data class RecapDeckCard(
     val secondaryLine: String? = null,
     val details: List<String>? = null,
     val ranking: List<String>? = null,
+    val side: String? = null,
+    val sentAt: String? = null,
+    val rarityLine: String? = null,
+    val bestNice: RecapDeckSidePick? = null,
+    val worstNaughty: RecapDeckSidePick? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }

@@ -40,6 +40,12 @@ data class RecapStat(
     /** 큰 값을 드러내는 연출 힌트. 종류마다 정해져 있다. */
     fun reveal(): RecapReveal = kind.reveal
 
+    /**
+     * 덱에 실을 수 있는 카드인지. 기록 카드는 큰 값 하나와 그 값을 설명하는 한 줄(한 줄, 비교, 덧붙는 사실, 산타 혼잣말 가운데 하나)이 있어야 한다.
+     * 큰 값이 비었거나 설명할 줄이 하나도 없으면(깨진 집계) 싣지 않는다.
+     */
+    fun isShowable(): Boolean = bigValue.isNotBlank() && listOfNotNull(caption, comparison, secondaryLine, santaAside).any(String::isNotBlank)
+
     /** 캐릭터 특징과 요약 칸에 쓰는 사실. */
     fun fact(): RecapFact = RecapFact(metricKey, label, value, trait)
 

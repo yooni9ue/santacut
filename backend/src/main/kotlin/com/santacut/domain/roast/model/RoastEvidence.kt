@@ -3,6 +3,8 @@ package com.santacut.domain.roast.model
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * 저장한 근거 카드 하나. 말풍선([quote])과 칩([chip])은 서버가 채우고, 라벨과 한 줄은 작가 문장이거나 서버 대체 문장이다.
@@ -16,6 +18,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property source 라벨과 한 줄의 출처
  * @property dimension 칩 방향이 가리키는 항목 점수 key([com.santacut.domain.analysis.model.ScoreDimension.key]). 근거 카드 영역 태그에 쓴다.
  * 입버릇 칩은 근거 종류에 따라 칭찬 항목이나 깎는 항목이다([RoastFact.dimensionFor]). 이어 볼 항목이 없는 칩이나 이 필드 전에 저장한 결과면 null이다.
+ * @property sentAt 말풍선으로 고른 본인 줄을 보낸 한국 시각(`yyyy-MM-dd HH:mm`, 리캡 덱 착한 짓·나쁜 짓 카드의 날짜). 통계 카드이거나 시각을 모르거나
+ * 이 필드 전에 저장한 결과면 null이라 저장하지 않는다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class RoastEvidence(
@@ -28,7 +32,12 @@ data class RoastEvidence(
     val line: String,
     val source: RoastSource,
     @field:JsonInclude(JsonInclude.Include.NON_NULL) val dimension: String? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("sent_at") val sentAt: String? = null,
 ) {
+    /** 말풍선이 있는 카드에 그 줄을 보낸 시각을 [sentAtOf](줄 번호로 찾는 한국 시각)로 채운 카드. 통계 카드이거나 시각을 모르면 [sentAt]이 null이다. */
+    fun withSentAt(sentAtOf: (Int) -> LocalDateTime?): RoastEvidence =
+        copy(sentAt = lineId?.takeIf { quote != null }?.let(sentAtOf)?.format(SENT_AT_FORMAT))
+
     /** 칩 아래 비교 문구가 비었으면 [note]로 채운 카드. 이미 있거나 칩이 없거나 [note]가 null이면 그대로다. */
     fun withChipNote(note: String?): RoastEvidence =
         if (chip == null || chip.note != null || note == null) this else copy(chip = chip.copy(note = note))
@@ -43,6 +52,8 @@ data class RoastEvidence(
     fun isQuotedPhraseCut(): Boolean = kind == EvidenceKind.CUT && quote != null && chipKey.startsWith(PhraseFactSpec.KEY_PREFIX)
 
     companion object {
+        private val SENT_AT_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
         /** 저장 라벨에서 떼는 글자: 띄어쓰기, 따옴표·낫표, 문장 부호. */
         private val LABEL_NOISE = Regex("[\\s'\"‘’“”「」『』?!~.,…]")
 

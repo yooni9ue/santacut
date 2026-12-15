@@ -65,6 +65,13 @@ data class PersonaCardResponse(
     @field:JsonProperty("hero_chip_text")
     @field:Schema(description = "대표 칩 글자. 없으면 null입니다.", nullable = true)
     val heroChipText: String?,
+    @field:JsonProperty("rarity_line")
+    @field:Schema(
+        description = "희귀도 줄(서버 값). 순위 계산에 든 참가자 수와 같은 유형 비율(type_percent)이 모두 있을 때만 '참가자 1,204명 중 12%가 같은 유형'으로 오고, 아니면 null입니다. 지어낸 비율은 없습니다.",
+        nullable = true,
+        example = "참가자 1,204명 중 12%가 같은 유형",
+    )
+    val rarityLine: String?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "PERSONA"
@@ -72,6 +79,7 @@ data class PersonaCardResponse(
         fun from(card: RecapPersonaCard, top: RecapTopResult, scoreText: String): PersonaCardResponse = PersonaCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.kicker,
             card.title, card.personaLine, card.traits, card.archetypeCode, card.archetypeName, card.archetypeSharePercent, card.heroQuote, card.heroChipText,
+            card.rarityLine,
         )
     }
 }

@@ -5,6 +5,7 @@ import com.santacut.domain.share.model.RecapDeckBand
 import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckHighlight
 import com.santacut.domain.share.model.RecapDeckKind
+import com.santacut.domain.share.model.RecapDeckSidePick
 import com.santacut.infrastructure.share.render.ShareDeck
 import com.santacut.infrastructure.share.render.ShareSlide
 import com.santacut.infrastructure.share.render.ShareSlideRow
@@ -36,6 +37,9 @@ object ShareDeckConverter {
     private const val RANK_SUFFIX = "등"
     private const val TOP_SEPARATOR = " · 상위 "
     private const val PERCENT = "%"
+    private const val BEST_NICE_LABEL = "올해의 착한 짓"
+    private const val WORST_NAUGHTY_LABEL = "올해의 나쁜 짓"
+    private const val PICK_SEPARATOR = " · "
 
     fun of(deck: RecapDeck): ShareDeck = ShareDeck(deck.isGift(), ShareSlides(deck.cards.convertEach(::slideOf)))
 
@@ -50,9 +54,13 @@ object ShareDeckConverter {
         RecapDeckKind.CONCLUSION -> slide(card, card.grade.orEmpty()).copy(rows = conclusionRows(card))
     }
 
-    /** 근거 카드 키커. 새 덱은 저장한 상 부문 키커이고 같은 종류 둘째 장부터 순번을 붙인다. 옛 덱은 `선물 받는 이유 1`처럼 종류 이름과 순번이다. */
+    /**
+     * 근거 카드 키커. 착한 짓·나쁜 짓 덱(쪽 [RecapDeckCard.side]가 있는 덱)은 저장한 키커에 순번이 이미 들어 있어 그대로 쓴다(착한 짓 2).
+     * 그 전 덱은 저장한 상 부문 키커에 같은 종류 둘째 장부터 순번을 붙이고, 더 옛 덱은 `선물 받는 이유 1`처럼 종류 이름과 순번이다.
+     */
     private fun evidenceLabelOf(card: RecapDeckCard): String {
         val ordinal = card.ordinal ?: FIRST_ORDINAL
+        if (card.side != null && card.kicker != null) return card.kicker
         return card.kicker?.let { kicker -> if (ordinal > FIRST_ORDINAL) kicker + ORDINAL_SEPARATOR + ordinal else kicker }
             ?: (card.kind.label + ORDINAL_SEPARATOR + ordinal)
     }
@@ -100,6 +108,7 @@ object ShareDeckConverter {
             card.traits.orEmpty().map { trait -> ShareSlideRow(TRAIT_LABEL, trait) } +
             listOfNotNull(
                 card.archetypeName?.let { ShareSlideRow(ARCHETYPE_LABEL, it) },
+                card.rarityLine?.let { ShareSlideRow(EMPTY, it) },
                 card.heroQuote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
             ),
     )
@@ -126,12 +135,18 @@ object ShareDeckConverter {
             card.archetypeName?.let { ShareSlideRow(ARCHETYPE_LABEL, it) },
             card.heroQuote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
             card.heroChipText?.let { ShareSlideRow(CHIP_LABEL, it) },
+            card.bestNice?.let { pick -> ShareSlideRow(BEST_NICE_LABEL, pickText(pick)) },
+            card.worstNaughty?.let { pick -> ShareSlideRow(WORST_NAUGHTY_LABEL, pickText(pick)) },
         ) + card.highlights?.convertEach(::highlightRow).orEmpty() +
             listOfNotNull(
                 card.finalLine?.let { ShareSlideRow(EMPTY, it) },
                 card.friendCall?.let { call -> ShareSlideRow(EMPTY, call + ORDINAL_SEPARATOR + HASH + card.bandTag.orEmpty()) },
             ),
     )
+
+    /** 요약 칸의 착한 짓·나쁜 짓 한 줄. 상 이름 뒤에 말풍선(없으면 칩)을 붙인다. */
+    private fun pickText(pick: RecapDeckSidePick): String =
+        listOfNotNull(pick.label, pick.quote?.let { QUOTE_OPEN + it + QUOTE_CLOSE } ?: pick.chipText).joinToString(PICK_SEPARATOR)
 
     private fun highlightRow(highlight: RecapDeckHighlight): ShareSlideRow = ShareSlideRow(highlight.label, highlight.value)
 }

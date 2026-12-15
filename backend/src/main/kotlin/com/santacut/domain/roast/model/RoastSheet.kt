@@ -134,6 +134,7 @@ class RoastSheet(
      * (예전에는 선물 덱의 빈 깎인 말 자리를 조회 때만 항목 점수 카드로 채워 저장본에는 없는 카드가 떴다).
      * 저장할 내용에는 'ㅇㅇ만 치는 애' 유형의 근거([RoastBrief.shortReplier])와 대화 종류([RoastBrief.isGroupChat])를 싣는다.
      * 말풍선 없는 항목 점수 깎인 말을 뺀 선물 덱이면 그 표시([RoastContent.cutDropped])도 싣는다.
+     * 말풍선이 있는 근거 카드에는 그 줄을 보낸 한국 시각([RoastEvidence.sentAt])을 싣는다(리캡 덱 착한 짓·나쁜 짓 카드의 날짜).
      */
     fun toContent(brief: RoastBrief, fallback: RoastFallback, rules: RoastRules): RoastContent {
         val grade = brief.verdict.grade()
@@ -144,6 +145,7 @@ class RoastSheet(
         val joined = kept.plus(stats, if (evidenceFilled) RoastEvidences.MIN_CARDS - kept.size() else stats.size())
         val completed = brief.dimensions?.let { scores -> joined.completedFor(brief.verdict.passed, scores, fallback, brief.avoidsRoom(), brief.seed) } ?: joined
         val cards = brief.withQuoteWords(brief.finishedDeck(completed, fallback, written?.heroLineId, written?.heroChipKey), fallback, rules)
+            .withSentAt(brief::reportSentAtOf)
         val hero = cards.hero(brief.heroKey())?.let { card ->
             brief.freshHeroLine(card.chipKey, cards.lineIds(), rules)?.let { line -> card.copy(lineId = line, quote = brief.quoteOf(line)) } ?: card
         }

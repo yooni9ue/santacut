@@ -106,13 +106,16 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[-2].verdict_line").isString)
             .andExpect(jsonPath("$.cards[-2].verdict_mild").doesNotExist())
             .andExpect(jsonPath("$.cards[-2].stamp_mild").doesNotExist())
-            .andExpect(jsonPath("$.cards[-2].teaser").value("그래서 산타의 올해 판정은…"))
+            .andExpect(jsonPath("$.cards[-2].teaser").value("착한 짓과 나쁜 짓을 달아 봤어요"))
             .andExpect(jsonPath("$.cards[-2].bands.length()").value(6))
             .andExpect(jsonPath("$.cards[-2].band_position").value(0))
             .andExpect(jsonPath("$.cards[-2].delivery_note").value(nullValue()))
             .andExpect(jsonPath("$.cards[0].chip_text").isString)
             .andExpect(jsonPath("$.cards[0].label").value(endsWith("상")))
-            .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 인정 부문"))
+            .andExpect(jsonPath("$.cards[0].kicker").value(startsWith("착한 짓")))
+            .andExpect(jsonPath("$.cards[0].side").value("NICE"))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'CUT')].side", everyItem(`is`("NAUGHTY"))))
+            .andExpect(jsonPath("$.cards[-1].best_nice.label").value(endsWith("상")))
             .andExpect(jsonPath("$.cards[0].dim_tag").value(nullValue()))
             .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(true, null)))))
             .andExpect(jsonPath("$.cards[-1:].band_tag", contains("굴뚝프리패스")))
@@ -144,7 +147,7 @@ class RecapApiTest @Autowired constructor(
     }
 
     @Test
-    fun `컷 아래 결과는 깎인 말, 살아남은 말 하나, 판정, 결론 순서이고 도착 시각 대신 배송 한 줄이 있다`() {
+    fun `컷 아래 결과는 살아남은 말(착한 짓), 깎인 말(나쁜 짓), 판정, 결론 순서이고 도착 시각 대신 배송 한 줄이 있다`() {
         val session = participantWithResult(COAL_SCORES, withRoast = true)
 
         mockMvc.perform(get(RECAP_PATH).cookie(session))
@@ -156,9 +159,11 @@ class RecapApiTest @Autowired constructor(
             .andExpect(jsonPath("$.cards[-2].grade").value("대기만성형"))
             .andExpect(jsonPath("$.cards[-2].delivery_eta").value(nullValue()))
             .andExpect(jsonPath("$.cards[-2].delivery_note").value("선물은 내년 크리스마스로 예약됨"))
-            .andExpect(jsonPath("$.cards[0].kind").value("CUT"))
-            .andExpect(jsonPath("$.cards[0].kicker").value("산타 픽 · 명장면 부문"))
-            .andExpect(jsonPath("$.cards[-3:].kind", contains("KEEP", "VERDICT", "CONCLUSION")))
+            .andExpect(jsonPath("$.cards[0].kind").value("KEEP"))
+            .andExpect(jsonPath("$.cards[0].side").value("NICE"))
+            .andExpect(jsonPath("$.cards[0].kicker").value("착한 짓"))
+            .andExpect(jsonPath("$.cards[-3:].kind", contains("CUT", "VERDICT", "CONCLUSION")))
+            .andExpect(jsonPath("$.cards[?(@.kind == 'CUT')].kicker", everyItem(startsWith("나쁜 짓"))))
             .andExpect(jsonPath("$.cards[*].kind", everyItem(not(`is`("REASON")))))
             .andExpect(jsonPath("$.cards[-1:].friend_call", everyItem(`in`(GiftVerdict.friendCallsOf(false, null)))))
     }
@@ -241,7 +246,7 @@ class RecapApiTest @Autowired constructor(
     }
 
     @Test
-    fun `조서 집계가 있으면 숫자 카드 뒤, 근거 카드 앞에 기록 카드를 서버 값으로 싣고 덱은 아홉 장을 넘지 않는다`() {
+    fun `조서 집계가 있으면 숫자 카드 뒤, 근거 카드 앞에 기록 카드를 서버 값으로 싣고 덱은 열다섯 장을 넘지 않는다`() {
         val session = participantWithResult(GIFT_SCORES, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
 
         mockMvc.perform(get(RECAP_PATH).cookie(session))
@@ -274,7 +279,7 @@ class RecapApiTest @Autowired constructor(
     }
 
     @Test
-    fun `리캡 2판 덱은 근거 다음 캐릭터 카드, 미니 컷 표를 실은 판정, 요약 칸을 실은 결론으로 끝나고 컷 표 카드는 없다`() {
+    fun `리캡 덱은 착한 짓·나쁜 짓 다음 캐릭터 카드, 미니 컷 표를 실은 판정, 요약 칸을 실은 결론으로 끝나고 컷 표 카드는 없다`() {
         listOf(GIFT_SCORES, COAL_SCORES).forEach { scores ->
             val session = participantWithResult(scores, withRoast = true, withDossier = true, dossier = BUSY_DOSSIER)
 
@@ -287,14 +292,14 @@ class RecapApiTest @Autowired constructor(
                 .andExpect(jsonPath("$.cards[-3].title").isString)
                 .andExpect(jsonPath("$.cards[-3].traits.length()").value(allOf(greaterThanOrEqualTo(1), lessThanOrEqualTo(3))))
                 .andExpect(jsonPath("$.cards[-3].archetype_name").isString)
-                .andExpect(jsonPath("$.cards[-2].teaser").value("그래서 산타의 올해 판정은…"))
+                .andExpect(jsonPath("$.cards[-2].teaser").value("착한 짓과 나쁜 짓을 달아 봤어요"))
                 .andExpect(jsonPath("$.cards[-2].bands.length()").value(6))
                 .andExpect(jsonPath("$.cards[-2].band_position").isNumber)
                 .andExpect(jsonPath("$.cards[-1].highlights[0].label").value("말풍선"))
                 .andExpect(jsonPath("$.cards[-1].highlights[0].value").value("2,000개"))
                 .andExpect(jsonPath("$.cards[-1].highlights.length()").value(allOf(greaterThanOrEqualTo(2), lessThanOrEqualTo(4))))
-                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kind", hasSize<String>(2)))
-                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kicker", everyItem(startsWith("산타 픽 · "))))
+                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kind", hasSize<String>(allOf(greaterThanOrEqualTo(1), lessThanOrEqualTo(5)))))
+                .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].kicker", everyItem(anyOf(startsWith("착한 짓"), startsWith("나쁜 짓")))))
                 .andExpect(jsonPath("$.cards[?(@.kind in ['REASON', 'CUT', 'KEEP'])].dim_tag", everyItem(nullValue())))
                 .andExpect(jsonPath("$.cards[*].rank_label", everyItem(anyOf(startsWith("전국 "), startsWith("참가자 ")))))
         }
@@ -595,7 +600,7 @@ class RecapApiTest @Autowired constructor(
             LocalDateTime.of(2026, 1, 16, 21, 13), LocalDateTime.of(2026, 12, 7, 14, 38),
         )
         private const val BUSY_MESSAGES = 2_000
-        private const val MAX_DECK_CARDS = 9
+        private const val MAX_DECK_CARDS = 15
 
         /** 30분 간격 2,000개는 3월 2일부터 40일 넘게 하루도 빠짐없이 이어져 개근상 줄이 나온다. 방 집계가 없어 비교 문구는 없다(기준 분포와 견주지 않는다, 2026-12-10). */
         private const val MIN_BUSY_STREAK_DAYS = 30
@@ -609,7 +614,7 @@ class RecapApiTest @Autowired constructor(
 
         /** 18차: 석탄 대체 덱의 깎인 말·살아남은 말 항목 점수 카드는 못 한 것을 짚는 카드라 싣지 않아 판정·결론 두 장이다. */
         private const val COAL_FALLBACK_CARDS = 2
-        private const val MAX_CARDS = 9
+        private const val MAX_CARDS = 15
         private const val LEGACY_PROMPT_VERSION = 4
         private const val LEGACY_MODEL = "legacy-model"
         private const val SCENE_QUOTE = "이번 주 금요일 다 모여"

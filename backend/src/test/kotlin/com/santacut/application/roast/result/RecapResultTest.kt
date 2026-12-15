@@ -54,11 +54,11 @@ class RecapResultTest {
     }
 
     @Test
-    fun `헤비 선물 덱은 숫자, 기록 셋, 이유 하나, 깎인 말 하나, 캐릭터, 판정, 결론으로 아홉 장이다`() {
+    fun `헤비 선물 덱은 숫자, 기록 셋, 착한 짓 셋, 나쁜 짓 둘, 캐릭터, 판정, 결론으로 열두 장이다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 3), numbers = NUMBERS, stats = HEAVY)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
         assertEquals(listOf("TIME", "HABIT", "DAYS"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat))
@@ -66,36 +66,36 @@ class RecapResultTest {
     }
 
     @Test
-    fun `16차 리뷰 H2 - 기록 재료가 넉넉한 헤비 덱은 열한 장이고 스타일 카드가 두 장이다`() {
+    fun `16차 리뷰 H2 - 기록 재료가 넉넉한 헤비 덱도 기록 카드는 네 장이고 서로 다른 지표다`() {
         val rich = TestRecapStats.builderOf(TestRecapStats.heavy.copy(style = MessageStyle(RICH_AVG, RICH_SHORT, RICH_BURST_AVG, RICH_BURST, RICH_QUESTION, RICH_EXCLAIM, RICH_LONGEST)))
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2), numbers = NUMBERS, stats = rich)
         val stats = result.cards.values.filterIsInstance<RecapStatCard>()
 
-        assertEquals(RecapCards.MAX_DECK_CARDS, result.cards.values.size, result.cards.values.map { card -> card.kind.name }.toString())
-        assertEquals(2, stats.count { card -> card.stat == "STYLE" }, stats.map(RecapStatCard::metricKey).toString())
-        assertEquals(stats.size, stats.map(RecapStatCard::metricKey).toSet().size, "스타일 카드 두 장은 서로 다른 지표다")
+        assertTrue(result.cards.values.size <= RecapCards.MAX_DECK_CARDS, result.cards.values.map { card -> card.kind.name }.toString())
+        assertEquals(RecapCards.MAX_STAT_CARDS, stats.size, stats.map(RecapStatCard::metricKey).toString())
+        assertEquals(stats.size, stats.map(RecapStatCard::metricKey).toSet().size, "기록 카드는 서로 다른 지표다")
     }
 
     @Test
-    fun `헤비 컷 아래 덱은 숫자, 기록 셋, 깎인 말 하나, 살아남은 말 하나, 캐릭터, 판정, 결론이다`() {
+    fun `헤비 컷 아래 덱은 숫자, 기록 셋, 착한 짓(살아남은 말) 하나, 나쁜 짓(깎인 말) 셋, 캐릭터, 판정, 결론이다`() {
         val result = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 3) + cards(EvidenceKind.KEEP, 2), numbers = NUMBERS, stats = HEAVY)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "CUT", "KEEP", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "KEEP", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
     }
 
     @Test
-    fun `말수 적은 사람은 기록 카드를 세 장까지만 실어 덱이 아홉 장을 넘지 않는다`() {
+    fun `말수 적은 사람은 기록 카드를 세 장까지만 실어 덱이 열두 장을 넘지 않는다`() {
         val stats = TestRecapStats.builderOf(TestRecapStats.quiet)
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2), numbers = QUIET, stats = stats)
 
         assertTrue(stats.cards(null, 0, RecapCards.MAX_STAT_CARDS).size() >= 2)
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
-            "16차: 말수 적은 덱 상한을 아홉 장으로 늘렸다",
+            "2026-12-15: 착한 짓·나쁜 짓 다섯 장을 싣고 말수 적은 덱 상한을 열두 장으로 늘렸다",
         )
         assertEquals(RecapCards.MAX_QUIET_DECK_CARDS, result.cards.values.size)
         assertEquals(listOf("TIME", "HABIT"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat).take(2), "15차: 말풍선 124개도 시간대 카드를 받는다")
@@ -107,8 +107,8 @@ class RecapResultTest {
         val gift = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2))
         val coal = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 3) + cards(EvidenceKind.KEEP, 1))
 
-        assertEquals(listOf("REASON", "CUT", "VERDICT", "CONCLUSION"), gift.cards.values.map { card -> card.kind.name })
-        assertEquals(listOf("CUT", "KEEP", "VERDICT", "CONCLUSION"), coal.cards.values.map { card -> card.kind.name })
+        assertEquals(listOf("REASON", "REASON", "REASON", "CUT", "CUT", "VERDICT", "CONCLUSION"), gift.cards.values.map { card -> card.kind.name })
+        assertEquals(listOf("KEEP", "CUT", "CUT", "CUT", "VERDICT", "CONCLUSION"), coal.cards.values.map { card -> card.kind.name })
     }
 
     @Test
@@ -127,7 +127,7 @@ class RecapResultTest {
     }
 
     @Test
-    fun `덱은 네 장에서 열한 장이고 판정과 결론으로 끝나며 컷 표 카드는 없고 근거는 두 장이다`() {
+    fun `덱은 두 장에서 열다섯 장이고 판정과 결론으로 끝나며 컷 표 카드는 없고 착한 짓·나쁜 짓은 다섯 장 이하다`() {
         val inputs = listOf(null to null, NUMBERS to null, NUMBERS to HEAVY, QUIET to TestRecapStats.builderOf(TestRecapStats.quiet))
         val evidences = listOf(emptyList(), cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 3) + cards(EvidenceKind.KEEP, 2))
         val decks = listOf(GIFT, COAL).flatMap { score ->
@@ -138,8 +138,8 @@ class RecapResultTest {
             val kinds = result.cards.values.map { card -> card.kind }
             assertTrue(kinds.size in MIN_DECK..MAX_DECK, kinds.toString())
             assertEquals(listOf(RecapCardKind.VERDICT, RecapCardKind.CONCLUSION), kinds.takeLast(2))
-            assertTrue(result.cards.values.count { card -> card is RecapEvidenceCard } <= 2, kinds.toString())
-            assertTrue(kinds.count { kind -> kind == RecapCardKind.CUT } <= 1, kinds.toString())
+            assertTrue(result.cards.values.count { card -> card is RecapEvidenceCard } <= RoastEvidences.RECAP_CARDS, kinds.toString())
+            assertTrue(kinds.count { kind -> kind == RecapCardKind.CUT } <= 3, kinds.toString())
             val quiet = (result.cards.values.first() as? RecapNumbersCard)?.let { card -> card.messageCount < RecapNumbers.QUIET_MESSAGES } == true
             assertTrue(!quiet || kinds.size <= RecapCards.MAX_QUIET_DECK_CARDS, kinds.toString())
             assertTrue(result.toDeck().cards.convertEach { card -> card.kind }.none { kind -> kind == RecapDeckKind.CUTLINE })
@@ -217,7 +217,7 @@ class RecapResultTest {
         val gift = resultOf(GIFT, "[90,80,70,50]", emptyList()).cards.values.filterIsInstance<RecapVerdictCard>().single()
         val coal = resultOf(COAL, "[40,40,40,70]", emptyList()).cards.values.filterIsInstance<RecapVerdictCard>().single()
 
-        assertEquals("그래서 산타의 올해 판정은…", gift.teaser)
+        assertEquals("착한 짓과 나쁜 짓을 달아 봤어요", gift.teaser)
         assertEquals(GIFT_GRADES, gift.bands.values.size)
         assertNull(gift.deliveryNote)
         assertEquals("선물은 내년 크리스마스로 예약됨", coal.deliveryNote)
@@ -276,7 +276,7 @@ class RecapResultTest {
         assertEquals("선물은 내년 크리스마스로 예약됨", verdict.deliveryNote)
         assertEquals(GiftVerdict(COAL).grade().ordinal, verdict.bandPosition)
         assertEquals(GIFT_GRADES, verdict.bands?.convertEach { band -> band }?.size)
-        assertEquals("그래서 산타의 올해 판정은…", verdict.teaser)
+        assertEquals("착한 짓과 나쁜 짓을 달아 봤어요", verdict.teaser)
         val conclusion = shared.single { card -> card.kind == RecapDeckKind.CONCLUSION }
         assertEquals(HEAVY_HIGHLIGHTS, conclusion.highlights?.convertEach { highlight -> highlight }?.size)
     }
@@ -313,15 +313,15 @@ class RecapResultTest {
     }
 
     @Test
-    fun `근거 카드는 상 부문 키커를 싣고 점수 장부인 영역 태그는 싣지 않는다`() {
+    fun `근거 카드는 쪽 키커를 싣고 점수 장부인 영역 태그는 싣지 않는다`() {
         val thanks = RoastEvidence(EvidenceKind.CUT, null, "thanks_count", RoastChip("'고마워'", "0번"), null, "고마움실종상", "고맙다는 말이 실종됐다.",
             RoastSource.AI, ScoreDimension.RESPECTFUL_COMMUNICATION.key)
         val coal = resultOf(COAL, "[40,50,60,70]", listOf(thanks) + cards(EvidenceKind.KEEP, 1)).cards.values.filterIsInstance<RecapEvidenceCard>()
         val gift = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 1)).cards.values.filterIsInstance<RecapEvidenceCard>()
         val shared = resultOf(COAL, "[40,50,60,70]", listOf(thanks)).toDeck().cards.convertEach { card -> card }.filter { card -> card.kind == RecapDeckKind.CUT }
 
-        assertEquals(listOf("산타 픽 · 의외 부문"), coal.map(RecapEvidenceCard::kicker), "18차: '고마워' 0번 카드는 싣지 않는다")
-        assertEquals("산타 픽 · 인정 부문", gift.first().kicker)
+        assertEquals(listOf("착한 짓"), coal.map(RecapEvidenceCard::kicker), "18차: '고마워' 0번 카드는 싣지 않는다")
+        assertEquals("착한 짓", gift.first().kicker)
         assertTrue((coal + gift).all { card -> card.dimTag == null })
         assertEquals(emptyList(), shared.map { card -> card.kicker })
         assertTrue(shared.all { card -> card.dimTag == null })
@@ -345,13 +345,13 @@ class RecapResultTest {
     }
 
     @Test
-    fun `근거 카드는 종류 안 순번을 갖고 영역 태그가 없으며 결론은 친구 소환 고정문과 해시태그 낱말을 싣는다`() {
+    fun `근거 카드는 쪽 안 순번을 갖고 영역 태그가 없으며 결론은 친구 소환 고정문과 해시태그 낱말을 싣는다`() {
         val result = resultOf(COAL, "[40,50,60,70]", cards(EvidenceKind.CUT, 2) + cards(EvidenceKind.KEEP, 1))
         val evidence = result.cards.values.filterIsInstance<RecapEvidenceCard>()
         val conclusion = result.cards.values.filterIsInstance<RecapConclusionCard>().single()
 
-        assertEquals(listOf(1, 1), evidence.map(RecapEvidenceCard::ordinal))
-        assertEquals(listOf(null, null), evidence.map(RecapEvidenceCard::dimTag))
+        assertEquals(listOf(1, 1, 2), evidence.map(RecapEvidenceCard::ordinal))
+        assertEquals(listOf(null, null, null), evidence.map(RecapEvidenceCard::dimTag))
         assertTrue(conclusion.friendCall in GiftVerdict.friendCallsOf(false, null), conclusion.friendCall)
         assertEquals(GiftVerdict(COAL).grade().tag, conclusion.bandTag)
     }
@@ -477,8 +477,8 @@ class RecapResultTest {
         private const val PARTICIPANTS = 10L
         private const val MIN_DECK = 2
         private val FACT = Regex("[0-9]|'[^']+'")
-        private const val MAX_DECK = 11
-        private const val HEAVY_DECK = 9
+        private const val MAX_DECK = 15
+        private const val HEAVY_DECK = 12
         private const val RICH_AVG = 40.0
         private const val RICH_SHORT = 0.05
         private const val RICH_BURST_AVG = 6.0

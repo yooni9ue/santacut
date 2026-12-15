@@ -22,14 +22,16 @@ import com.santacut.domain.share.model.RecapDeckCards
 import java.time.Instant
 
 /**
- * 리캡 카드 덱의 순서. 카드 종류 순서를 정하는 유일한 곳이다. 덱은 "올해의 단톡 리캡"이라 숫자로 시작해 판정은 뒤에 가볍게 둔다(리캡 2판).
- * 숫자 카드, 기록 카드(시간대, 입버릇, 날짜, 스타일), "산타 픽" 근거 카드 두 장(선물 덱은 이유·깎인 말, 컷 아래 덱은 깎인 말·살아남은 말,
- * [RoastEvidences.forRecap]), 캐릭터 카드, 판정(미니 컷 표를 싣는다), 결론 순이다. 컷 표 카드는 따로 두지 않는다.
+ * 리캡 카드 덱의 순서. 카드 종류 순서를 정하는 유일한 곳이다. 덱의 뼈대는 착한 짓 → 나쁜 짓 → 산타 판정이고, 숫자와 기록은 그 앞의 도입부다(리캡 덱 설계, 2026-12-15).
+ * 숫자 카드, 기록 카드(입버릇, 시간대, 날짜, 스타일 가운데 데이터가 받쳐 주는 것), 착한 짓 카드(선물 덱은 이유, 컷 아래 덱은 살아남은 말),
+ * 나쁜 짓 카드(깎인 말, [RoastEvidences.forRecap]), 캐릭터 카드, 판정(미니 컷 표를 싣는다), 결론(요약) 순이다.
  * 조서 집계가 없으면 숫자·기록 카드가 빠지고, 특징도 캐릭터 한 줄도 없으면 캐릭터 카드가 빠진다.
- * 덱은 [MAX_DECK_CARDS]장을 넘지 않고(16차 오너 요구 "고봉밥처럼 꽉꽉"으로 9장에서 늘렸다), 말수 적은 사람([RecapNumbers.isQuiet])은 [MAX_QUIET_DECK_CARDS]장을 넘지 않는다.
- * 남는 자리만큼 기록 카드를 많아야 [MAX_STAT_CARDS]장, 우선순위(입버릇, 시간대, 날짜, 스타일)로 싣는다. 헤비 사용자는 숫자 1 + 기록 5 + 근거 2 + 캐릭터·판정·결론 3 = 11장이다.
- * 기록 카드는 데이터가 받쳐 줄 때만 생기므로(스타일 두 번째 장은 다른 지표가 보통에서 충분히 튈 때만) 상한보다 적을 수 있다.
- * 숫자·기록 카드에는 보조 사실을 두세 줄씩 나눠 싣고([RecapDetails]), 마지막에 덱 되풀이 상한([RecapRepeatBudget])으로 대표 입버릇이 두 장 넘게 나오지 않게 한다.
+ * 덱은 [MAX_DECK_CARDS]장을 넘지 않고(2026-12-15 오너 요구 "국밥처럼 채워"로 11장에서 늘렸다), 말수 적은 사람([RecapNumbers.isQuiet])은 [MAX_QUIET_DECK_CARDS]장을 넘지 않는다.
+ * 남는 자리만큼 기록 카드를 많아야 [MAX_STAT_CARDS]장, 우선순위(입버릇, 시간대, 날짜, 스타일)로 싣는다. 헤비 사용자는 숫자 1 + 기록 4 + 착한 짓·나쁜 짓 5 + 캐릭터·판정·결론 3 = 13장이다.
+ * 기록 카드는 데이터가 받쳐 줄 때만 생기고(큰 값과 설명 한 줄이 없으면 뺀다, [RecapStat.isShowable]) 상한보다 적을 수 있다.
+ * 숫자·기록 카드에는 보조 사실을 두세 줄씩 나눠 싣고([RecapDetails]), 덱 되풀이 상한([RecapRepeatBudget])으로 대표 입버릇이 두 장 넘게 나오지 않게 한 뒤,
+ * 그래도 넘치면 그 입버릇이 든 착한 짓·나쁜 짓 카드를 뒤에서부터 뺀다. 말풍선도 칩도 없는 근거 카드는 뺀다. 마지막으로 쪽 키커(착한 짓 1)를 매기고
+ * 결론 카드의 착한 짓·나쁜 짓 칸을 덱의 첫 카드로 채운다([withSides]).
  * 로그인 사용자 리캡 응답과 공유 링크 카드 스냅숏([toDeckCards])이 모두 이 목록을 따른다.
  */
 data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
@@ -54,16 +56,16 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         private val SERVER_KINDS = setOf(RecapCardKind.NUMBERS, RecapCardKind.STAT)
 
         /** 덱 장수 상한. 기록 카드는 이 안에 남는 자리만큼만 싣는다. */
-        const val MAX_DECK_CARDS = 11
+        const val MAX_DECK_CARDS = 15
 
-        /** 말수 적은 사람의 덱 장수 상한. 근거가 두 장이면 기록 카드는 세 장까지다. */
-        const val MAX_QUIET_DECK_CARDS = 9
+        /** 말수 적은 사람의 덱 장수 상한. 착한 짓·나쁜 짓이 다섯 장이면 기록 카드는 세 장까지다. */
+        const val MAX_QUIET_DECK_CARDS = 12
 
         /** 기록 카드 뒤에 늘 붙는 캐릭터·판정·결론 카드 수. 캐릭터 카드가 빠지는 옛 결과는 한 자리가 남지만 기록 카드도 없다. */
         private const val TAIL_CARDS = 3
 
-        /** 기록 카드 장수 상한. */
-        const val MAX_STAT_CARDS = 5
+        /** 기록 카드 장수 상한. Wrapped처럼 한 장에 기록 하나를 싣는다. */
+        const val MAX_STAT_CARDS = 4
 
         /**
          * 판정 [gift], 덱에 맞춘 팩폭 내용 [content], 꾸밈 값 [profile], 선물 도착 예정 시각 [eta]로 덱을 만든다. [seed]는 참가자마다 다른 값으로,
@@ -87,7 +89,7 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             replacements: RecapReplacements = RecapReplacements.NONE,
         ): RecapCards {
             val groupChat = numbers?.groupChatOf(content.groupChat) ?: content.groupChat
-            val allStats = stats?.cards(groupChat, seed, MAX_STAT_CARDS) ?: RecapStats.EMPTY
+            val allStats = stats?.cards(groupChat, seed, Int.MAX_VALUE)?.showable() ?: RecapStats.EMPTY
             val evidence = content.evidence.forRecap(gift.passed, content.conclusion?.heroChipKey).toList().filterNot(::isMissedHabit)
             val shown = allStats.limitedTo(statRoomOf(numbers, (if (numbers == null) 0 else 1) + evidence.size))
             val summary = RecapSummary(
@@ -98,7 +100,7 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             val persona = conclusion?.let { card ->
                 RecapPersonaCard.of(
                     card, content.conclusion?.personaLine?.text, summary.traits(), groupChat, card.heroChipText.takeUnless { summary.repeatsHero() },
-                    habitPhrasesOf(shown) - heroWords.toSet(),
+                    habitPhrasesOf(shown) - heroWords.toSet(), profile.participantCount,
                 )
             }
             val details = RecapDetails(stats?.detailFacts().orEmpty(), usedKeysOf(shown, summary, evidence), heroWords.toSet())
@@ -109,7 +111,38 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
             val serverMade = replacements.plus(serverTextsOf(content, rank))
             val budgeted = RecapRepeatBudget(heroWords, serverMade, groupChat == false, sceneWordsOf(evidence, heroWords)).applyTo(head + statCards + tail)
             val cards = RecapFactBudget.applyTo(RecapPlainLines(serverMade, seed, stats?.let { builder -> builder::accepts } ?: { true }).applyTo(budgeted))
-            return RecapCards(cards.mapIndexed { index, card -> card.at(index) }, groupChat == false)
+            return RecapCards(withSides(cards, heroWords).mapIndexed { index, card -> card.at(index) }, groupChat == false)
+        }
+
+        /**
+         * 착한 짓·나쁜 짓 카드를 마무리한 덱. 말풍선도 칩도 없는 근거 카드를 빼고, 대표 말 [heroWords]가 여전히 [RecapRepeatBudget.MAX_CARDS]장 넘게 나오면
+         * 그 말이 든 근거 카드를 뒤에서부터 뺀다. 남은 카드에 쪽 안 순번과 키커(착한 짓 1, 쪽에 한 장이면 착한 짓)를 매기고,
+         * 결론 카드의 착한 짓·나쁜 짓 칸에 덱의 첫 착한 짓·나쁜 짓 카드 값을 옮긴다(없는 쪽은 null).
+         */
+        private fun withSides(cards: List<RecapCard>, heroWords: List<String>): List<RecapCard> {
+            val present = cards.filterNot { card -> card is RecapEvidenceCard && card.isEmpty() }
+            val trimmed = heroWords.fold(present, ::withinHeroBudget)
+            val totals = trimmed.filterIsInstance<RecapEvidenceCard>().groupingBy(RecapEvidenceCard::side).eachCount()
+            val numbered = trimmed.mapIndexed { index, card ->
+                if (card !is RecapEvidenceCard) {
+                    card
+                } else {
+                    val ordinal = trimmed.take(index).count { previous -> previous is RecapEvidenceCard && previous.side == card.side } + 1
+                    card.numbered(ordinal, totals[card.side] ?: 1)
+                }
+            }
+            val evidence = numbered.filterIsInstance<RecapEvidenceCard>()
+            val nice = evidence.firstOrNull { card -> card.side == RecapSide.NICE }?.toPick()
+            val naughty = evidence.firstOrNull { card -> card.side == RecapSide.NAUGHTY }?.toPick()
+            return numbered.map { card -> if (card is RecapConclusionCard) card.copy(bestNice = nice, worstNaughty = naughty) else card }
+        }
+
+        /** 대표 말 [word]가 든 카드가 [RecapRepeatBudget.MAX_CARDS]장 안이 될 때까지 그 말이 든 근거 카드를 뒤에서부터 뺀 덱. 뺄 근거 카드가 없으면 그대로다. */
+        private tailrec fun withinHeroBudget(cards: List<RecapCard>, word: String): List<RecapCard> {
+            val mentions = { card: RecapCard -> RecapCardTexts.of(card).any { text -> RecapRepeatBudget.mentionsWord(text, word) } }
+            if (cards.count(mentions) <= RecapRepeatBudget.MAX_CARDS) return cards
+            val last = cards.lastOrNull { card -> card is RecapEvidenceCard && mentions(card) } ?: return cards
+            return withinHeroBudget(cards.filterNot { card -> card === last }, word)
         }
 
         /**
@@ -207,6 +240,6 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         private class Ending(val groupChat: Boolean?, val seed: Int, val rank: String, val organizer: Boolean)
 
         private fun evidenceCard(evidence: RoastEvidence, before: List<RoastEvidence>): RecapEvidenceCard =
-            RecapEvidenceCard.of(evidence, before.count { previous -> previous.kind == evidence.kind } + 1)
+            RecapEvidenceCard.of(evidence, before.count { previous -> previous.kind.isNice() == evidence.kind.isNice() } + 1)
     }
 }

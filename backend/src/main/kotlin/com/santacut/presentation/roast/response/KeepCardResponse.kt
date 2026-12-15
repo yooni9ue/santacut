@@ -5,7 +5,7 @@ import com.santacut.application.roast.result.RecapEvidenceCard
 import com.santacut.application.roast.result.RecapTopResult
 import io.swagger.v3.oas.annotations.media.Schema
 
-@Schema(description = "살아남은 말 카드(KEEP). 컷 아래 덱(COAL)에만 한 장 들어갑니다. 본인 말풍선, 서버 칩, 상 이름 라벨, 한 줄을 싣습니다.")
+@Schema(description = "착한 짓 카드 · 살아남은 말(KEEP, side NICE). 컷 아래 덱(COAL)에만 한 장, 나쁜 짓 카드 앞에 들어갑니다. 본인 말풍선, 서버 칩, 상 이름 라벨, 한 줄, 보낸 시각(sent_at)을 싣습니다.")
 data class KeepCardResponse(
     @field:Schema(description = "카드 순서(0부터)", example = "2")
     override val index: Int,
@@ -30,7 +30,7 @@ data class KeepCardResponse(
         example = "전국 3등 · 상위 12%",
     )
     override val rankLabel: String,
-    @field:Schema(description = "같은 종류 안 순번(1부터). 살아남은 말은 늘 1입니다.", example = "1")
+    @field:Schema(description = "같은 쪽(착한 짓) 안 순번(1부터). 키커 '착한 짓 {n}'의 n입니다.", example = "1")
     val ordinal: Int,
     @field:Schema(description = "본인 말풍선. 서버가 원문에서 이름을 ○○로 가리고 전화번호·링크를 지운 뒤 20자에서 자른 것입니다. null이면 말풍선 없이 칩을 크게 찍는 통계 카드입니다.", nullable = true)
     val quote: String?,
@@ -55,15 +55,24 @@ data class KeepCardResponse(
     @field:JsonProperty("dim_tag")
     @field:Schema(description = "영역 태그. 점수 장부라 리캡 덱에는 싣지 않아 늘 null입니다(옛 클라이언트 호환으로 필드만 남깁니다).", nullable = true, example = "협력 +")
     val dimTag: String?,
-    @field:Schema(description = "상 부문 키커(서버 상수). 카드 위에 그대로 찍습니다. '점수 깎인 말' 같은 고정 문구 대신 씁니다.", example = "산타 픽 · 의외 부문")
+    @field:Schema(description = "쪽 키커(서버 상수). 쪽에 카드가 둘 이상이면 '착한 짓 1', '착한 짓 2'처럼 순번이 붙고, 한 장뿐이면 '착한 짓'입니다. 카드 위에 그대로 찍습니다. 2026-12-15 전에는 '산타 픽 · … 부문'이었습니다.", example = "착한 짓 1")
     val kicker: String,
+    @field:Schema(description = "착한 짓·나쁜 짓 쪽(서버 값). KEEP 카드는 늘 NICE입니다. 색·딱지·표시를 이 값으로 가릅니다.", allowableValues = ["NICE", "NAUGHTY"], example = "NICE")
+    val side: String,
+    @field:JsonProperty("sent_at")
+    @field:Schema(
+        description = "말풍선 줄을 보낸 한국 시각(yyyy-MM-dd HH:mm). 화면은 '3월 16일'처럼 날짜만 씁니다. 말풍선 없는 통계 카드, 시각을 모르는 줄, 2026-12-15 전에 저장한 결과면 null이고 그때는 날짜 줄을 그리지 않습니다.",
+        nullable = true,
+        example = "2026-03-16 13:56",
+    )
+    val sentAt: String?,
 ) : RecapCardResponse {
     companion object {
         private const val KIND = "KEEP"
 
         fun from(card: RecapEvidenceCard, top: RecapTopResult, scoreText: String): KeepCardResponse = KeepCardResponse(
             card.index, KIND, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, top.topPercent, top.cardLabel(), card.ordinal,
-            card.quote, card.quoteMasked(), card.chipText, card.chipNote, card.label, card.line, card.dimTag, card.kicker,
+            card.quote, card.quoteMasked(), card.chipText, card.chipNote, card.label, card.line, card.dimTag, card.kicker, card.side.name, card.sentAt,
         )
     }
 }

@@ -57,6 +57,10 @@ export async function getMyResult(signal?: AbortSignal) {
 export interface ShareResponse { token: string; url: string; imageUrl: string }
 export interface RecapBand { code: string; label: string; range: string; current: boolean }
 export type RecapEvidenceKind = "REASON" | "CUT" | "KEEP";
+/** Which side of the ledger an evidence card is on (recap deck design 2026-12-15): REASON and KEEP are good deeds, CUT a naughty one. */
+export type RecapSide = "NICE" | "NAUGHTY";
+/** Summary-card slot copied from the deck's first NICE or NAUGHTY card (best_nice, worst_naughty). */
+export interface RecapSlot { label: string; quote: string | null; chip_text: string | null }
 export interface RecapChart { type: string; values: number[]; highlight: number }
 export interface RecapHighlight { label: string; value: string }
 // rank_label is on every card since 2026-12-02 ("곧 나올 등수" while ranking is pending); older decks may omit it.
@@ -65,9 +69,9 @@ export type RecapCard = ({ index: number; score_text: string; width: number; hei
   | { kind: "STAT"; total?: number | null; stat: string; metric_key: string; teaser: string; big_value: string; caption: string; comparison: string | null; secondary_line: string | null; secondary_metric_key?: string | null; santa_aside: string; chart: RecapChart | null; reveal: string; details?: string[]; ranking?: string[] }
   | { kind: "VERDICT"; verdict: string; passed: boolean; score: number; cut: number; cut_distance: string; cut_distance_value: number; grade: string; grade_code: string; verdict_line: string; delivery_eta: string | null; delivery_label?: string | null; stamp?: string; teaser?: string; bands?: RecapBand[]; band_position?: number; delivery_note?: string | null }
   | { kind: "CUTLINE"; total: number | null; grade: string; grade_code: string; band_detail: string; band_position: number; bands: RecapBand[] }
-  | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string | null; dim_tag: string | null; chip_note?: string | null; kicker?: string }
-  | { kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[]; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null }
-  | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string; highlights?: RecapHighlight[] }
+  | { kind: RecapEvidenceKind; ordinal: number; quote: string | null; quote_masked?: boolean; chip_text: string; label: string; line: string | null; dim_tag: string | null; chip_note?: string | null; kicker?: string; side?: RecapSide | null; sent_at?: string | null }
+  | { kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[]; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; rarity_line?: string | null }
+  | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string | null; highlights?: RecapHighlight[]; best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null }
 ));
 export interface RecapResponse {
   assessment_id: string;
@@ -109,10 +113,25 @@ export interface RecapReportSection { key: string; heading: string; headline?: s
 export interface RecapReport { title: string; lead: string; summary_points?: string[]; sections: RecapReportSection[] }
 // CUTLINE stays for decks saved before 2026-12-02; the v2 deck no longer sends it.
 const recapKinds = new Set<string>(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
+/**
+ * Decks saved before best_nice/worst_naughty (absent, not null) get them the way the server builds them: copied from the deck's first
+ * NICE and NAUGHTY cards. A null from the server means Santa found none and stays null.
+ */
+function withSummarySlots(cards: RecapCard[]): RecapCard[] {
+  const slotOf = (side: RecapSide): RecapSlot | null => {
+    const card = cards.find((item): item is Extract<RecapCard, { kind: RecapEvidenceKind }> => (item.kind === "REASON" || item.kind === "CUT" || item.kind === "KEEP") && evidenceSide(item) === side);
+    return card ? { label: card.label, quote: card.quote, chip_text: card.chip_text || null } : null;
+  };
+  return cards.map(card => card.kind !== "CONCLUSION" ? card : {
+    ...card,
+    best_nice: card.best_nice !== undefined ? card.best_nice : slotOf("NICE"),
+    worst_naughty: card.worst_naughty !== undefined ? card.worst_naughty : slotOf("NAUGHTY"),
+  });
+}
 /** The recap as this build can draw it, from GET /v1/me/recap or a recap stream event. */
 function drawableRecap(recap: RecapResponse): RecapResponse | null {
   // Skip card kinds this build does not know so a newer server deck still renders.
-  const cards = (recap.cards ?? []).filter(card => recapKinds.has(card.kind));
+  const cards = withSummarySlots((recap.cards ?? []).filter(card => recapKinds.has(card.kind)));
   // A deck with nothing this build can draw is treated like no recap at all.
   // A report without sections cannot be drawn, so the screen falls back to the cards.
   const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
@@ -164,6 +183,35 @@ export function watchRecap(onRecap: (recap: RecapResponse | null) => void, onDis
     onRecap(recap);
   });
   source.addEventListener("error", disconnect);
+  return stop;
+}
+export const RECAP_WAIT_POLL_MS = 2_500;
+/** The card writer gets about 100s on the server; past this the result page's writing slot and polling take over. */
+export const RECAP_WAIT_CAP_MS = 110_000;
+/**
+ * Keeps the dance going until the card text is settled (isRecapSettled) or RECAP_WAIT_CAP_MS passes, so the deck never opens half written.
+ * Listens to the recap stream first; if it cannot open or drops, polls right away and then every RECAP_WAIT_POLL_MS. Fetch errors keep waiting.
+ * onDone gets the settled recap, or the last good one (undefined if none) at the cap. Returns a cleanup that stops listening and polling.
+ */
+export function waitForSettledRecap(onDone: (recap: RecapResponse | null | undefined) => void) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last: RecapResponse | null | undefined;
+  let stopStream = () => {};
+  const stop = () => { clearTimeout(timer); clearTimeout(cap); stopStream(); controller.abort(); };
+  const finish = () => { if (controller.signal.aborted) return; stop(); onDone(last); };
+  const cap = setTimeout(finish, RECAP_WAIT_CAP_MS);
+  async function check() {
+    try {
+      last = await getMyRecap(controller.signal);
+      if (controller.signal.aborted) return;
+      if (isRecapSettled(last)) { finish(); return; }
+    } catch {
+      if (controller.signal.aborted) return;
+    }
+    timer = setTimeout(check, RECAP_WAIT_POLL_MS);
+  }
+  stopStream = watchRecap(recap => { last = recap; if (isRecapSettled(recap)) finish(); }, () => { if (!controller.signal.aborted) void check(); });
   return stop;
 }
 export async function createShare() {
@@ -220,4 +268,12 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
 /** "점수 6.4초": time from receiving the job to the score. The report part is gone with the report (2026-12-14). No line without timing. */
 export function timingLine(timing: RecapTiming | null | undefined) {
   return timing ? `점수 ${seconds(timing.scored_ms)}` : null;
+}
+/** Side of an evidence card: the server's side, or for decks saved before it the kind (REASON and KEEP are NICE, CUT is NAUGHTY). */
+export const evidenceSide = (card: { kind: RecapEvidenceKind; side?: RecapSide | null }): RecapSide =>
+  card.side === "NICE" || card.side === "NAUGHTY" ? card.side : card.kind === "CUT" ? "NAUGHTY" : "NICE";
+/** "3월 16일 13:56" from the server's Seoul "YYYY-MM-DD HH:mm"; null when missing or in any other shape, so nothing half-formed is printed. */
+export function sentAtLabel(value: string | null | undefined) {
+  const match = value ? /^\d{4}-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(value.trim()) : null;
+  return match ? `${Number(match[1])}월 ${Number(match[2])}일 ${match[3]}` : null;
 }
