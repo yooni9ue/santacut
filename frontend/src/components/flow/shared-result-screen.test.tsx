@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { JudgmentCard, RecapTone } from "@/lib/results";
 import { getPublicShare, shareMetaText, type PublicShare, type SharedCard } from "@/lib/shared-result";
@@ -71,17 +71,56 @@ test("the share page shows the owner's deck read-only: no tone switch, save, sha
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("루돌프인턴의 산타컷");
   const deck = screen.getByRole("region", { name: "팩폭 산타 카드" });
   expect(within(deck).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveTextContent("착한 아이");
-  for (const name of [/매운맛|순한맛/, /이 카드 공유/, /이 카드 저장/, /개별 저장/, /이름 가리기/, /인용문 숨기기/, /링크/]) {
+  for (const name of [/매운맛|순한맛/, /자동 넘김/, /이 카드 공유/, /이 카드 저장/, /개별 저장/, /이름 가리기/, /인용문 숨기기/, /링크/, /결론 카드 공유하기/]) {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   }
   fireEvent.click(within(deck).getByRole("button", { name: "다음 →" }));
   expect(within(deck).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveTextContent("약속발사상");
   expect(screen.getByRole("link", { name: /나도 산타컷 받아보기/ })).toHaveAttribute("href", "/start");
+  expect(screen.queryByRole("link", { name: /결론 카드 공유하기/ })).not.toBeInTheDocument();
+});
+
+test("like the result page, the gift verdict sits above the deck with the arrival as a date and no delivery order", () => {
+  render(<SharedResultScreen share={share()} />);
+  const verdict = screen.getByRole("region", { name: "산타 판정" });
+  expect(verdict).toHaveTextContent("착한 아이");
+  expect(verdict).toHaveTextContent("72.40점");
+  expect(verdict).toHaveTextContent(`선물 도착 예정${PUBLIC_DELIVERY}`);
+  expect(verdict).not.toHaveTextContent("선물 순서");
+  expect(verdict.textContent).not.toMatch(/\d+:\d{2}/);
+});
+
+test("the deck does not move on by itself", () => {
+  vi.useFakeTimers();
+  try {
+    render(<SharedResultScreen share={share()} />);
+    const stage = screen.getByRole("group", { name: /카드를 눌러 넘겨요/ });
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(stage).toHaveTextContent("착한 아이");
+    expect(screen.getByRole("progressbar", { name: "카드 진행" })).toHaveAttribute("aria-valuenow", "1");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("two 착한 짓 and two 나쁜 짓 cards are numbered 1위 and 2위 as on the result page", () => {
+  const nice = sharedCards.find(card => card.kind === "NICE_TOP")!;
+  const naughty = sharedCards.find(card => card.kind === "NAUGHTY_TOP")!;
+  const cards = [sharedCards[0], nice, { ...nice, label: "칭찬폭격상", title: "칭찬폭격상" }, naughty, { ...naughty, label: "새벽출몰상", title: "새벽출몰상" }, ...sharedCards.slice(3)]
+    .map((card, index) => ({ ...card, index }));
+  render(<SharedResultScreen share={share({ cards })} />);
+  fireEvent.click(screen.getByRole("button", { name: /목차/ }));
+  const contents = screen.getByLabelText("카드 목차");
+  for (const name of ["착한 짓 1위", "착한 짓 2위", "나쁜 짓 1위", "나쁜 짓 2위"]) expect(contents).toHaveTextContent(name);
+  fireEvent.click(within(contents).getByRole("button", { name: /착한 짓 2위/ }));
+  const stage = screen.getByRole("group", { name: /카드를 눌러 넘겨요/ });
+  expect(stage).toHaveTextContent("착한 짓 2위");
+  expect(stage).toHaveTextContent("칭찬폭격상");
 });
 
 test("the score card shows the arrival date without a time and the owner's line only when they chose to share it", () => {
   const { unmount } = render(<SharedResultScreen share={share()} />);
-  expect(screen.getByText("12월 25일")).toBeInTheDocument();
+  expect(screen.getByText("◉‿◉").closest(".flow-result-card")).toHaveTextContent("선물 도착 예정12월 25일");
   expect(screen.queryByText(/님의 한마디/)).not.toBeInTheDocument();
   unmount();
   render(<SharedResultScreen share={share({ quote: "올해도 고마웠어" })} />);

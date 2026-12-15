@@ -33,7 +33,7 @@ export function SharedResultScreen({ share }: { share: PublicShare }) {
   const hasDeck = Boolean(deck && (deck.cards.length > 0 || deck.judgment.length > 0));
   const sharedAt = sharedAtLabel(share.shared_at);
   return <FlowFrame back="/" live holiday={hasDeck} title={hasDeck ? `${share.nickname}의 산타컷` : <>산타의 판정이<br />도착했습니다.</>} description={hasDeck ? undefined : `${share.nickname} 님이 받은 산타의 판정이에요.`} action={hasDeck ? undefined : <NextLink href="/start">나도 산타컷 받아보기</NextLink>}>
-    {hasDeck && deck && <SharedDeck skin={share.skin ?? "GIFT"} cards={deck.cards} judgment={deck.judgment} />}
+    {hasDeck && deck && <SharedDeck skin={share.skin ?? "GIFT"} cards={deck.cards} judgment={deck.judgment} scoreText={share.score_text} etaLabel={etaShort(share.eta_date)} />}
     <InfoNote>실제 선물은 배송되지 않아요. 점수와 배송 시각은 재미용 시뮬레이션이에요.</InfoNote>
     <details className="flow-legacy-result" open={!hasDeck}><summary>점수·유형 자세히 보기 <span>↗</span></summary><SharedResultCard share={share} /></details>
     {hasDeck && <NextLink href="/start" secondary>나도 산타컷 받아보기</NextLink>}

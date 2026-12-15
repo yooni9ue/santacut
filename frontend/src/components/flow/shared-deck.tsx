@@ -1,18 +1,17 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StuckSanta } from "@/components/stuck-santa";
 import { evidenceSide, isJudgmentCard, type JudgmentCard, type RecapCard, type RecapSide } from "@/lib/results";
 import type { SharedCard } from "@/lib/shared-result";
-import { deckRankLabel, giftLine, isEvidence, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS } from "./recap-cards";
+import { deckDelivery, deckRankLabel, giftLine, isEvidence, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS } from "./recap-cards";
 import { JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
-import { AUTO_ADVANCE_LONG_MS, AUTO_ADVANCE_MS, REVEAL_MS } from "./result-extras";
 import { DeliveryNotice } from "./result-disclosure";
 
 /** Gift cut in points (backend GiftVerdict.CUT_POINTS); shared snapshots do not store it. */
 const GIFT_CUT = 65;
 const RECAP_KINDS = new Set(["NUMBERS", "STAT", "VERDICT", "CUTLINE", "REASON", "CUT", "KEEP", "PERSONA", "CONCLUSION"]);
 const NO_SHARE_OPTIONS: JudgmentShareOptions = { maskNames: false, hideQuotes: false };
-const LONG_JUDGMENT = new Set(["JUDGMENT", "SCORE_BREAKDOWN", "SCENE_OF_YEAR", "GIFT_SENTENCE", "GROUP_TABLE"]);
 const LONG_PRESS_MS = 400;
 const STAGE_VISIBLE_RATIO = .5;
 const SWIPE_WIDTH = 340;
@@ -63,16 +62,10 @@ export function sharedDeckOf(cards: SharedCard[]): { cards: RecapCard[]; judgmen
 
 type Slide = { type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard };
 
-const slideName = (slide: Slide | undefined) => slide?.type === "card" ? recapListName(slide.card) : slide?.type === "judgment" ? judgmentCardName(slide.card) : "";
+/** Card name as the result page prints it; the second 착한 짓·나쁜 짓 card of a side reads "2위", so the name needs the whole deck. */
+const slideName = (slide: Slide | undefined, deck: JudgmentCard[]) => slide?.type === "card" ? recapListName(slide.card) : slide?.type === "judgment" ? judgmentCardName(slide.card, deck) : "";
 const slideSide = (slide: Slide | undefined): RecapSide | null => slide?.type === "card" && isEvidence(slide.card) ? evidenceSide(slide.card)
   : slide?.type === "judgment" && slide.card.kind === "NICE_TOP" ? "NICE" : slide?.type === "judgment" && slide.card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
-function slideDwell(slide: Slide | undefined) {
-  if (slide?.type === "judgment") return (LONG_JUDGMENT.has(slide.card.kind) ? AUTO_ADVANCE_LONG_MS : AUTO_ADVANCE_MS) + REVEAL_MS;
-  if (slide?.type !== "card") return AUTO_ADVANCE_MS;
-  const card = slide.card;
-  const long = card.kind === "VERDICT" || card.kind === "CONCLUSION" || card.kind === "PERSONA" || recapCardClass(card, "").includes("is-dense") || (isEvidence(card) && !!card.line);
-  return (long ? AUTO_ADVANCE_LONG_MS : AUTO_ADVANCE_MS) + (STAGED_KINDS.has(card.kind) ? REVEAL_MS : 0);
-}
 function stageOnScreen(stage: HTMLElement | null, fallback: boolean) {
   const box = stage?.getBoundingClientRect();
   if (!box || box.height <= 0) return fallback;
@@ -86,35 +79,26 @@ function subscribeMotion(onChange: () => void) {
   return () => query.removeEventListener?.("change", onChange);
 }
 const reducedMotionNow = () => typeof window.matchMedia === "function" && window.matchMedia(motionQuery).matches;
-function subscribeVisibility(onChange: () => void) {
-  document.addEventListener("visibilitychange", onChange);
-  return () => document.removeEventListener("visibilitychange", onChange);
-}
-
 /**
- * Read-only copy of the result page's card story (ResultExtras) for a shared link: the same card faces, classes, progress bar,
- * taps, swipes, arrow keys, contents list and auto-advance. Everything that belongs to the owner is left out: tone switch,
- * save and share buttons, share toggles, link management and the writing slot (a shared deck is always complete).
+ * Read-only copy of the result page's card story (ResultExtras) for a shared link: the gift verdict panel above the deck, the
+ * same card faces, classes, progress bar, taps, swipes, arrow keys and contents list. Like the result page there is no
+ * auto-advance and no tone switch. Everything that belongs to the owner is left out: save and share buttons, share toggles,
+ * link management and the writing slot (a shared deck is always complete).
  */
-export function SharedDeck({ skin, cards, judgment }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[] }) {
+export function SharedDeck({ skin, cards, judgment, scoreText, etaLabel }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[]; scoreText: string; etaLabel: string }) {
   const slides: Slide[] = judgment.length > 0 ? judgment.map(card => ({ type: "judgment", card }) as const) : cards.map(card => ({ type: "card", card }) as const);
   const slideCount = slides.length;
   const [activeIndex, setActiveIndex] = useState(0);
   const [showContents, setShowContents] = useState(false);
   const [seenSlides, setSeenSlides] = useState<ReadonlySet<number>>(() => new Set());
   const [skippedSlide, setSkippedSlide] = useState<number>();
-  const [paused, setPaused] = useState(false);
-  const [holding, setHolding] = useState(false);
-  const [inView, setInView] = useState(false);
   const inViewRef = useRef(false);
   const [revealKey, setRevealKey] = useState<number>();
   const decidedKey = useRef<number | undefined>(undefined);
   const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionNow, () => true);
-  const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
   const swipeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const press = useRef<{ at: number; long: boolean }>({ at: 0, long: false });
-  const remaining = useRef<{ key: number; ms: number } | undefined>(undefined);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [swipe, setSwipe] = useState<{ x: number; neighbor: number | null; settling: boolean }>({ x: 0, neighbor: null, settling: false });
 
@@ -125,7 +109,6 @@ export function SharedDeck({ skin, cards, judgment }: { skin: string; cards: Rec
     const observer = new IntersectionObserver(entries => {
       const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= STAGE_VISIBLE_RATIO);
       inViewRef.current = visible;
-      setInView(visible);
     }, { threshold: [0, STAGE_VISIBLE_RATIO] });
     observer.observe(stage);
     return () => observer.disconnect();
@@ -142,23 +125,13 @@ export function SharedDeck({ skin, cards, judgment }: { skin: string; cards: Rec
   }, [activeKey, stagedKind, seenSlides]);
   const locked = swipe.settling;
   const atEnd = activeIndex >= slideCount - 1;
-  const dwell = slideDwell(activeSlide);
-  const autoplay = inView && !reducedMotion && !paused && !holding && !hidden && !showContents && !locked && Math.abs(swipe.x) === 0 && !atEnd;
+  const nameOf = (slide: Slide | undefined) => slideName(slide, judgment);
 
   function go(index: number) {
     if (index < 0 || index > slideCount - 1 || index === activeIndex) return;
     setSeenSlides(seen => seen.has(activeKey) ? seen : new Set(seen).add(activeKey));
     setActiveIndex(index);
   }
-
-  useEffect(() => {
-    if (!autoplay) return;
-    if (remaining.current?.key !== activeKey) remaining.current = { key: activeKey, ms: dwell };
-    const started = clock();
-    const left = remaining.current;
-    const timer = setTimeout(() => { remaining.current = undefined; setSeenSlides(seen => new Set(seen).add(activeKey)); setActiveIndex(index => Math.min(index + 1, slideCount - 1)); }, left.ms);
-    return () => { clearTimeout(timer); left.ms = Math.max(0, left.ms - (clock() - started)); };
-  }, [autoplay, activeKey, dwell, slideCount]);
 
   function moveSwipe(event: React.TouchEvent<HTMLElement>) {
     const start = touchStart.current;
@@ -223,37 +196,36 @@ export function SharedDeck({ skin, cards, judgment }: { skin: string; cards: Rec
 
   if (slideCount === 0) return null;
   return <section className="flow-recap" aria-label="팩폭 산타 카드">
+    <SharedGiftVerdict skin={skin} cards={cards} judgment={judgment} scoreText={scoreText} etaLabel={etaLabel} />
     <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
       <div className="flow-recap-top-actions">
-        {!reducedMotion && <button type="button" className="flow-recap-pause" aria-pressed={!paused} onClick={() => setPaused(value => !value)}><span aria-hidden="true">{paused ? "▶" : "❚❚"}</span>자동 넘김</button>}
         <button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>목차 <span aria-hidden="true">⌄</span></button>
       </div>
     </div>
-    <p className="flow-sr-only" aria-live="polite" aria-atomic="true">{`${position(activeIndex)}, ${slideName(activeSlide)}`}</p>
-    <div className="flow-recap-progress" role="progressbar" aria-label="카드 진행" aria-valuemin={1} aria-valuemax={slideCount} aria-valuenow={activeIndex + 1} aria-valuetext={`${position(activeIndex)} · ${slideName(activeSlide)}`}>
+    <p className="flow-sr-only" aria-live="polite" aria-atomic="true">{`${position(activeIndex)}, ${nameOf(activeSlide)}`}</p>
+    <div className="flow-recap-progress" role="progressbar" aria-label="카드 진행" aria-valuemin={1} aria-valuemax={slideCount} aria-valuenow={activeIndex + 1} aria-valuetext={`${position(activeIndex)} · ${nameOf(activeSlide)}`}>
       {slides.map((slide, index) => {
         const side = slideSide(slide);
         return <span key={index} className={`${index < activeIndex ? "is-done" : ""}${index === activeIndex ? " is-active" : ""}${side ? ` is-${side.toLowerCase()}` : ""}`}>
-          {index === activeIndex && <i key={activeKey} className={autoplay ? "is-running" : atEnd || reducedMotion ? "is-full" : "is-paused"} style={{ animationDuration: `${dwell}ms` }} />}
+          {index === activeIndex && <i className="is-full" />}
         </span>;
       })}
     </div>
     {showContents && <div className="flow-recap-contents" aria-label="카드 목차">{slides.map((slide, index) => {
       const side = slideSide(slide);
       return <button key={index} type="button" disabled={locked} className={side ? `is-${side.toLowerCase()}` : undefined} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { go(index); setShowContents(false); }}>
-        <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{slideName(slide)}
+        <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{nameOf(slide)}
       </button>;
     })}</div>}
     <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`} role="group" tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
       onTouchStart={event => { touchStart.current = !locked && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
       onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
-      onPointerDown={() => { press.current = { at: clock(), long: false }; setHolding(true); }}
-      onPointerUp={() => { press.current.long = clock() - press.current.at >= LONG_PRESS_MS; setHolding(false); }}
-      onPointerCancel={() => setHolding(false)} onPointerLeave={() => setHolding(false)}
+      onPointerDown={() => { press.current = { at: clock(), long: false }; }}
+      onPointerUp={() => { press.current.long = clock() - press.current.at >= LONG_PRESS_MS; }}
       onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}
       onClick={tapCard} onKeyDown={keyCard}>
       <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
-        {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${slideName(activeSlide)}`}>
+        {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${nameOf(activeSlide)}`}>
           {renderSlide(activeSlide, staged)}
         </article>}
       </div>
@@ -261,11 +233,32 @@ export function SharedDeck({ skin, cards, judgment }: { skin: string; cards: Rec
         <article className={slideClass(slides[swipe.neighbor])}>{renderSlide(slides[swipe.neighbor], false)}</article>
       </div>}</div>
     </div>
-    <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{slideName(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
+    <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{nameOf(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
     {atEnd && slideCount > 1 && <button type="button" className="flow-recap-replay" disabled={locked} onClick={() => go(0)}>처음부터 다시 보기 <span aria-hidden="true">↺</span></button>}
     <details className="flow-recap-context"><summary>공유 당시 기준 확인 <span aria-hidden="true">＋</span></summary><div>
       <DeliveryNotice />
       <p className="flow-recap-snapshot">이 카드는 링크를 만든 순간의 결과로 고정돼요. 지금 순위와 도착 예정일은 다를 수 있어요.</p>
     </div></details>
+  </section>;
+}
+
+/**
+ * The result page's gift verdict panel (ResultExtras GiftVerdict) for a shared link. The snapshot has no delivery order and others
+ * only see the arrival date, so a gift result has no order row (a coal one reads 해당 없음 as on the result page) and the arrival is the date. No share shortcut.
+ */
+function SharedGiftVerdict({ skin, cards, judgment, scoreText, etaLabel }: { skin: string; cards: RecapCard[]; judgment: JudgmentCard[]; scoreText: string; etaLabel: string }) {
+  const verdict = judgment.find(card => card.kind === "JUDGMENT");
+  const giftEligible = (verdict?.kind === "JUDGMENT" ? verdict.gift_eligible : null) ?? skin === "GIFT";
+  const sentence = judgment.find(card => card.kind === "GIFT_SENTENCE");
+  const legacy = deckDelivery(cards);
+  const arrival = (sentence?.kind === "GIFT_SENTENCE" ? sentence.delivery_label : null) || (legacy?.kind === "scheduled" ? legacy.date : null) || etaLabel;
+  return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
+    <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{scoreText}<small>점</small></span></div>
+    <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
+    <div className="flow-gift-verdict-details">
+      <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
+      {giftEligible ? <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{arrival}</strong></div> : <div><span>선물 순서</span><strong>해당 없음</strong></div>}
+    </div>
+    <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
   </section>;
 }
