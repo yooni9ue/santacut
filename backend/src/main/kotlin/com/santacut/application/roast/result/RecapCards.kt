@@ -232,18 +232,17 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         }
 
         /**
-         * 대표 말 상한이 한쪽의 하나뿐인 근거 카드를 뺐으면 대표 말 [heroWords]가 없는 서버 카드 후보 [spares]로 그 쪽을 다시 채운 덱. 덱이 [deckLimit]장을 넘으면
+         * 대표 말 상한으로 근거 카드가 줄었으면 대표 말 [heroWords]가 없는 서버 카드 후보 [spares]로 쪽마다 두 장까지 다시 채운 덱. 덱이 [deckLimit]장을 넘으면
          * 마지막 기록 카드를 뺀다. 착한 짓은 첫 나쁜 짓 카드 앞(없으면 캐릭터·판정·결론 앞), 나쁜 짓은 캐릭터·판정·결론 앞에 넣는다.
          */
         private fun withLateSpares(cards: List<RecapCard>, spares: List<RoastEvidence>, heroWords: List<String>, deckLimit: Int): List<RecapCard> {
-            val evidence = cards.filterIsInstance<RecapEvidenceCard>()
-            val shownChips = evidence.map(RecapEvidenceCard::chipText).toSet()
             return RecapSide.entries.fold(cards) { deck, side ->
-                if (deck.any { card -> card is RecapEvidenceCard && card.side == side }) return@fold deck
-                val spare = spares.firstOrNull { card ->
-                    RecapSide.of(card.kind) == side && card.chip?.text() !in shownChips && !mentionsAny(spareTexts(card), heroWords)
-                } ?: return@fold deck
-                withinDeckLimit(inserted(deck, RecapEvidenceCard.of(spare, 1)), deckLimit)
+                spares.filter { card -> RecapSide.of(card.kind) == side && !mentionsAny(spareTexts(card), heroWords) }
+                    .fold(deck) { current, spare ->
+                        val shown = current.filterIsInstance<RecapEvidenceCard>()
+                        if (shown.count { card -> card.side == side } >= MIN_SIDE_PAGES || shown.any { card -> card.chipText == spare.chip?.text() }) current
+                        else withinDeckLimit(inserted(current, RecapEvidenceCard.of(spare, 1)), deckLimit)
+                    }
             }
         }
 
@@ -261,6 +260,7 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
 
         /** 근거 카드 뒤에 오는 카드 종류. 늦게 채우는 착한 짓·나쁜 짓 카드는 이 앞에 넣는다. */
         private val TAIL_KINDS = setOf(RecapCardKind.PERSONA, RecapCardKind.VERDICT, RecapCardKind.CONCLUSION)
+        private const val MIN_SIDE_PAGES = 2
 
         /**
          * 못 한 것을 짚는 근거 카드인지(18차, 축하 덱이라 싣지 않는다). 0번 칩('고마워' 0번)과 말풍선 없는 깎인 말·살아남은 말 항목 점수 카드('협력 점수 44점')다.

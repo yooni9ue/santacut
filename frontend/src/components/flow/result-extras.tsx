@@ -49,7 +49,7 @@ function slidesOf(recap: RecapResponse | undefined): Slide[] {
     ...(recap.recap_pending ? [{ type: "writing" } as const] : []),
   ];
 }
-const slideName = (slide: Slide | undefined) => slide?.type === "card" ? recapListName(slide.card) : slide?.type === "judgment" ? judgmentCardName(slide.card) : slide?.type === "cover" ? COVER_NAME : WRITING_NAME;
+const slideName = (slide: Slide | undefined, deck: JudgmentCard[] = []) => slide?.type === "card" ? recapListName(slide.card) : slide?.type === "judgment" ? judgmentCardName(slide.card, deck) : slide?.type === "cover" ? COVER_NAME : WRITING_NAME;
 const slideSide = (slide: Slide | undefined): RecapSide | null => slide?.type === "card" && isEvidence(slide.card) ? evidenceSide(slide.card)
   : slide?.type === "judgment" && slide.card.kind === "NICE_TOP" ? "NICE" : slide?.type === "judgment" && slide.card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
 const motionQuery = "(prefers-reduced-motion: reduce)";
@@ -124,6 +124,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   // Written cards behind an optional cover, plus one writing slot at the end while the card writer is still going.
   const slides = slidesOf(recap);
   const slideCount = slides.length;
+  const nameOf = (slide: Slide | undefined) => slideName(slide, recap?.judgment_cards ?? []);
   // A new assessment starts from the first slide; rank refreshes and newly written cards keep the current one.
   if (recap && recap.assessment_id !== assessmentId) {
     setAssessmentId(recap.assessment_id);
@@ -308,8 +309,8 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
           <button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>목차 <span aria-hidden="true">⌄</span></button>
         </div>
       </div>
-      <p className="flow-sr-only" aria-live="polite" aria-atomic="true">{`${position(activeIndex)}, ${slideName(activeSlide)}`}</p>
-      <div className="flow-recap-progress" role="progressbar" aria-label="카드 진행" aria-valuemin={1} aria-valuemax={slideCount} aria-valuenow={activeIndex + 1} aria-valuetext={`${position(activeIndex)} · ${slideName(activeSlide)}`}>
+      <p className="flow-sr-only" aria-live="polite" aria-atomic="true">{`${position(activeIndex)}, ${nameOf(activeSlide)}`}</p>
+      <div className="flow-recap-progress" role="progressbar" aria-label="카드 진행" aria-valuemin={1} aria-valuemax={slideCount} aria-valuenow={activeIndex + 1} aria-valuetext={`${position(activeIndex)} · ${nameOf(activeSlide)}`}>
         {slides.map((slide, index) => {
           const side = slideSide(slide);
           return <span key={index} className={`${index < activeIndex ? "is-done" : ""}${index === activeIndex ? " is-active" : ""}${side ? ` is-${side.toLowerCase()}` : ""}`}>
@@ -320,7 +321,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
       {showContents && <div className="flow-recap-contents" aria-label="카드 목차">{slides.map((slide, index) => {
         const side = slideSide(slide);
         return <button key={index} type="button" disabled={locked} className={side ? `is-${side.toLowerCase()}` : undefined} aria-current={index === activeIndex ? "step" : undefined} onClick={() => { go(index); setShowContents(false); }}>
-          <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{slideName(slide)}
+          <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{nameOf(slide)}
         </button>;
       })}</div>}
       <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`} role="group" tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
@@ -331,7 +332,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}
         onClick={tapCard} onKeyDown={keyCard}>
         <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
-          {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${slideName(activeSlide)}`} aria-busy={activeSlide.type === "writing" ? true : undefined}>
+          {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${nameOf(activeSlide)}`} aria-busy={activeSlide.type === "writing" ? true : undefined}>
             {renderSlide(activeSlide, staged)}
           </article>}
         </div>
@@ -339,14 +340,14 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
           <article className={slideClass(slides[swipe.neighbor])}>{renderSlide(slides[swipe.neighbor], false)}</article>
         </div>}</div>
       </div>
-      <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{slideName(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
+      <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{nameOf(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
       {atEnd && slideCount > 1 && activeSlide?.type !== "writing" && <button type="button" className="flow-recap-replay" disabled={locked} onClick={() => go(0)}>처음부터 다시 보기 <span aria-hidden="true">↺</span></button>}
       {canShare && <div id="recap-share-actions" className="flow-recap-tools">
         {activeSlide?.type === "judgment" && isShareCard(activeSlide.card) && <div className="flow-recap-toggles" role="group" aria-label="공유 카드 설정">
           <button type="button" aria-pressed={shareOptions.maskNames} onClick={() => setShareOptions(value => ({ ...value, maskNames: !value.maskNames }))}>이름 가리기</button>
           <button type="button" aria-pressed={shareOptions.hideQuotes} onClick={() => setShareOptions(value => ({ ...value, hideQuotes: !value.hideQuotes }))}>인용문 숨기기</button>
         </div>}
-        <div className="flow-extra-actions"><button disabled={busy} aria-label={`${slideName(activeSlide)} 카드 공유`} onClick={() => exportActiveCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} aria-label={`${slideName(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
+        <div className="flow-extra-actions"><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 공유`} onClick={() => exportActiveCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {deckCards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
