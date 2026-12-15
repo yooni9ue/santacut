@@ -46,7 +46,7 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
     }
 
     /**
-     * 착한 짓·나쁜 짓 한쪽이 덱에서 비었을 때 채울 서버 카드 후보(2026-12-15 운영 피드백: 나쁜 짓 0장 덱). 판정([passed])의 착한 짓 종류(선물 덱 이유, 컷 아래 덱 살아남은 말)
+     * 착한 짓·나쁜 짓 쪽마다 덱의 빈 자리(쪽마다 [RoastEvidences.MAX_PER_SIDE]장까지)를 채울 서버 카드 후보(2026-12-15 운영 피드백: 나쁜 짓 0장 덱, 오너 요구 "항목 더"). 판정([passed])의 착한 짓 종류(선물 덱 이유, 컷 아래 덱 살아남은 말)
      * [SPARES_PER_SIDE]장과 깎인 말 [SPARES_PER_SIDE]장을 만든다. 착한 짓은 좋은 쪽([ChipDirection.GOOD]), 나쁜 짓은 나쁜 쪽([ChipDirection.BAD]) 칩만 쓰고
      * 어느 쪽으로도 읽히는 칩은 쓰지 않는다. 0번 칩과 보통보다 적은 쪽 칩은 못 한 것을 짚는 칩이라 빼고, 칩 값은 서버가 센 그대로다(숫자를 만들지 않는다).
      * 라벨과 한 줄은 대체 문장([RoastFallback.evidenceOf])이다. 나머지 고르기 규칙은 [fallbackEvidence]와 같다.
@@ -94,7 +94,10 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
     companion object {
         val EMPTY = RoastChipFacts(emptyList())
 
-        /** 쪽마다 만드는 서버 카드 후보 수. 첫 후보가 덱의 대표 말과 겹치면 다음 후보를 쓴다. */
-        const val SPARES_PER_SIDE = 2
+        /**
+         * 쪽마다 만드는 서버 카드 후보 수. 덱의 빈 자리를 쪽마다 [RoastEvidences.MAX_PER_SIDE]장까지 채우고(2026-12-15), 후보가 덱의 대표 말과 겹치면 다음 후보를 쓰도록 한 장을 더 둔다.
+         * 칩이 모자라면 이보다 적게 만든다(숫자를 지어내지 않는다).
+         */
+        const val SPARES_PER_SIDE = RoastEvidences.MAX_PER_SIDE + 1
     }
 }

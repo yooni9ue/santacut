@@ -54,11 +54,11 @@ class RecapResultTest {
     }
 
     @Test
-    fun `헤비 선물 덱은 숫자, 기록 셋, 착한 짓 셋, 나쁜 짓 둘, 캐릭터, 판정, 결론으로 열두 장이다`() {
+    fun `헤비 선물 덱은 숫자, 기록 셋, 착한 짓 넷, 나쁜 짓 셋, 캐릭터, 판정, 결론으로 열네 장이다`() {
         val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 3), numbers = NUMBERS, stats = HEAVY)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "REASON", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
         assertEquals(listOf("TIME", "HABIT", "DAYS"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat))
@@ -77,25 +77,25 @@ class RecapResultTest {
     }
 
     @Test
-    fun `헤비 컷 아래 덱은 숫자, 기록 셋, 착한 짓(살아남은 말) 하나, 나쁜 짓(깎인 말) 셋, 캐릭터, 판정, 결론이다`() {
+    fun `헤비 컷 아래 덱은 숫자, 기록 셋, 착한 짓(살아남은 말) 둘, 나쁜 짓(깎인 말) 셋, 캐릭터, 판정, 결론이다`() {
         val result = resultOf(COAL, "[40,40,40,70]", cards(EvidenceKind.CUT, 3) + cards(EvidenceKind.KEEP, 2), numbers = NUMBERS, stats = HEAVY)
 
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "KEEP", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT", "STAT", "KEEP", "KEEP", "CUT", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
         )
     }
 
     @Test
-    fun `말수 적은 사람은 기록 카드를 세 장까지만 실어 덱이 열두 장을 넘지 않는다`() {
+    fun `말수 적은 사람은 착한 짓·나쁜 짓이 여덟 장이면 기록 카드를 두 장까지만 실어 덱이 열네 장을 넘지 않는다`() {
         val stats = TestRecapStats.builderOf(TestRecapStats.quiet)
-        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 3) + cards(EvidenceKind.CUT, 2), numbers = QUIET, stats = stats)
+        val result = resultOf(GIFT, "[90,80,70,50]", cards(EvidenceKind.REASON, 4) + cards(EvidenceKind.CUT, 4), numbers = QUIET, stats = stats)
 
         assertTrue(stats.cards(null, 0, RecapCards.MAX_STAT_CARDS).size() >= 2)
         assertEquals(
-            listOf("NUMBERS", "STAT", "STAT", "STAT", "REASON", "REASON", "REASON", "CUT", "CUT", "PERSONA", "VERDICT", "CONCLUSION"),
+            listOf("NUMBERS", "STAT", "STAT") + List(4) { "REASON" } + List(4) { "CUT" } + listOf("PERSONA", "VERDICT", "CONCLUSION"),
             result.cards.values.map { card -> card.kind.name },
-            "2026-12-15: 착한 짓·나쁜 짓 다섯 장을 싣고 말수 적은 덱 상한을 열두 장으로 늘렸다",
+            "2026-12-15: 착한 짓·나쁜 짓 여덟 장을 싣고 말수 적은 덱 상한을 열네 장으로 늘렸다",
         )
         assertEquals(RecapCards.MAX_QUIET_DECK_CARDS, result.cards.values.size)
         assertEquals(listOf("TIME", "HABIT"), result.cards.values.filterIsInstance<RecapStatCard>().map(RecapStatCard::stat).take(2), "15차: 말풍선 124개도 시간대 카드를 받는다")
@@ -478,7 +478,7 @@ class RecapResultTest {
         private const val MIN_DECK = 2
         private val FACT = Regex("[0-9]|'[^']+'")
         private const val MAX_DECK = 15
-        private const val HEAVY_DECK = 12
+        private const val HEAVY_DECK = 14
         private const val RICH_AVG = 40.0
         private const val RICH_SHORT = 0.05
         private const val RICH_BURST_AVG = 6.0

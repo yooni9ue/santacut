@@ -30,6 +30,8 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property friendCall 친구 소환 문구(서버 문구, 판정·대화 종류마다 시드로 고른다, [GiftVerdict.friendCall])
  * @property bestNice 착한 짓 칸. 덱의 첫 착한 짓 카드 값이고, 착한 짓 카드가 없으면 null이다([RecapCards]가 덱을 다 고른 뒤 채운다).
  * @property worstNaughty 나쁜 짓 칸. 덱의 첫 나쁜 짓 카드 값이고, 나쁜 짓 카드가 없으면 null이다.
+ * @property topNice 착한 짓 요약 목록. 덱의 착한 짓 카드 값을 덱 순서로 많아야 [RecapCards.TOP_PICKS]개 싣는다(2026-12-15). 착한 짓 카드가 없으면 비어 있다.
+ * @property topNaughty 나쁜 짓 요약 목록. 덱의 나쁜 짓 카드 값을 덱 순서로 많아야 [RecapCards.TOP_PICKS]개 싣는다. 나쁜 짓 카드가 없으면 비어 있다.
  * @property deliveryLabel 선물 도착 표시. 판정 카드의 값을 옮긴다([RecapVerdictCard.deliveryLabel]). 컷 아래이거나 순위 계산 전이면 null이다.
  */
 data class RecapConclusionCard(
@@ -53,6 +55,8 @@ data class RecapConclusionCard(
     val highlights: RecapHighlightResults,
     val bestNice: RecapSidePick? = null,
     val worstNaughty: RecapSidePick? = null,
+    val topNice: List<RecapSidePick> = emptyList(),
+    val topNaughty: List<RecapSidePick> = emptyList(),
     val deliveryLabel: String? = null,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.CONCLUSION
@@ -67,6 +71,7 @@ data class RecapConclusionCard(
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
         heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
         highlights = highlights.toDeckHighlights(), bestNice = bestNice?.toDeck(), worstNaughty = worstNaughty?.toDeck(),
+        topNice = topNice.map(RecapSidePick::toDeck), topNaughty = topNaughty.map(RecapSidePick::toDeck),
         giftEligible = giftEligible, deliveryLabel = deliveryLabel,
     )
 

@@ -5,21 +5,24 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** 리캡 덱 근거 카드(착한 짓·나쁜 짓) 모양. 종류마다 저장 상한까지, 많아야 다섯 장을 착한 짓 먼저 조회할 때 고른다. */
+/** 리캡 덱 근거 카드(착한 짓·나쁜 짓) 모양. 종류마다 저장 상한까지, 쪽마다 네 장씩 많아야 여덟 장을 착한 짓 먼저 조회할 때 고른다(2026-12-15). */
 class RecapEvidenceShapeTest {
     @Test
-    fun `선물 덱은 이유 셋 다음 깎인 말 둘이다`() {
-        val shaped = evidences(EvidenceKind.REASON to 4, EvidenceKind.CUT to 3).forRecap(passed = true)
+    fun `선물 덱은 이유 넷 다음 깎인 말 넷이다`() {
+        val shaped = evidences(EvidenceKind.REASON to 5, EvidenceKind.CUT to 5).forRecap(passed = true)
 
-        assertEquals(listOf("reason_0", "reason_1", "reason_2", "cut_0", "cut_1"), shaped.toList().map(RoastEvidence::chipKey))
+        assertEquals(
+            listOf("reason_0", "reason_1", "reason_2", "reason_3", "cut_0", "cut_1", "cut_2", "cut_3"),
+            shaped.toList().map(RoastEvidence::chipKey),
+        )
     }
 
     @Test
-    fun `컷 아래 덱은 살아남은 말 하나 다음 깎인 말 셋이다`() {
-        val shaped = evidences(EvidenceKind.CUT to 4, EvidenceKind.KEEP to 2).forRecap(passed = false)
+    fun `컷 아래 덱은 살아남은 말 넷 다음 깎인 말 넷이다`() {
+        val shaped = evidences(EvidenceKind.CUT to 5, EvidenceKind.KEEP to 5).forRecap(passed = false)
 
-        assertEquals(listOf(EvidenceKind.KEEP, EvidenceKind.CUT, EvidenceKind.CUT, EvidenceKind.CUT), shaped.toList().map(RoastEvidence::kind))
-        assertEquals(RoastEvidences.RECAP_CARDS - 1, shaped.size())
+        assertEquals(List(4) { EvidenceKind.KEEP } + List(4) { EvidenceKind.CUT }, shaped.toList().map(RoastEvidence::kind))
+        assertEquals(RoastEvidences.RECAP_CARDS, shaped.size())
     }
 
     @Test
@@ -65,12 +68,12 @@ class RecapEvidenceShapeTest {
         val fallbackQuoted = base.copy(chipKey = "fallback", source = RoastSource.FALLBACK)
         val aiNoQuote = base.copy(chipKey = "no_quote", quote = null)
         val hero = base.copy(chipKey = "hero")
-        val others = listOf(base.copy(chipKey = "other_1"), base.copy(chipKey = "other_2"))
+        val others = listOf(base.copy(chipKey = "other_1"), base.copy(chipKey = "other_2"), base.copy(chipKey = "other_3"))
         val cut = evidences(EvidenceKind.CUT to 1).toList()
 
-        assertEquals(listOf("no_quote", "other_1", "other_2"), pick(listOf(fallbackQuoted, aiNoQuote) + others + cut, null))
-        assertEquals(listOf("hero", "other_1", "other_2"), pick(listOf(aiNoQuote, hero) + others + cut, null))
-        assertEquals(listOf("other_0", "other_1", "other_2"), pick(listOf(hero, base.copy(chipKey = "other_0")) + others + cut, "hero"))
+        assertEquals(listOf("no_quote", "other_1", "other_2", "other_3"), pick(listOf(fallbackQuoted, aiNoQuote) + others + cut, null))
+        assertEquals(listOf("hero", "other_1", "other_2", "other_3"), pick(listOf(aiNoQuote, hero) + others + cut, null))
+        assertEquals(listOf("other_0", "other_1", "other_2", "other_3"), pick(listOf(hero, base.copy(chipKey = "other_0")) + others + cut, "hero"))
     }
 
     @Test
