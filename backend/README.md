@@ -395,6 +395,7 @@ Vercel 공식 문서 근거(2026-12-02 확인):
 - 덱 상한은 15장(`RecapCards.MAX_DECK_CARDS`, 11에서 올림)이고 말풍선 300개 아래는 12장(`MAX_QUIET_DECK_CARDS`, 9에서 올림)이다. 기록 카드는 많아야 4장(`MAX_STAT_CARDS`, 5에서 내림)이다. 입버릇(TOP 5), 시간대(가장 많이 보낸 시), 날짜(가장 불탄 날과 달), 스타일(물음표 비율처럼 가장 튀는 말투) 순으로 남기고 한 장에 기록 하나만 싣는다. 헤비 사용자는 숫자 1 + 기록 4 + 착한 짓·나쁜 짓 5 + 캐릭터·판정·결론 3으로 13장이다.
 - 착한 짓·나쁜 짓은 합쳐 많아야 5장이다(`RoastEvidences.RECAP_CARDS`, 2에서 올림). 종류마다 저장 상한(`limitOf`)까지 싣고 착한 짓을 먼저 둔다(`forRecap`). 고르는 순서(작가 문장, 말풍선, 대표 버릇 칩이 아닌 카드, 저장 순서)와 못 한 것 빼기(`isMissedHabit`)는 바꾸지 않았다. 말풍선 없는 항목 점수 카드는 다른 카드를 다 싣고도 두 장이 안 될 때만 싣는다. 저장한 카드로만 고르므로 옛 결과도 다시 분석하지 않고 같은 덱을 받는다.
 - 되풀이 상한(`RecapRepeatBudget`)을 건 뒤에도 대표 입버릇이 세 장 넘게 나오면 그 말이 든 근거 카드를 뒤에서부터 뺀다. 말풍선도 칩도 없는 근거 카드도 뺀다(`RecapCards.withSides`).
+- 결론 카드의 `best_nice`·`worst_naughty` 칸도 되풀이 상한에 든다. 칸의 말풍선과 칩을 결론 카드 글로 센다(`RecapCardTexts`). 첫 쪽 카드를 실어 대표 입버릇이 두 장을 넘게 되면, 말풍선과 칩에 그 입버릇이 없는 그 쪽 첫 카드를 싣고 그런 카드가 없으면 칸을 `null`로 둔다(`RecapCards.withSide`).
 - 새 응답 필드. 모두 더하기만 했다.
 
   | 필드 | 붙는 곳 | 값 |
@@ -404,8 +405,8 @@ Vercel 공식 문서 근거(2026-12-02 확인):
   | `ordinal` | 같은 곳 | 쪽 안 순번(1부터) |
   | `sent_at` | 같은 곳 | 말풍선 줄을 보낸 한국 시각(`yyyy-MM-dd HH:mm`). 새 평가부터 `RoastEvidence.sentAt`(저장 키 `sent_at`)에 저장한다(`RoastSheet.toContent`). 통계 카드와 옛 결과는 `null` |
   | `rarity_line` | `PERSONA` | `참가자 1,204명 중 12%가 같은 유형`. 순위 계산 참가자 수와 같은 유형 비율(`type_percent`, 참가자 30명 이상일 때만 있다)이 모두 있을 때만 오고 아니면 `null` |
-  | `best_nice` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 착한 짓 카드 값이고, 없으면 `null` |
-  | `worst_naughty` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 나쁜 짓 카드 값이고, 없으면 `null` |
+  | `best_nice` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 착한 짓 카드 값이고(되풀이 상한에 걸리면 대표 입버릇 없는 착한 짓 카드), 없으면 `null` |
+  | `worst_naughty` | `CONCLUSION` | `{label, quote, chip_text}`. 덱의 첫 나쁜 짓 카드 값이고(되풀이 상한에 걸리면 대표 입버릇 없는 나쁜 짓 카드), 없으면 `null` |
 
 - 판정 첫 박자(`GiftVerdict.VERDICT_TEASER`)는 `착한 짓과 나쁜 짓을 달아 봤어요`다.
 - 공유 스냅숏(`RecapDeckCard`)에 `side`, `sentAt`, `rarityLine`, `bestNice`, `worstNaughty`를 더했고 카드 내용 판(`RecapDeck.REVISION`)을 17로 올렸다. 옛 공유 링크는 저장한 그대로 열린다. `/s/{token}`은 `side`가 있는 덱이면 키커에 순번을 다시 붙이지 않고, 캐릭터 희귀도 줄과 요약 카드의 착한 짓·나쁜 짓 줄을 그린다.

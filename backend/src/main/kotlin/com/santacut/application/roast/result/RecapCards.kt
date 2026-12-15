@@ -117,7 +117,7 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         /**
          * 착한 짓·나쁜 짓 카드를 마무리한 덱. 말풍선도 칩도 없는 근거 카드를 빼고, 대표 말 [heroWords]가 여전히 [RecapRepeatBudget.MAX_CARDS]장 넘게 나오면
          * 그 말이 든 근거 카드를 뒤에서부터 뺀다. 남은 카드에 쪽 안 순번과 키커(착한 짓 1, 쪽에 한 장이면 착한 짓)를 매기고,
-         * 결론 카드의 착한 짓·나쁜 짓 칸에 덱의 첫 착한 짓·나쁜 짓 카드 값을 옮긴다(없는 쪽은 null).
+         * 결론 카드의 착한 짓·나쁜 짓 칸에 덱의 첫 착한 짓·나쁜 짓 카드 값을 옮긴다(없는 쪽은 null). 칸도 되풀이 상한에 들어간다([withSide]).
          */
         private fun withSides(cards: List<RecapCard>, heroWords: List<String>): List<RecapCard> {
             val present = cards.filterNot { card -> card is RecapEvidenceCard && card.isEmpty() }
@@ -131,11 +131,33 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
                     card.numbered(ordinal, totals[card.side] ?: 1)
                 }
             }
-            val evidence = numbered.filterIsInstance<RecapEvidenceCard>()
-            val nice = evidence.firstOrNull { card -> card.side == RecapSide.NICE }?.toPick()
-            val naughty = evidence.firstOrNull { card -> card.side == RecapSide.NAUGHTY }?.toPick()
-            return numbered.map { card -> if (card is RecapConclusionCard) card.copy(bestNice = nice, worstNaughty = naughty) else card }
+            return withSide(withSide(numbered, RecapSide.NICE, heroWords), RecapSide.NAUGHTY, heroWords)
         }
+
+        /**
+         * 결론 카드의 [side] 칸을 그 쪽 첫 카드 값으로 채운 덱. 칸을 채워 대표 말 [heroWords]가 든 카드가 [RecapRepeatBudget.MAX_CARDS]장을 넘게 되면
+         * 말풍선·칩에 대표 말이 없는 그 쪽 첫 카드를 싣고, 그런 카드가 없으면 칸을 비운다(null).
+         */
+        private fun withSide(cards: List<RecapCard>, side: RecapSide, heroWords: List<String>): List<RecapCard> {
+            val picks = cards.filterIsInstance<RecapEvidenceCard>().filter { card -> card.side == side }.map(RecapEvidenceCard::toPick)
+            val first = withPick(cards, side, picks.firstOrNull())
+            val overBudget = heroWords.any { word -> heroCount(first, word) > maxOf(RecapRepeatBudget.MAX_CARDS, heroCount(cards, word)) }
+            if (!overBudget) return first
+            val clean = picks.firstOrNull { pick -> listOfNotNull(pick.quote, pick.chipText).none { text -> heroWords.any { word -> RecapRepeatBudget.mentionsWord(text, word) } } }
+            return withPick(cards, side, clean)
+        }
+
+        private fun withPick(cards: List<RecapCard>, side: RecapSide, pick: RecapSidePick?): List<RecapCard> = cards.map { card ->
+            when {
+                card !is RecapConclusionCard -> card
+                side == RecapSide.NICE -> card.copy(bestNice = pick)
+                else -> card.copy(worstNaughty = pick)
+            }
+        }
+
+        /** 대표 말 [word]가 보이는 글에 든 카드 수. */
+        private fun heroCount(cards: List<RecapCard>, word: String): Int =
+            cards.count { card -> RecapCardTexts.of(card).any { text -> RecapRepeatBudget.mentionsWord(text, word) } }
 
         /** 대표 말 [word]가 든 카드가 [RecapRepeatBudget.MAX_CARDS]장 안이 될 때까지 그 말이 든 근거 카드를 뒤에서부터 뺀 덱. 뺄 근거 카드가 없으면 그대로다. */
         private tailrec fun withinHeroBudget(cards: List<RecapCard>, word: String): List<RecapCard> {
