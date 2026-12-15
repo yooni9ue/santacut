@@ -486,3 +486,124 @@
   .flow-judge-table th, .flow-judge-table td { padding: 2px; font-size: 11px; }
 }
 .flow-judge-sides dd q { display: -webkit-box; margin-top: 3px; font-size: 11px; font-weight: 500; line-height: 1.35; opacity: .85; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* A lighter frame lets the verdict and the current story card carry the emphasis. */
+.flow-app.is-holiday { background: #f3f4f2; }
+.flow-app.is-holiday .flow-header { background: #f3f4f2; }
+.flow-app.is-holiday .flow-content { padding-inline: 18px; }
+.flow-app.is-holiday .flow-content > h1 { margin: 4px 0 20px; font-size: 26px; font-weight: 750; }
+.flow-recap-stage { padding: 16px 12px; border: 1px solid #e1e3df; border-radius: 20px; background: #e9ebe8; box-shadow: none; }
+.flow-recap-stage .flow-recap-card { box-shadow: 0 10px 25px #1f29231c; }
+.flow-recap-nav { margin-block: 14px 26px; }
+.flow-recap-nav button { border-color: #d9dcd7; background: #fff; }
+.flow-recap-top strong { font-weight: 750; }
+.flow-recap-progress > span { background: #d7dad5; }
+
+.flow-gift-verdict { padding: 0 22px 22px; border: 1px solid #e1e3df; border-top: 4px solid #b7352e; border-radius: 18px; box-shadow: 0 8px 24px #1f29230d; }
+.flow-gift-verdict-top { align-items: baseline; min-height: 0; margin: 20px 0 18px; }
+.flow-gift-verdict-eyebrow { padding-top: 0; color: #b7352e; font-size: 11px; font-weight: 750; letter-spacing: .035em; }
+.flow-gift-verdict-score { padding: 0; border: 0; border-radius: 0; background: transparent; color: #b7352e; font-size: 23px; font-weight: 800; line-height: 1.1; box-shadow: none; }
+.flow-gift-verdict-score small { font-size: 11px; }
+.flow-recap .flow-gift-verdict h2 { margin: 0 0 21px; color: #242424; font-size: clamp(36px, 9.5vw, 44px); font-weight: 800; line-height: 1.18; letter-spacing: -.055em; }
+.flow-gift-verdict-details { border: 0; border-top: 1px solid #daddd8; border-radius: 0; background: transparent; }
+.flow-gift-verdict-details > div { min-height: 58px; padding: 12px 0; }
+.flow-gift-verdict-details > div + div { border-top: 1px solid #e5e7e3; }
+.flow-gift-verdict-details span { color: #747a74; font-size: 12px; font-weight: 600; }
+.flow-gift-verdict-details strong { color: #2d302d; font-size: clamp(15px, 4.1vw, 18px); font-weight: 750; }
+.flow-gift-verdict-foot { margin: 12px 0 0; padding: 0; border: 0; color: #777d77; font-size: 12px; font-weight: 500; line-height: 1.55; }
+.flow-recap-cover-share { display: flex; width: 100%; min-height: 50px; margin-top: 20px; padding: 12px 16px; border: 1px solid #b7352e; border-radius: 10px; background: #b7352e; color: #fff; font-size: 14px; font-weight: 750; }
+.flow-recap-cover-share:hover { border-color: #992820; background: #992820; color: #fff; }
+.flow-gift-verdict.is-coal { border-color: #292929; border-top-color: #d8d8d6; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-score { color: #fff; background: transparent; }
+.flow-recap .flow-gift-verdict.is-coal h2 { color: #fff; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details { border-top-color: #5c5c5c; background: transparent; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details > div + div { border-color: #505050; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details strong { color: #fff; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-foot { color: #c7c7c7; }
+.flow-gift-verdict.is-coal .flow-recap-cover-share { border-color: #fff; background: #fff; color: #292929; }
+.flow-gift-verdict.is-coal .flow-recap-cover-share:hover { background: #e8e8e8; }
+
+.flow-recap-card.is-numbers { background: #b7352e; border-color: #b7352e; }
+.flow-recap-card.is-numbers .flow-recap-burst::before { background: #fff; border-radius: 14px; clip-path: none; transform: rotate(-2deg); }
+.flow-recap-card.is-numbers .flow-recap-burst .flow-recap-big { color: #b7352e; }
+.flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap { border-radius: 4px; }
+.flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap.is-accent { background: #242424; }
+.flow-recap-card.is-conclusion { border-top: 4px solid #b7352e; border-radius: 13px; }
+.flow-recap-card.is-conclusion .flow-recap-card-bottom { background: #fff; }
+.flow-recap-card.is-conclusion .flow-recap-copy { gap: 5px; padding-block: 4px 6px; }
+.flow-concl-head, .flow-concl-head.is-coal { padding-block: 7px 8px; background: #b7352e; color: #fff; box-shadow: none; }
+.flow-concl-score b, .flow-concl-head.is-coal .flow-concl-score b { color: #fff; }
+.flow-concl-ledger { gap: 5px; }
+.flow-concl-col, .flow-concl-col.is-naughty { padding-bottom: 5px; border: 1px solid #e4e0dc; background: #f7f7f5; color: #292725; }
+.flow-concl-col-head, .flow-concl-col.is-naughty .flow-concl-col-head { margin-bottom: 4px; padding-block: 4px; background: #f3e9e6; color: #b7352e; }
+.flow-concl-rows { gap: 3px; }
+.flow-concl-rows li > b, .flow-concl-col.is-naughty .flow-concl-rows li > b { color: #b7352e; }
+.flow-concl-facts > div { padding-block: 3px; border-bottom-color: #e4e0dc; }
+.flow-concl-facts dt { color: #6f6b67; }
+.flow-recap-card.is-conclusion .flow-recap-highlights > div { background: #f3f4f2; }
+@media (max-width: 360px) {
+  .flow-app.is-holiday .flow-content { padding-inline: 10px; }
+  .flow-recap-stage { padding: 0; border: 0; background: transparent; }
+  .flow-gift-verdict { padding-inline: 18px; }
+}
+
+/* One small character accent, with the result and its text still in charge. */
+.flow-gift-verdict { border-top-width: 1px; }
+.flow-gift-verdict-score { padding: 7px 11px; border: 0; border-radius: 999px; background: #f8eded; }
+.flow-gift-verdict-hero { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+.flow-recap .flow-gift-verdict-hero h2 { margin: 0; }
+.flow-gift-verdict-mascot { flex: 0 0 76px; width: 76px; height: 64px; }
+.flow-gift-verdict-mascot svg { display: block; width: 100%; height: 100%; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-score { background: #fff; }
+.flow-recap-card.is-conclusion { border-top-width: 2px; }
+.flow-recap-card.is-conclusion .flow-recap-copy > .flow-recap-kicker { padding: 3px 9px; border-radius: 999px; background: #f8eded; }
+.flow-recap-card.is-numbers { border-color: #e4e0dc; background: #fffdfb; color: #292725; }
+.flow-recap-card.is-numbers .flow-recap-card-top span:last-child { color: #77716d; }
+.flow-recap-card.is-numbers .flow-recap-kicker { color: #b7352e; }
+.flow-recap-card.is-numbers .flow-recap-copy { gap: 11px; }
+.flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap { padding: 6px 10px; border-radius: 8px; background: #f6eee9; color: #342d29; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap.is-accent { background: #eee9e5; color: #342d29; }
+.flow-recap-card.is-numbers .flow-recap-burst { min-height: 136px; margin-block: 4px; padding-block: 22px; }
+.flow-recap-card.is-numbers .flow-recap-burst::before { border: 1px solid #f0ded8; border-radius: 16px; background: #fbefeb; transform: none; }
+.flow-recap-card.is-numbers .flow-recap-details li::before { background: #bf5048; }
+.flow-recap-card.is-numbers .flow-recap-card-bottom { border-top-color: #eee9e5; background: #fffdfb; color: #8c8580; }
+.flow-judge-card, .flow-judge-card.is-coal { border-color: #e4e0dc; background: #fffdfb; color: #292725; }
+.flow-judge-card.is-judgment.is-coal, .flow-judge-card.is-share-summary.is-coal { border-color: #dedbd7; background: #30302f; color: #fff; }
+.flow-judge-card .flow-recap-card-top span:last-child { color: #77716d; }
+.flow-judge-card .flow-recap-kicker { color: #b7352e; }
+.flow-judge-card .flow-recap-card-bottom { border-top-color: #eee9e5; background: #fffdfb; color: #8c8580; }
+.flow-judge-card.is-judgment.is-coal .flow-recap-kicker, .flow-judge-card.is-share-summary.is-coal .flow-recap-kicker { color: #f2d9d5; }
+.flow-judge-copy { gap: 11px; }
+.flow-judge-eyebrow, .flow-judge-small { color: #6f6b67; opacity: 1; }
+.flow-judge-chip, .flow-judge-tags li, .flow-judge-sides div { background: #f8eeeb; }
+.flow-judge-quote, .flow-judge-dialogue li p { border: 1px solid #efdfd9; background: #fdf6f3; box-shadow: none; }
+.flow-judge-dialogue li.is-self p, .flow-judge-table tr.is-self { background: #f8eeeb; }
+.flow-judge-verdict.is-coal h3, .flow-judge-card:not(.is-coal) .flow-judge-verdict.is-coal h3 { color: #292725; }
+.flow-judge-stamp.is-gift { color: #b7352e; }
+.flow-judge-stamp.is-coal { color: #55514e; }
+.flow-judge-card:not(.is-coal) .flow-judge-sentence.is-coal { color: #292725; }
+.flow-recap-tone[aria-pressed="true"] { background: #b7352e; }
+.flow-recap-toggles button { border-color: #d8d4d0; color: #292725; }
+.flow-recap-toggles button[aria-pressed="true"] { background: #292725; color: #fff; }
+.flow-recap-card.is-conclusion { border-color: #e4e0dc; background: #fff; }
+.flow-recap-card.is-conclusion .flow-recap-card-bottom { background: #fff; }
+.flow-recap-card.is-verdict, .flow-recap-card.is-persona { border-color: #e4e0dc; background: #fffdfb; }
+.flow-recap-card.is-verdict .flow-recap-card-bottom { border-top-color: #eee9e5; background: #fffdfb; color: #8c8580; }
+.flow-recap-card.is-verdict .flow-recap-copy .flow-recap-verdict-teaser, .flow-recap-card.is-verdict .flow-recap-copy .flow-recap-grade { color: #6f6b67; }
+.flow-recap-card.is-verdict .flow-recap-stamp { background: #fffdfb; }
+.flow-recap-card.is-verdict .flow-recap-gauge { box-shadow: inset 0 0 0 1px #e4e0dc; }
+.flow-recap-card.is-verdict .flow-recap-gauge-track { background: #eee9e5; }
+.flow-recap-card.is-verdict .flow-recap-verdict-quote cite { color: #6f6b67; }
+.flow-gift-verdict { background: #fff; color: #242424; box-shadow: 0 8px 24px #1f29230d; }
+.flow-gift-verdict::before, .flow-gift-verdict::after { display: none; }
+.flow-gift-verdict-score { font-family: inherit; letter-spacing: -.04em; transform: none; }
+.flow-gift-verdict-details { box-shadow: none; }
+.flow-gift-verdict.is-coal { border-color: #292929; background: #292929; color: #fff; box-shadow: 0 8px 24px #1f29230d; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-eyebrow { color: #e9dfd8; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details span { color: #c7c7c7; }
+.flow-recap-tools, .flow-recap-link-share, .flow-recap-context, .flow-recap-context > summary { border-color: #e1e3df; background: #fff; box-shadow: none; }
+.flow-recap-tools-heading p { color: #b7352e; }
+.flow-recap .flow-extra-actions button, .flow-recap-link-share button { border-radius: 10px; }
+.flow-recap-context[open] > summary { border-bottom-color: #e1e3df; }
+@media (max-width: 360px) {
+  .flow-gift-verdict-mascot { flex-basis: 64px; width: 64px; height: 54px; }
+}
