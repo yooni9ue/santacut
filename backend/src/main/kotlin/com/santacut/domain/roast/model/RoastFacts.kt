@@ -75,12 +75,13 @@ class RoastFacts(private val values: List<RoastFact>) {
 
     /**
      * 다른 깎인 말 칩만으로 깎인 말 자리가 다 차면 고마워 칩을 뺀 후보. '고마워' 0번은 구체적인 나쁜 버릇 칩이 모자랄 때만 깎인 말로 쓴다.
-     * 자리 수는 서버 슬롯 [slots]를 본인 말 [lineCount]줄과 방향별 칩 수로 줄인 값([RoastSlots.limitedTo])으로 견준다. 고마워 칩이 없으면 그대로다.
+     * 깎인 말 슬롯을 다른 나쁜 쪽·양쪽 칩으로 채울 수 있으면 제외한다. 좋은 쪽 슬롯에 양쪽 칩을 먼저 예약하더라도 고마워 칩이 깎인 말 후보로 되돌아오지 않게 한다.
      */
     fun withoutSpareThanks(slots: RoastSlots, lineCount: Int): RoastFacts {
         val others = RoastFacts(values.filterNot { fact -> fact.key == ThanksFactSpec.KEY })
         if (others.size() == size()) return this
-        val spare = slots.limitedTo(lineCount, others.supply()).cut >= slots.limitedTo(lineCount, supply()).cut
+        val otherSupply = others.supply()
+        val spare = otherSupply.bad + otherSupply.either >= slots.limitedTo(lineCount, supply()).cut
         return if (spare) others else this
     }
 

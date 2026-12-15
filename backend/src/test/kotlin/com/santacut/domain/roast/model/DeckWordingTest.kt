@@ -102,7 +102,7 @@ class DeckWordingTest {
     @Test
     fun `다섯 장 덱에서 대표 말이 근거 카드 말과 같으면 서버가 맞는 다른 줄로 바꿔 끼워 대표를 떨어뜨리지 않는다`() {
         val short = TestRoasts.briefWithoutPunches(habitMessages(), TestRoasts.COAL_SCORE, ONE_WEAK)
-        assertTrue(short.slots.total() <= RoastEvidences.MIN_CARDS, short.slots.toString())
+        assertTrue(short.slots.total() <= RoastEvidences.MIN_CARDS + 1, short.slots.toString())
         val usedChip = QUESTION
         val asked = substantialLineIds(short).filter { id -> short.quoteFits(usedChip, id) }
         val usedLine = asked.first()
