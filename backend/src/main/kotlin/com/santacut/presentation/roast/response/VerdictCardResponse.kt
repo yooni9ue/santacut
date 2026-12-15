@@ -55,7 +55,7 @@ data class VerdictCardResponse(
     val deliveryEta: String?,
     @field:JsonProperty("delivery_label")
     @field:Schema(
-        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 2026-12-10부터 날짜와 대략의 때(0~5시 새벽, 6~11시 오전, 12~17시 오후, 18~20시 저녁, 21~23시 밤)만 쓰고 시·분은 뺍니다. " +
+        description = "선물 도착 표시(한국 시각, 서버가 만든 글). 2026-12-15부터 날짜·때 이름(0시 밤, 1~5시 새벽, 6~11시 오전, 12시 낮, 13~17시 오후, 18~20시 저녁, 21~23시 밤)·12시간제 시분을 씁니다(예: 12월 25일 새벽 2:24). " +
             "도착 시각은 재미용 시뮬레이션이라 실제 배송 예정처럼 읽히지 않게 하려는 것입니다. 그대로 찍습니다. delivery_eta가 null이면 null입니다.",
         nullable = true,
         example = "12월 25일 새벽",
