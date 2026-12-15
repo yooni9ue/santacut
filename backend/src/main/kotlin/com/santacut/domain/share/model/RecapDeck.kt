@@ -34,8 +34,9 @@ data class RecapDeck(
          * 19판에서 착한 짓·나쁜 짓 쪽마다 네 장까지(2026-12-15 오너 요구 "항목 더")와 결론 카드의 요약 목록(topNice, topNaughty)으로 올렸다.
          * 20판에서 심판 덱(리캡 덱 3판: 판정, 착한 짓·나쁜 짓 대표, 점수 내역, 방 칭호, 장면, 활동, 단짝, 선고, 요약, 단체 판정표)으로 올렸다.
          * 심판 덱 카드는 제목([RecapDeckCard.title])과 서버가 만든 표시 줄([RecapDeckCard.details])로 담는다.
+         * 21판에서 공개 결과 화면이 본인 결과 화면과 같은 카드로 그리도록 심판 덱 카드의 구조 값(점수 항목, 방 칭호, 장면 본인 줄, 활동 수, 단짝 횟수, 요약 칸, 단체 판정표 줄)과 판정 카드 도장을 더했다.
          */
-        const val REVISION = 20
+        const val REVISION = 21
         private const val REVISION_FIELD = "revision"
         private const val VERSION_FIELD = "version"
         private const val GIFT_SKIN = "GIFT"
@@ -44,6 +45,9 @@ data class RecapDeck(
 
         /** 저장 JSON [root]가 지금 저장 형식(2판)이면서 옛 카드 내용 판인지. 1판 형식이나 다른 판은 거짓이다. */
         fun isStale(root: JsonNode): Boolean = root.path(VERSION_FIELD).asInt() == VERSION && root.path(REVISION_FIELD).asInt(0) < REVISION
+
+        /** 저장 JSON [root]가 지금 저장 형식(2판)인지. 1판이나 모르는 판은 거짓이다. */
+        fun isCurrentFormat(root: JsonNode): Boolean = root.path(VERSION_FIELD).asInt() == VERSION
 
         fun of(skin: String, cards: RecapDeckCards): RecapDeck = RecapDeck(VERSION, skin, cards, REVISION)
 

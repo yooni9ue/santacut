@@ -16,6 +16,9 @@ data class RecapDeckCards @JsonCreator(mode = JsonCreator.Mode.DELEGATING) const
 
     fun size(): Int = values.size
 
+    /** 남이 보는 공개 결과 응답에 실을 카드 목록. 순서는 그대로이고 카드마다 [RecapDeckCard.forPublic]을 거친다. */
+    fun forPublic(): RecapDeckCards = RecapDeckCards(values.map(RecapDeckCard::forPublic))
+
     companion object {
         private const val KIND = "kind"
 

@@ -26,6 +26,7 @@ data class RecapSceneCard(
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.SCENE_OF_YEAR, scoreText, top.rank, null, top.judgmentLabel(), title = date, line = line.spicy,
         details = lines.filter { scene -> scene.speaker == SELF }.map { scene -> "${scene.sentAt} ${scene.text}" },
+        messageCount = messageCount, lines = lines.filter { scene -> scene.speaker == SELF }.map(RecapSceneLine::toDeck),
     )
 
     companion object {

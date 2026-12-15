@@ -8,7 +8,9 @@ import com.santacut.domain.participant.model.Participant
 import com.santacut.domain.ranking.model.RankingStage
 import com.santacut.domain.ranking.model.ResultProfile
 import com.santacut.domain.ranking.model.ResultSnapshot
+import com.santacut.domain.share.model.PublicShareDeck
 import com.santacut.domain.share.model.RecapDeck
+import com.santacut.domain.share.model.RecapDeckCards
 import com.santacut.domain.share.model.Share
 import com.santacut.domain.share.model.ShareLink
 import com.santacut.domain.share.model.ShareToken
@@ -20,7 +22,8 @@ import com.santacut.infrastructure.share.repository.ShareRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.core.JacksonException
-import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.PropertyNamingStrategies
+import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import java.util.UUID
 
@@ -33,9 +36,12 @@ class ShareService(
     private val sharePageRenderer: SharePageRenderer,
     private val shareImageRenderer: ShareImageRenderer,
     private val appProperties: AppProperties,
-    private val objectMapper: ObjectMapper,
+    private val objectMapper: JsonMapper,
 ) {
     private val logger = LoggerFactory.getLogger(ShareService::class.java)
+
+    /** 공개 결과 응답의 카드 JSON을 쓰는 매퍼. 본인 리캡 응답과 같은 snake_case 필드 이름을 쓴다. */
+    private val publicMapper: JsonMapper = objectMapper.rebuild().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build()
 
     /** 같은 스냅숏에 이미 만든 공유 링크가 있으면 다시 쓴다. */
     fun findActive(participantId: UUID, snapshot: ResultSnapshot): Share? =
@@ -100,6 +106,26 @@ class ShareService(
         val share = findPublic(token)
         val deck = deckOf(share) ?: return sharePageRenderer.render(cardOf(share), appProperties.publicOrigin)
         return sharePageRenderer.renderDeck(cardOf(share), deck, appProperties.publicOrigin)
+    }
+
+    /** 공개 결과 응답에 실을 공유 링크. 없거나 취소됐으면 SHARE_NOT_FOUND다. */
+    fun getPublic(token: ShareToken): Share = findPublic(token)
+
+    /**
+     * 공개 결과 응답에 실을 카드 덱. 지금 저장 형식(2판) 덱만 싣고, 개인정보를 거른다([RecapDeckCards.forPublic]).
+     * 덱이 없거나, 1판·모르는 판이거나, 읽을 수 없으면 null이라 화면이 요약으로 그린다.
+     */
+    fun publicDeckOf(share: Share): PublicShareDeck? {
+        val json = share.recapJson ?: return null
+        return try {
+            val root = objectMapper.readTree(json)
+            if (!RecapDeck.isCurrentFormat(root)) return null
+            val deck = RecapDeck.from(root, objectMapper)
+            PublicShareDeck(deck.skin, publicMapper.writeValueAsString(deck.cards.forPublic()))
+        } catch (exception: JacksonException) {
+            logger.warn("공유 리캡 카드 덱을 읽지 못해 공개 결과를 요약으로 보여 준다: {}", exception.javaClass.simpleName)
+            null
+        }
     }
 
     /** 공유 페이지 응답(볼 수 없는 결과 페이지 포함)에 붙일 Content-Security-Policy. */

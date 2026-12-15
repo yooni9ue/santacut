@@ -33,5 +33,14 @@ data class RecapScoreBreakdownCard(
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.SCORE_BREAKDOWN, scoreText, top.rank, null, top.judgmentLabel(), title = total.toPlainString(),
         details = items.map { item -> "${item.name} ${item.score.toPlainString()} × ${item.weight}" } + listOf(formula),
+        cutDistance = cutDistanceText(), items = items.map(RecapScoreItem::toDeck), excluded = excluded.map(RecapScoreExcluded::toDeck),
+        weightSum = weightSum, formula = formula,
     )
+
+    /** 컷 거리 표시(+5.63, -3.20). 공유 카드가 판정 카드와 같은 꼴로 찍는다. */
+    private fun cutDistanceText(): String = if (cutDistance.signum() < 0) cutDistance.toPlainString() else PLUS + cutDistance.toPlainString()
+
+    companion object {
+        private const val PLUS = "+"
+    }
 }

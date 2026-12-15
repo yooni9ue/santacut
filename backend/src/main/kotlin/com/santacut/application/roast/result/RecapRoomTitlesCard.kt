@@ -16,6 +16,6 @@ data class RecapRoomTitlesCard(override val index: Int, val titles: List<RecapRo
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.ROOM_TITLES, scoreText, top.rank, null, top.judgmentLabel(), title = headline,
-        details = titles.map { title -> "${title.title} ${title.of}명 중 ${title.rank}위 · ${title.valueText}" },
+        details = titles.map { title -> "${title.title} ${title.of}명 중 ${title.rank}위 · ${title.valueText}" }, titles = titles.map(RecapRoomTitle::toDeck),
     )
 }

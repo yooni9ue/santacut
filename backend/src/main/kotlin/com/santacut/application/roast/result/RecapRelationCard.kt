@@ -25,5 +25,6 @@ data class RecapRelationCard(
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.RELATION, scoreText, top.rank, null, top.judgmentLabel(), title = partner, line = line.spicy,
         details = listOf("주고받은 횟수 ${exchangeCount}번") + listOfNotNull(medianReplyMinutes?.let { minutes -> "답장 중앙값 ${minutes}분" }),
+        exchangeCount = exchangeCount, medianReplyMinutes = medianReplyMinutes,
     )
 }

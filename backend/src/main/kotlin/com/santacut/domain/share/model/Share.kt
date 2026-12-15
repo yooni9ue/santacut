@@ -197,6 +197,9 @@ class Share(
     /** 서울 날짜로 표시한 도착 예정일. 공유 화면은 누구나 보므로 시각은 빼서 지역 사이 거리를 거꾸로 셈하지 못하게 한다. */
     fun displayEta(): String = eta.atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT)
 
+    /** 공개 결과 응답에 싣는 도착 예정일(서울 날짜, `yyyy-MM-dd`). 남이 보는 값이라 시각은 뺀다. */
+    fun etaDate(): String = eta.atZone(SeoulTime.ZONE).toLocalDate().toString()
+
     /** 공동 순위면 `공동 3위`, 아니면 `3위`. */
     fun displayRank(): String = if (tied) "$TIED_PREFIX$rank$RANK_SUFFIX" else "$rank$RANK_SUFFIX"
 
