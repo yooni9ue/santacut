@@ -58,9 +58,16 @@ export function shareEtaLabel(date: string) {
   return match ? `${match[1]}년 ${Number(match[2])}월 ${Number(match[3])}일` : date;
 }
 
+/** Older links may carry the frozen population only in a card's rank label. */
+export function publicRankLabel(share: PublicShare) {
+  const saved = share.participant_count ?? Number(/참가자 ([\d,]+)명/.exec(share.cards?.[0]?.rank_label ?? "")?.[1]?.replaceAll(",", ""));
+  const population = Number.isFinite(saved) && saved > 0 ? `참가자 ${saved.toLocaleString("ko-KR")}명 중 ` : "";
+  return `${population}${share.tied ? "공동 " : ""}${share.rank}위`;
+}
+
 /** Link-preview title and description, the same text the backend share page puts in its Open Graph tags. */
 export function shareMetaText(share: PublicShare) {
   const title = [`${share.nickname} · 산타컷 ${share.score_text}점`, share.archetype_name].filter(Boolean).join(" · ");
-  const rank = `${share.participant_count ? `참가자 ${share.participant_count.toLocaleString("ko-KR")}명 중 ` : ""}${share.tied ? "공동 " : ""}${share.rank}위`;
+  const rank = publicRankLabel(share);
   return { title, description: `${rank} · 선물 도착 예정 ${share.eta ? formatDeliveryTime(share.eta) : shareEtaLabel(share.eta_date)} · ${share.verdict}` };
 }
