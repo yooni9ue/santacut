@@ -212,24 +212,18 @@ test("리캡 카드는 오른쪽을 누르면 다음, 왼쪽 3분의 1을 누르
   await expect(deck.getByRole("button", { name: "자동 넘김" })).toHaveCount(0);
 });
 
-test("리캡 덱은 화면에 보이면 6초 남짓 뒤 저절로 넘어가고 자동 넘김 버튼을 끄면 멈춘다", async ({ page }) => {
+test("리캡 덱은 시간이 지나도 수동으로 넘길 때까지 현재 카드에 머문다", async ({ page }) => {
   await page.clock.install();
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
-  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("auto-advance") }));
+  await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("manual-only") }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const counter = deck.locator(".flow-recap-top strong");
   await expect(counter).toContainText("01 / 09");
-  // The deck sits below the gift verdict card and only plays while at least half of its stage is on screen.
-  await deck.locator(".flow-recap-stage").scrollIntoViewIfNeeded();
-  await expect(deck.locator(".flow-recap-progress .is-active i")).toHaveClass(/is-running/);
-  await page.clock.runFor(8_200);
-  await expect(counter).toContainText("02 / 09");
-  const toggle = deck.getByRole("button", { name: "자동 넘김" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(deck.getByRole("button", { name: "자동 넘김" })).toHaveCount(0);
   await page.clock.runFor(20_000);
+  await expect(counter).toContainText("01 / 09");
+  await deck.getByRole("button", { name: "다음 →" }).click();
   await expect(counter).toContainText("02 / 09");
 });
 
@@ -266,8 +260,6 @@ test("리캡 카드 글은 클릭하지 않아도 사라지지 않는다: 첫 �
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const stage = deck.locator(".flow-recap-stage");
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
-  // The deck now opens the result (no verdict card above it), so hold auto-advance: this test watches reveals, not the timer.
-  await deck.getByRole("button", { name: "자동 넘김" }).click();
   // Landing: nothing on the first card fades once shown.
   let watched = await watchCard(page);
   expect(watched.faded).toEqual([]);
@@ -702,17 +694,13 @@ test("심판 덱의 판결 요약과 판결표를 1080x1920 PNG로 저장하고 
   expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
 });
 
-test("심판 덱의 말투 버튼은 기본 매운맛이고 순한맛으로 바꾸면 새로고침해도 남는다", async ({ page }) => {
+test("심판 덱은 말투 선택 없이 같은 문구를 보여 준다", async ({ page }) => {
   await routeJudgment(page);
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  const tone = deck.locator(".flow-recap-tone");
-  await expect(tone).toHaveAttribute("aria-pressed", "true");
+  await expect(deck.locator(".flow-recap-tone")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-stage")).toContainText("그래도 선물은 준다.");
-  await tone.click();
-  await expect(tone).toHaveAttribute("aria-pressed", "false");
-  await expect(deck.locator(".flow-recap-stage")).toContainText("산타가 고마워해.");
   await page.reload();
-  await expect(deck.locator(".flow-recap-tone")).toHaveAttribute("aria-pressed", "false");
-  await expect(deck.locator(".flow-recap-stage")).toContainText("산타가 고마워해.");
+  await expect(deck.locator(".flow-recap-tone")).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-stage")).toContainText("그래도 선물은 준다.");
 });
