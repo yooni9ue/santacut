@@ -143,6 +143,9 @@ test("새 결과는 선물 판정 카드 아래에 리캡 덱을 카드 캐러�
   await expect(deck.getByLabel("카드 목차")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("09 / 09");
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("결론");
+  // The share card itself says 착한 아이 and the arrival, so the saved PNG keeps them (owner report 2026-12-15).
+  await expect(deck.locator(".flow-recap-stage").getByRole("heading", { name: "착한 아이" })).toBeVisible();
+  await expect(deck.locator(".flow-recap-stage .flow-recap-delivery")).toHaveText("선물 도착 예정 12월 25일 새벽");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     deck.getByRole("button", { name: "결론 카드 저장" }).click(),
@@ -202,10 +205,10 @@ test("리캡 카드는 오른쪽을 누르면 다음, 왼쪽 3분의 1을 누르
   await expect(counter).toContainText("01 / 09");
   await deck.locator(".flow-recap-stage").press("ArrowRight");
   await expect(counter).toContainText("02 / 09");
-  await expect(deck.getByRole("button", { name: "멈춤" })).toHaveCount(0);
+  await expect(deck.getByRole("button", { name: "자동 넘김" })).toHaveCount(0);
 });
 
-test("리캡 덱은 6초 남짓 뒤 저절로 넘어가고 멈춤 버튼을 누르면 멈춘다", async ({ page }) => {
+test("리캡 덱은 화면에 보이면 6초 남짓 뒤 저절로 넘어가고 자동 넘김 버튼을 끄면 멈춘다", async ({ page }) => {
   await page.clock.install();
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("auto-advance") }));
@@ -213,10 +216,15 @@ test("리캡 덱은 6초 남짓 뒤 저절로 넘어가고 멈춤 버튼을 누�
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   const counter = deck.locator(".flow-recap-top strong");
   await expect(counter).toContainText("01 / 09");
+  // The deck sits below the gift verdict card and only plays while at least half of its stage is on screen.
+  await deck.locator(".flow-recap-stage").scrollIntoViewIfNeeded();
+  await expect(deck.locator(".flow-recap-progress .is-active i")).toHaveClass(/is-running/);
   await page.clock.runFor(8_200);
   await expect(counter).toContainText("02 / 09");
-  await deck.getByRole("button", { name: "멈춤" }).click();
-  await expect(deck.getByRole("button", { name: "재생" })).toHaveAttribute("aria-pressed", "true");
+  const toggle = deck.getByRole("button", { name: "자동 넘김" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await page.clock.runFor(20_000);
   await expect(counter).toContainText("02 / 09");
 });
@@ -238,6 +246,8 @@ test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 �
   await expect(deck.getByRole("button", { name: "결론 카드 저장" })).toHaveCount(0);
   await openCard(page, /산타가 쓰는 중인 카드$/);
   await expect(deck.getByRole("article", { name: "산타가 쓰는 중인 카드" })).toBeVisible();
+  await expect(deck.getByRole("article", { name: "산타가 쓰는 중인 카드" })).toContainText("산타가 착한 짓·나쁜 짓 장부를 정리하는 중");
+  await expect(deck.getByRole("article", { name: "산타가 쓰는 중인 카드" })).toContainText("벌써 카드 4장 도착");
   written = true;
   await page.clock.runFor(3_100);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("05 / 09");
@@ -319,9 +329,7 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect.poll(() => recapRequests).toBe(2);
 });
 
-test("리캡 카드 문장을 다 쓸 때까지 산타 춤 화면에 머물고 다 쓰면 반쪽 덱 없이 결과로 넘어간다", async ({ page }) => {
-  // The 30s fake-clock walk is slow on a dev server; give it headroom over the 30s default.
-  test.setTimeout(60_000);
+test("덱이 저장되면 카드 문장을 기다리지 않고 바로 결과로 넘어가 쓰는 중 자리 카드로 나머지를 기다린다", async ({ page }) => {
   let stage = "RECAP";
   let written = false;
   const status = () => ({ id: "analysis-recap", status: stage, error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null });
@@ -341,23 +349,19 @@ test("리캡 카드 문장을 다 쓸 때까지 산타 춤 화면에 머물고 �
   await page.clock.install();
   await page.goto("/analysis");
   await expect(page.getByRole("heading", { name: "산타가 리캡 카드를 만드는 중." })).toBeVisible();
-  await page.clock.runFor(30_000);
-  await expect(page).toHaveURL(/\/analysis$/);
-  await expect(page.getByRole("region", { name: "팩폭 산타 카드" })).toHaveCount(0);
-  // The deck is saved but its card text is still being written: keep dancing.
+  // The deck is saved while its card text is still being written: go to the result page right away (owner report 2026-12-15).
   stage = "RANKING_PENDING";
   await page.clock.runFor(3_100);
-  await expect(page.getByRole("heading", { name: "산타가 카드를 쓰는 중." })).toBeVisible();
-  await page.clock.runFor(6_000);
-  await expect(page).toHaveURL(/\/analysis$/);
-  written = true;
-  await page.clock.runFor(3_000);
   await expect(page).toHaveURL(/\/result$/);
+  await expect(page.getByRole("heading", { name: "산타가 카드를 쓰는 중." })).toHaveCount(0);
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck).toBeVisible();
+  await expect(deck.getByRole("region", { name: "산타 판정" }).getByRole("heading", { name: "착한 아이" })).toBeVisible();
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toBeVisible();
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 05");
+  written = true;
+  await page.clock.runFor(3_100);
   await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
-  await expect(deck.getByRole("region", { name: "산타 판정" }).getByRole("heading", { name: "착한 아이" })).toBeVisible();
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
@@ -409,7 +413,8 @@ function worstDeck(skin: "GIFT" | "COAL") {
           delivery_note: "선물은 내년 크리스마스로 예약됨", band_position: 5, bands: bands.map(band => ({ ...band, current: band.code === "COAL" })) }
         : { ...card, verdict_line: "물음표 들고 다니다 결국 판을 다 깔아 준 한 해" };
       case "CONCLUSION": return { ...card, title: "약속발사대장님", hero_quote: quote, final_line: "약속은 네가 쏘고 선물은 산타가, 참가자 4명 중 2등.",
-        ...(coal ? { verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", band_tag: "대기만성형", friend_call: "이 방에 내년 유망주 또 있음?" } : {}),
+        ...(coal ? { verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", band_tag: "대기만성형", friend_call: "이 방에 내년 유망주 또 있음?", gift_eligible: false }
+          : { gift_eligible: true, delivery_label: "12월 25일 새벽 12:04" }),
         santa_memo: "내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다.",
         best_nice: { label: "약속발사대장상", quote, chip_text: "물음표 살포율 34% 기록함" }, worst_naughty: { label: "답장독촉대장상", quote, chip_text: "물음표 살포율 34% 기록함" },
         highlights: [...conclusionCard(top).highlights, { label: "최장 말풍선", value: "126자" }, { label: "출석", value: "187일" }] };
@@ -451,6 +456,13 @@ for (const skin of ["GIFT", "COAL"] as const) {
         if (index > 0) await region.getByRole("button", { name: "다음 →" }).click();
         await expect(region.locator(".flow-recap-top strong")).toContainText(`${String(index + 1).padStart(2, "0")} / `);
         const card = { kind };
+        // The verdict and share cards always say 착한 아이 or 나쁜 아이, and a gift deck the arrival (owner report 2026-12-15).
+        if (kind === "VERDICT" || kind === "CONCLUSION") {
+          const stage = region.locator(".flow-recap-stage");
+          await expect(stage.getByRole("heading", { name: skin === "GIFT" ? "착한 아이" : "나쁜 아이" })).toBeVisible();
+          if (skin === "GIFT") await expect(stage.locator(".flow-recap-delivery b")).toContainText("선물 도착 예정 12월 25일 새벽");
+          else await expect(stage.getByText("선물 도착 예정")).toHaveCount(0);
+        }
         const fit = await page.locator(".flow-recap-stage .flow-recap-card").evaluate(node => {
           const art = node.querySelector(".flow-recap-art")?.getBoundingClientRect();
           const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();

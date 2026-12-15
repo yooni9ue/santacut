@@ -12,7 +12,7 @@ import { FlowSelect } from "./flow-select";
 import { sourceName, usePreview } from "./preview-context";
 import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant, participantKey } from "@/lib/participants";
-import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError, waitForSettledRecap } from "@/lib/results";
+import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError } from "@/lib/results";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
@@ -158,9 +158,6 @@ function SampleAnalysisScreen() {
   </FlowFrame>;
 }
 
-/** How long the wait screen waits on card text before offering the result page, which already shows the cards still being written. */
-export const WRITING_SKIP_MS = 25_000;
-
 const analysisTitles: Partial<Record<AnalysisState, string>> = {
   QUEUED: "산타 앞에 줄 서는 중.",
   RECAP: "산타가 리캡 카드를 만드는 중.",
@@ -207,22 +204,9 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // Keep dancing after the deck is saved until the card text is written (recap_pending false) or the wait cap passes, so the deck never
-  // opens half written (recap deck design F8, 2026-12-15). The last answer seeds the result page's cache. The long-form report is off.
-  const client = useQueryClient();
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!recapReady) return;
-    return waitForSettledRecap(recap => { if (recap !== undefined) client.setQueryData(["me", "recap"], recap); setSettled(true); });
-  }, [recapReady, client]);
-  useEffect(() => { if (settled) router.replace("/result"); }, [settled, router]);
-  const writingCards = recapReady && !settled;
-  const [writingLong, setWritingLong] = useState(false);
-  useEffect(() => {
-    if (!writingCards) return;
-    const timer = setTimeout(() => setWritingLong(true), WRITING_SKIP_MS);
-    return () => clearTimeout(timer);
-  }, [writingCards]);
+  // Hand over to the result page as soon as the deck is saved (owner report 2026-12-15 "장부 왤케 느림"). Cards still being written
+  // (recap_pending) fill in on the result page, which shows a writing slot in their place. The long-form report is off.
+  useEffect(() => { if (recapReady) router.replace("/result"); }, [recapReady, router]);
   // SSE first; if it drops (network, stream cap, 5-minute server close) keep waiting by polling instead of stopping.
   useEffect(() => { if (!jobId || !hasStatus || done || polling || stopped) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling, stopped]);
   useEffect(() => {
@@ -230,9 +214,9 @@ function LiveAnalysisScreen() {
     return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, (failure, fatal) => { if (fatal) fail(failure); else setUnstable(true); });
   }, [jobId, done, polling, stopped]);
   if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
-  const title = writingCards ? "산타가 카드를 쓰는 중." : !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
+  const title = !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
-  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={writingCards ? "카드를 다 쓰면 바로 결과로 넘어가요." : recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={settled ? <NextLink href="/result">내 결과 보기</NextLink> : writingCards && writingLong ? <NextLink href="/result" secondary>먼저 결과 보기</NextLink> : undefined}>
+  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={recapReady ? "리캡 카드로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
       <SantaDance active={!failed && !error} />
       <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}

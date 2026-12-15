@@ -2,12 +2,12 @@ import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { evidenceSide, sentAtLabel, type AnalysisScope, type RecapCard } from "@/lib/results";
 import { bands, cards, highlights, top } from "@/test/recap-deck";
-import { CoverFace, deckRankLabel, RecapFace, recapCardClass, recapListName } from "./recap-cards";
+import { CoverFace, deckRankLabel, giftLine, RecapFace, recapCardClass, recapListName } from "./recap-cards";
 
 // Card faces as the deck, the saved PNGs and the shared images draw them.
-function renderFace(card: RecapCard, deck: RecapCard[] = cards, { skin = "GIFT", pending = false } = {}) {
+function renderFace(card: RecapCard, deck: RecapCard[] = cards, { skin = "GIFT", pending = false, giftEligible = undefined as boolean | undefined } = {}) {
   const { container } = render(<article className={recapCardClass(card, skin)}>
-    <RecapFace card={card} deckRank={deckRankLabel(deck)} skin={skin} pending={pending} />
+    <RecapFace card={card} deckRank={deckRankLabel(deck)} skin={skin} pending={pending} gift={giftLine(card, { cards: deck, skin, gift_eligible: giftEligible })} />
   </article>);
   return container.querySelector<HTMLElement>(".flow-recap-card")!;
 }
@@ -20,8 +20,8 @@ test("every card kind draws its kicker, the rank bar and every server line", () 
     ["착한 짓", ["○○이는 언제 가능?", "'ㄱ?' 19번", "내 최다 입버릇", "약속발사상", "3월 16일 13:56", "판은 늘 여기서 열렸다. 거절은 받아 본 적 없다."]],
     ["나쁜 짓", ["물음표 살포율 34%", "물음표장인상", "답장 대신 물음표가 먼저 갔다."]],
     ["올해의 단톡 캐릭터", ["약속 발사대", "설명은 길게 하고 답장은 짧게 닫는 사람.", "최고 17연타", "평균 11자", "호들갑 원탑", "이 유형 12%"]],
-    ["최종 판정", ["그래서 산타의 올해 판정은…", "착한 아이", "겨우 실었다", "물음표 들고 겨우 통과한 한 해", "12월 25일 새벽 굴뚝 도착"]],
-    ["결론", ["굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "#산타컷 #걸쳐서통과", "우리 방에서 나보다 착한 애 나와"]],
+    ["최종 판정", ["그래서 산타의 올해 판정은…", "착한 아이", "겨우 실었다", "물음표 들고 겨우 통과한 한 해", "선물 도착 예정 12월 25일 새벽"]],
+    ["결론", ["착한 아이", "선물 도착 예정 12월 25일 새벽", "굴뚝에 걸쳐서 통과", "약속 발사대 · 호들갑 원탑", "약속은 네가 쏘고 선물은 산타가.", "#산타컷 #걸쳐서통과", "우리 방에서 나보다 착한 애 나와"]],
   ];
   for (const [index, [kicker, texts]] of expectations.entries()) {
     const face = renderFace(cards[index]);
@@ -151,7 +151,7 @@ test("the verdict card shows the score, the 65 cut, the rank with its population
   expect(screen.getByText("선물 컷 65")).toBeInTheDocument();
   expect(face.querySelector(".flow-recap-rank-chip.is-big")).toHaveTextContent("참가자 126,000명 중 48,213등 · 상위 38%");
   expect([...face.querySelectorAll(".flow-recap-chips span")].map(chip => chip.textContent)).toEqual(["72.40점", "선물 컷 65점", "컷 +7.40"]);
-  expect(face.querySelector(".flow-recap-delivery")).toHaveTextContent("12월 25일 새벽 굴뚝 도착재미로 보는 배송 시뮬레이션이에요");
+  expect(face.querySelector(".flow-recap-delivery")).toHaveTextContent("선물 도착 예정 12월 25일 새벽재미로 보는 배송 시뮬레이션이에요");
 });
 
 test("the below-cut deck keeps the server words and never draws the delivery chip", () => {
@@ -159,9 +159,38 @@ test("the below-cut deck keeps the server words and never draws the delivery chi
   const verdict = { ...cards[6], verdict: "내년 유망주", passed: false, grade: "대기만성형", grade_code: "COAL", stamp: "크게 될 상", delivery_eta: null, delivery_label: null, delivery_note: "선물은 내년 크리스마스로 예약됨", band_position: 5, bands: coalBands } as RecapCard;
   const face = renderFace(verdict, [verdict], { skin: "COAL" });
   expect(face).toHaveClass("is-coal");
-  expect(face).toHaveTextContent("내년 유망주");
+  expect(within(face).getByRole("heading", { level: 3 })).toHaveTextContent(/^나쁜 아이$/);
+  expect(face.querySelector(".flow-recap-grade")).toHaveTextContent("대기만성형 · 내년 유망주");
   expect(face).toHaveTextContent("선물은 내년 크리스마스로 예약됨");
-  expect(face).not.toHaveTextContent(/굴뚝 도착|시뮬레이션|석탄|COAL/);
+  expect(face).not.toHaveTextContent(/선물 도착 예정|시뮬레이션|석탄|COAL/);
+});
+
+test("the verdict and summary cards say 착한 아이 or 나쁜 아이 and the arrival, falling back from the card to the verdict card to the response (2026-12-15)", () => {
+  const verdict = renderFace(cards[6]);
+  expect(within(verdict).getByRole("heading", { level: 3 })).toHaveTextContent(/^착한 아이$/);
+  expect(verdict.querySelector(".flow-recap-kid")).toHaveClass("is-gift");
+  // The verdict word from the server is the same word here, so the grade line does not repeat it.
+  expect(verdict.querySelector(".flow-recap-grade")).toHaveTextContent(/^굴뚝에 걸쳐서 통과$/);
+  // Summary card without its own fields borrows the arrival from the verdict card.
+  const summary = renderFace(cards[7]);
+  expect(within(summary).getByRole("heading", { level: 3 })).toHaveTextContent(/^착한 아이$/);
+  expect(summary.querySelector(".flow-recap-delivery")).toHaveTextContent(/^선물 도착 예정 12월 25일 새벽$/);
+  expect(summary.querySelector(".flow-recap-summary-grade")).toHaveTextContent("굴뚝에 걸쳐서 통과");
+  // Its own delivery_label wins, and its own gift_eligible wins over the verdict card and the skin.
+  const own = renderFace({ ...cards[7], delivery_label: "12월 24일 밤 11:58" } as RecapCard);
+  expect(own.querySelector(".flow-recap-delivery")).toHaveTextContent("선물 도착 예정 12월 24일 밤 11:58");
+  const naughty = renderFace({ ...cards[7], gift_eligible: false } as RecapCard);
+  expect(within(naughty).getByRole("heading", { level: 3 })).toHaveTextContent(/^나쁜 아이$/);
+  expect(naughty).not.toHaveTextContent("선물 도착 예정");
+  // The verdict card's gift_eligible decides for the summary card, then the response, then the skin.
+  const deck = cards.map(card => card.kind === "VERDICT" ? { ...card, gift_eligible: false } as RecapCard : card);
+  expect(within(renderFace(deck[7], deck)).getByRole("heading", { level: 3 })).toHaveTextContent(/^나쁜 아이$/);
+  expect(within(renderFace(cards[7], cards, { giftEligible: false })).getByRole("heading", { level: 3 })).toHaveTextContent(/^나쁜 아이$/);
+  expect(within(renderFace(cards[7], cards, { skin: "COAL" })).getByRole("heading", { level: 3 })).toHaveTextContent(/^나쁜 아이$/);
+  expect(within(renderFace(cards[6], cards, { skin: "COAL", giftEligible: true })).getByRole("heading", { level: 3 })).toHaveTextContent(/^착한 아이$/);
+  // An eta without a label still prints a date and time of day.
+  const etaOnly = renderFace({ ...cards[6], delivery_label: null, delivery_eta: "2026-12-24T17:24:00Z" } as RecapCard);
+  expect(etaOnly.querySelector(".flow-recap-delivery b")).toHaveTextContent(/^선물 도착 예정 12월 25일 새벽$/);
 });
 
 test("the summary card carries one good deed and one naughty deed, the score and rank, and four numbers", () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import { evidenceSide, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type RecapBand, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapSide, type RecapSlot } from "@/lib/results";
+import { evidenceSide, formatDeliveryDate, scopeYear, sentAtLabel, type AnalysisScope, type RecapBand, type RecapCard, type RecapChart, type RecapEvidenceKind, type RecapHighlight, type RecapResponse, type RecapSide, type RecapSlot } from "@/lib/results";
 
 type EvidenceCard = Extract<RecapCard, { kind: RecapEvidenceKind }>;
 export const isEvidence = (card: RecapCard): card is EvidenceCard => card.kind === "REASON" || card.kind === "CUT" || card.kind === "KEEP";
@@ -59,7 +59,6 @@ export function RankText({ label, pending, className }: { label: string | null; 
 const GIFT_CUT = 65;
 const BELOW_CUT_CODES = new Set(["ONE_STEP_SHORT", "OFF_LIST", "COAL"]);
 const DELIVERY_SIM_NOTE = "재미로 보는 배송 시뮬레이션이에요";
-const formatKoreanDay = (value: string) => new Date(value).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 
 // Big values are up to 10 characters (emoji count as one); longer ones step down so they stay on one or two lines.
 const bigSize = (value: string) => { const length = Array.from(value).length; return length > 8 ? "is-long" : length > 5 ? "is-medium" : ""; };
@@ -174,7 +173,7 @@ function Ranking({ items, step }: { items?: string[]; step: number }) {
 }
 
 /** Card body. `live` turns on the reveal timeline; exports and tests pass false and get the final state. */
-function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean }) {
+function RecapContent({ card, rank, pending, live, gift }: { card: RecapCard; rank: string | null; pending: boolean; live: boolean; gift: GiftLine }) {
   switch (card.kind) {
     case "NUMBERS": return <>
       <p className="flow-recap-boxcap flow-beat" style={beat(0)}>{card.teaser}</p>
@@ -201,20 +200,20 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
     case "VERDICT": {
       const valueAt = card.teaser ? 1 : 0;
       const rest = (step: number) => beat(valueAt + 0.5 + step * 0.2);
+      // The big word is always 착한 아이 or 나쁜 아이 (owner report 2026-12-15); the server's own verdict ("내년 유망주") rides on the grade line.
+      const kid = KID_WORD[String(gift.gift) as "true" | "false"];
       return <>
         {card.teaser && <p className="flow-recap-teaser flow-beat" style={beat(0)}>{card.teaser}</p>}
         <div className="flow-recap-verdict flow-beat is-pop" style={beat(valueAt)}>
-          <h3 className="flow-recap-hero">{card.verdict}</h3>
+          <h3 className={`flow-recap-hero flow-recap-kid is-${gift.gift ? "gift" : "coal"}`}>{kid}</h3>
           {card.stamp && <span className="flow-recap-stamp">{card.stamp}</span>}
         </div>
-        <p className="flow-recap-grade flow-beat" style={rest(0)}>{card.grade}</p>
+        <p className="flow-recap-grade flow-beat" style={rest(0)}>{card.grade}{card.verdict && card.verdict !== kid ? ` · ${card.verdict}` : ""}</p>
         <div className="flow-beat" style={rest(1)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip is-big" /></div>
         <p className="flow-recap-line flow-beat" style={rest(2)}>{card.verdict_line}</p>
         <div className="flow-recap-chips flow-beat" style={rest(3)}><span>{card.score_text}점</span><span>선물 컷 {card.cut}점</span><span>컷 {card.cut_distance}</span></div>
         {/* The arrival is a fun simulation and nothing is shipped, so the note sits right under it (owner report 2026-12-10). */}
-        {card.delivery_label ? <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>{card.delivery_label} 굴뚝 도착</b><span>{DELIVERY_SIM_NOTE}</span></p>
-          : card.delivery_note ? <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>{card.delivery_note}</b></p>
-            : card.delivery_eta && <p className="flow-recap-delivery flow-beat" style={rest(3)}><b>선물 도착 {formatKoreanDay(card.delivery_eta)}</b><span>{DELIVERY_SIM_NOTE}</span></p>}
+        <DeliveryLine delivery={gift.delivery} style={rest(3)} />
         {card.bands && card.bands.length > 0 && <div className="flow-beat" style={rest(4)}><MiniBands bands={card.bands} scoreText={card.score_text} cut={card.cut} /></div>}
       </>;
     }
@@ -268,10 +267,13 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
       const nice = card.best_nice ?? null;
       const naughty = card.worst_naughty ?? null;
       return <>
+        {/* 착한 아이 or 나쁜 아이 and the arrival lead the share card so a saved PNG still says them (owner report 2026-12-15). */}
         <div className="flow-recap-summary-head flow-beat" style={beat(0)}>
-          <h3 className="flow-recap-band">{card.grade}</h3>
+          <h3 className={`flow-recap-kid is-${gift.gift ? "gift" : "coal"}`}>{KID_WORD[String(gift.gift) as "true" | "false"]}</h3>
           <p className="flow-recap-summary-score"><b>{card.score_text}</b>점</p>
         </div>
+        <p className="flow-recap-summary-grade flow-beat" style={beat(0.1)}>{card.grade}</p>
+        <DeliveryLine delivery={gift.delivery} style={beat(0.2)} compact />
         <div className="flow-beat" style={beat(0.3)}><RankText label={rank} pending={pending} className="flow-recap-rank-chip" /></div>
         <div className="flow-recap-slots">
           <SummarySlot side="NICE" slot={nice} style={beat(0.6)} />
@@ -291,6 +293,15 @@ function RecapContent({ card, rank, pending, live }: { card: RecapCard; rank: st
   }
 }
 
+const KID_WORD = { true: "착한 아이", false: "나쁜 아이" } as const;
+
+/** Arrival line on the verdict and summary cards: "선물 도착 예정 12월 25일 새벽" with the simulation note, or the server's deferred note. */
+function DeliveryLine({ delivery, style, compact = false }: { delivery: DeliveryReveal | null; style: CSSProperties; compact?: boolean }) {
+  if (!delivery) return null;
+  if (delivery.kind === "deferred") return <p className={`flow-recap-delivery flow-beat${compact ? " is-compact" : ""}`} style={style}><b>{delivery.note}</b></p>;
+  return <p className={`flow-recap-delivery flow-beat${compact ? " is-compact" : ""}`} style={style}><b>선물 도착 예정 {delivery.date}{delivery.time ? ` ${delivery.time}` : ""}</b>{!compact && <span>{DELIVERY_SIM_NOTE}</span>}</p>;
+}
+
 /** One deed slot on the summary card; a missing side says so instead of leaving a hole. */
 function SummarySlot({ side, slot, style }: { side: RecapSide; slot: RecapSlot | null; style: CSSProperties }) {
   const word = SIDE_WORD[side];
@@ -301,14 +312,14 @@ function SummarySlot({ side, slot, style }: { side: RecapSide; slot: RecapSlot |
   </section>;
 }
 
-export function RecapFace({ card, deckRank, skin, pending, live = false }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; live?: boolean }) {
+export function RecapFace({ card, deckRank, skin, pending, live = false, gift }: { card: RecapCard; deckRank: string | null; skin: string; pending: boolean; live?: boolean; gift?: GiftLine }) {
   const rank = card.rank_label || deckRank;
   const side = isEvidence(card) ? evidenceSide(card) : null;
   return <>
     <div className="flow-recap-card-top"><span>산타컷</span><RankText label={rank} pending={pending} /></div>
     {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{recapCardName(card)}</span></p>
       : <p className="flow-recap-kicker">{recapCardName(card)}</p>}
-    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} /></div>
+    <div className="flow-recap-copy"><RecapContent card={card} rank={rank} pending={pending} live={live} gift={gift ?? giftLine(card, { cards: [card], skin })} /></div>
     {side ? <div className="flow-recap-art is-side" aria-hidden="true">{side === "NICE" ? <GiftArt /> : <CoalArt />}</div>
       : card.kind !== "CUTLINE" && card.kind !== "CONCLUSION" && <div className="flow-recap-art" aria-hidden="true"><StuckSanta freed={skin === "GIFT"} /></div>}
     <p className="flow-recap-card-bottom">SANTA CUT · CHRISTMAS 2026</p>
@@ -356,14 +367,36 @@ export function recapCardClass(card: RecapCard, skin: string) {
 
 export type DeliveryReveal = { kind: "scheduled"; date: string; time: string } | { kind: "deferred"; note: string };
 
+function deliveryOf({ delivery_label, delivery_eta, delivery_note }: { delivery_label?: string | null; delivery_eta?: string | null; delivery_note?: string | null }): DeliveryReveal | null {
+  const label = (delivery_label || (delivery_eta ? formatDeliveryDate(delivery_eta) : "")).trim();
+  if (label) {
+    const parts = /^(.*?일)\s+(.+)$/.exec(label);
+    return parts ? { kind: "scheduled", date: parts[1], time: parts[2] } : { kind: "scheduled", date: label, time: "" };
+  }
+  return delivery_note ? { kind: "deferred", note: delivery_note } : null;
+}
+
+const verdictOf = (cards: RecapCard[]) => cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
+
 /** The delivery answer the verdict card already carries, for the gift-verdict card above the deck (#247). */
 export function deckDelivery(cards: RecapCard[]): DeliveryReveal | null {
-  const verdict = cards.find((card): card is Extract<RecapCard, { kind: "VERDICT" }> => card.kind === "VERDICT");
-  if (!verdict) return null;
-  const label = verdict.delivery_label || (verdict.delivery_eta ? formatDeliveryDate(verdict.delivery_eta) : "");
-  if (label) {
-    const parts = /^(.*?일)\s+(.+)$/.exec(label.trim());
-    return { kind: "scheduled", date: parts?.[1] ?? "선물 도착 예정", time: parts?.[2] ?? label };
-  }
-  return verdict.delivery_note ? { kind: "deferred", note: verdict.delivery_note } : null;
+  const verdict = verdictOf(cards);
+  return verdict ? deliveryOf(verdict) : null;
+}
+
+/** Good or naughty and the arrival printed on the verdict and summary cards. */
+export type GiftLine = { gift: boolean; delivery: DeliveryReveal | null };
+
+/**
+ * 착한 아이 / 나쁜 아이 and the arrival for one card (owner report 2026-12-15): the card's own gift_eligible and delivery_label first,
+ * then the deck's verdict card, then the response's gift_eligible, then the skin. A scheduled arrival only shows for a gift.
+ */
+export function giftLine(card: RecapCard, recap: Pick<RecapResponse, "cards" | "gift_eligible"> & { skin: string }): GiftLine {
+  const verdict = verdictOf(recap.cards);
+  const own = card.kind === "VERDICT" || card.kind === "CONCLUSION" ? card.gift_eligible : undefined;
+  const gift = typeof own === "boolean" ? own : typeof verdict?.gift_eligible === "boolean" ? verdict.gift_eligible
+    : typeof recap.gift_eligible === "boolean" ? recap.gift_eligible : recap.skin === "GIFT";
+  const ownDelivery = card.kind === "CONCLUSION" && card.delivery_label ? deliveryOf(card) : card.kind === "VERDICT" ? deliveryOf(card) : null;
+  const delivery = ownDelivery ?? deckDelivery(recap.cards);
+  return { gift, delivery: delivery?.kind === "scheduled" && !gift ? null : delivery };
 }

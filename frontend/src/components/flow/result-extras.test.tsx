@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type AnalysisScope, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
 import { setOnScreenRatio } from "@/test/intersection";
 import { cards, recap } from "@/test/recap-deck";
-import { AUTO_ADVANCE_LONG_MS, AUTO_ADVANCE_MS, REVEAL_MS, ResultExtras } from "./result-extras";
+import { AUTO_ADVANCE_LONG_MS, AUTO_ADVANCE_MS, REVEAL_MS, ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -478,6 +478,43 @@ test("auto-advance waits at the writing slot until the written cards land", asyn
   await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 2));
   expect(counter()).toHaveTextContent("02 / 02");
   expect(card()).toHaveAttribute("aria-busy", "true");
+});
+
+test("the writing slot says Santa is sorting the ledgers, counts the cards already in and steps through its progress (2026-12-15)", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderDeck({ ...recap, cards: cards.slice(0, 3), recap_pending: true, ranking_pending: true });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(4);
+  expect(card()).toHaveTextContent("산타가 착한 짓·나쁜 짓 장부를 정리하는 중");
+  expect(card()).toHaveTextContent("벌써 카드 3장 도착");
+  const steps = () => within(card()).getByRole("list", { name: "장부 정리 순서" });
+  expect(within(steps()).getAllByRole("listitem").map(item => item.textContent)).toEqual([...WRITING_STEPS]);
+  expect(steps().querySelector("[aria-current=step]")).toHaveTextContent(WRITING_STEPS[0]);
+  await act(() => vi.advanceTimersByTimeAsync(WRITING_STEP_MS + 50));
+  expect(steps().querySelector("[aria-current=step]")).toHaveTextContent(WRITING_STEPS[1]);
+  expect(within(steps()).getByText(WRITING_STEPS[0])).toHaveClass("is-done");
+  // Autoplay stays off on the slot while it animates.
+  expect(progress().querySelector(".is-active i")).toHaveClass("is-full");
+  expect(counter()).toHaveTextContent("04 / 04");
+});
+
+test("the verdict and summary slides say 착한 아이 or 나쁜 아이 with the arrival, from the response when the cards lack the fields (2026-12-15)", async () => {
+  renderDeck({ ...recap, gift_eligible: true });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(7);
+  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent(/^착한 아이$/);
+  expect(card().querySelector(".flow-recap-delivery b")).toHaveTextContent(/^선물 도착 예정 12월 25일 새벽$/);
+  jumpTo(8);
+  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent(/^착한 아이$/);
+  expect(card().querySelector(".flow-recap-delivery")).toHaveTextContent(/^선물 도착 예정 12월 25일 새벽$/);
+});
+
+test("a naughty response prints 나쁜 아이 on the summary slide and no arrival", async () => {
+  renderDeck({ ...recap, skin: "GIFT", gift_eligible: false });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(8);
+  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent(/^나쁜 아이$/);
+  expect(card()).not.toHaveTextContent("선물 도착 예정");
 });
 
 test("an older summary card without deed slots borrows the deck's first good and naughty cards; a null slot stays empty", async () => {
