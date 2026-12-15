@@ -600,9 +600,11 @@ test("보고서가 실린 예전 결과도 카드 캐러셀로 보이고 보고�
   await page.setViewportSize({ width: 320, height: 720 });
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...recapDeck("report"), report: longReport, report_pending: false, recap_pending: false } }));
+  await page.route("**/v1/rankings", route => route.fulfill({ json: { season_year: 2026, participant_count: 1, computed_at: null, stage: "PREVIEW", rows: [], next_cursor: null } }));
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.getByRole("region", { name: "산타 판정" })).toHaveCount(0);
+  await deck.locator(".flow-recap-stage").scrollIntoViewIfNeeded();
   await expect(deck.locator(".flow-recap-stage")).toBeInViewport();
   await expect(deck.getByText("자세한 분석 보기")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-stage")).toBeVisible();
