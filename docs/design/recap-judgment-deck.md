@@ -33,7 +33,7 @@
 ## 화면
 
 - 순서는 위 표대로다. 판정 카드가 첫 장이고, 선고(선물) 카드는 증거 뒤, 공유 카드 앞이다.
-- 로스팅 톤을 고를 수 있다: `tone=mild|spicy`(순한맛·매운맛). 서버는 두 톤의 문구(`type_line`, `line`, `sentence_line`)를 함께 보내고(`*_mild` / `*_spicy`), 화면은 고른 톤을 그린다. 기본은 매운맛이다.
+- 화면은 말투 선택 없이 한 문구를 보여 준다. 기존 API 호환을 위해 서버의 `*_mild` / `*_spicy` 필드는 유지하고 화면은 `spicy` 문구를 쓴다. 착한 짓·나쁜 짓은 각 카드의 실제 행동과 근거가 읽히게 한다.
 - 공유 카드에는 토글 두 개가 있다: 이름 가리기(상대 라벨도 숨김), 인용문 숨기기.
 - 나쁜 아이도 공유하고 싶게 웃기게 포장한다.
 - 덱 위에 따로 두던 선물 판정 카드는 판정 카드(1번)와 겹치므로 덱 안으로 합친다.
@@ -46,6 +46,6 @@
 - 모든 카드에 공통 필드(`index`, `kind`, `width`, `height`, `score_text`, `rank`, `rank_label`)가 있다. 심판 덱 카드에는 `top_percent`가 없고, `rank_label`은 상위 비율 없이 `참가자 N명 중 R등`이다. 판정 카드의 `rank_label`은 그 뒤에 방 안 순위를 붙인다(`참가자 48,213명 중 3등 · 방 3명 중 말풍선 2등`).
 - 두 톤 문구는 `type_line`·`line`·`sentence_line`(기본, 매운맛과 같음)과 `*_mild`·`*_spicy`를 함께 보낸다.
 - 없는 값은 필드를 빼고 보낸다(`null`을 싣지 않는다). 예: `NICE_TOP`의 `quote`·`sent_at`·`speaker`(보낸 시각을 모르면 셋 다 없음), `chip_text`, `RELATION`의 `median_reply_minutes`, `GIFT_SENTENCE`·`SHARE_SUMMARY`의 `delivery_label`.
-- 더한 필드: `JUDGMENT.cut_distance_text`(+5.63), `SCORE_BREAKDOWN.weight_sum`(나누는 수. 뺀 항목이 있으면 100보다 작다). `items[].weight`는 공식 가중치(%) 그대로다. `Σ(score × weight) ÷ weight_sum`을 반올림하면 `total`이 되고, `contribution`의 합도 `total`과 같다.
+- 더한 필드: `JUDGMENT.cut_distance_text`(+5.63), `SCORE_BREAKDOWN.weight_sum`(나누는 수. 뺀 항목이 있으면 100보다 작다). `items[].weight`는 공식 가중치(%) 그대로다. `Σ(score × weight) ÷ weight_sum`을 반올림하면 `total`이 되고, `contribution`의 합도 `total`과 같다. 2026-12-15부터 새 평가의 총점은 표시하는 항목 점수로 내므로 이 식이 늘 맞고 카드가 빠지지 않는다. 카드를 빼는 경우는 정밀 값으로 총점을 낸 옛 평가가 맞지 않을 때뿐이다. 근거 부족 항목을 빼지 않던 옛 공식 평가는 모든 항목으로 맞춰 본다(`excluded`는 빈 배열).
 - `SCENE_OF_YEAR.lines`는 3~5줄이다. `ROOM_TITLES.titles[].title`은 수다왕·선톡왕·답장 속도왕·올빼미·물음표 대장 가운데 견줄 수 있는 것만 싣는다. `GROUP_TABLE.rows[].score_text`는 본인이면 실제 총점(`70.63`), 다른 사람이면 `간이 70점`이다.
 - 작가 문장을 기다리는 동안(`recap_pending`)은 `NICE_TOP`·`NAUGHTY_TOP` 없이 나머지 카드가 온다.

@@ -7,6 +7,8 @@ import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.Assessments
 import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.GiftVerdict
+import com.santacut.domain.analysis.model.LowConfidenceDimensions
+import com.santacut.domain.analysis.model.Score
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.ranking.model.ResultPopulation
 import com.santacut.domain.ranking.model.ResultProfile
@@ -93,6 +95,28 @@ class RecapJudgmentDeckTest {
     }
 
     @Test
+    fun `새 평가는 정밀 점수가 반올림 경계에 걸려도 표시한 항목 점수로 다시 계산한 값이 총점과 같아 점수 내역 카드가 늘 있다`() {
+        // 정밀 값의 가중 합은 5650.69(→56.51)지만 표시하는 항목 점수(70.00, 60.00, 50.00, 40.01)의 가중 합은 5650.2(→56.50)다.
+        val score = Score.shrunk(listOf("70.0049", "60.0049", "50.0049", "40.0149").map(::BigDecimal), LowConfidenceDimensions.NONE, null)
+        val components = TestRoasts.mapper.writeValueAsString(score.components.toList())
+
+        val card = resultOf(score.hundredths, components = components).cards.values.single<RecapScoreBreakdownCard>()
+
+        assertEquals(5650, score.hundredths)
+        assertEquals(card.total, card.items.fold(BigDecimal.ZERO) { sum, item -> sum + item.score * BigDecimal(item.weight) }.divide(BigDecimal(card.weightSum), 2, RoundingMode.HALF_UP))
+    }
+
+    @Test
+    fun `근거 부족 항목을 빼지 않던 옛 공식 평가는 모든 항목으로 맞춰 점수 내역 카드를 싣는다`() {
+        // 옛 공식: 82×30 + 70×25 + 73.5×25 + 10×20 = 6247.5 → 62.48(근거 부족 협력도 넣었다)
+        val card = resultOf(OLD_FORMULA_TOTAL, lowConfidence = "cooperation_sharing").cards.values.single<RecapScoreBreakdownCard>()
+
+        assertEquals(BigDecimal("62.48"), card.total)
+        assertEquals(100, card.weightSum)
+        assertTrue(card.excluded.isEmpty())
+    }
+
+    @Test
     fun `다시 계산한 값이 총점과 다른 옛 공식 평가는 점수 내역 카드를 뺀다`() {
         assertTrue(resultOf(GIFT + 1).cards.values.none { card -> card is RecapScoreBreakdownCard })
     }
@@ -164,8 +188,14 @@ class RecapJudgmentDeckTest {
 
     private inline fun <reified T : RecapCard> List<RecapCard>.single(): T = filterIsInstance<T>().also { found -> assertEquals(1, found.size) }.first()
 
-    private fun resultOf(hundredths: Int, lowConfidence: String? = null, pending: Boolean = false, dossier: DossierStats? = stats): RecapResult {
-        val components = if (lowConfidence != null) EXCLUDED_DIMENSIONS else if (hundredths >= GiftVerdict.CUT_HUNDREDTHS) GIFT_DIMENSIONS else COAL_DIMENSIONS
+    private fun resultOf(
+        hundredths: Int,
+        lowConfidence: String? = null,
+        pending: Boolean = false,
+        dossier: DossierStats? = stats,
+        components: String? = null,
+    ): RecapResult {
+        val components = components ?: if (lowConfidence != null) EXCLUDED_DIMENSIONS else if (hundredths >= GiftVerdict.CUT_HUNDREDTHS) GIFT_DIMENSIONS else COAL_DIMENSIONS
         val assessment = Assessment("me", "me", DataSource.KAKAO, hundredths, "판정", "한마디", components, AT, 6, lowConfidence, 50, 2, null, null)
         val gift = GiftVerdict(hundredths)
         val snapshot = ResultSnapshot("s", "me", "me", RANK, RANK, ETA, AT)
@@ -186,6 +216,7 @@ class RecapJudgmentDeckTest {
         private const val GIFT = 7450
         private const val COAL = 4600
         private const val EXCLUDED_TOTAL = 7559
+        private const val OLD_FORMULA_TOTAL = 6248
         private const val RANK = 3
         private const val PARTICIPANTS = 10L
         private const val GIFT_DIMENSIONS = "[90,80,70,50]"
