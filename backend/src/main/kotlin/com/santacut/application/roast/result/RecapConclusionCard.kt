@@ -30,6 +30,7 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property friendCall 친구 소환 문구(서버 문구, 판정·대화 종류마다 시드로 고른다, [GiftVerdict.friendCall])
  * @property bestNice 착한 짓 칸. 덱의 첫 착한 짓 카드 값이고, 착한 짓 카드가 없으면 null이다([RecapCards]가 덱을 다 고른 뒤 채운다).
  * @property worstNaughty 나쁜 짓 칸. 덱의 첫 나쁜 짓 카드 값이고, 나쁜 짓 카드가 없으면 null이다.
+ * @property deliveryLabel 선물 도착 표시. 판정 카드의 값을 옮긴다([RecapVerdictCard.deliveryLabel]). 컷 아래이거나 순위 계산 전이면 null이다.
  */
 data class RecapConclusionCard(
     override val index: Int,
@@ -52,8 +53,12 @@ data class RecapConclusionCard(
     val highlights: RecapHighlightResults,
     val bestNice: RecapSidePick? = null,
     val worstNaughty: RecapSidePick? = null,
+    val deliveryLabel: String? = null,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.CONCLUSION
+
+    /** 올해 선물을 받는 착한 아이인지. 판정([passed])과 같다. 화면이 착한 아이·나쁜 아이 표시를 이 값으로 고른다. */
+    val giftEligible: Boolean get() = passed
 
     override fun at(index: Int): RecapCard = copy(index = index)
 
@@ -62,6 +67,7 @@ data class RecapConclusionCard(
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
         heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
         highlights = highlights.toDeckHighlights(), bestNice = bestNice?.toDeck(), worstNaughty = worstNaughty?.toDeck(),
+        giftEligible = giftEligible, deliveryLabel = deliveryLabel,
     )
 
     companion object {
