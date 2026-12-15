@@ -23,6 +23,8 @@ export const REVEAL_MS = 2_000;
 const clock = () => Date.now();
 /** A press held at least this long pauses the deck and does not count as a tap. */
 const LONG_PRESS_MS = 400;
+/** Share of the stage that must be on screen before the deck plays its reveal or moves on by itself. */
+const STAGE_VISIBLE_RATIO = .5;
 
 /** One slide of the deck: the screen's cover, a server card, or the writing slot while the card writer is still going. */
 type Slide = { type: "cover"; scope: AnalysisScope } | { type: "card"; card: RecapCard } | { type: "writing" };
@@ -62,7 +64,7 @@ function subscribeVisibility(onChange: () => void) {
 /**
  * Result page: the gift verdict card (#242/#243) up top, then the recap deck as a story (recap deck design 2026-12-15):
  * one segmented progress bar, taps on the left third or the rest of the card, swipes, arrow keys, a contents list, and auto-advance
- * that pauses on the pause button, a held press, a hidden tab or an open contents list, and never runs under reduced motion.
+ * that pauses on the auto-advance toggle, a held press, a hidden tab, an open contents list or a stage less than half on screen, and never runs under reduced motion.
  * The long-form report is off (owner decision 2026-12-14), so recap.report is ignored even when an older result still carries one.
  * While the card writer is still going (recap_pending) a writing slot closes the deck and share tools wait until the deck is whole.
  */
@@ -92,6 +94,9 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const [skippedSlide, setSkippedSlide] = useState<string>();
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
+  // The deck sits below the gift verdict card: it only reveals and auto-advances while at least half of the stage is on screen.
+  const [inView, setInView] = useState(false);
+  const [viewed, setViewed] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionNow, () => true);
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -102,6 +107,19 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const [swipe, setSwipe] = useState<{ x: number; neighbor: number | null; settling: boolean }>({ x: 0, neighbor: null, settling: false });
 
   useEffect(() => () => { if (swipeTimer.current) clearTimeout(swipeTimer.current); }, []);
+
+  const hasDeck = Boolean(recap);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= STAGE_VISIBLE_RATIO);
+      setInView(visible);
+      if (visible) setViewed(true);
+    }, { threshold: [0, STAGE_VISIBLE_RATIO] });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [hasDeck]);
 
   // Written cards behind an optional cover, plus one writing slot at the end while the card writer is still going.
   const slides = slidesOf(recap);
@@ -119,7 +137,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const slideKey = (index: number) => `${recap?.assessment_id}-${index}`;
   const activeKey = slideKey(activeIndex);
   const stagedKind = activeSlide?.type === "cover" || (activeSlide?.type === "card" && STAGED_KINDS.has(activeSlide.card.kind));
-  const staged = !reducedMotion && stagedKind && !seenSlides.has(activeKey) && skippedSlide !== activeKey;
+  const staged = !reducedMotion && viewed && stagedKind && !seenSlides.has(activeKey) && skippedSlide !== activeKey;
   // Sharing uses the conclusion card, and only once the whole deck is written.
   const shareIndex = recap ? Math.max(0, recap.cards.findIndex(card => card.kind === "CONCLUSION")) : 0;
   const shareCard = recap?.cards[shareIndex];
@@ -127,7 +145,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const locked = busy || swipe.settling;
   const atEnd = activeIndex >= slideCount - 1;
   const dwell = slideDwell(activeSlide);
-  const autoplay = Boolean(recap) && !reducedMotion && !paused && !holding && !hidden && !showContents && !locked && Math.abs(swipe.x) === 0 && !atEnd && activeSlide?.type !== "writing";
+  const autoplay = Boolean(recap) && inView && !reducedMotion && !paused && !holding && !hidden && !showContents && !locked && Math.abs(swipe.x) === 0 && !atEnd && activeSlide?.type !== "writing";
 
   /** Every move goes through here so the slide being left is remembered as seen. */
   function go(index: number) {
@@ -288,7 +306,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
       {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
       <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
         <div className="flow-recap-top-actions">
-          {!reducedMotion && <button type="button" className="flow-recap-pause" aria-pressed={paused} onClick={() => setPaused(value => !value)}><span aria-hidden="true">{paused ? "▶" : "❚❚"}</span>{paused ? "재생" : "멈춤"}</button>}
+          {!reducedMotion && <button type="button" className="flow-recap-pause" aria-pressed={!paused} onClick={() => setPaused(value => !value)}><span aria-hidden="true">{paused ? "▶" : "❚❚"}</span>자동 넘김</button>}
           <button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>목차 <span aria-hidden="true">⌄</span></button>
         </div>
       </div>
@@ -307,7 +325,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
           <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{slideName(slide)}
         </button>;
       })}</div>}
-      <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`} tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
+      <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`} role="group" tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
         onTouchStart={event => { touchStart.current = !locked && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
         onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
         onPointerDown={() => { press.current = { at: clock(), long: false }; setHolding(true); }}

@@ -4,6 +4,7 @@ import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
 import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type AnalysisScope, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
+import { setOnScreenRatio } from "@/test/intersection";
 import { cards, recap } from "@/test/recap-deck";
 import { AUTO_ADVANCE_LONG_MS, AUTO_ADVANCE_MS, REVEAL_MS, ResultExtras } from "./result-extras";
 
@@ -380,7 +381,7 @@ test("under reduced motion there is no reveal, no auto-advance and no pause butt
   renderDeck(recap);
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(card()).not.toHaveClass("is-staged");
-  expect(screen.queryByRole("button", { name: "멈춤" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "자동 넘김" })).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS * 3));
   expect(counter()).toHaveTextContent("01 / 08");
 });
@@ -393,14 +394,14 @@ test("the deck moves on by itself after the dwell time, pauses on the pause butt
   await act(() => vi.advanceTimersByTimeAsync(first - 1_000));
   expect(counter()).toHaveTextContent("01 / 03");
   expect(progress().querySelector(".is-active i")).toHaveClass("is-running");
-  const pause = screen.getByRole("button", { name: "멈춤" });
-  expect(pause).toHaveAttribute("aria-pressed", "false");
+  const pause = screen.getByRole("button", { name: "자동 넘김" });
+  expect(pause).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(pause);
-  expect(screen.getByRole("button", { name: "재생" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "자동 넘김" })).toHaveAttribute("aria-pressed", "false");
   expect(progress().querySelector(".is-active i")).toHaveClass("is-paused");
   await act(() => vi.advanceTimersByTimeAsync(first * 2));
   expect(counter()).toHaveTextContent("01 / 03");
-  fireEvent.click(screen.getByRole("button", { name: "재생" }));
+  fireEvent.click(screen.getByRole("button", { name: "자동 넘김" }));
   await act(() => vi.advanceTimersByTimeAsync(1_200));
   expect(counter()).toHaveTextContent("02 / 03");
   await act(() => vi.advanceTimersByTimeAsync(AUTO_ADVANCE_LONG_MS + REVEAL_MS));
@@ -409,6 +410,29 @@ test("the deck moves on by itself after the dwell time, pauses on the pause butt
   expect(counter()).toHaveTextContent("03 / 03");
   expect(progress().querySelector(".is-active i")).toHaveClass("is-full");
   expect(screen.getByRole("button", { name: /처음부터 다시 보기/ })).toBeInTheDocument();
+});
+
+test("the deck neither reveals nor moves on until at least half of the stage is on screen, and stops again when scrolled away", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  setOnScreenRatio(.4);
+  renderDeck({ ...recap, scope, cards: cards.slice(0, 3) });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const first = AUTO_ADVANCE_MS + REVEAL_MS;
+  expect(card()).toHaveClass("is-cover");
+  expect(card()).not.toHaveClass("is-staged");
+  await act(() => vi.advanceTimersByTimeAsync(first * 2));
+  expect(counter()).toHaveTextContent("01 / 04");
+  expect(progress().querySelector(".is-active i")).toHaveClass("is-paused");
+  act(() => setOnScreenRatio(.6));
+  expect(card()).toHaveClass("is-staged");
+  expect(progress().querySelector(".is-active i")).toHaveClass("is-running");
+  act(() => setOnScreenRatio(0));
+  await act(() => vi.advanceTimersByTimeAsync(first * 2));
+  expect(counter()).toHaveTextContent("01 / 04");
+  act(() => setOnScreenRatio(1));
+  await act(() => vi.advanceTimersByTimeAsync(first + 100));
+  expect(counter()).toHaveTextContent("02 / 04");
+  expect(within(region).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveAttribute("tabindex", "0");
 });
 
 test("a hidden tab, an open contents list and a held press all pause the deck, and a long press does not count as a tap", async () => {
