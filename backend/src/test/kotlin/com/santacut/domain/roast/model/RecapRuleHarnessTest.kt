@@ -677,8 +677,8 @@ class RecapRuleHarnessTest {
                 ORGANIZER, "회비 공지에 물음표까지 얹음.",
                 listOf(
                     Card(REASON, 4, KIND, "공지알림상", "회비 정리 공지 끝에도 고마워를 얹었음. 총무가 감사 인사까지 겸업하는 중."),
-                    Card(REASON, 2, QUESTION, "날짜투표상", "토요일 약속 잡으려고 가능한지부터 물었음. 달력 앱보다 일 잘하는 사람이 등장함."),
-                    Card(CUT, 5, "phrase_giyeok_q", "출발재촉상", "저녁 약속 얘기에도 'ㄱ?'부터 던졌음. 대답할 틈도 없이 출발 버튼 눌림."),
+                    Card(REASON, 5, "phrase_giyeok_q", "출발재촉상", "저녁 약속 얘기에도 'ㄱ?'부터 던졌음. 대답할 틈도 없이 출발 버튼 눌림."),
+                    Card(CUT, 2, QUESTION, "날짜투표상", "토요일 약속 잡으려고 가능한지부터 물었음. 달력 앱보다 일 잘하는 사람이 등장함."),
                 ),
                 "회비 총무", 1, KIND, "입금 확인 끝에 {rank}도 총무 연임.", "입금 확인에도 고마워 붙이는 총무, 내년 회비도 맡김.",
             ),
@@ -762,7 +762,7 @@ class RecapRuleHarnessTest {
         /** 낱장으로 본 그럴듯한 13판 근거 한 줄. 구체 관찰과 펀치를 마침표로 끊은 두 문장이다. */
         private val LOOSE_LINES = listOf(
             LooseLine(ORGANIZER, REASON, 1, KIND, "송금감사상", "입금 확인하자마자 고마워까지 붙였음. 영수증보다 감사 인사가 먼저 도착함."),
-            LooseLine(ORGANIZER, REASON, 2, QUESTION, "날짜투표상", "토요일 되는지 물음표 달아 돌렸음. 일정표가 총무 손에서 완성되는 중."),
+            LooseLine(ORGANIZER, CUT, 2, QUESTION, "날짜투표상", "토요일 되는지 물음표 달아 돌렸음. 일정표가 총무 손에서 완성되는 중."),
             LooseLine(ORGANIZER, CUT, 3, "phrase_giyeok_q", "출발재촉상", "주말 약속 얘기 나오자마자 'ㄱ?' 날렸음. 대답보다 출발이 빠른 사람임."),
             LooseLine(ORGANIZER, REASON, 4, KIND, "회비공지상", "회비 정리 공지 끝에 고마워를 얹었음. 총무 일에 감사 인사까지 겸업 중."),
             LooseLine(PUSHER, REASON, 1, "phrase_gogo", "치킨소집상", "치킨 쏜다면서 'ㄱㄱ'로 저녁 모임 잡았음. 지갑이 제일 먼저 출석함."),

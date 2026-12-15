@@ -46,6 +46,33 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
     }
 
     /**
+     * 착한 짓·나쁜 짓 한쪽이 덱에서 비었을 때 채울 서버 카드 후보(2026-12-15 운영 피드백: 나쁜 짓 0장 덱). 판정([passed])의 착한 짓 종류(선물 덱 이유, 컷 아래 덱 살아남은 말)
+     * [SPARES_PER_SIDE]장과 깎인 말 [SPARES_PER_SIDE]장을 만든다. 착한 짓은 좋은 쪽([ChipDirection.GOOD]), 나쁜 짓은 나쁜 쪽([ChipDirection.BAD]) 칩만 쓰고
+     * 어느 쪽으로도 읽히는 칩은 쓰지 않는다. 0번 칩과 보통보다 적은 쪽 칩은 못 한 것을 짚는 칩이라 빼고, 칩 값은 서버가 센 그대로다(숫자를 만들지 않는다).
+     * 라벨과 한 줄은 대체 문장([RoastFallback.evidenceOf])이다. 나머지 고르기 규칙은 [fallbackEvidence]와 같다.
+     */
+    fun sideSpares(
+        passed: Boolean,
+        fallback: RoastFallback,
+        taken: RoastEvidences = RoastEvidences.EMPTY,
+        seed: Int = 0,
+        quotable: Set<String> = emptySet(),
+        avoidRoom: Boolean = false,
+        sameHabit: (RoastChipFact, RoastEvidence) -> Boolean = { _, _ -> false },
+    ): RoastEvidences {
+        val niceSlots = if (passed) RoastSlots(SPARES_PER_SIDE, 0, 0) else RoastSlots(0, 0, SPARES_PER_SIDE)
+        val nice = only(ChipDirection.GOOD).fallbackEvidence(niceSlots, fallback, taken, seed, quotable, avoidRoom, sameHabit)
+        val naughty = only(ChipDirection.BAD).fallbackEvidence(
+            RoastSlots(0, SPARES_PER_SIDE, 0), fallback, RoastEvidences(taken.toList() + nice.toList()), seed, quotable, avoidRoom, sameHabit,
+        )
+        return RoastEvidences(nice.toList() + naughty.toList())
+    }
+
+    /** [direction] 쪽이면서 0번도 보통보다 적은 쪽도 아닌 칩만 남긴 후보. */
+    private fun only(direction: ChipDirection): RoastChipFacts =
+        RoastChipFacts(values.filter { fact -> fact.direction == direction && fact.chip.count() != 0 && !fact.chip.isLowSide() })
+
+    /**
      * 횟수가 적은 칩([RoastChip.isFewTimes])을 깎인 말 대체 카드로 쓰려는지. 몇 번 안 친 말로 점수를 깎았다고 하면 억울한 놀림이라 대체 카드로는 쓰지 않는다
      * (빈 깎인 말 자리는 덱에 실을 때 항목 점수 카드로 채운다). 작가가 본인 말풍선과 함께 고른 카드는 그대로 받는다.
      */
@@ -66,5 +93,8 @@ class RoastChipFacts(private val values: List<RoastChipFact>) {
 
     companion object {
         val EMPTY = RoastChipFacts(emptyList())
+
+        /** 쪽마다 만드는 서버 카드 후보 수. 첫 후보가 덱의 대표 말과 겹치면 다음 후보를 쓴다. */
+        const val SPARES_PER_SIDE = 2
     }
 }

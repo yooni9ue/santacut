@@ -49,6 +49,13 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
      */
     fun withChipNotes(facts: RoastFacts): RoastEvidences = RoastEvidences(values.map { evidence -> evidence.withChipNote(facts.find(evidence.chipKey)?.chip?.note) })
 
+    /**
+     * 칩 방향이 카드 종류와 맞는 카드만 남긴 목록([ChipDirection.allows]). 착한 짓(이유·살아남은 말)은 좋은 쪽, 나쁜 짓(깎인 말)은 나쁜 쪽 칩만 남는다.
+     * 사실 후보 [facts]에 없는 칩(항목 점수 칩, 집계가 바뀐 칩)은 견줄 방향이 없어 그대로 둔다.
+     */
+    fun withinPolarity(facts: RoastFacts): RoastEvidences =
+        RoastEvidences(values.filter { evidence -> facts.find(evidence.chipKey)?.direction?.allows(evidence.kind) != false })
+
     /** 대체 문장으로 채운 근거 카드 수. */
     fun fallbackCount(): Int = values.sumOf(RoastEvidence::fallbackCount)
 

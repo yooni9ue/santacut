@@ -42,6 +42,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * @property mustUse 이 덱에서 꼭 쓸 재료 줄(22판, [RoastBrief.mustUse], 많아야 세 줄). 23판부터 자기모순 줄이 맨 앞이고 다른 사람이 가장 크게 웃거나 놀란 줄이 뒤따른다. 근거 카드는 이 줄부터 쓴다. 비면 싣지 않는다.
  * @property contradictions 이 덱의 자기모순 짝(23판, [RoastBrief.contradictions], 줄번호 → `지금 [본인]|본문 → 뒤2 [본인] +1분|본문`, 많아야 세 줄). 근거 카드가 쓰지 않은 짝은 판정 한 줄·마지막 한 줄 재료다. 비면 싣지 않는다.
  * @property avoidFrames 쓰지 말 틀(은퇴한 밈 틀과 덱마다 되풀이된 틀, 22판). 비면 싣지 않는다.
+ * @property sideRule 착한 짓·나쁜 짓 칩 쪽 규칙([SIDE_RULE], 2026-12-15 운영 피드백). 칩 후보 kinds를 어긴 카드는 서버가 버린다는 것을 문장으로 한 번 더 알린다.
  * @property flips 훅 표시 붙은 줄마다 반전을 낸 메시지의 가린 창 글(20판, 줄 번호 → `[다른 사람] +1분|본문`). 근거 카드 둘째 문장의 재료다. 비면 싣지 않는다.
  */
 data class RoastInput(
@@ -81,4 +82,14 @@ data class RoastInput(
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("must_use") val mustUse: List<Int> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty("avoid_frames") val avoidFrames: List<String> = emptyList(),
     @field:JsonInclude(JsonInclude.Include.NON_EMPTY) val contradictions: Map<String, String> = emptyMap(),
-)
+    @JsonProperty("side_rule") val sideRule: String = SIDE_RULE,
+) {
+    companion object {
+        /**
+         * 착한 짓·나쁜 짓 칩 쪽 규칙. 운영 덱에서 작가가 짧은 말풍선 칩을 reason에 써 카드가 버려졌고(나쁜 짓 0장), 물음표 살포율이 착한 짓에 찍혔다(2026-12-15).
+         * 칩 후보 kinds가 정답이고 이 문장은 그 뜻을 풀어 준다.
+         */
+        const val SIDE_RULE = "착한 짓(reason·keep) 카드에는 좋은 신호 칩(따뜻한 말, 칭찬·응원·수긍 입버릇, 도와주기, 빠른 답장)만, " +
+            "나쁜 짓(cut) 카드에는 놀림 신호 칩(물음표 살포, 짧은 답, 재촉, 새벽 출몰, 연타, 늦은 답장, 고마워 0번)만 쓴다. chips의 kinds에 없는 종류로 쓴 카드는 서버가 버린다."
+    }
+}

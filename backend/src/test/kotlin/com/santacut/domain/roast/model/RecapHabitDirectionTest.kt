@@ -22,18 +22,19 @@ class RecapHabitDirectionTest {
         ORGANIZER, listOf(metric("question_ratio", 0.18, 95.0), phrase("ganeung", "가능", "84번")), ORGANIZER_LINES, RoastSlots(1, 1, 0),
     )
 
+    /** 2026-12-15부터 물음표 살포율은 나쁜 짓 칩이라 이유로 쓰지 못한다. 같은 회귀를 '가능' 이유와 물음표 깎인 말 쪽으로 본다. */
     @Test
-    fun `회귀 - 언제 가능을 이유로 칭찬한 덱은 가능 칩을 깎인 말로 쓰지 못한다`() {
+    fun `회귀 - 언제 가능을 이유로 칭찬한 덱은 가능이 든 말풍선을 깎인 말로 쓰지 못한다`() {
         val cards = EvidenceDrafts(
             listOf(
-                EvidenceDraft("reason", 1, "question_ratio", "일정조율상", "물음표로 일정을 챙겨 묻는다. 포장지가 모자라다."),
-                EvidenceDraft("cut", 2, PhraseFactSpec.KEY_PREFIX + "ganeung", "일정확인상", "가능하냐며 일정만 물어본다. 리본이 풀렸다."),
+                EvidenceDraft("reason", 2, PhraseFactSpec.KEY_PREFIX + "ganeung", "일정조율상", "가능한 시간을 먼저 챙긴다. 포장지가 모자라다."),
+                EvidenceDraft("cut", 1, "question_ratio", "일정확인상", "물음표로 일정만 물어본다. 리본이 풀렸다."),
             ),
         )
 
         val checks = cards.checks(organizer, rules)
 
-        assertTrue(organizer.sharesHabit(PhraseFactSpec.KEY_PREFIX + "ganeung", ORGANIZER_LINES[1], "question_ratio", ORGANIZER_LINES[0]))
+        assertTrue(organizer.sharesHabit("question_ratio", ORGANIZER_LINES[0], PhraseFactSpec.KEY_PREFIX + "ganeung", ORGANIZER_LINES[1]))
         assertTrue(checks[1].reasons.any { reason -> reason.startsWith("깎인 말과 이유·살아남은 말이 같은 버릇") }, checks[1].reasons.toString())
     }
 
