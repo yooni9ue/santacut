@@ -55,8 +55,11 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
     }
 
     companion object {
-        /** 작가 문장 없이 서버 집계로만 만드는 카드 종류. */
-        private val SERVER_KINDS = setOf(RecapCardKind.NUMBERS, RecapCardKind.STAT)
+        /** 작가 문장 없이 서버 집계로만 만드는 카드 종류. 심판 덱(3판)은 착한 짓·나쁜 짓 대표 카드만 작가 문장을 기다린다. */
+        private val SERVER_KINDS = setOf(
+            RecapCardKind.NUMBERS, RecapCardKind.STAT, RecapCardKind.JUDGMENT, RecapCardKind.SCORE_BREAKDOWN, RecapCardKind.ROOM_TITLES, RecapCardKind.SCENE_OF_YEAR,
+            RecapCardKind.ACTIVITY, RecapCardKind.RELATION, RecapCardKind.GIFT_SENTENCE, RecapCardKind.SHARE_SUMMARY, RecapCardKind.GROUP_TABLE,
+        )
 
         /** 덱 장수 상한. 기록 카드는 이 안에 남는 자리만큼만 싣는다. */
         const val MAX_DECK_CARDS = 18

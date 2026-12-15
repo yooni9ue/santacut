@@ -75,8 +75,37 @@ export type RecapCard = ({ index: number; score_text: string; width: number; hei
   | { kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[]; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; rarity_line?: string | null }
   | { kind: "CONCLUSION"; verdict: string; passed: boolean; grade: string; grade_code: string; band_tag: string; band_position: number; title: string; archetype_code: string; archetype_name: string; type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null; final_line: string; cut_distance: string; friend_call: string; santa_memo?: string | null; highlights?: RecapHighlight[]; best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null; top_nice?: RecapSlot[] | null; top_naughty?: RecapSlot[] | null; gift_eligible?: boolean | null; delivery_label?: string | null }
 ));
+/** Roasting tone of the v3 judgment deck: the server sends both, the screen draws the chosen one (default spicy). */
+export type RecapTone = "mild" | "spicy";
+/** Text the server writes in both tones (`<field>_mild` / `<field>_spicy`); a plain `<field>` is the fallback. */
+type Toned<K extends string> = { [P in K | `${K}_mild` | `${K}_spicy`]?: string | null };
+export interface JudgmentQuoteLine { speaker?: string | null; text?: string | null; sent_at?: string | null }
+/**
+ * Judgment deck v3 (docs/design/recap-judgment-deck.md, 2026-12-15). Every number is counted by the server; the screen only hides missing
+ * parts and never composes numbers. Fields are optional on purpose so a half-filled card still draws.
+ */
+type JudgmentBase = { index?: number; score_text?: string | null; width?: number; height?: number; rank?: number | null; rank_label?: string | null; top_percent?: number | null };
+export type JudgmentCard = JudgmentBase & (
+  | ({ kind: "JUDGMENT"; gift_eligible?: boolean | null; verdict_word?: string | null; score?: number | null; cut?: number | null; cut_distance?: string | number | null; cut_distance_text?: string | null; type_title?: string | null } & Toned<"type_line">)
+  | ({ kind: "NICE_TOP" | "NAUGHTY_TOP"; label?: string | null; quote?: string | null; sent_at?: string | null; speaker?: string | null; chip_text?: string | null } & Toned<"line">)
+  | { kind: "SCORE_BREAKDOWN"; items?: Array<{ name: string; score: number; weight: number; contribution: number }> | null; excluded?: Array<{ name: string; reason: string }> | null; total?: number | null; weight_sum?: number | null; cut?: number | null; cut_distance?: string | number | null; formula?: string | null }
+  | { kind: "ROOM_TITLES"; titles?: Array<{ title: string; rank: number; of: number; value_text?: string | null }> | null; headline?: string | null }
+  | ({ kind: "SCENE_OF_YEAR"; date?: string | null; message_count?: number | null; lines?: JudgmentQuoteLine[] | null } & Toned<"line">)
+  | { kind: "ACTIVITY"; big_value?: string | null; big_label?: string | null; months?: Array<{ month: number; count: number }> | null; hours?: Array<{ hour: number; count: number }> | null }
+  | ({ kind: "RELATION"; partner?: string | null; exchange_count?: number | null; median_reply_minutes?: number | null } & Toned<"line">)
+  | ({ kind: "GIFT_SENTENCE"; gift_eligible?: boolean | null; gift_name?: string | null; delivery_label?: string | null } & Toned<"sentence_line">)
+  | { kind: "SHARE_SUMMARY"; verdict_word?: string | null; type_title?: string | null; headline_title?: string | null; score_text?: string | null; nice_label?: string | null; naughty_label?: string | null; delivery_label?: string | null }
+  | { kind: "GROUP_TABLE"; rows?: Array<{ speaker: string; verdict_word?: string | null; score_text?: string | null; type_title?: string | null; is_self?: boolean | null }> | null; basis?: string | null }
+);
+export type JudgmentKind = JudgmentCard["kind"];
+export const JUDGMENT_KINDS: readonly JudgmentKind[] = ["JUDGMENT", "NICE_TOP", "NAUGHTY_TOP", "SCORE_BREAKDOWN", "ROOM_TITLES", "SCENE_OF_YEAR", "ACTIVITY", "RELATION", "GIFT_SENTENCE", "SHARE_SUMMARY", "GROUP_TABLE"];
+export const isJudgmentCard = (card: RecapCard | JudgmentCard): card is JudgmentCard => (JUDGMENT_KINDS as readonly string[]).includes(card.kind);
+/** A v3 judgment deck: deck_version 3 or later. Older decks (no version, 1, 2) keep the previous renderer. */
+export const isJudgmentDeck = (recap: Pick<RecapResponse, "deck_version">) => typeof recap.deck_version === "number" && recap.deck_version >= 3;
 export interface RecapResponse {
   assessment_id: string;
+  /** Deck layout version: 3 is the judgment deck (2026-12-15); older decks omit it or send 1 or 2. */
+  deck_version?: number | null;
   skin: "GIFT" | "COAL";
   score: number;
   score_text: string;
@@ -104,6 +133,8 @@ export interface RecapResponse {
   /** The user's phrase record (#226), most used first, up to 10. The result page no longer shows it (owner report 2026-12-15). */
   phrase_facts?: PhraseFact[];
   cards: RecapCard[];
+  /** Cards of a v3 judgment deck, in contract order; filled from `cards` by drawableRecap. Empty for older decks. */
+  judgment_cards?: JudgmentCard[];
 }
 /** masked (2026-12-10): the server hid a name in text as ○○; older servers omit it. */
 /** speaker is "본인" (names are masked); sent_at is Seoul "YYYY-MM-DD HH:mm". Older servers omit both. */
@@ -138,12 +169,17 @@ function withSummarySlots(cards: RecapCard[]): RecapCard[] {
 }
 /** The recap as this build can draw it, from GET /v1/me/recap or a recap stream event. */
 function drawableRecap(recap: RecapResponse): RecapResponse | null {
+  if (isJudgmentDeck(recap)) {
+    // v3: keep only the judgment kinds this build knows, in the server's order. `cards` stays empty so no old renderer path picks them up.
+    const judgment = ((recap.cards ?? []) as Array<RecapCard | JudgmentCard>).filter(isJudgmentCard);
+    return judgment.length > 0 ? { ...recap, cards: [], judgment_cards: judgment, report: null } : null;
+  }
   // Skip card kinds this build does not know so a newer server deck still renders.
   const cards = withSummarySlots((recap.cards ?? []).filter(card => recapKinds.has(card.kind)));
   // A deck with nothing this build can draw is treated like no recap at all.
   // A report without sections cannot be drawn, so the screen falls back to the cards.
   const report = recap.report && Array.isArray(recap.report.sections) ? recap.report : null;
-  return cards.length > 0 ? { ...recap, cards, report } : null;
+  return cards.length > 0 ? { ...recap, cards, judgment_cards: [], report } : null;
 }
 export async function getMyRecap(signal?: AbortSignal) {
   try {

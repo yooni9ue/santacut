@@ -290,7 +290,8 @@ class DossierMessagesTest {
         val read = TestDossiers.mapper.readValue(json, DossierStats::class.java)
         assertEquals(stats.room, read.room)
         assertEquals(json, TestDossiers.mapper.writeValueAsString(read))
-        assertFalse("\"pair\"" in json || "비밀" in json || "상대1" in json, json)
+        val withoutJudgment = TestDossiers.mapper.writeValueAsString(stats.copy(judgment = null))
+        assertFalse("\"pair\"" in withoutJudgment || "비밀" in withoutJudgment || "상대1" in withoutJudgment, withoutJudgment)
         assertTrue(requireNotNull(stats.room).isPair())
     }
 

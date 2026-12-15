@@ -170,7 +170,7 @@ class RecapSideGuaranteeTest {
             assertEquals(verdict.deliveryLabel, card.deliveryLabel)
         }
         assertEquals(RecapDeck.REVISION, gift.toDeck().revision)
-        assertEquals(19, RecapDeck.REVISION)
+        assertEquals(20, RecapDeck.REVISION)
         val json = TestRoasts.mapper.valueToTree<JsonNode>(RecapCardResponses.from(gift))
         val conclusionJson = json.values().first { node -> node.path("kind").asString() == "CONCLUSION" }
         assertTrue(conclusionJson.path("gift_eligible").asBoolean())

@@ -18,6 +18,19 @@ enum class RecapDeckKind(val label: String) {
     KEEP("살아남은 말"),
     PERSONA("올해의 캐릭터"),
     CONCLUSION("올해의 결론"),
+
+    /** 심판 덱(리캡 덱 3판, 카드 내용 20판)부터의 카드. */
+    JUDGMENT("산타의 판정"),
+    NICE_TOP("올해의 착한 짓"),
+    NAUGHTY_TOP("올해의 나쁜 짓"),
+    SCORE_BREAKDOWN("점수 내역"),
+    ROOM_TITLES("방 칭호"),
+    SCENE_OF_YEAR("올해의 장면"),
+    ACTIVITY("활동 기록"),
+    RELATION("올해의 단짝"),
+    GIFT_SENTENCE("산타의 선고"),
+    SHARE_SUMMARY("판정 요약"),
+    GROUP_TABLE("단체 판정표"),
     ;
 
     companion object {
