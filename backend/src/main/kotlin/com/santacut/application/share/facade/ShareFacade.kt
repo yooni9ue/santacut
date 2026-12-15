@@ -5,6 +5,7 @@ import com.santacut.application.roast.result.RecapResult
 import com.santacut.application.share.command.CreateShareCommand
 import com.santacut.application.share.command.PublicShareCommand
 import com.santacut.application.share.command.RevokeShareCommand
+import com.santacut.application.share.result.PublicShareResult
 import com.santacut.application.share.result.ShareImageResult
 import com.santacut.application.share.result.ShareLinkResult
 import com.santacut.application.share.result.SharePageResult
@@ -62,6 +63,13 @@ class ShareFacade(
     @Transactional(readOnly = true)
     fun getPublicPage(command: PublicShareCommand): SharePageResult =
         SharePageResult(shareService.renderPage(ShareToken.from(command.token)), shareService.pagePolicy())
+
+    /** 남이 보는 공개 결과. 공유 당시 값과 개인정보를 거른 카드 덱을 프론트 공개 결과 화면에 준다. */
+    @Transactional(readOnly = true)
+    fun getPublicShare(command: PublicShareCommand): PublicShareResult {
+        val share = shareService.getPublic(ShareToken.from(command.token))
+        return PublicShareResult.of(share, shareService.publicDeckOf(share), shareService.linkOf(share))
+    }
 
     /** 공유 링크가 없거나 취소됐을 때 브라우저에 보여 줄 페이지. DB를 읽지 않는다. */
     fun getInactivePage(): SharePageResult = SharePageResult(shareService.renderInactivePage(), shareService.pagePolicy())

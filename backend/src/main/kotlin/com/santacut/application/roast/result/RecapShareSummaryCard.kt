@@ -30,5 +30,6 @@ data class RecapShareSummaryCard(
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.SHARE_SUMMARY, scoreText, top.rank, null, top.judgmentLabel(), verdict = verdictWord, title = typeTitle,
         deliveryLabel = deliveryLabel, details = listOfNotNull(headlineTitle, niceLabel, naughtyLabel, deliveryLabel),
+        headlineTitle = headlineTitle, niceLabel = niceLabel, naughtyLabel = naughtyLabel,
     )
 }

@@ -53,7 +53,7 @@ data class RecapVerdictCard(
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.VERDICT, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, verdictLine = verdictLine, deliveryEta = deliveryEta?.toString(), bands = bands.toDeckBands(), teaser = teaser,
-        bandPosition = bandPosition, deliveryNote = deliveryNote, giftEligible = giftEligible, deliveryLabel = deliveryLabel,
+        bandPosition = bandPosition, deliveryNote = deliveryNote, giftEligible = giftEligible, deliveryLabel = deliveryLabel, stamp = stamp,
     )
 
     companion object {

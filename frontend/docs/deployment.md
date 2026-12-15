@@ -39,13 +39,14 @@
 ```text
 브라우저 → Vercel 프론트 도메인
              ├─ 화면 → Next.js
-             └─ /v1/**, /s/**, Swagger
+             ├─ /s/{token} 공유 화면 → Next.js(서버에서 GET /v1/public/shares/{token})
+             └─ /v1/**, Swagger, 화면이 없는 /s/**(image.png, 글꼴)
                   → Next.js 외부 rewrite → AWS HTTPS 백엔드
 ```
 
 Axios는 상대 경로 `/v1`을 사용한다. 브라우저가 AWS API 도메인으로 직접 요청하지 않으므로 기존 쿠키·CSRF 흐름을 유지할 수 있다. 백엔드의 세션 쿠키는 Domain을 고정하지 않는 현재 설정을 유지하고, HTTPS 운영에서는 Secure를 사용한다.
 
-`BACKEND_ORIGIN`은 서버 빌드 설정이며 `NEXT_PUBLIC_` 접두사를 사용하지 않는다. 변경하면 재배포한다. Vercel 빌드에서 값이 없거나 HTTPS가 아니면 빌드를 중단한다. 로컬 개발·백엔드 없는 CI 테스트에서는 `http://127.0.0.1:8080`이 기본값이다.
+`BACKEND_ORIGIN`은 서버 빌드 설정이며 `NEXT_PUBLIC_` 접두사를 사용하지 않는다. 변경하면 재배포한다. 공유 화면(`/s/{token}`)은 요청이 올 때마다 서버에서 이 주소로 공유 JSON을 읽는다. 그래서 Vercel 런타임 환경 변수에도 같은 값이 있어야 한다. 빌드 때만 넣으면 런타임 요청이 `http://127.0.0.1:8080`으로 가서 실패한다. Vercel 빌드에서 값이 없거나 HTTPS가 아니면 빌드를 중단한다. 로컬 개발·백엔드 없는 CI 테스트에서는 `http://127.0.0.1:8080`이 기본값이다.
 
 공유 링크의 대표 공개 도메인을 프론트 도메인으로 사용할 경우 백엔드의 `APP_PUBLIC_BASE_URL`도 그 도메인에 맞춘다. Vercel production 배포 후 실제 AWS와 참가 등록·세션 유지·CSRF 쓰기·공유 페이지·분석 SSE 재연결을 확인한다. 현재 모의 단위 테스트와 UI E2E는 이 실배포 통합 검증을 대체하지 않는다.
 

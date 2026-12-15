@@ -141,7 +141,7 @@ class SecurityConfiguration(
         private val PUBLIC_PATHS = arrayOf(
             "/error", "/actuator/health/**", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
             "/v1/csrf", "/v1/regions", "/v1/nicknames/availability",
-            "/v1/participants", "/v1/participants/**", "/v1/rankings", "/s/**",
+            "/v1/participants", "/v1/participants/**", "/v1/rankings", "/v1/public/shares/*", "/s/**",
         )
         /**
          * 모든 응답의 기본 정책. Spring Security는 응답에 이미 Content-Security-Policy가 있으면 이 값을 쓰지 않는다.
