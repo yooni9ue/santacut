@@ -146,7 +146,8 @@ test("새 결과는 선물 판정 카드 아래에 리캡 덱을 카드 캐러�
   await openCard(page, /^09\s*결론$/);
   await expect(deck.getByLabel("카드 목차")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("09 / 09");
-  await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("결론");
+  // The summary poster has no kicker; its stamp band says what it is.
+  await expect(deck.locator(".flow-recap-stage .flow-concl-eyebrow")).toHaveText("2026 산타 장부 결산");
   // The share card itself says 착한 아이 and the arrival, so the saved PNG keeps them (owner report 2026-12-15).
   await expect(deck.locator(".flow-recap-stage").getByRole("heading", { name: "착한 아이" })).toBeVisible();
   await expect(deck.locator(".flow-recap-stage .flow-recap-delivery")).toHaveText("선물 도착 예정 12월 25일 새벽");
@@ -361,7 +362,7 @@ test("공유 이미지 글꼴을 못 받으면 깨진 PNG 대신 오류를 보�
 
 test("드문 한글이 든 카드에는 전체 글꼴을 불러온다", async ({ page }) => {
   const deck = recapDeck("uncommon-hangul");
-  deck.cards = deck.cards.map(card => card.kind === "CONCLUSION" ? { ...card, final_line: "뷁 테스트" } : card);
+  deck.cards = deck.cards.map(card => card.kind === "CONCLUSION" ? { ...card, title: "뷁 테스트" } : card);
   const exportFonts: string[] = [];
   page.on("request", request => { if (request.url().includes("/fonts/NotoSansKR-")) exportFonts.push(request.url()); });
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true } }));
@@ -485,19 +486,22 @@ function worstDeck(skin: "GIFT" | "COAL") {
           : { gift_eligible: true, delivery_label: "12월 25일 새벽 12:04" }),
         santa_memo: "내년에도 물음표 살포 보이면 산타가 제일 먼저 답장한다.",
         best_nice: { label: "약속발사대장상", quote, chip_text: "물음표 살포율 34% 기록함" }, worst_naughty: { label: "답장독촉대장상", quote, chip_text: "물음표 살포율 34% 기록함" },
+        // Longest TOP 3 rows: 12-character awards and chips, plus one quote-only row.
+        top_nice: [0, 1, 2].map(rank => ({ label: "약속발사대장상받은사람", quote, chip_text: rank === 1 ? null : "물음표 살포율 34% 기록함" })),
+        top_naughty: [0, 1, 2].map(rank => ({ label: "답장독촉대장상받은사람", quote, chip_text: rank === 2 ? null : "물음표 살포율 34% 기록함" })),
         highlights: [...conclusionCard(top).highlights, { label: "최장 말풍선", value: "126자" }, { label: "출석", value: "187일" }] };
       default: return card;
     }
   });
-  // Up to 15 server cards: extra one-number stat cards, then the deeds (gift deck 3 good + 2 naughty, coal deck 1 good + 3 naughty).
+  // Up to 18 server cards: extra one-number stat cards, then the deeds (gift deck 4 good + 4 naughty, coal deck 1 good + 4 naughty).
   const pick = (kind: string) => cards.filter(card => card.kind === kind);
   const deed = cards.find(card => card.kind === "REASON")!;
   const deeds = (side: "NICE" | "NAUGHTY", count: number) => Array.from({ length: count }, (_, index) => ({ ...deed,
     kind: side === "NAUGHTY" ? "CUT" : coal ? "KEEP" : "REASON", side, kicker: `${side === "NICE" ? "착한 짓" : "나쁜 짓"} ${index + 1}`,
     ...(index === 1 ? { quote: null } : {}) }));
   const soloStats = ["STYLE", "EMOJI", "LATE_REPLY"].map(stat => ({ ...pick("STAT")[0], stat, metric_key: stat.toLowerCase(), chart: null, ranking: undefined, details: ["이 방 참여자 12명 중 1위 · 지분 41%"] }));
-  const all = [...pick("NUMBERS"), ...pick("STAT"), ...soloStats, ...deeds("NICE", coal ? 1 : 3), ...deeds("NAUGHTY", coal ? 3 : 2), ...pick("PERSONA"), ...pick("VERDICT"), ...pick("CONCLUSION")]
-    .slice(0, 15).map((card, index) => ({ ...card, index }));
+  const all = [...pick("NUMBERS"), ...pick("STAT"), ...soloStats, ...deeds("NICE", coal ? 1 : 4), ...deeds("NAUGHTY", 4), ...pick("PERSONA"), ...pick("VERDICT"), ...pick("CONCLUSION")]
+    .slice(0, 18).map((card, index) => ({ ...card, index }));
   const scope = { file_message_count: 18_240_000, file_first_date: "2019-04-01", file_last_date: "2026-12-07", period_start: "2026-01-01", period_end: "2026-12-07",
     analyzed_message_count: 18_240_000, analyzed_self_count: 4_120_000, sampled: true, sampled_message_count: 12_000, sampled_self_count: 4_000 };
   return { ...recapDeck("worst", top), skin, gift_eligible: skin === "GIFT", delivery_sequence: skin === "GIFT" ? top.rank : null, scope, cards: all };
@@ -520,6 +524,13 @@ for (const skin of ["GIFT", "COAL"] as const) {
       const region = page.getByRole("region", { name: "팩폭 산타 카드" });
       const slides = ["COVER", ...deck.cards.map(card => card.kind)];
       await expect(region.locator(".flow-recap-top strong")).toContainText(`01 / ${slides.length}`);
+      // The gift deck is the longest one: cover plus 18 server cards, one progress segment and one contents row each.
+      if (skin === "GIFT") expect(slides).toHaveLength(19);
+      await expect(region.locator(".flow-recap-progress > *")).toHaveCount(slides.length);
+      const contents = region.getByRole("button", { name: "목차", exact: true });
+      await contents.click();
+      await expect(region.getByLabel("카드 목차").getByRole("button")).toHaveCount(slides.length);
+      await contents.click();
       for (const [index, kind] of slides.entries()) {
         if (index > 0) await region.getByRole("button", { name: "다음 →" }).click();
         await expect(region.locator(".flow-recap-top strong")).toContainText(`${String(index + 1).padStart(2, "0")} / `);

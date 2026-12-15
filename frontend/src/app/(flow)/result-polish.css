@@ -244,46 +244,14 @@
 .flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big::before { content: ""; position: absolute; z-index: -1; inset: -6px 4%; border-radius: 50%; background: radial-gradient(circle, #ffd16640 0, #ffd16614 55%, transparent 72%); }
 .flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big { isolation: isolate; z-index: 0; color: #ffd166; }
 
-/* Summary card (CONCLUSION): grade, score and rank, one good deed, one naughty deed, four numbers. It is the share PNG. */
-.flow-recap-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
-.flow-recap-copy .flow-recap-summary-score { flex: none; font-size: 13px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.flow-recap-summary-score b { font-family: 'Santa Headline', sans-serif; font-size: 26px; color: #d9362b; }
-.flow-recap-slots { display: grid; gap: 5px; }
-.flow-recap-slot { min-width: 0; padding: 6px 10px; border-radius: 10px; }
-.flow-recap-slot.is-nice { border: 2px solid #d9362b; background: #fff; color: #242424; }
-.flow-recap-slot.is-naughty { border: 2px solid #242424; background: #242424; color: #fff; }
-.flow-recap-copy .flow-recap-slot-head { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; line-height: 1.35; }
-.flow-recap-slot.is-nice .flow-recap-slot-head svg { color: #d9362b; }
-.flow-recap-copy .flow-recap-slot-body { margin-top: 2px !important; font-size: 15px; font-weight: 900; line-height: 1.35; }
-.flow-recap-copy .flow-recap-slot-body.is-quote::before { content: "“"; }
-.flow-recap-copy .flow-recap-slot-body.is-quote::after { content: "”"; }
-.flow-recap-card.is-conclusion .flow-recap-copy { gap: 5px; padding-top: 4px; }
-.flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { font-size: clamp(26px, 9cqi, 36px); }
-.flow-recap-card.is-conclusion .flow-recap-highlights dd { font-size: 15px; }
 /* 착한 아이 / 나쁜 아이 and the arrival on the verdict and summary cards (owner report 2026-12-15). */
 .flow-recap-copy .flow-recap-kid.is-gift { color: #d9362b; }
-.flow-recap-summary-head .flow-recap-kid { font-size: clamp(30px, 10cqi, 40px); line-height: 1.1; }
-.flow-recap-copy .flow-recap-summary-grade { color: #9a6b12; font-size: 15px; font-weight: 800; line-height: 1.3; }
-.flow-recap-card.is-coal .flow-recap-copy .flow-recap-summary-grade { color: #3a3835; }
 .flow-recap-copy .flow-recap-delivery.is-compact b { font-size: 14px; }
 @container recap (max-width: 340px) {
- .flow-recap-summary-head .flow-recap-kid { font-size: 28px; }
- .flow-recap-copy .flow-recap-summary-grade { font-size: 13px; line-height: 1.25; }
  .flow-recap-copy .flow-recap-delivery.is-compact { line-height: 1.25; }
  .flow-recap-copy .flow-recap-delivery.is-compact b { font-size: 13px; }
- /* Room for 착한 아이 and the arrival on the 320px share card: the four numbers sit in one row. */
- .flow-recap-card.is-conclusion .flow-recap-highlights { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
- .flow-recap-card.is-conclusion .flow-recap-highlights > div { padding: 3px 4px; }
- .flow-recap-card.is-conclusion .flow-recap-highlights dt { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
  .flow-recap-art.is-side { flex-basis: 96px; height: 96px; }
  .flow-recap-side { font-size: 12px; padding: 4px 9px 4px 7px; }
- .flow-recap-card.is-conclusion .flow-recap-copy { gap: 3px; }
- .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-band { font-size: 24px; }
- .flow-recap-summary-score b { font-size: 22px; }
- .flow-recap-slot { padding: 4px 8px; }
- .flow-recap-copy .flow-recap-slot-head { font-size: 11px; }
- .flow-recap-copy .flow-recap-slot-body { font-size: 13px; }
- .flow-recap-card.is-conclusion .flow-recap-highlights dd { font-size: 13px; }
  .flow-recap-road li { padding: 3px 8px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -378,4 +346,57 @@
 }
 @media (prefers-reduced-motion: reduce) {
  .flow-recap-card.is-staged .flow-recap-gauge-fill, .flow-recap-card.is-staged .flow-recap-gauge-me { animation: none !important; }
+}
+
+/*
+ * Summary card (CONCLUSION) as a year-end poster, the share PNG (owner report 2026-12-15 "결론 아예 새롭게"): a red (gift) or charcoal
+ * (coal) stamp band with score and grade, the 착한 짓 and 나쁜 짓 TOP 3 side by side (ribbon vs coal, cream vs charcoal), then a ledger of
+ * character, rank and arrival. Sizes use cqi so the 274px screen card and the 340px export copy keep the same proportions.
+ */
+.flow-recap-card.is-conclusion { border-color: #dcc7a8; background: #fbf3e4; }
+.flow-recap-card.is-conclusion .flow-recap-card-top span:last-child { color: #8a6d4a; font-size: 10px; letter-spacing: .14em; }
+.flow-recap-card.is-conclusion .flow-recap-copy { justify-content: flex-start; gap: 9px; padding-top: 10px; padding-bottom: 8px; }
+.flow-recap-card.is-conclusion .flow-recap-card-bottom { border-top-color: #e5d5bd; background: #f5e9d4; color: #6e5638; letter-spacing: .08em; font-weight: 700; }
+.flow-concl-head { margin: 0 -18px; padding: 9px 18px 11px; background: #c8281f; color: #fff6e6; box-shadow: inset 0 -4px 0 #9e1c15; }
+.flow-concl-head.is-coal { background: #26231f; box-shadow: inset 0 -4px 0 #0f0e0d; }
+.flow-recap-copy .flow-concl-eyebrow { font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .16em; opacity: .85; }
+.flow-concl-stamp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
+.flow-recap-copy .flow-concl-head .flow-concl-stamp { flex: none; padding: 3px 9px 4px; border: 3px solid currentColor; border-radius: 7px; color: #fff6e6; font-size: clamp(28px, 11.5cqi, 40px); line-height: 1; white-space: nowrap; transform: rotate(-4deg); }
+.flow-recap-copy .flow-concl-score { min-width: 0; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flow-concl-score b { color: #ffe08a; font-family: 'Santa Headline', sans-serif; font-size: clamp(28px, 11cqi, 40px); font-weight: 700; }
+.flow-concl-head.is-coal .flow-concl-score b { color: #fff6e6; }
+.flow-concl-score span { margin-left: 2px; font-size: 13px; font-weight: 800; }
+.flow-recap-copy .flow-concl-grade { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 9px; font-size: 14px; font-weight: 900; line-height: 1.25; }
+.flow-concl-grade em { flex: none; padding: 2px 8px; border-radius: 999px; background: #ffffff2b; font-size: 11px; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.flow-concl-ledger { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+.flow-concl-col { display: flex; flex-direction: column; min-width: 0; padding: 0 8px 8px; border: 2px solid #c8281f; border-radius: 10px; background: #fffdf8; color: #26231f; overflow: hidden; }
+.flow-concl-col.is-naughty { border-color: #26231f; background: #2f2b27; color: #f4efe6; }
+.flow-concl-col-head { display: flex; align-items: center; gap: 4px; margin: 0 -8px 7px; padding: 5px 8px; background: #c8281f; color: #fff6e6; font-size: clamp(12px, 4.2cqi, 14px); font-weight: 900; line-height: 1.2; white-space: nowrap; }
+.flow-concl-col.is-naughty .flow-concl-col-head { background: #161412; }
+.flow-concl-col-head svg { flex: none; width: 14px; height: 14px; }
+.flow-concl-col-head b { letter-spacing: .04em; }
+.flow-concl-rows { display: grid; flex: 1; align-content: space-evenly; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.flow-concl-rows li { display: grid; grid-template-columns: 1.1em minmax(0, 1fr); gap: 4px; align-items: start; }
+.flow-concl-rows li > b { color: #c8281f; font-family: 'Santa Headline', sans-serif; font-size: clamp(17px, 6cqi, 21px); line-height: 1; }
+.flow-concl-col.is-naughty .flow-concl-rows li > b { color: #b9b0a3; }
+.flow-concl-rows strong { display: block; font-size: clamp(12px, 4.4cqi, 15px); font-weight: 900; line-height: 1.25; word-break: keep-all; }
+.flow-concl-rows span { display: block; max-height: 2.6em; margin-top: 1px; overflow: hidden; font-size: clamp(11px, 3.8cqi, 13px); font-weight: 600; line-height: 1.3; opacity: .8; word-break: keep-all; }
+.flow-concl-rows span.is-quote { display: none; font-style: italic; font-weight: 500; }
+.flow-concl-rows span.is-quote::before { content: "“"; }
+.flow-concl-rows span.is-quote::after { content: "”"; }
+@container recap (min-width: 301px) { .flow-concl-rows span.is-quote { display: block; } }
+.flow-recap-copy .flow-concl-empty { margin-block: auto !important; padding: 4px 0 2px; font-size: 12px; font-weight: 700; line-height: 1.4; opacity: .75; }
+.flow-concl-facts { display: grid; margin: 0; border-top: 2px solid #26231f; }
+.flow-concl-facts > div { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed #d6c2a3; }
+.flow-concl-facts dt { color: #8a6d4a; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.flow-concl-facts dd { min-width: 0; margin: 0; color: #26231f; font-size: clamp(13px, 4.2cqi, 14px); font-weight: 800; line-height: 1.3; word-break: keep-all; }
+.flow-recap-copy .flow-concl-facts .flow-recap-delivery b { color: #c8281f; font-size: clamp(13px, 4.2cqi, 14px); line-height: 1.3; }
+.flow-recap-copy .flow-concl-facts .is-coal .flow-recap-delivery b { color: #26231f; }
+@container recap (max-width: 300px) {
+ .flow-recap-card.is-conclusion .flow-recap-copy { gap: 7px; padding-top: 8px; }
+ .flow-concl-head { padding-block: 7px 9px; }
+ .flow-concl-col { padding: 0 6px 6px; }
+ .flow-concl-col-head { margin: 0 -6px 6px; padding: 4px 6px; font-size: 11px; }
+ .flow-concl-rows { gap: 5px; }
+ .flow-concl-facts > div { padding: 4px 0; }
 }

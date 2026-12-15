@@ -115,3 +115,26 @@ test("a summary card saved before deed slots gets them from the deck's first goo
   expect(fromServer.best_nice).toBeNull();
   expect(fromServer.worst_naughty).toEqual({ label: "서버", quote: null, chip_text: "3번" });
 });
+
+test("TOP 3 lists on the summary card: the server's lists win, else the deck's first three deeds per side, else the summary slot", async () => {
+  const conclusion = { ...top, index: 9, kind: "CONCLUSION", verdict: "착한 아이", passed: true, grade: "g", grade_code: "SCRAPED_THROUGH", band_tag: "t", band_position: 2, title: "t", archetype_code: "a", archetype_name: "a",
+    type_percent: null, hero_quote: null, hero_chip_text: null, final_line: "f", cut_distance: "+1", friend_call: "c" } as RecapCard;
+  // Eight deed cards (4 good, 4 naughty); KEEP is good and an explicit side wins over the kind.
+  const deed = (index: number, kind: string, label: string, side?: string) => ({ ...top, index, kind, ordinal: index, quote: null, chip_text: `${label} 칩`, label, line: null, dim_tag: null, side }) as RecapCard;
+  const deeds = [deed(0, "REASON", "착1"), deed(1, "KEEP", "착2"), deed(2, "CUT", "나1"), deed(3, "REASON", "착3"), deed(4, "CUT", "나2"), deed(5, "REASON", "착4"), deed(6, "CUT", "나3"), deed(7, "REASON", "나4", "NAUGHTY")];
+  const load = async (cards: RecapCard[]) => {
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async config => ({ config, status: 200, statusText: "OK", headers: {}, data: { ...recap, cards } }));
+    return (await getMyRecap())!.cards.find(card => card.kind === "CONCLUSION") as Extract<RecapCard, { kind: "CONCLUSION" }>;
+  };
+  const fromDeck = await load([...deeds, conclusion]);
+  expect(fromDeck.top_nice?.map(slot => slot.label)).toEqual(["착1", "착2", "착3"]);
+  expect(fromDeck.top_naughty?.map(slot => slot.label)).toEqual(["나1", "나2", "나3"]);
+  expect(fromDeck.top_nice?.[0]).toEqual({ label: "착1", quote: null, chip_text: "착1 칩" });
+  const server = { label: "서버", quote: "말", chip_text: null };
+  const fromServer = await load([...deeds, { ...conclusion, top_nice: [server, server, server, server], top_naughty: [] } as RecapCard]);
+  expect(fromServer.top_nice).toEqual([server, server, server]);
+  expect(fromServer.top_naughty).toEqual([]);
+  const slotOnly = await load([{ ...conclusion, best_nice: server, worst_naughty: null } as RecapCard]);
+  expect(slotOnly.top_nice).toEqual([server]);
+  expect(slotOnly.top_naughty).toEqual([]);
+});
