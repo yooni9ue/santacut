@@ -12,6 +12,7 @@ import com.santacut.domain.analysis.model.ScoringAttempt
 import com.santacut.domain.analysis.model.ScoringFailure
 import com.santacut.domain.analysis.service.AnalysisJobService
 import com.santacut.domain.analysis.service.AssessmentService
+import com.santacut.domain.analysis.service.ScoreCacheService
 import com.santacut.domain.dossier.model.DossierDraft
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
@@ -42,6 +43,7 @@ import kotlin.concurrent.withLock
 class HeldJobRunner(
     private val analysisJobService: AnalysisJobService,
     private val assessmentService: AssessmentService,
+    private val scoreCacheService: ScoreCacheService,
     private val dossierService: DossierService,
     private val roastService: RoastService,
     private val recapReportService: RecapReportService,
@@ -149,6 +151,12 @@ class HeldJobRunner(
      */
     fun assessmentScoredAlike(attempt: ScoringAttempt): Assessment? = transaction.call { assessmentService.findScoredAlike(attempt.digestHash) }
 
+    /**
+     * 같은 채점 입력으로 처음 받은 점수([com.santacut.domain.analysis.model.ScoreCache])로 만든 채점 결과. 없으면 null이다(채점 AI를 부른다).
+     * 참가자를 지워 [assessmentScoredAlike]로 찾을 평가가 없어도 남아 있어, 다시 가입해 같은 파일을 올려도 같은 총점이 나온다.
+     */
+    fun cachedScore(attempt: ScoringAttempt): ScoredAssessment? = transaction.call { scoreCacheService.findScored(attempt) }
+
     private fun completeWith(
         attempt: ScoringAttempt,
         dossier: DossierDraft?,
@@ -160,6 +168,7 @@ class HeldJobRunner(
         val completedAt = clock.instant()
         if (analysisJobService.freezeIfSeasonClosed(job, completedAt)) return@call null
         val assessment = recordAssessment(job, completedAt)
+        scoreCacheService.remember(attempt.digestHash, assessment, completedAt)
         dossierService.record(assessment, dossier, completedAt)
         roastService.recordPending(assessment, fallback, completedAt, reportPlanned)
         analysisJobService.succeed(job, assessment.id, completedAt, attempt.digestHash)
@@ -250,6 +259,7 @@ class HeldJobRunner(
             return null
         }
         val assessment = assessmentService.reuse(job, previousAssessmentId, now)
+        scoreCacheService.remember(digestHash, assessment, now)
         dossierService.reuse(previousAssessmentId, assessment, dossier, now)
         val carryReport = recapReportService.isEnabled()
         if (roast != null) {

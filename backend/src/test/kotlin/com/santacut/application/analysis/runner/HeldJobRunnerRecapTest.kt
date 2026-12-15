@@ -10,6 +10,7 @@ import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.IdempotencyKey
 import com.santacut.domain.analysis.service.AnalysisJobService
 import com.santacut.domain.analysis.service.AssessmentService
+import com.santacut.domain.analysis.service.ScoreCacheService
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.model.RoastDraft
@@ -43,7 +44,7 @@ class HeldJobRunnerRecapTest {
     private val recapReportService = mock(RecapReportService::class.java)
     private val eventPublisher = mock(ApplicationEventPublisher::class.java)
     private val runner = HeldJobRunner(
-        analysisJobService, mock(AssessmentService::class.java), mock(DossierService::class.java), roastService,
+        analysisJobService, mock(AssessmentService::class.java), mock(ScoreCacheService::class.java), mock(DossierService::class.java), roastService,
         recapReportService, mock(RankingService::class.java), TransactionRunner(TransactionTemplate(NoTransactions)), eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC),
     )
     private val participantId = UUID.randomUUID()

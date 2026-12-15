@@ -199,7 +199,7 @@ Response ◀──from()──── Result ◀──from()── Model
 | 공유 링크 | `shares` | 참가자, 순위 스냅숏 |
 | 산타 조서 | `dossiers` | 참가자, 평가 |
 | 팩폭 결과 | `roasts` | 참가자, 평가 |
-| 독립 행 | `prompts`, `ranking_refresh`, `result_populations`, `ai_usage_days` | 없음 |
+| 독립 행 | `prompts`, `ranking_refresh`, `result_populations`, `ai_usage_days`, `score_caches` | 없음 |
 
 - 분석 작업과 업로드 원본도 id로 잇는다. 둘을 `@OneToOne`으로 묶으면 역방향 1:1은 바이트코드 향상 없이 LAZY가 되지 않아 작업을 읽을 때마다 최대 20MB 원본까지 읽는다. `orphanRemoval`도 지우기 전에 원본을 읽는다.
 - 애그리거트 안에 연관관계를 새로 둘 때는 `fetch = FetchType.LAZY`로 두고, 함께 필요한 화면에서는 fetch join 쿼리로 한 번에 읽는다.

@@ -4,6 +4,7 @@ import com.santacut.application.global.TransactionRunner
 import com.santacut.domain.analysis.model.ScoringAttempt
 import com.santacut.domain.analysis.service.AnalysisJobService
 import com.santacut.domain.analysis.service.AssessmentService
+import com.santacut.domain.analysis.service.ScoreCacheService
 import com.santacut.domain.dossier.service.DossierService
 import com.santacut.domain.ranking.service.RankingService
 import com.santacut.domain.roast.service.RecapReportService
@@ -32,7 +33,7 @@ class HeldJobRunnerSeasonTest {
     private val recapReportService = mock(RecapReportService::class.java)
     private val transaction = TransactionRunner(TransactionTemplate(NoTransactions))
     private val runner = HeldJobRunner(
-        analysisJobService, mock(AssessmentService::class.java), mock(DossierService::class.java), roastService,
+        analysisJobService, mock(AssessmentService::class.java), mock(ScoreCacheService::class.java), mock(DossierService::class.java), roastService,
         recapReportService, mock(RankingService::class.java), transaction, mock(ApplicationEventPublisher::class.java), Clock.fixed(NOW, ZoneOffset.UTC),
     )
 

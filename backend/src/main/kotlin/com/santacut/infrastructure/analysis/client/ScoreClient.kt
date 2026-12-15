@@ -54,13 +54,15 @@ class ScoreClient(
 
     /**
      * [systemPrompt]를 시스템 메시지로, [chunk]의 번호 붙인 대화문을 사용자 메시지로 보낸다.
+     * 같은 입력의 점수가 덜 흔들리게 온도는 0으로 둔다([DETERMINISTIC_TEMPERATURE], 공통 설정 0.1보다 이 호출이 우선한다). Spring AI의 Gemini 옵션은 seed를 받지 않아 고정 seed는 쓰지 않는다.
+     * 그래도 모델 답은 완전히 같지 않을 수 있으므로, 같은 입력의 점수를 고정하는 일은 점수 캐시([com.santacut.domain.analysis.model.ScoreCache])가 한다.
      * 제공자가 요청 한도, 서버 오류, 시간 초과, 설정 오류(API 키·권한·모델 이름)로 막으면 [ScoreAnswer.providerUnavailable]이다.
      * 그 밖의 호출 오류는 그대로 던진다.
      */
     fun requestAnswer(chunk: ScoringChunk, systemPrompt: String): ScoreAnswer =
         try {
             answerOf(
-                chatClient.prompt().options(GoogleGenAiChatOptions.builder().responseSchema(ScoreResponseSchema.JSON))
+                chatClient.prompt().options(GoogleGenAiChatOptions.builder().responseSchema(ScoreResponseSchema.JSON).temperature(DETERMINISTIC_TEMPERATURE))
                     .system(systemPrompt).user(ScoreModelInput.from(chunk).toText()).call().chatResponse(),
             )
         } catch (exception: RuntimeException) {
@@ -136,6 +138,7 @@ class ScoreClient(
 
     companion object {
         private const val MAX_RESPONSE_LENGTH = 100_000
+        private const val DETERMINISTIC_TEMPERATURE = 0.0
         private const val SUFFICIENT_FIELD = "sufficient"
         private const val LEGACY_SCORES_FIELD = "scores"
         private const val LEGACY_EVIDENCE_FIELD = "evidence"
