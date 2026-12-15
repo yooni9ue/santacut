@@ -97,7 +97,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 | 경로 | 용도 |
 | --- | --- |
 | `/v1/**` | API |
-| `/s/**` | 공개 공유 페이지와 이미지 |
+| `/s/**` | 공개 공유 이미지·글꼴. `/s/{token}` 페이지는 프론트 화면이 먼저 받고, 프론트에 화면이 없는 경로만 백엔드로 넘긴다(`fallback` rewrite, 2026-12-15) |
 | `/swagger-ui/**`, `/swagger-ui.html`, `/v3/**` | API 문서 |
 
 분석 제출에 쓰는 `Idempotency-Key` 헤더도 CORS 허용 헤더에 있어서 API 주소로 바로 보내도 된다. 그래도 서드파티 쿠키 차단을 피하려면 이 프록시를 쓰는 편이 낫다.
@@ -141,7 +141,8 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 | GET | `/v1/rankings` | - | - | 랭킹 50명씩(cursor 페이지네이션) |
 | POST | `/v1/shares` | 필요 | 필요 | 공유 링크 생성·재사용 |
 | DELETE | `/v1/shares/{token}` | 필요 | 필요 | 공유 링크 폐기 (`204`) |
-| GET | `/s/{token}` | - | - | 공개 공유 HTML 페이지 |
+| GET | `/v1/public/shares/{token}` | - | - | 공유 링크에 고정한 결과와 카드 덱(JSON, 2026-12-15 추가) |
+| GET | `/s/{token}` | - | - | 공개 공유 HTML 페이지(프론트 배포에서는 프론트 화면이 받는다) |
 | GET | `/s/{token}/image.png` | - | - | 공개 공유 이미지(1200×630) |
 
 `/v1/admin/prompts/**` 세 개는 dev 전용 운영 도구다. `X-Admin-Token` 헤더로만 열리고(없거나 틀리면 `401`), 운영 서버에는 없다(`404`). 화면은 부르지 않으며, dev OpenAPI로 타입을 만들 때도 뺀다.
@@ -1063,6 +1064,25 @@ type RecapResponse = {
 - 예전 링크(카드를 저장하기 전에 만든 링크)와 팩폭 문장이 없는 결과의 링크: 지금까지처럼 요약 페이지가 뜨고 PNG와 상세 요약은 「자세한 결과 보기」 안에 있다. 같은 결과로 다시 공유하면 같은 토큰에 카드가 채워진다.
 - 요청 본문과 응답 형식은 바뀌지 않는다. 카드 내용은 서버가 만들며 프론트가 보내지 않는다. 카드에는 AI 문장과 서버 숫자만 들어가고 원문 대화, 상대 말, 참가자 목록은 들어가지 않는다.
 - **프론트 안내 필요:** 링크를 가진 사람은 누구나 리캡 카드 전체를 볼 수 있다. 공유 버튼이나 공유 시트 근처에 "링크를 받은 사람은 리캡 카드를 모두 볼 수 있어요" 같은 안내를 넣는다. 링크를 끄려면 `DELETE /v1/shares/{token}`이다.
+
+#### 공유 링크 JSON `GET /v1/public/shares/{token}`(2026-12-15)
+
+프론트 공유 화면(`frontend/src/app/(flow)/s/[token]/page.tsx`)은 이 응답을 읽어 결과 화면과 같은 카드로 그린다. 인증과 CSRF는 필요 없고, 응답에는 `Cache-Control: no-store`가 붙는다. 링크가 없거나 취소됐거나 토큰 꼴이 틀리면 `Accept`와 상관없이 `404 SHARE_NOT_FOUND` JSON이 온다.
+
+| 필드 | 뜻 |
+| --- | --- |
+| `nickname`, `score_text`, `rank`, `tied`, `verdict`, `comment` | 공유 당시 결과 |
+| `eta_date` | 도착 예정일(`Asia/Seoul`, `yyyy-MM-dd`). 남이 보는 화면이라 시각은 없다 |
+| `stage` | `PREVIEW` 또는 `FINAL` |
+| `archetype_name`, `top_percent` | 유형 이름과 상위 %. 없으면 `null` |
+| `quote` | 본인이 `include_quote`를 켰을 때만 온다. 아니면 `null` |
+| `shared_at` | 공유 시각(UTC ISO-8601) |
+| `skin` | 덱 스킨(`GIFT`·`COAL`). 덱이 없으면 `null` |
+| `cards` | 저장된 덱 카드 배열. 키는 snake_case이고, 이름이 `GET /v1/me/recap` 카드 필드와 같은 자리가 많다. 덱을 저장하기 전 링크나 1판 덱이면 `null` |
+| `url`, `image_url` | 공개 페이지 주소와 OG 이미지(1200×630) 주소 |
+
+- 카드는 서버가 거른 뒤 내보낸다. 정확한 시각인 `delivery_eta`는 빼고, `delivery_label`은 `12월 25일`처럼 날짜만 남긴다. 최종 선고(`GIFT_SENTENCE`)와 판결 요약(`SHARE_SUMMARY`)의 `details`에는 시각이 들어 있어서 뺀다. 장면 카드에는 처음부터 본인 줄만 저장된다. 상대 말은 어느 카드에도 없다.
+- 카드 내용 21판(`RecapDeck.REVISION`)부터는 심판 덱 카드에 결과 화면이 그리는 구조 값도 저장한다. `items`, `excluded`, `weight_sum`, `formula`, `titles`, `message_count`, `lines`, `months`, `hours`, `exchange_count`, `median_reply_minutes`, `headline_title`, `nice_label`, `naughty_label`, `rows`, `basis`, `stamp`다. 20판 이하 링크에는 이 값이 없어서 화면이 그 자리를 숨긴다. 주인이 다시 공유하면 같은 토큰에 21판으로 다시 저장된다.
 
 공개 페이지는 메인과 같은 흰색·먹색·빨강과 손글씨 제목을 쓴다. 응답에는 `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `Content-Security-Policy`(인라인 스크립트는 해시로만 허용, 글꼴은 공개 출처의 `/fonts`, 이미지는 같은 출처)가 붙는다. 이 HTML은 백엔드 템플릿이므로 변경 반영에는 백엔드 배포가 필요하다.
 

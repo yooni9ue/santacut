@@ -24,5 +24,6 @@ data class RecapActivityCard(
 
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.ACTIVITY, scoreText, top.rank, null, top.judgmentLabel(), title = bigValue, bigValue = bigValue, details = listOf(bigLabel),
+        months = months.map(RecapMonthCount::toDeck), hours = hours.map(RecapHourCount::toDeck),
     )
 }

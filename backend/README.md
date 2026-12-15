@@ -758,6 +758,13 @@ sequenceDiagram
 | 농담 빼고 보기 | 없앴다. `share_text_mild`, `stamp_mild`, `verdict_mild`는 응답·저장·작가 출력에서 빠졌다 |
 | 공유 | `POST /v1/shares`가 리캡 덱을 `shares.recap_json`에 `{"version":2,...}`로 고정하고, `/s/{token}`이 새 카드를 순위 바와 함께 그린다. 그 전에 저장한 1판 덱은 옛 카드(판정·팩폭·쪽지·줄거리·유형·항목 막대) 그대로 그린다. 저장 JSON은 판부터 읽고, 모르는 판이면 요약 화면, 모르는 카드 종류는 그 카드만 건너뛴다. `/s/{token}/image.png`는 1200×630 PNG이고 `DELETE /v1/shares/{token}`으로 끈다 |
 
+### 공유 링크 JSON(2026-12-15)
+
+- `GET /v1/public/shares/{token}`을 더했다. 고정된 결과(점수·순위·판정·유형·도착 예정일)와 저장 덱 카드를 JSON으로 준다. 프론트는 이 값으로 공유 링크를 결과 화면과 같은 카드로 그린다. 인증이 필요 없고 `Cache-Control: no-store`다. 링크가 없거나 취소됐으면 `404 SHARE_NOT_FOUND`다.
+- 카드는 내보내기 전에 거른다(`RecapDeckCard.forPublic`). 정확한 도착 시각(`delivery_eta`)은 빼고 `delivery_label`에는 날짜만 남긴다. `GIFT_SENTENCE`·`SHARE_SUMMARY`의 `details`에는 시각이 들어 있어서 뺀다. 도착 예정일은 `eta_date`(날짜)로만 준다. 한마디(`quote`)는 `include_quote`일 때만 온다.
+- 공유 덱 카드 내용을 21판(`RecapDeck.REVISION`)으로 올렸다. 심판 덱 카드가 화면에 필요한 구조 값(점수 항목, 칭호 표, 본인 장면 줄, 월·시간대 막대, 판결표 줄 등)도 함께 저장한다. 1판 덱과 덱 없는 링크의 `cards`는 `null`이다. 20판 덱은 그대로 읽고, 주인이 다시 공유하면 21판으로 다시 만든다.
+- 기존 `/s/{token}` HTML과 `/s/{token}/image.png`는 바뀌지 않았다. 프론트 배포에서는 `/s/{token}`을 프론트 화면이 먼저 받는다.
+
 ### 다음 작업(예정)
 
 - **올해의 하루(`DAY`) 카드**: 명세의 선택 카드다. 근거 카드가 넷 이하이고 가장 바쁜 날에 본인 근거 줄이 있을 때만 넣는다. 아직 만들지 않았다.
@@ -799,6 +806,7 @@ sequenceDiagram
 | GET | `/v1/rankings` | 랭킹 50명씩(cursor) | 공개 |
 | POST | `/v1/shares` | 공유 링크 생성·재사용 | 세션 · CSRF |
 | DELETE | `/v1/shares/{token}` | 공유 링크 폐기 (`204`) | 세션 · CSRF |
+| GET | `/v1/public/shares/{token}` | 공유 링크의 고정 결과와 카드 덱(JSON) | 공개 |
 | GET | `/s/{token}` | 공개 공유 HTML | 공개 |
 | GET | `/s/{token}/image.png` | 공개 공유 이미지 | 공개 |
 

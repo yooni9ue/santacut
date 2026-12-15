@@ -14,10 +14,14 @@ const nextConfig: NextConfig = {
       throw new Error("Vercel의 BACKEND_ORIGIN은 HTTPS 주소여야 합니다.");
     }
     const backendOrigin = origin.origin;
-    return ["/v1/:path*", "/s/:path*", "/swagger-ui/:path*", "/swagger-ui.html", "/v3/:path*"].map((source) => ({
-      source,
-      destination: `${backendOrigin}${source}`,
-    }));
+    const proxy = (source: string) => ({ source, destination: `${backendOrigin}${source}` });
+    // /s/{token} is the frontend share page (app/(flow)/s/[token]); the rest of /s/ (image.png, fonts) still comes from the backend.
+    // fallback rewrites run after dynamic routes, so only paths without a page reach the backend.
+    return {
+      beforeFiles: [],
+      afterFiles: ["/v1/:path*", "/swagger-ui/:path*", "/swagger-ui.html", "/v3/:path*"].map(proxy),
+      fallback: [proxy("/s/:path*")],
+    };
   },
   cacheComponents: true,
   partialPrefetching: true,

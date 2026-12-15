@@ -16,7 +16,13 @@ const KIND_NAME: Record<JudgmentKind, string> = {
   JUDGMENT: "산타의 판정", NICE_TOP: "착한 짓 1위", NAUGHTY_TOP: "나쁜 짓 1위", SCORE_BREAKDOWN: "점수 계산서", ROOM_TITLES: "방 안 칭호",
   SCENE_OF_YEAR: "올해의 장면", ACTIVITY: "올해의 활동", RELATION: "올해의 단짝", GIFT_SENTENCE: "최종 선고", SHARE_SUMMARY: "판결 요약", GROUP_TABLE: "우리 방 판결표",
 };
-export const judgmentCardName = (card: JudgmentCard) => KIND_NAME[card.kind];
+export function judgmentCardName(card: JudgmentCard, deck: JudgmentCard[] = []): string {
+  if (card.kind !== "NICE_TOP" && card.kind !== "NAUGHTY_TOP") return KIND_NAME[card.kind];
+  const at = deck.indexOf(card);
+  if (at < 0) return KIND_NAME[card.kind];
+  const ordinal = deck.slice(0, at + 1).filter(item => item.kind === card.kind).length;
+  return `${card.kind === "NICE_TOP" ? "착한 짓" : "나쁜 짓"} ${ordinal}위`;
+}
 /** Cards that carry the share toggles (이름 가리기, 인용문 숨기기). */
 export const isShareCard = (card: JudgmentCard) => card.kind === "SHARE_SUMMARY" || card.kind === "GROUP_TABLE";
 
@@ -229,8 +235,8 @@ export function JudgmentFace({ card, tone, options, deck = [] }: { card: Judgmen
   const side = card.kind === "NICE_TOP" ? "NICE" : card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
   return <>
     <div className="flow-recap-card-top"><span>산타컷</span><span>{card.kind === "SHARE_SUMMARY" || card.kind === "GROUP_TABLE" ? "santacut.me ✳" : "산타 심판 2026"}</span></div>
-    {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{judgmentCardName(card)}</span></p>
-      : <p className="flow-recap-kicker">{judgmentCardName(card)}</p>}
+    {side ? <p className={`flow-recap-kicker flow-recap-side is-${side.toLowerCase()}`}><SideMark side={side} /><span>{judgmentCardName(card, deck)}</span></p>
+      : <p className="flow-recap-kicker">{judgmentCardName(card, deck)}</p>}
     <div className="flow-recap-copy flow-judge-copy"><Body card={card} tone={tone} options={options} deck={deck} /></div>
     <p className="flow-recap-card-bottom">SANTA CUT · 착한 아이·나쁜 아이 심판 2026</p>
   </>;

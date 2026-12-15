@@ -17,5 +17,6 @@ data class RecapGroupTableCard(override val index: Int, val rows: List<RecapGrou
     override fun toDeckCard(top: RecapTopResult, scoreText: String): RecapDeckCard = RecapDeckCard(
         index, RecapDeckKind.GROUP_TABLE, scoreText, top.rank, null, top.judgmentLabel(), title = "${rows.size}명",
         details = rows.map { row -> "${row.speaker} · ${row.verdictWord} · ${row.scoreText} · ${row.typeTitle}" } + listOf(basis),
+        rows = rows.map(RecapGroupRow::toDeck), basis = basis,
     )
 }

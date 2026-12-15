@@ -4,7 +4,7 @@ import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
 
 /**
- * 심판 덱 2·3번 착한 짓·나쁜 짓 대표 카드. 덱 2판의 첫 착한 짓·나쁜 짓 근거 카드에서 옮긴다. 인용문은 실제 보낸 시각이 있는 본인 말풍선만 싣는다.
+ * 심판 덱 착한 짓·나쁜 짓 근거 카드. 덱 2판의 각 쪽 앞 두 근거 카드에서 옮긴다. 인용문은 실제 보낸 시각이 있는 본인 말풍선만 싣는다.
  *
  * @property kind [RecapCardKind.NICE_TOP] 또는 [RecapCardKind.NAUGHTY_TOP]
  * @property label 상 이름

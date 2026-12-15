@@ -63,6 +63,25 @@ import java.time.format.DateTimeFormatter
  * @property topNaughty 결론 카드의 나쁜 짓 요약 목록(덱 순서로 많아야 세 개, 카드 내용 19판). 결론 카드가 아니거나 이 필드 전에 공유했으면 null이다.
  * @property giftEligible 판정·결론 카드의 선물 여부(착한 아이면 true, 카드 내용 18판). 이 필드 전에 공유했으면 null이고 그때는 [passed]를 쓴다.
  * @property deliveryLabel 판정·결론 카드의 선물 도착 표시(한국 시각, 날짜·때 이름·시분, 카드 내용 18판). 컷 아래이거나 순위 계산 전이거나 이 필드 전에 공유했으면 null이다.
+ *   남이 보는 공개 결과 응답에는 날짜만 싣는다([forPublic]).
+ * @property stamp 판정 카드(옛 덱)의 도장 문구(카드 내용 21판). 이 필드 전에 공유했으면 null이다.
+ * 아래는 심판 덱 카드가 본인 결과 화면과 같은 모양으로 그려지도록 싣는 구조 값이다(카드 내용 21판). 이 필드 전에 공유했으면 모두 null이고, 그때는 [title]과 [details]만 있다.
+ * @property items 점수 내역 카드의 항목 줄
+ * @property excluded 점수 내역 카드에서 근거가 모자라 뺀 항목
+ * @property weightSum 점수 내역 카드의 넣은 항목 가중치 합
+ * @property formula 점수 내역 카드의 계산식 표시
+ * @property titles 방 칭호 카드의 본인 칭호 순위
+ * @property messageCount 올해의 장면 카드의 그날 방 말풍선 수
+ * @property lines 올해의 장면 카드의 본인 대화 줄. 상대 줄은 싣지 않는다.
+ * @property months 활동 카드의 달별 본인 말풍선 수
+ * @property hours 활동 카드의 시간대별 본인 말풍선 수
+ * @property exchangeCount 단짝 카드의 주고받은 횟수
+ * @property medianReplyMinutes 단짝 카드의 답장 간격 중앙값(분). 표본이 모자라면 null이다.
+ * @property headlineTitle 판정 요약 카드의 방 칭호
+ * @property niceLabel 판정 요약 카드의 착한 짓 상 이름
+ * @property naughtyLabel 판정 요약 카드의 나쁜 짓 상 이름
+ * @property rows 단체 판정표 카드의 줄
+ * @property basis 단체 판정표 카드의 판정 근거 설명
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -123,11 +142,49 @@ data class RecapDeckCard(
     val topNaughty: List<RecapDeckSidePick>? = null,
     val giftEligible: Boolean? = null,
     val deliveryLabel: String? = null,
+    val stamp: String? = null,
+    val items: List<RecapDeckScoreItem>? = null,
+    val excluded: List<RecapDeckScoreExcluded>? = null,
+    val weightSum: Int? = null,
+    val formula: String? = null,
+    val titles: List<RecapDeckRoomTitle>? = null,
+    val messageCount: Int? = null,
+    val lines: List<RecapDeckSceneLine>? = null,
+    val months: List<RecapDeckMonthCount>? = null,
+    val hours: List<RecapDeckHourCount>? = null,
+    val exchangeCount: Int? = null,
+    val medianReplyMinutes: Int? = null,
+    val headlineTitle: String? = null,
+    val niceLabel: String? = null,
+    val naughtyLabel: String? = null,
+    val rows: List<RecapDeckGroupRow>? = null,
+    val basis: String? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }
 
+    /**
+     * 남이 보는 공개 결과 응답에 실을 카드. 선물 도착은 날짜만 남긴다(`12월 25일`): 정확한 도착 시각([deliveryEta])을 빼고,
+     * 분까지 찍힌 도착 표시([deliveryLabel])는 날짜 부분만 남기며, 도착 표시를 줄로 품은 선고·요약 카드의 [details]도 뺀다.
+     */
+    fun forPublic(): RecapDeckCard = copy(
+        deliveryEta = null,
+        deliveryLabel = publicDeliveryDate(),
+        details = details.takeUnless { kind in DELIVERY_DETAIL_KINDS },
+    )
+
+    /** 도착 표시의 날짜 부분. 도착 표시가 없던 옛 카드는 도착 예정 시각의 서울 날짜이고, 둘 다 없거나 날짜를 찾지 못하면 null이다. */
+    private fun publicDeliveryDate(): String? {
+        if (deliveryLabel != null) return DELIVERY_DATE.find(deliveryLabel)?.value
+        return deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(MONTH_DAY_FORMAT) }
+    }
+
     companion object {
         private val SEOUL_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy년 M월 d일")
+        private val MONTH_DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일")
+        private val DELIVERY_DATE = Regex("^\\d{1,2}월 \\d{1,2}일")
+
+        /** 표시 줄([details])에 분까지 찍힌 선물 도착 표시를 함께 싣는 카드 종류. */
+        private val DELIVERY_DETAIL_KINDS = setOf(RecapDeckKind.GIFT_SENTENCE, RecapDeckKind.SHARE_SUMMARY)
     }
 }

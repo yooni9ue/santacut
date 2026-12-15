@@ -1,5 +1,6 @@
 package com.santacut.application.roast.result
 
+import com.santacut.domain.share.model.RecapDeckScoreItem
 import java.math.BigDecimal
 
 /**
@@ -10,4 +11,6 @@ import java.math.BigDecimal
  * @property weight 공식 가중치(%). 뺀 항목이 있으면 남은 가중치 합으로 다시 나눈다([RecapScoreBreakdownCard.weightSum]).
  * @property contribution 총점에 보탠 점수(소수 둘째 자리). 모든 항목의 합이 총점과 같게 나머지를 나눠 맞춘다.
  */
-data class RecapScoreItem(val name: String, val score: BigDecimal, val weight: Int, val contribution: BigDecimal)
+data class RecapScoreItem(val name: String, val score: BigDecimal, val weight: Int, val contribution: BigDecimal) {
+    fun toDeck(): RecapDeckScoreItem = RecapDeckScoreItem(name, score, weight, contribution)
+}
