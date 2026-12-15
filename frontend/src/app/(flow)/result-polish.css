@@ -522,6 +522,20 @@
 .flow-gift-verdict.is-coal .flow-gift-verdict-foot { color: #c7c7c7; }
 .flow-gift-verdict.is-coal .flow-recap-cover-share { border-color: #fff; background: #fff; color: #292929; }
 .flow-gift-verdict.is-coal .flow-recap-cover-share:hover { background: #e8e8e8; }
+.flow-gift-verdict .flow-recap-cover-share { width: 100%; font-family: inherit; cursor: pointer; }
+.flow-gift-verdict .flow-recap-cover-share:disabled { opacity: .55; cursor: wait; }
+.flow-link-result-facts { margin-top: 18px; border-top: 1px solid #e1e3df; }
+.flow-link-result-facts p { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid #e1e3df; font-size: 13px; line-height: 1.5; }
+.flow-link-result-facts span { color: #747a74; }
+.flow-link-result-facts strong { color: #292929; text-align: right; font-weight: 750; }
+.flow-result-ranking { margin-top: 28px; padding: 22px 20px; border: 1px solid #e1e3df; border-radius: 19px; background: #fff; }
+.flow-result-ranking .flow-ranking-caption { margin-bottom: 12px; }
+.flow-result-ranking .flow-ranking-caption b { font-size: 18px; letter-spacing: -.03em; }
+.flow-result-ranking .flow-ranking-list li { min-height: 56px; }
+.flow-ranking-empty { padding: 18px 0; color: #747a74; font-size: 13px; }
+.flow-result-ranking-mine { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 15px 17px; border-radius: 11px; background: #f5f6f4; font-size: 14px; }
+.flow-result-ranking-mine strong { color: #b7352e; font-size: 19px; letter-spacing: -.035em; }
+.flow-result-ranking-link { display: block; padding-top: 16px; color: #454945; font-size: 13px; font-weight: 700; text-align: right; text-decoration: none; }
 
 .flow-recap-card.is-numbers { background: #b7352e; border-color: #b7352e; }
 .flow-recap-card.is-numbers .flow-recap-burst::before { background: #fff; border-radius: 14px; clip-path: none; transform: rotate(-2deg); }

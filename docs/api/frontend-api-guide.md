@@ -1072,7 +1072,8 @@ type RecapResponse = {
 | 필드 | 뜻 |
 | --- | --- |
 | `nickname`, `score_text`, `rank`, `tied`, `verdict`, `comment` | 공유 당시 결과 |
-| `eta_date` | 도착 예정일(`Asia/Seoul`, `yyyy-MM-dd`). 남이 보는 화면이라 시각은 없다 |
+| `eta_date`, `eta` | 서울 날짜(`yyyy-MM-dd`)와 공유 당시 도착 예정 시각(UTC ISO-8601). 공유 화면은 `eta`를 서울 시각으로 표시한다 |
+| `participant_count` | 공유 당시 전체 참가자 수. 예전 링크에는 `null`일 수 있다 |
 | `stage` | `PREVIEW` 또는 `FINAL` |
 | `archetype_name`, `top_percent` | 유형 이름과 상위 %. 없으면 `null` |
 | `quote` | 본인이 `include_quote`를 켰을 때만 온다. 아니면 `null` |
@@ -1081,7 +1082,7 @@ type RecapResponse = {
 | `cards` | 저장된 덱 카드 배열. 키는 snake_case이고, 이름이 `GET /v1/me/recap` 카드 필드와 같은 자리가 많다. 덱을 저장하기 전 링크나 1판 덱이면 `null` |
 | `url`, `image_url` | 공개 페이지 주소와 OG 이미지(1200×630) 주소 |
 
-- 카드는 서버가 거른 뒤 내보낸다. 정확한 시각인 `delivery_eta`는 빼고, `delivery_label`은 `12월 25일`처럼 날짜만 남긴다. 최종 선고(`GIFT_SENTENCE`)와 판결 요약(`SHARE_SUMMARY`)의 `details`에는 시각이 들어 있어서 뺀다. 장면 카드에는 처음부터 본인 줄만 저장된다. 상대 말은 어느 카드에도 없다.
+- 카드는 서버가 거른 뒤 내보낸다. 카드의 `delivery_eta`는 빼고 `delivery_label`은 날짜만 남긴다. 공유 화면의 도착 예정 시각은 최상위 `eta`를 쓴다. 장면 카드에는 처음부터 본인 줄만 저장된다. 상대 말은 어느 카드에도 없다.
 - 카드 내용 21판(`RecapDeck.REVISION`)부터는 심판 덱 카드에 결과 화면이 그리는 구조 값도 저장한다. `items`, `excluded`, `weight_sum`, `formula`, `titles`, `message_count`, `lines`, `months`, `hours`, `exchange_count`, `median_reply_minutes`, `headline_title`, `nice_label`, `naughty_label`, `rows`, `basis`, `stamp`다. 20판 이하 링크에는 이 값이 없어서 화면이 그 자리를 숨긴다. 주인이 다시 공유하면 같은 토큰에 21판으로 다시 저장된다.
 
 공개 페이지는 메인과 같은 흰색·먹색·빨강과 손글씨 제목을 쓴다. 응답에는 `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `Content-Security-Policy`(인라인 스크립트는 해시로만 허용, 글꼴은 공개 출처의 `/fonts`, 이미지는 같은 출처)가 붙는다. 이 HTML은 백엔드 템플릿이므로 변경 반영에는 백엔드 배포가 필요하다.

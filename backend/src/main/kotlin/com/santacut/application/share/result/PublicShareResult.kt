@@ -5,7 +5,7 @@ import com.santacut.domain.share.model.Share
 import com.santacut.domain.share.model.ShareLink
 
 /**
- * 남이 보는 공개 결과(공유 링크를 만든 순간 고정한 값). 정확한 도착 시각 대신 날짜만, 한마디는 본인이 고른 때만 담는다.
+ * 남이 보는 공개 결과(공유 링크를 만든 순간 고정한 값). 도착 예정 시각과 전체 참가자 수를 포함하며, 한마디는 본인이 고른 때만 담는다.
  *
  * @property nickname 공유한 참가자 닉네임
  * @property scoreText 총점 표시(82.45)
@@ -14,6 +14,8 @@ import com.santacut.domain.share.model.ShareLink
  * @property verdict 공유 당시 판정 제목
  * @property comment 공유 당시 판정 한 줄
  * @property etaDate 선물 도착 예정일(서울 날짜, `yyyy-MM-dd`)
+ * @property eta 선물 도착 예정 시각(UTC, ISO-8601)
+ * @property participantCount 공유 당시 전체 참가자 수. 이전 링크에는 null이다.
  * @property stage 공유 당시 순위 상태(PREVIEW, FINAL)
  * @property archetypeName 산타 유형 이름. 예전 링크면 null이다.
  * @property topPercent 공유 당시 상위 몇 %. 참가자 100명 미만이었으면 null이다.
@@ -32,6 +34,8 @@ data class PublicShareResult(
     val verdict: String,
     val comment: String,
     val etaDate: String,
+    val eta: String,
+    val participantCount: Long?,
     val stage: String,
     val archetypeName: String?,
     val topPercent: Int?,
@@ -44,7 +48,7 @@ data class PublicShareResult(
 ) {
     companion object {
         fun of(share: Share, deck: PublicShareDeck?, link: ShareLink): PublicShareResult = PublicShareResult(
-            share.nickname, share.displayScore(), share.rank, share.tied, share.verdict, share.comment, share.etaDate(), share.stage.name,
+            share.nickname, share.displayScore(), share.rank, share.tied, share.verdict, share.comment, share.etaDate(), share.eta.toString(), share.participantCount, share.stage.name,
             share.archetype?.koreanName, share.topPercent, share.quote, share.sharedAt().toString(), deck?.skin, deck?.cardsJson, link.url, link.imageUrl,
         )
     }

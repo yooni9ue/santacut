@@ -62,6 +62,7 @@ class Share(
     dimensionScores: String? = null,
     quote: String? = null,
     recapJson: String? = null,
+    participantCount: Long? = null,
 ) {
     @Id
     @Column(name = "token")
@@ -154,6 +155,11 @@ class Share(
 
     @Column(name = "recap_json", columnDefinition = RECAP_JSON_COLUMN_DEFINITION)
     var recapJson: String? = recapJson
+        protected set
+
+    /** 링크를 만든 순간 순위에 포함된 참가자 수. 기존 링크에는 값이 없다. */
+    @Column(name = "participant_count")
+    var participantCount: Long? = participantCount
         protected set
 
     /** 본인 한마디를 싣고 있는지. */
@@ -250,6 +256,7 @@ class Share(
             snapshot.rank, snapshot.eta, assessment.verdict, assessment.comment, snapshot.computedAt,
             snapshot.tied, stage, issuedAt, profile.archetype, profile.topPercent, profile.firstBadge(),
             profile.weakestDimension(), assessment.components, profile.quote.takeIf { includeQuote }, recapJson,
+            profile.participantCount.takeIf { it > 0 },
         )
     }
 }
