@@ -20,7 +20,7 @@ import java.math.RoundingMode
  * 카드의 숫자는 모두 서버가 원본 파일에서 센 값(조서 집계, 평가의 항목 점수)이고, 판정 유형·선물·문구는 규칙과 고정 틀로 정해 같은 입력이면 늘 같은 덱이다.
  * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가, 착한 짓·나쁜 짓 근거가 없으면 그 쪽 카드가,
  * 표시한 항목 점수로 다시 계산한 값이 총점과 다르면(정밀 값으로 총점을 낸 옛 평가) 점수 내역 카드가 빠진다.
- * 착한 짓·나쁜 짓 대표는 덱 2판([RecapCards])이 검증·정리한 첫 근거 카드를 옮긴다.
+ * 착한 짓·나쁜 짓은 덱 2판([RecapCards])이 검증·정리한 근거 카드에서 각각 앞 두 장을 옮긴다.
  */
 object RecapJudgmentDeck {
     const val VERSION = 3
@@ -32,6 +32,7 @@ object RecapJudgmentDeck {
     private const val EXCLUDED_REASON = "근거가 모자라 빼고 남은 가중치로 다시 나눔"
     private const val GROUP_BASIS = "본인 줄은 실제 채점 점수예요. 다른 사람 줄은 말을 채점하지 않고, 서버가 센 말풍선 지분·대화 연 비율·답장 속도·새벽 비율로 낸 규칙 기반 간이 판정이에요."
     private val DIGITS = Regex("\\d+")
+    private const val SIDE_PAGES = 2
 
     /**
      * 판정 [gift], 최신 평가 [latest], 조서 집계 [stats], 덱 2판 [legacy](대표 근거와 도착 표시를 옮긴다), 순위 [top]으로 덱을 만든다. index는 0부터다.
@@ -42,22 +43,22 @@ object RecapJudgmentDeck {
         val type = self?.let { found -> JudgmentType.of(found, judgment.speakers) } ?: fallbackType(stats)
         val verdictWord = if (gift.passed) NICE else NAUGHTY
         val evidence = legacy.values.filterIsInstance<RecapEvidenceCard>()
-        val nice = evidence.firstOrNull { card -> card.side == RecapSide.NICE }?.let { card -> sideTopOf(card, RecapCardKind.NICE_TOP) }
-        val naughty = evidence.firstOrNull { card -> card.side == RecapSide.NAUGHTY }?.let { card -> sideTopOf(card, RecapCardKind.NAUGHTY_TOP) }
+        val nice = evidence.filter { card -> card.side == RecapSide.NICE }.mapNotNull { card -> sideTopOf(card, RecapCardKind.NICE_TOP) }.take(SIDE_PAGES)
+        val naughty = evidence.filter { card -> card.side == RecapSide.NAUGHTY }.mapNotNull { card -> sideTopOf(card, RecapCardKind.NAUGHTY_TOP) }.take(SIDE_PAGES)
         val deliveryLabel = legacy.values.filterIsInstance<RecapVerdictCard>().firstOrNull()?.deliveryLabel?.takeIf { gift.passed }
         val titles = if (judgment != null && self != null) titlesOf(self, judgment) else null
         val giftName = GiftName.of(gift.hundredths, gift.passed, type)
         val cards = listOfNotNull(
             judgmentCard(gift, type, verdictWord, rankLabelOf(top, stats)),
-            nice,
-            naughty,
+            *nice.toTypedArray(),
+            *naughty.toTypedArray(),
             breakdownOf(gift, latest),
             titles,
             judgment?.scene?.let(::sceneOf),
             activityOf(stats),
             judgment?.partner?.let { partner -> RecapRelationCard(0, partner.speaker, partner.exchangeCount, partner.medianReplyMinutes, relationLine(partner.speaker, partner.exchangeCount)) },
             RecapGiftSentenceCard(0, gift.passed, giftName, deliveryLabel, sentenceLine(gift.passed, giftName)),
-            RecapShareSummaryCard(0, verdictWord, type.title, titles?.headline, gift.scoreText(), nice?.label, naughty?.label, deliveryLabel),
+            RecapShareSummaryCard(0, verdictWord, type.title, titles?.headline, gift.scoreText(), nice.firstOrNull()?.label, naughty.firstOrNull()?.label, deliveryLabel),
             judgment?.takeIf { self != null }?.let { found -> groupTableOf(gift, type, verdictWord, found) },
         )
         return RecapCards(cards.mapIndexed { index, card -> card.at(index) }, legacy.pair)
