@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StuckSanta } from "@/components/stuck-santa";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type RecapCard, type RecapResponse, type RecapSide } from "@/lib/results";
 
 import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type DeliveryReveal } from "./recap-cards";
@@ -326,7 +327,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
       </div>
       <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{slideName(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
       {atEnd && slideCount > 1 && activeSlide?.type !== "writing" && <button type="button" className="flow-recap-replay" disabled={locked} onClick={() => go(0)}>처음부터 다시 보기 <span aria-hidden="true">↺</span></button>}
-      {canShare && <div id="recap-share-actions" className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>KEEP & SHARE</p><h2>이 판결, 친구에게 보여줄래요?</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
+      {canShare && <div id="recap-share-actions" className="flow-recap-tools"><div className="flow-recap-tools-heading"><div><p>산타의 공유 봉투</p><h2>이 판결, 친구에게 보여줄래요?</h2></div><span aria-hidden="true">↗</span></div><div className="flow-extra-actions"><button disabled={busy} onClick={() => exportRecapCard(true)}>결론 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} onClick={() => exportRecapCard(false)}>결론 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {recap.cards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
       <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
@@ -360,7 +361,7 @@ function GiftVerdict({ recap, deliverySequence, delivery, canShare }: { recap: R
   const giftOrder = giftEligible ? recap.delivery_sequence ?? deliverySequence : null;
   return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
     <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{recap.score_text}<small>점</small></span></div>
-    <h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2>
+    <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
     <div className="flow-gift-verdict-details">
       <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
       <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
