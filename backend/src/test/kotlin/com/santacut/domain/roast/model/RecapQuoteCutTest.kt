@@ -171,7 +171,8 @@ class RecapQuoteCutTest {
 
     @Test
     fun `고마워 0번은 다른 깎인 말 칩이 모자랄 때만 칩 후보에 남는다`() {
-        val plenty = RoastFacts(listOf(metric("night_ratio", 0.41, 99.0), phrase("ppalri", "빨리"), phrase("mwoim", "뭐임"), thanks()))
+        // 석탄 덱은 살아남은 말 자리에 어느 쪽으로도 쓰는 칩을 먼저 남기므로(2026-12-15), 깎인 말 세 자리는 나쁜 쪽 칩만으로 채운다.
+        val plenty = RoastFacts(listOf(metric("night_ratio", 0.41, 99.0), phrase("ppalri", "빨리"), phrase("jakku", "자꾸"), phrase("sileo", "싫어"), phrase("mwoim", "뭐임"), thanks()))
         val scarce = RoastFacts(listOf(metric("night_ratio", 0.41, 99.0), thanks()))
 
         assertFalse(plenty.withoutSpareThanks(TestRecapFacts.COAL_SLOTS, LINES).keys().contains(ThanksFactSpec.KEY))
@@ -188,7 +189,8 @@ class RecapQuoteCutTest {
 
     @Test
     fun `회귀 - 고마워 칩을 뺀 덱도 판정 한 줄을 고맙다는 말로 이끌지 못한다`() {
-        val brief = TestRoasts.brief(TestDossiers.selves(List(PUSHER_MESSAGES) { index -> PUSHER_SELF[index % PUSHER_SELF.size] }, minutesApart = 7), COAL, COAL_DIMENSIONS)
+        // 깎인 말이 두 자리인 석탄 덱이라 '빨리'와 남는 칩으로 다 차서 고마워 칩이 빠진다. 세 자리면 살아남은 말 몫을 남기느라 고마워 칩이 남는다.
+        val brief = TestRoasts.brief(TestDossiers.selves(List(PUSHER_MESSAGES) { index -> PUSHER_SELF[index % PUSHER_SELF.size] }, minutesApart = 7), COAL, TWO_WEAK)
 
         assertFalse(brief.hasFact(ThanksFactSpec.KEY), brief.facts.keys().toString())
         assertNotNull(brief.thanksWordIn("감사 실종 혐의로 체포하겠어."))
@@ -203,6 +205,7 @@ class RecapQuoteCutTest {
         private const val SEEDS = 6
         private const val PUSHER_MESSAGES = 500
         private val COAL_DIMENSIONS = ScoreComponents.fromColumn("[40,40,40,70]")
+        private val TWO_WEAK = ScoreComponents.fromColumn("[40,40,70,70]")
 
         /** 합성 pusher 페르소나의 본인 말(가짜 대화 생성기와 같은 문장). */
         private val PUSHER_SELF = listOf(

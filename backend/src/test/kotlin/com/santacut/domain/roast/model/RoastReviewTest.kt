@@ -40,7 +40,7 @@ class RoastReviewTest {
     @Test
     fun `슬롯 수는 항목 점수로 정하고 kind별 개수가 다르면 evidence가 떨어진다`() {
         assertEquals(RoastSlots(2, 2, 0), gift.slots)
-        assertEquals(RoastSlots(0, 2, 1), coal.slots)
+        assertEquals(RoastSlots(0, 2, 2), coal.slots)
 
         val checks = review(gift, validJson(gift, evidence = evidenceOf(gift).drop(1))).checks
 

@@ -7,6 +7,7 @@ import com.santacut.TestRoastAnswers.lineFor
 import com.santacut.TestRoastAnswers.review
 import com.santacut.TestRoastAnswers.substantialLineIds
 import com.santacut.TestRoastAnswers.validJson
+import com.santacut.TestDossiers
 import com.santacut.TestRoasts
 import com.santacut.domain.analysis.model.ScoreComponents
 import org.junit.jupiter.api.Test
@@ -101,15 +102,16 @@ class DeckWordingTest {
 
     @Test
     fun `다섯 장 덱에서 대표 말이 근거 카드 말과 같으면 서버가 맞는 다른 줄로 바꿔 끼워 대표를 떨어뜨리지 않는다`() {
-        val short = TestRoasts.briefWithoutPunches(habitMessages(), TestRoasts.COAL_SCORE, ONE_WEAK)
+        val short = TestRoasts.briefWithoutPunches(TestDossiers.selves(List(SHORT_MESSAGES) { index -> "${SHORT_SELF[index % SHORT_SELF.size]} ${SHORT_TAILS[index / SHORT_SELF.size]}" }, minutesApart = 3), TestRoasts.COAL_SCORE, ONE_WEAK)
         assertTrue(short.slots.total() <= RoastEvidences.MIN_CARDS, short.slots.toString())
-        val usedChip = QUESTION
+        val usedChip = assertNotNull(short.facts.keys().firstOrNull { key -> substantialLineIds(short).count { id -> short.quoteFits(key, id) } > 1 }, short.facts.keys().toString())
         val asked = substantialLineIds(short).filter { id -> short.quoteFits(usedChip, id) }
         val usedLine = asked.first()
         val freshLine = asked.last()
         assertTrue(usedLine != freshLine, asked.toString())
-        val cards = evidenceOf(short).map { card ->
-            if (card["kind"] == "keep") card + ("chip_key" to usedChip) + ("line_id" to usedLine) + ("line" to lineFor(short, usedChip, index = 1)) else card
+        val evidence = evidenceOf(short)
+        val cards = evidence.mapIndexed { index, card ->
+            if (index == evidence.lastIndex) card + ("chip_key" to usedChip) + ("line_id" to usedLine) + ("line" to lineFor(short, usedChip, index = 1)) else card
         }
 
         val repeated = review(short, validJson(short, evidence = cards, heroLineId = usedLine, heroChipKey = usedChip, finalLine = "${chipWord(short, usedChip)} 장부 결산, 요이~"))
@@ -152,8 +154,15 @@ class DeckWordingTest {
     private fun chipWord(target: RoastBrief, chipKey: String): String = chipWordOf(target, chipKey)
 
     companion object {
-        /** 컷 아래 항목이 하나뿐인 항목 점수. 석탄 덱이 깎인 말 한 장·살아남은 말 한 장의 다섯 장 덱이 된다. */
+        /** 컷 아래 항목이 하나뿐인 항목 점수. */
         private val ONE_WEAK: ScoreComponents = ScoreComponents.fromColumn("[90,90,90,50]")
-        private const val QUESTION = "question_ratio"
+
+        /**
+         * 입버릇 칩이 둘뿐인 본인 말. 쪽마다 두 장이 기본이 된 뒤(2026-12-15)로는 항목 점수만으로 다섯 장 덱이 되지 않고,
+         * 칩이 모자라 근거 카드가 [RoastEvidences.MIN_CARDS]장으로 줄어든 덱만 다섯 장 덱이다.
+         */
+        private val SHORT_SELF = listOf("언제 볼까", "어디서 볼까")
+        private val SHORT_TAILS = listOf("동창 모임", "주말 등산", "생일 파티", "회사 회식", "가족 여행", "영화 관람", "저녁 식사", "스터디 모임", "캠핑 계획", "축구 경기")
+        private val SHORT_MESSAGES = SHORT_SELF.size * SHORT_TAILS.size
     }
 }
