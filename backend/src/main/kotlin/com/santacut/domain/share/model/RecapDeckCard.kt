@@ -61,7 +61,7 @@ import java.time.format.DateTimeFormatter
  * @property topNice 결론 카드의 착한 짓 요약 목록(덱 순서로 많아야 세 개, 카드 내용 19판). 결론 카드가 아니거나 이 필드 전에 공유했으면 null이다.
  * @property topNaughty 결론 카드의 나쁜 짓 요약 목록(덱 순서로 많아야 세 개, 카드 내용 19판). 결론 카드가 아니거나 이 필드 전에 공유했으면 null이다.
  * @property giftEligible 판정·결론 카드의 선물 여부(착한 아이면 true, 카드 내용 18판). 이 필드 전에 공유했으면 null이고 그때는 [passed]를 쓴다.
- * @property deliveryLabel 판정·결론 카드의 선물 도착 표시(한국 시각, 날짜와 대략의 때, 카드 내용 18판). 컷 아래이거나 순위 계산 전이거나 이 필드 전에 공유했으면 null이다.
+ * @property deliveryLabel 판정·결론 카드의 선물 도착 표시(한국 시각, 날짜·때 이름·시분, 카드 내용 18판). 컷 아래이거나 순위 계산 전이거나 이 필드 전에 공유했으면 null이다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
