@@ -4,6 +4,7 @@ import com.santacut.domain.global.exception.ErrorCode
 import com.santacut.domain.global.exception.SantaCutException
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -66,10 +67,36 @@ class ScoreTest {
         assertNull(score.hundredthsBefore)
     }
 
+    @Test
+    fun `총점은 표시하는 소수 둘째 자리 항목 점수로 낸 가중 합이라 다시 계산하면 늘 같다`() {
+        val random = Random(SEED)
+        val respectMissing = LowConfidenceDimensions(listOf(ScoreDimension.RESPECTFUL_COMMUNICATION))
+        repeat(SAMPLES) {
+            val precise = List(ScoreDimension.entries.size) { BigDecimal(random.nextDouble(0.0, 100.0)) }
+            val all = Score.shrunk(precise, LowConfidenceDimensions.NONE, null)
+            val excluded = Score.shrunk(precise, respectMissing, null, excludeLowConfidence = true)
+
+            assertEquals(all.components.weightedHundredths(), all.hundredths)
+            assertEquals(excluded.components.weightedHundredthsWithout(respectMissing), excluded.hundredths)
+            assertEquals(excluded.components.weightedHundredths(), excluded.hundredthsBefore)
+        }
+    }
+
+    @Test
+    fun `정밀 값의 가중 합이 반올림 경계를 넘어도 총점은 표시한 항목 점수의 가중 합이다`() {
+        // 정밀 값 가중 합 5650.69, 표시 점수(70.00, 60.00, 50.00, 40.01) 가중 합 5650.2
+        assertEquals(5650, Score.shrunk(scores("70.0049", "60.0049", "50.0049", "40.0149"), LowConfidenceDimensions.NONE, null).hundredths)
+    }
+
     private fun assertScoreRejected(components: List<BigDecimal>) {
         val exception = assertFailsWith<SantaCutException> { Score.shrunk(components, LowConfidenceDimensions.NONE, null) }
         assertEquals(ErrorCode.AI_SCORE_OUT_OF_RANGE, exception.errorCode)
     }
 
     private fun scores(vararg values: String): List<BigDecimal> = values.map(::BigDecimal)
+
+    companion object {
+        private const val SEED = 20261215L
+        private const val SAMPLES = 2_000
+    }
 }
