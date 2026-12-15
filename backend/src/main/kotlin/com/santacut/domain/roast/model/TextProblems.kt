@@ -2,6 +2,7 @@ package com.santacut.domain.roast.model
 
 import com.santacut.domain.dossier.model.FinalSound
 import com.santacut.domain.dossier.model.Josa
+import java.time.MonthDay
 
 /**
  * 작가 문장 하나가 검증에 떨어진 사유 목록. 비어 있으면 통과다.
@@ -16,6 +17,9 @@ class TextProblems(private val values: List<String>) {
     companion object {
         /** 따옴표·낫표 인용. 곧은·둥근 작은따옴표와 큰따옴표, 홑·겹낫표를 본다. 유행어 세기도 이 인용 밖만 본다([RoastRules.slangCountIn]). */
         val QUOTE = Regex("'([^'\\n]*)'|‘([^’\\n]*)’|\"([^\"\\n]*)\"|“([^”\\n]*)”|「([^」\\n]*)」|『([^』\\n]*)』")
+
+        /** 말풍선을 보낸 날도 서버 사실도 아닌 날짜를 쓴 사유의 틀 머리(떨어진다, 이슈 #260). */
+        const val UNSUPPORTED_DATE = "없는 날짜"
 
         /** 번역투 표지를 쓴 사유의 틀 머리(떨어진다, 편집이 고쳐 쓴다, 21판). */
         const val TRANSLATIONESE = "번역투"
@@ -608,11 +612,20 @@ class TextProblems(private val values: List<String>) {
             numberSources: List<String> = emptyList(),
             scene: List<String> = emptyList(),
             partnerScene: List<String> = emptyList(),
+            sceneDays: Set<MonthDay> = emptySet(),
         ): TextProblems =
             TextProblems(
-                wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) + safetyProblems(text, brief, rules, scene + partnerScene) +
+                wordingProblems(text, kind, brief, rules, sentHour, numberSources + brief.chipValues()) +
+                    listOfNotNull(dateProblem(text, sceneDays, numberSources + brief.chipValues() + brief.statTexts())) + safetyProblems(text, brief, rules, scene + partnerScene) +
                     quoteProblems(text, brief, scene, partnerScene) + particles(text, brief.phraseTokens()).toList() + DeckWordProblems.of(text, kind, brief),
             )
+
+        /**
+         * 말풍선을 보낸 날도 서버 사실도 아닌 `N월 N일`(이슈 #260, [CardDateClaim]). 근거 한 줄은 고른 말풍선과 앞뒤 창을 보낸 날 [sceneDays]만,
+         * 줄이 없는 문장(판정 한 줄, 마지막 한 줄 등)은 근거 글 [sources]에 적힌 날만 쓸 수 있다.
+         */
+        private fun dateProblem(text: String, sceneDays: Set<MonthDay>, sources: List<String>): String? =
+            CardDateClaim.unsupportedIn(text, sceneDays, sources)?.let { found -> "$UNSUPPORTED_DATE($found, 고른 말풍선이나 앞뒤 창을 보낸 날만 쓴다)" }
 
         private fun wordingProblems(text: String, kind: RoastTextKind, brief: RoastBrief, rules: RoastRules, sentHour: Int?, numberSources: List<String>): List<String> = listOfNotNull(
             kind.lengthProblemOf(text),

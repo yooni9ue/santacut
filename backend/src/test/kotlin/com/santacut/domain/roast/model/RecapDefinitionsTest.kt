@@ -47,12 +47,12 @@ class RecapDefinitionsTest {
     }
 
     @Test
-    fun `방 평균과 방 순위, 산타컷 순위는 모집단과 사람 수를 밝히고 근거가 없으면 뺀다`() {
+    fun `방 평균과 산타컷 순위는 모집단과 사람 수를 밝히고 근거가 없으면 뺀다`() {
         val definitions = textsOf(RecapDefinitions.of(respectMissing, group, 1_234L, Instant.parse("2026-12-10T06:30:00Z")))
 
         assertTrue(definitions.getValue("room_average").startsWith("'나를 뺀 4명 평균'은 분석 기간에 말풍선을 10개 이상 보낸 다른 참여자 4명의 한 사람 평균이에요."))
         assertTrue(definitions.getValue("room_average").contains("나를 뺀 5명의 말풍선을 합친 비율"))
-        assertEquals("'이 방 참여자 6명 중 2위'는 분석 기간에 이 방에서 한 번이라도 말한 6명 사이에서 말풍선 수로 매긴 순위예요.", definitions["room_rank"])
+        assertNull(definitions["room_rank"], "이슈 #260: 덱이 방 순위를 싣지 않아 정의도 뺀다")
         assertTrue(definitions.getValue("service_rank").contains("12월 10일 15:30 기준 산타컷에서 점수를 받은 참가자 1,234명 사이의 총점 순위"))
         val bare = textsOf(RecapDefinitions.of(respectMissing, null, null, null))
         assertNull(bare["room_average"])

@@ -51,14 +51,14 @@ class DayCountsTest {
     fun `15차 - 가장 많이 보낸 날이 여럿이면 그 달 메시지가 더 많은 날을 고른다`() {
         val counts = countsOf(*repeated(day(3, 2), 3), *repeated(day(8, 8), 3), day(8, 9))
 
-        assertEquals(BusiestDay(3, 8), counts.busiest())
+        assertEquals(BusiestDay(3, 8, 8), counts.busiest())
     }
 
     @Test
     fun `15차 - 개수도 그 달 메시지도 같으면 늦은 날을 고른다`() {
         val counts = countsOf(*repeated(day(3, 2), 2), *repeated(day(8, 8), 2))
 
-        assertEquals(BusiestDay(2, 8), counts.busiest())
+        assertEquals(BusiestDay(2, 8, 8), counts.busiest())
     }
 
     private fun repeated(day: LocalDate, times: Int): Array<LocalDate> = Array(times) { day }
@@ -69,5 +69,11 @@ class DayCountsTest {
 
     private companion object {
         const val YEAR = 2026
+    }
+
+    @Test
+    fun `이슈 260 - 최다일은 달과 날을 함께 찍고 날을 세기 전 집계는 달만 찍는다`() {
+        assertEquals("3월 17일", BusiestDay(31, 3, 17).dateLabel())
+        assertEquals("3월", BusiestDay(31, 3).dateLabel())
     }
 }

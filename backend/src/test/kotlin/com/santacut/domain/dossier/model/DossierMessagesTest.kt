@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 /** 조서 집계값을 항목마다 확인한다. 본인 메시지만 세고, 상대 메시지는 답장 간격과 묶음 경계에만 쓰는지도 본다. */
 class DossierMessagesTest {
     @Test
-    fun `메시지 수, 글 메시지 수, 글자 수, 활동일, 가장 바쁜 날, 최장 연속 일수는 본인 메시지로 하루 경계 05시로 센다`() {
+    fun `메시지 수, 글 메시지 수, 글자 수, 가장 바쁜 날, 최장 연속 일수는 본인 메시지로 하루 경계 05시로, 활동일은 달력 날짜로 센다`() {
         val messages = listOf(
             self(at(3, 2, 10), "안녕"), self(at(3, 3, 4), "새벽"), self(at(3, 3, 10), "ㅎ"),
             partner(at(3, 3, 11), "상대가 아주 길게 보낸 말"),
@@ -26,7 +26,7 @@ class DossierMessagesTest {
 
         val volume = tally(messages).stats.volume
 
-        assertEquals(VolumeStats(3, 3, 5, 2, BusiestDay(2, 3), 2), volume)
+        assertEquals(VolumeStats(3, 3, 5, 2, BusiestDay(2, 3, 2), 2, 0), volume)
     }
 
     @Test
@@ -228,15 +228,30 @@ class DossierMessagesTest {
         assertEquals(2, stats.clock.monthly[0])
         assertEquals(0, stats.clock.monthly[DECEMBER])
         assertEquals(1, stats.clock.busiestMonth)
-        assertEquals(BusiestDay(2, 1), stats.volume.busiestDay)
+        assertEquals(BusiestDay(2, 1, 1), stats.volume.busiestDay)
         assertEquals(mapOf("food" to listOf(2, 0, 0)), stats.words.topics.toMap())
     }
 
     @Test
-    fun `1월 2일 새벽 메시지는 하루 경계대로 1월 1일로 센다`() {
+    fun `이슈 260 - 출석일은 달력 날짜로 세어 1월 2일 새벽 메시지도 1월 2일 하루로 센다`() {
         val stats = tally(listOf(self(LocalDateTime.of(2026, 1, 2, 3, 0), "새벽"), self(LocalDateTime.of(2026, 1, 1, 12, 0), "낮"))).stats
 
-        assertEquals(1, stats.volume.activeDays)
+        assertEquals(2, stats.volume.activeDays, "기준 셈처럼 자정 경계로 센다(하루 경계 05시로 세면 53일, 실제 54일)")
+        assertEquals(BusiestDay(2, 1, 1), stats.volume.busiestDay, "최다일은 그대로 하루 경계 05시로 센다")
+    }
+
+    @Test
+    fun `이슈 260 - 사진·이모티콘은 사진 장 수와 이모티콘만 세고 동영상·파일·삭제 안내는 넣지 않는다`() {
+        val stats = tally(selves(listOf("사진", "사진 3장", "이모티콘", "동영상", "파일: a.pdf", "삭제된 메시지입니다.", "안녕"))).stats
+
+        assertEquals(5, stats.volume.mediaCount)
+    }
+
+    @Test
+    fun `이슈 260 - 최장 메시지 길이는 링크 주소를 빼고 직접 친 글자로 잰다`() {
+        val stats = tally(selves(listOf("여기 https://map.example.com/place/1234567890?query=abcdefghijklmnop 어때", "짧게 친 말"))).stats
+
+        assertEquals(6, stats.style.longestMessageLength, "'여기  어때'의 앞뒤 공백만 뗀 글자 수다")
     }
 
     @Test

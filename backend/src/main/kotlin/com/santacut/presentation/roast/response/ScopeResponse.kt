@@ -58,13 +58,20 @@ data class ScopeResponse(
         nullable = true, example = "2026-12-07 14:38",
     )
     val lastMessageAt: String?,
+    @field:JsonProperty("first_message_speaker")
+    @field:Schema(
+        description = "분석 기간 첫 메시지를 보낸 사람의 화자 표시(speaker_counts의 speaker와 같은 '본인', '상대1' 등). 실제 이름은 싣지 않습니다. " +
+            "이 값을 세기 전(2026-12-15 이전) 결과는 null입니다.",
+        nullable = true, example = "상대1",
+    )
+    val firstMessageSpeaker: String?,
 ) {
     companion object {
         fun from(result: RecapScopeResult): ScopeResponse = ScopeResponse(
             result.fileMessageCount, result.fileFirstDate?.toString(), result.fileLastDate?.toString(), result.periodStart.toString(),
             result.periodEnd.toString(), result.analyzedMessageCount, result.analyzedSelfCount, result.sampled, result.sampledMessageCount,
             result.sampledSelfCount, result.speakerCounts?.let(SpeakerCountResponses::from),
-            result.firstMessageAt?.format(MINUTE), result.lastMessageAt?.format(MINUTE),
+            result.firstMessageAt?.format(MINUTE), result.lastMessageAt?.format(MINUTE), result.firstMessageSpeaker,
         )
 
         private val MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")

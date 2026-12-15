@@ -36,7 +36,7 @@ object RecapDaysRule {
         val day = volume.busiestDay?.takeIf { context.messageCount() >= MIN_BUSIEST_MESSAGES } ?: return null
         val slots = Slots.of(
             RecapSlot.ROOM to context.room(), RecapSlot.CROWD to context.crowd(), RecapSlot.BUSIEST to DossierFormat.amount(day.count.toDouble(), PIECES),
-            RecapSlot.MONTH to DossierFormat.month(day.month), RecapSlot.ACTIVE to DossierFormat.amount(volume.activeDays.toDouble(), DAYS),
+            RecapSlot.MONTH to DossierFormat.month(day.month), RecapSlot.BUSIEST_DATE to day.dateLabel(), RecapSlot.ACTIVE to DossierFormat.amount(volume.activeDays.toDouble(), DAYS),
         )
         return RecapStatDraft(
             RecapStatKind.DAYS, busiestKeyOf(day.count), DossierMetric.BUSIEST_DAY_MULTIPLE.key, slots,

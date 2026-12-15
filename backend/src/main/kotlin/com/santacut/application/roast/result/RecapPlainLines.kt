@@ -92,16 +92,16 @@ class RecapPlainLines(private val replacements: RecapReplacements, private val s
             fun of(cards: List<RecapCard>, budget: Budget): Facts {
                 val stats = cards.filterIsInstance<RecapStatCard>()
                 val habit = stats.firstOrNull { card -> card.stat == HABIT_STAT }
-                val ranked = (habit?.ranking.orEmpty().ifEmpty { listOfNotNull(habit?.bigValue) })
+                val numbers = cards.filterIsInstance<RecapNumbersCard>().firstOrNull()
+                val ranked = (habit?.ranking.orEmpty().ifEmpty { listOfNotNull(habit?.bigValue) }.ifEmpty { numbers?.ranking.orEmpty() })
                     .mapNotNull { text -> RANKED.find(text)?.let { match -> match.groupValues[1] to match.groupValues[2].ifBlank { null } } }
                 val open = if (budget == Budget.STRICT) {
                     ranked.filter { (phrase, _) -> cardsWith(cards, phrase) < MAX_CARDS }
                 } else {
                     ranked.withIndex().sortedWith(compareBy({ entry -> cardsWith(cards, entry.value.first) }, { entry -> -entry.index })).map { entry -> entry.value }
                 }
-                val hour = stats.firstOrNull { card -> card.metricKey == PEAK_HOUR_KEY }?.bigValue?.takeIf { value -> HOUR_VALUE.matches(value) }
+                val hour = (stats.firstOrNull { card -> card.metricKey == PEAK_HOUR_KEY }?.bigValue ?: numbers?.peakValue)?.takeIf { value -> HOUR_VALUE.matches(value) }
                 val busiest = stats.firstOrNull { card -> card.stat == DAYS_STAT }?.bigValue?.takeIf { value -> value.startsWith(DAY_PREFIX) }
-                val numbers = cards.filterIsInstance<RecapNumbersCard>().firstOrNull()
                 val streak = numbers?.longestStreakDays?.takeIf { days -> days >= MIN_STREAK }?.let { days -> "$days$DAY_UNIT" }
                 val fresh = { value: String? -> value?.takeIf { found -> budget == Budget.ALL_OPEN || cardsWithAmount(cards, found) < MAX_CARDS } }
                 return Facts(open, hour, fresh(busiest), fresh(numbers?.bigValue), fresh(streak))

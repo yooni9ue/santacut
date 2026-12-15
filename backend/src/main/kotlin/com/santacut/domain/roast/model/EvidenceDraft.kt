@@ -59,7 +59,10 @@ data class EvidenceDraft(val kindKey: String, val lineId: Int?, val chipKey: Str
             TextProblems.copiedExample(label, brief).labeled(LABEL) + TextProblems.copiedExample(line, brief).labeled(LINE) +
             TextProblems.copiedExampleRun(line, brief, rules).labeled(LINE) +
             TextProblems.copiedLabel(label, rules.labelSuffix, quote).labeled(LABEL) +
-            TextProblems.of(line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), brief.ownSceneOf(lineId), brief.partnerSceneOf(lineId))
+            TextProblems.of(
+                line, RoastTextKind.EVIDENCE_LINE, brief, rules, brief.hourOfLine(lineId), numberSources(brief, quote), brief.ownSceneOf(lineId), brief.partnerSceneOf(lineId),
+                brief.sceneDaysOf(lineId),
+            )
                 .labeled(LINE) +
             TextProblems.grounding(line, quote, brief.chipTextsOf(chipKey)).labeled(LINE) +
             TextProblems.echoedPunch(line, quote, brief.chipTextsOf(chipKey), rules).labeled(LINE) +

@@ -30,7 +30,7 @@ class RecapDefinitions(private val values: List<RecapDefinition>) {
          */
         fun of(formula: ScoreFormula, room: RoomStats?, rankTotal: Long?, computedAt: Instant?): RecapDefinitions = RecapDefinitions(
             listOfNotNull(
-                weights(), formula(formula), cutLine(), messageCount(), phraseCount(), questionRatio(), burst(), roomAverage(room), roomRank(room),
+                weights(), formula(formula), cutLine(), messageCount(), phraseCount(), questionRatio(), burst(), roomAverage(room),
                 serviceRank(rankTotal, computedAt), comparison(), delivery(),
             ),
         )
@@ -96,13 +96,6 @@ class RecapDefinitions(private val values: List<RecapDefinition>) {
                 "room_average", "나를 뺀 평균",
                 "'나를 뺀 ${room.averageDivisor()}명 평균'은 분석 기간에 말풍선을 ${RoomStats.ACTIVE_MIN_MESSAGES}개 이상 보낸 다른 참여자 ${room.averageDivisor()}명의 한 사람 평균이에요. " +
                     "시간대 비교('나를 뺀 ${room.otherMembers()}명 비율')는 나를 뺀 ${room.otherMembers()}명의 말풍선을 합친 비율과 견줘요.",
-            )
-        }
-
-        private fun roomRank(room: RoomStats?): RecapDefinition? = room?.takeUnless(RoomStats::isPair)?.let { group ->
-            RecapDefinition(
-                "room_rank", "이 방 순위",
-                "'이 방 참여자 ${group.memberCount}명 중 ${group.selfRank}위'는 분석 기간에 이 방에서 한 번이라도 말한 ${group.memberCount}명 사이에서 말풍선 수로 매긴 순위예요.",
             )
         }
 

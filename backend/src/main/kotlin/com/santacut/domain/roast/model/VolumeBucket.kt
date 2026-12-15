@@ -16,7 +16,7 @@ enum class VolumeBucket(private val minPercentile: Double, val asides: List<Stri
     TOP(
         85.0,
         listOf(
-            "산타 장부 {count}로 꽉 참", "말풍선 {count}, 생산 라인 풀가동", "{rank}, 화력 담당 확정",
+            "산타 장부 {count}로 꽉 참", "말풍선 {count}, 생산 라인 풀가동",
             "산타도 {count} 읽다 스크롤 쉬어 감", "최장 {streak} 연속, 출근 도장 쾅",
             "{count} 보내고도 할 말 남음", "단톡 지분 {share}, 대화 엔진 담당",
         ),
@@ -24,7 +24,7 @@ enum class VolumeBucket(private val minPercentile: Double, val asides: List<Stri
     HIGH(
         55.0,
         listOf(
-            "{count}, 조용할 틈을 안 줌", "{rank}, 대화 시동은 대체로 내 몫",
+            "{count}, 조용할 틈을 안 줌",
             "{count} 중 영양가는 산타가 채점", "지분 {share}, 알림 위쪽 단골", "{streak} 연속 출석한 성실파",
             "{count} 보내는 쪽이 늘 먼저", "말풍선 {count}로 존재감 확실",
         ),
@@ -32,21 +32,21 @@ enum class VolumeBucket(private val minPercentile: Double, val asides: List<Stri
     MIDDLE(
         45.0,
         listOf(
-            "{count}, 튀지도 묻히지도 않는 밸런스", "{rank}, 딱 가운데 명당", "지분 {share}, 말하고 듣는 박자 정확",
+            "{count}, 튀지도 묻히지도 않는 밸런스", "지분 {share}, 말하고 듣는 박자 정확",
             "{count}로 끼어들 타이밍 계산함", "{streak} 연속, 꾸준함은 인정", "{count}, 많지도 적지도 않게 꾸준함",
         ),
     ),
     LOW(
         0.0,
         listOf(
-            "{count}뿐이라 한마디 무게가 큼", "{count}, 읽기는 다 읽었다며", "{rank}, 아껴 둔 말이 더 반가움",
+            "{count}뿐이라 한마디 무게가 큼", "{count}, 읽기는 다 읽었다며",
             "{count} 모두 산타가 메모함", "{count}, 적게 말해도 할 말은 남김", "{streak} 연속 등장, 존재감 확실",
         ),
     ),
     ;
 
     /**
-     * 시드 [seed]로 혼잣말 하나를 고른다. 같은 시드면 늘 같은 문구다. 혼잣말은 덱 값 슬롯([COUNT], [RANK], [SHARE], [STREAK])을 품어
+     * 시드 [seed]로 혼잣말 하나를 고른다. 같은 시드면 늘 같은 문구다. 혼잣말은 덱 값 슬롯([COUNT], [SHARE], [STREAK])을 품어
      * 덱마다 다른 숫자를 짚는다(16차: '조용한 날이 손에 꼽히는 한 해'·'주고받기 비율이 꽤 정직함'이 여러 덱에 똑같이 찍혔다). [slots]로 채울 수 있고
      * [MAX_ASIDE_LENGTH]자 이하이며 [accepts](덱 숫자와 거꾸로인 방향 말이 없는지)를 통과한 후보만 고르고, 없으면 말풍선 수만 짚는 [FALLBACK_ASIDE]다.
      */
@@ -61,9 +61,6 @@ enum class VolumeBucket(private val minPercentile: Double, val asides: List<Stri
 
         /** 말풍선 수 슬롯(3,412개). 늘 있다. */
         const val COUNT = "count"
-
-        /** 방 순위 슬롯(이 방 참여자 5명 중 1위). 여럿이 나눈 대화의 방 집계가 있을 때만 있다. */
-        const val RANK = "rank"
 
         /** 방 지분 슬롯(41%). 여럿이 나눈 대화에서 방 평균 이상일 때만 있다. */
         const val SHARE = "share"

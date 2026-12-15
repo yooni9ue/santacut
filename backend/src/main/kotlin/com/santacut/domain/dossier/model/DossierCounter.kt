@@ -38,14 +38,15 @@ class DossierCounter(private val catalog: DossierCatalog) {
 
     private fun addSelf(message: ScoringMessage) {
         val day = DossierCalendar.dayOf(message)
-        volume.add(day)
+        volume.add(day, message.localTime.toLocalDate())
+        volume.addMedia(message.mediaCount())
         clock.add(message, day)
         style.addToBurst(previous, message)
         style.addQuestion(message)
         if (message.isPlaceholder() || message.text.isBlank()) return
         volume.addText(message.text)
         laugh.add(message)
-        style.addText(message.text.trim())
+        style.addText(message.text.trim(), message.typedLength())
         words.add(message.normalizedFullText(), DossierAct.of(day.monthValue), message.localTime)
     }
 }

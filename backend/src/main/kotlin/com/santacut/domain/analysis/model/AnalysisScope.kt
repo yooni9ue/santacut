@@ -30,6 +30,8 @@ import java.time.temporal.ChronoUnit
  * @property firstMessageAt 분석 기간 첫 메시지를 보낸 때(한국 시각, 본인과 상대 모두). 사용자가 '2026년 첫 메시지 1월 16일'을 대조하게 한다(이슈 #226).
  *   분석 기간 메시지가 없거나 이 값을 세기 전에 저장한 범위는 null이다.
  * @property lastMessageAt 분석 기간 마지막 메시지를 보낸 때(한국 시각). [firstMessageAt]과 같은 규칙이다.
+ * @property firstMessageSpeaker 분석 기간 첫 메시지를 보낸 사람의 화자 표시([SpeakerCounts]와 같은 `본인`·`상대1`). 이슈 #260: 화면이 첫 메시지를 본인 것처럼 읽히게 찍었다.
+ *   이 값을 세기 전에 저장한 범위는 null이다.
  */
 data class AnalysisScope(
     @JsonProperty("file_message_count") val fileMessageCount: Int,
@@ -48,6 +50,8 @@ data class AnalysisScope(
     @JsonProperty("first_message_at") val firstMessageAt: LocalDateTime? = null,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("last_message_at") val lastMessageAt: LocalDateTime? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("first_message_speaker") val firstMessageSpeaker: String? = null,
 ) {
     companion object {
         /**
@@ -58,7 +62,7 @@ data class AnalysisScope(
             dateOf(AnalysisEvent.periodStart(now)), dateOf(now),
             analyzed.size(), analyzed.selfCount(),
             sampled.size() < analyzed.size(), sampled.size(), sampled.selfCount(), analyzed.speakerCounts(),
-            analyzed.firstAt()?.let(::minuteOf), analyzed.lastAt()?.let(::minuteOf),
+            analyzed.firstAt()?.let(::minuteOf), analyzed.lastAt()?.let(::minuteOf), analyzed.firstSpeaker(),
         )
 
         private fun dateOf(instant: Instant): LocalDate = instant.atZone(SeoulTime.ZONE).toLocalDate()
