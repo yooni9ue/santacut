@@ -366,3 +366,53 @@
   .flow-recap-card.is-conclusion .flow-recap-copy .flow-recap-slot-body { font-size: 13px; }
   .flow-recap-card.is-conclusion .flow-recap-highlights > div { padding: 6px 8px; }
 }
+
+/* A lighter frame lets the verdict and the current story card carry the emphasis. */
+.flow-app.is-holiday { background: #f3f4f2; }
+.flow-app.is-holiday .flow-header { background: #f3f4f2; }
+.flow-app.is-holiday .flow-content { padding-inline: 18px; }
+.flow-app.is-holiday .flow-content > h1 { margin: 4px 0 20px; font-size: 26px; font-weight: 750; }
+.flow-recap-stage { padding: 16px 12px; border: 1px solid #e1e3df; border-radius: 20px; background: #e9ebe8; box-shadow: none; }
+.flow-recap-stage .flow-recap-card { box-shadow: 0 10px 25px #1f29231c; }
+.flow-recap-nav { margin-block: 14px 26px; }
+.flow-recap-nav button { border-color: #d9dcd7; background: #fff; }
+.flow-recap-top strong { font-weight: 750; }
+.flow-recap-progress > span { background: #d7dad5; }
+
+.flow-gift-verdict { padding: 0 22px 22px; border: 1px solid #e1e3df; border-top: 4px solid #b7352e; border-radius: 18px; box-shadow: 0 8px 24px #1f29230d; }
+.flow-gift-verdict-top { align-items: baseline; min-height: 0; margin: 20px 0 18px; }
+.flow-gift-verdict-eyebrow { padding-top: 0; color: #b7352e; font-size: 11px; font-weight: 750; letter-spacing: .035em; }
+.flow-gift-verdict-score { padding: 0; border: 0; border-radius: 0; background: transparent; color: #b7352e; font-size: 23px; font-weight: 800; line-height: 1.1; box-shadow: none; }
+.flow-gift-verdict-score small { font-size: 11px; }
+.flow-recap .flow-gift-verdict h2 { margin: 0 0 21px; color: #242424; font-size: clamp(36px, 9.5vw, 44px); font-weight: 800; line-height: 1.18; letter-spacing: -.055em; }
+.flow-gift-verdict-details { border: 0; border-top: 1px solid #daddd8; border-radius: 0; background: transparent; }
+.flow-gift-verdict-details > div { min-height: 58px; padding: 12px 0; }
+.flow-gift-verdict-details > div + div { border-top: 1px solid #e5e7e3; }
+.flow-gift-verdict-details span { color: #747a74; font-size: 12px; font-weight: 600; }
+.flow-gift-verdict-details strong { color: #2d302d; font-size: clamp(15px, 4.1vw, 18px); font-weight: 750; }
+.flow-gift-verdict-foot { margin: 12px 0 0; padding: 0; border: 0; color: #777d77; font-size: 12px; font-weight: 500; line-height: 1.55; }
+.flow-recap-cover-share { display: flex; width: 100%; min-height: 50px; margin-top: 20px; padding: 12px 16px; border: 1px solid #b7352e; border-radius: 10px; background: #b7352e; color: #fff; font-size: 14px; font-weight: 750; }
+.flow-recap-cover-share:hover { border-color: #992820; background: #992820; color: #fff; }
+.flow-gift-verdict.is-coal { border-color: #292929; border-top-color: #d8d8d6; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-score { color: #fff; background: transparent; }
+.flow-recap .flow-gift-verdict.is-coal h2 { color: #fff; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details { border-top-color: #5c5c5c; background: transparent; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details > div + div { border-color: #505050; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-details strong { color: #fff; }
+.flow-gift-verdict.is-coal .flow-gift-verdict-foot { color: #c7c7c7; }
+.flow-gift-verdict.is-coal .flow-recap-cover-share { border-color: #fff; background: #fff; color: #292929; }
+.flow-gift-verdict.is-coal .flow-recap-cover-share:hover { background: #e8e8e8; }
+
+.flow-recap-card.is-numbers { background: #b7352e; border-color: #b7352e; }
+.flow-recap-card.is-numbers .flow-recap-burst::before { background: #fff; border-radius: 14px; clip-path: none; transform: rotate(-2deg); }
+.flow-recap-card.is-numbers .flow-recap-burst .flow-recap-big { color: #b7352e; }
+.flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap { border-radius: 4px; }
+.flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap.is-accent { background: #242424; }
+.flow-recap-card.is-conclusion { border-top: 4px solid #b7352e; border-radius: 13px; }
+.flow-recap-card.is-conclusion .flow-recap-card-bottom { background: #fff; }
+.flow-recap-card.is-conclusion .flow-recap-highlights > div { background: #f3f4f2; }
+@media (max-width: 360px) {
+  .flow-app.is-holiday .flow-content { padding-inline: 10px; }
+  .flow-recap-stage { padding: 0; border: 0; background: transparent; }
+  .flow-gift-verdict { padding-inline: 18px; }
+}
