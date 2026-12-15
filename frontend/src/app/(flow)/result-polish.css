@@ -491,6 +491,7 @@
 .flow-app.is-holiday .flow-header { background: #f3f4f2; }
 .flow-app.is-holiday .flow-content { padding-inline: 18px; }
 .flow-app.is-holiday .flow-content > h1 { margin: 4px 0 20px; font-size: 26px; font-weight: 750; }
+.flow-app.is-holiday .flow-content > h1 { font-family: inherit; letter-spacing: -.045em; }
 .flow-recap-stage { padding: 16px 12px; border: 1px solid #e1e3df; border-radius: 20px; background: #e9ebe8; box-shadow: none; }
 .flow-recap-stage .flow-recap-card { box-shadow: 0 10px 25px #1f29231c; }
 .flow-recap-nav { margin-block: 14px 26px; }
@@ -525,6 +526,9 @@
 .flow-recap-card.is-numbers { background: #b7352e; border-color: #b7352e; }
 .flow-recap-card.is-numbers .flow-recap-burst::before { background: #fff; border-radius: 14px; clip-path: none; transform: rotate(-2deg); }
 .flow-recap-card.is-numbers .flow-recap-burst .flow-recap-big { color: #b7352e; }
+.flow-recap-card:is(.is-numbers, .is-stat) .flow-recap-big { font-family: inherit; font-weight: 800; letter-spacing: -.045em; }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big { color: #b7352e; }
+.flow-recap-card.is-stat.is-solo .flow-recap-copy .flow-recap-big::before { display: none; }
 .flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap { border-radius: 4px; }
 .flow-recap-card.is-numbers .flow-recap-copy .flow-recap-boxcap.is-accent { background: #242424; }
 .flow-recap-card.is-conclusion { border-top: 4px solid #b7352e; border-radius: 13px; }
