@@ -22,7 +22,8 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 표시가 없는 항목은 모두 지금 동작하는 API에 화면을 붙이는 프론트 작업이다.
 
-- [x] **리캡이 다 만들어질 때까지 춤 화면 유지, 그 뒤 자동 이동**(프론트 작업, 2026-12-02 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 `/result`로 자동 이동한다(`router.replace`). 2026-12-08부터는 채점이 끝나면 바로 `RANKING_PENDING`이 되고, 결과 화면이 리캡 나머지 카드를 다시 불러 붙인다(7절 리캡 카드 덱 전체 흐름 5번). 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
+- [x] **리캡이 다 만들어질 때까지 춤 화면 유지, 그 뒤 자동 이동**(프론트 작업, 2026-12-15 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받은 뒤에도 `recap_pending`이 `false`가 될 때까지 춤을 이어 가다가 `/result`로 넘어간다(`router.replace`). 리캡 스트림을 먼저 듣고, 끊기면 2.5초마다 다시 부른다. 상한은 110초이고, 넘기면 결과 화면의 쓰는 중 자리 카드와 다시 부르기가 이어받는다. 덱이 반쪽으로 열리지 않게 하려는 것이다(리캡 덱 설계 F8). 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
+- [x] **착한 짓·나쁜 짓 리캡 덱**(2026-12-15 추가, 프론트 반영 `feat/recap-deck`) `GET /v1/me/recap`: 근거 카드에 `side`(`"NICE"`·`"NAUGHTY"`)와 `sent_at`이, `CONCLUSION`에 `best_nice`·`worst_naughty`가 붙는다. 넷 다 더하기만 한 nullable 필드라 없어도 화면은 돈다. `side`가 없으면 `kind`로 쪽을 정하고(`REASON`·`KEEP`은 착한 짓, `CUT`은 나쁜 짓), 요약 칸 필드가 아예 없는 옛 덱은 덱의 첫 착한 짓·나쁜 짓 카드에서 옮겨 쓴다. 덱 순서와 그리는 규칙은 [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15)에 있다.
 - [ ] **API 주소**: Vercel Preview·Development에 `https://api-dev.santacut.me`, Production은 운영 서버를 켠 뒤 `https://api.santacut.me`(0절).
 - [ ] **도메인 연결**: Vercel Settings → Domains에 `santacut.me`, `www.santacut.me`(main), `dev.santacut.me`(develop)를 추가한다. DNS는 백엔드가 Route 53에 걸어 두었다.
 - [ ] **쿠키·CSRF**: 모든 `fetch`에 `credentials: 'include'`, SSE는 `{ withCredentials: true }`. 쓰기 요청 전 `GET /v1/csrf` 본문의 토큰을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키는 다른 출처라 읽을 수 없다(2·3절).
@@ -397,6 +398,40 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 - `STAT`(2026-12-02 추가)은 조서 집계가 있는 결과에만 `NUMBERS` 뒤에 붙는다. 시간대·입버릇·날짜·스타일 순이고 많아야 세 장이다. 덱 전체가 아홉 장(말풍선 300개 아래면 여덟 장)을 넘지 않는 만큼만 붙고 자리가 모자라면 입버릇, 시간대, 날짜, 스타일 순으로 남긴다. 말풍선 300개 이상이면 숫자 1 + 기록 3 + 근거 2 + 캐릭터·판정·결론 3 = 9장, 300개 아래면 기록이 두 장까지라 7~8장이다.
 - `PERSONA`(2026-12-02 추가)는 칭호와 특징(또는 캐릭터 한 줄)이 있을 때만 붙는다. 조서 집계가 없는 옛 결과에는 없다.
 - `index`는 0부터 순서대로다. 모르는 `kind`가 오면 그 카드는 건너뛰고 나머지를 그린다.
+
+#### 착한 짓·나쁜 짓 덱 (2026-12-15)
+
+오너 결정(2026-12-15, "착한 짓·나쁜 짓 관점이 핵심, 대기업 리캡 참고")에 따른 덱이다. 설계 기준은 [리캡 덱 설계](../design/recap-deck.md)이고, 여기에는 화면이 읽는 순서와 필드만 적는다. 장문 보고서는 꺼져 있어서 결과 화면에는 선물 판정 카드, 카드 덱, 덱 아래 접힌 안내 하나만 있다.
+
+| # | 카드 | 종류 | 장수 | 없으면 |
+| --- | --- | --- | --- | --- |
+| 0 | 표지 | 화면이 그린다(`scope`) | 1 | `scope`가 없으면 건너뛰고 `cards[0]`부터 연다 |
+| 1 | 올해의 숫자 | `NUMBERS` | 0~1 | 조서 집계가 없으면 없다 |
+| 2 | 올해의 기록 | `STAT` | 0~2(서버가 더 보내면 그만큼) | 남는 자리만큼 |
+| 3 | 착한 짓 | `REASON`·`KEEP`(`side: "NICE"`) | 0~3 | 카드도 진행 칸도 그리지 않는다 |
+| 4 | 나쁜 짓 | `CUT`(`side: "NAUGHTY"`) | 0~3 | 카드도 진행 칸도 그리지 않는다 |
+| 5 | 올해의 캐릭터 | `PERSONA` | 0~1 | 칭호와 특징이 없으면 없다 |
+| 6 | 산타 판정 | `VERDICT` | 1 | 늘 있다 |
+| 7 | 요약(공유 카드) | `CONCLUSION` | 0~1 | 저장한 결론이 없는 옛 결과면 없다 |
+
+- 표지는 `cards`에 없다. 화면이 `scope.analyzed_message_count`와 `scope.period_start`의 연도로 그리고, 공유 이미지로는 저장하지 않는다. `scope.sampled`면 `이 가운데 {sampled_message_count}개로 채점했어요`를 붙인다.
+- 화면은 카드 수를 자르지 않는다. 서버가 15장을 보내도 모두 그리고, 모르는 `kind`만 건너뛴다. 기록 카드가 더 와도 같은 `STAT` 모양으로 그린다. 그래프와 TOP 5가 없고 세부 사실이 한 줄 이하인 기록 카드는 숫자 하나를 가운데 크게 두는 모양(`is-solo`)이 된다.
+- 조작: 카드 위에 진행 막대가 있다(`role="progressbar"` 하나, 칸은 카드 수만큼, 착한 짓 칸은 빨강, 나쁜 짓 칸은 먹색). 카드 오른쪽 3분의 2를 누르면 다음, 왼쪽 3분의 1은 이전이다. 좌우로 밀기, 좌우 화살표, `이전`·`다음` 버튼, `목차`로도 넘긴다. 6초 뒤 다음 장으로 넘어가고(글이 많은 카드는 8초, 연출이 있는 카드는 2초 더) 마지막 장과 쓰는 중 자리에서 멈춘다. `멈춤` 버튼을 누르거나, 카드를 누르고 있거나, 탭이 가려지거나, 목차가 열려 있으면 멈춘다. `prefers-reduced-motion`이면 연출도 자동 넘김도 없다.
+
+| 새 필드 | 붙는 곳 | 타입 | 화면 |
+| --- | --- | --- | --- |
+| `side` | `REASON`·`CUT`·`KEEP` | `"NICE" \| "NAUGHTY"`, 없을 수 있음 | 착한 짓은 흰 카드에 빨간 `착한 짓` 딱지와 리본·선물 그림, 나쁜 짓은 먹색 카드에 테두리만 있는 `나쁜 짓` 도장과 석탄 그림이다. 색만으로 가르지 않는다. 없으면 `kind`로 정하고, 덱 `skin`과 상관없이 쪽 모양을 쓴다 |
+| `sent_at` | `REASON`·`CUT`·`KEEP` | `"YYYY-MM-DD HH:mm"`(서울) 또는 null | `보낸 때 3월 16일 13:56`. null이거나 꼴이 다르면 줄을 그리지 않는다 |
+| `best_nice` | `CONCLUSION` | `{ label, quote, chip_text }` 또는 null | 요약 카드의 `올해의 착한 짓 · {label}` 칸에 말풍선(없으면 칩)을 찍는다. null이면 `착한 짓 · 산타가 못 찾았어요` |
+| `worst_naughty` | `CONCLUSION` | `{ label, quote, chip_text }` 또는 null | 같은 꼴의 `올해의 나쁜 짓` 칸. null이면 `나쁜 짓 · 산타가 못 찾았어요` |
+| `rarity_line` | `PERSONA` | string 또는 null | 서버 희귀도 줄(`참가자 1,204명 중 12%가 같은 유형`). 있으면 유형 이름 아래에 찍고 `이 유형 {type_percent}%` 칩은 뺀다. null이면 지금처럼 칩만 둔다 |
+
+- 근거 카드 키커는 서버 `kicker`(`착한 짓 1`, `나쁜 짓`)를 그대로 찍는다. 옛 덱의 `산타 픽 · 인정 부문` 같은 키커는 앞에 쪽 낱말을 붙여 `착한 짓 · 산타 픽 · 인정 부문`으로 찍는다.
+- 근거 카드는 딱지 → 상 이름(`label`) → 말풍선(`quote`, 없으면 `chip_text`를 크게) → `chip_text` → `chip_note` → `sent_at` → `line` 순이다. 빈 값은 자리를 남기지 않고, `null` 글자도 찍지 않는다.
+- 요약 카드는 구간 이름·점수·`rank_label` → 착한 짓 칸 → 나쁜 짓 칸 → `{title} · {archetype_name}` → `highlights` 앞 4칸(2×2) → `final_line` → 칩 → `santa_memo` → `friend_call` → 해시태그 순이다. `hero_quote`는 두 칸이 모두 null일 때만 찍는다. 이 카드가 공유 PNG다.
+- `best_nice`·`worst_naughty`가 응답에 아예 없으면(필드가 생기기 전의 옛 덱) 화면이 덱의 첫 착한 짓·나쁜 짓 카드에서 `label`·`quote`·`chip_text`를 옮긴다. 서버가 null로 보내면 그대로 비워 둔다.
+- 판정 카드에는 `{score_text}점`, `선물 컷 {cut}점`, `컷 {cut_distance}` 칩과 순위 칩(`rank_label`)을 찍는다. `delivery_label`이 있으면 `{delivery_label} 굴뚝 도착` 바로 아래에 `재미로 보는 배송 시뮬레이션이에요`를 둔다.
+- 덱 아래에는 접힌 칸 `분석 범위와 기준 확인` 하나를 두고, 분석 범위(`scope`) → 점수와 지표 기준(`definitions`) → 배송 시뮬레이션 안내 → 입버릇 기록(`phrase_facts`) → 생성 시간(`timing`, `점수 6.4초`) 순으로 싣는다.
 
 #### 컷 아래 덱 문구
 
@@ -785,7 +820,9 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `kicker` | string | (2026-12-02 추가) 상 부문 키커(서버 상수). `REASON`은 `"산타 픽 · 인정 부문"`, `CUT`은 `"산타 픽 · 명장면 부문"`(16차에 `"뻔뻔 부문"`에서 바꿨다. 위로·감사 장면에 '뻔뻔'이 붙었다), `KEEP`은 `"산타 픽 · 의외 부문"`이다. 카드 위에 그대로 찍는다 |
+| `side` | `"NICE"` \| `"NAUGHTY"` \| null | (2026-12-15 추가) 착한 짓·나쁜 짓 쪽. 없으면 `kind`로 정한다(`REASON`·`KEEP`은 `NICE`, `CUT`은 `NAUGHTY`). [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15) 참고 |
+| `sent_at` | string 또는 null | (2026-12-15 추가) 근거로 고른 말풍선을 보낸 서울 시각 `"YYYY-MM-DD HH:mm"`. 새 평가부터 오고, 옛 결과와 통계 카드는 `null`이다. 화면은 `3월 16일 13:56`으로 찍는다 |
+| `kicker` | string | (2026-12-02 추가, 2026-12-15부터 `착한 짓 {n}`·`나쁜 짓 {n}`) 상 부문 키커(서버 상수). `REASON`은 `"산타 픽 · 인정 부문"`, `CUT`은 `"산타 픽 · 명장면 부문"`(16차에 `"뻔뻔 부문"`에서 바꿨다. 위로·감사 장면에 '뻔뻔'이 붙었다), `KEEP`은 `"산타 픽 · 의외 부문"`이다. 카드 위에 그대로 찍는다 |
 | `ordinal` | number | 같은 종류 안 순번(1부터). 2026-12-02 전에는 화면이 `선물 받는 이유 {ordinal}`처럼 키커를 만들었지만 이제 `kicker`를 쓴다 |
 | `quote` | string 또는 null | 본인 말풍선(이름 가림, 20자 이하). `null`이면 말풍선을 그리지 않고 `chip_text`를 크게 찍는 통계 카드다 |
 | `quote_masked` | boolean | (2026-12-10 추가) `quote`에서 이름을 `○○`로 가렸으면 `true`다. 말풍선이 없으면 `false`다 |
@@ -814,6 +851,8 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `band_position` | number | 6칸 미니 컷 표 띠에서 내 칸의 자리 |
 | `friend_call` | string | 친구 소환 문구(2026-11-30 바뀜). 판정(선물·컷 아래)과 대화 종류(여럿·둘)마다 서버 후보 가운데 참가자마다 하나를 고른다. 예: 선물 "우리 방에서 나보다 착한 애 나와", 둘이 나눈 대화 선물 "너도 해 보고 몇 등인지 알려 줘"(2026-11-30 12차, 작가 프롬프트 17판: 둘 사이 순위처럼 읽히는 "둘 중 누가 더 착한지"를 뺐다), 컷 아래 "이 방에 내년 유망주 또 있음?"(2026-12-02 바뀜). 고정 문구로 가정하지 말고 받은 글자를 그대로 찍는다 |
 | `band_tag` | string | 해시태그 낱말. `#산타컷 #{band_tag}`로 찍는다 |
+| `best_nice` | object 또는 null | (2026-12-15 추가) 요약 카드의 착한 짓 칸 `{ label, quote, chip_text }`. 덱의 첫 `NICE` 카드에서 옮긴 값이고, 착한 짓 카드가 없으면 `null`이다. 화면은 `null`이면 `착한 짓 · 산타가 못 찾았어요`를 찍는다 |
+| `worst_naughty` | object 또는 null | (2026-12-15 추가) 같은 꼴의 나쁜 짓 칸이다. 덱의 첫 `NAUGHTY` 카드에서 옮긴다. 두 칸이 모두 `null`일 때만 `hero_quote`를 찍는다 |
 | `highlights` | array | (2026-12-02 추가) 요약 칸 0~6개 `{label, value}`(16차에 4개에서 늘림). 말풍선 수, 방 지분(방 집계가 있으면 `{"label": "단톡 지분", "value": "41%"}`, 1:1은 `"내 말 지분"`), 최장 연속 일수(있으면), 그리고 기록 카드에 없는 사실 순이다(예: `{"label": "올해 ㅋㅎ", "value": "4,210개"}`). 모자랄 때만 기록 카드 사실로 채운다. 2×3 격자로 찍는다(4개 이하면 2×2). 조서 집계가 없으면 빈 배열이다 |
 
 #### 타입 예시(TypeScript)
@@ -845,7 +884,9 @@ type VerdictCard = RecapCardBase & {
 type EvidenceCard = RecapCardBase & {
   kind: "REASON" | "CUT" | "KEEP"; ordinal: number; quote: string | null; chip_text: string;
   chip_note: string | null; label: string; line: string; dim_tag: null; kicker: string;
+  side?: "NICE" | "NAUGHTY" | null; sent_at?: string | null; // 2026-12-15
 };
+type RecapSlot = { label: string; quote: string | null; chip_text: string | null };
 type PersonaCard = RecapCardBase & {
   kind: "PERSONA"; kicker: string; title: string; persona_line: string | null; traits: string[];
   archetype_code: string; archetype_name: string; type_percent: number | null;
@@ -857,6 +898,7 @@ type ConclusionCard = RecapCardBase & {
   type_percent: number | null; hero_quote: string | null; hero_chip_text: string | null;
   final_line: string; santa_memo: string; cut_distance: string; friend_call: string;
   highlights: { label: string; value: string }[];
+  best_nice?: RecapSlot | null; worst_naughty?: RecapSlot | null; // 2026-12-15
 };
 type RecapCard = NumbersCard | StatCard | EvidenceCard | PersonaCard | VerdictCard | ConclusionCard;
 

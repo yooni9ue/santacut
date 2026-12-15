@@ -19,6 +19,9 @@ enum class EvidenceKind(val key: String, val lineOptional: Boolean) {
     KEEP("keep", false),
     ;
 
+    /** 리캡 덱에서 착한 짓 쪽인지. 이유·살아남은 말은 착한 짓, 깎인 말은 나쁜 짓이다. */
+    fun isNice(): Boolean = this != CUT
+
     companion object {
         /** 작가 출력의 kind 글자로 찾는다. 모르는 값이면 null이다. */
         fun ofKey(key: String): EvidenceKind? = entries.find { kind -> kind.key == key }

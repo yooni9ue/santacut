@@ -8,6 +8,7 @@ import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.dossier.model.DossierFormat
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDateTime
 
 /**
  * 근거 카드 목록. 저장 순서가 덱 순서(선물 받는 이유, 점수 깎인 말, 살아남은 말)다. JSON에서는 배열 하나로 읽고 쓴다.
@@ -91,15 +92,14 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     }
 
     /**
-     * 리캡 덱(2판)에 싣는 근거 카드("산타 픽" 상 카드) [RECAP_CARDS]장. [completedFor]로 채운 카드를 조회할 때 같은 모양으로 고른다(골드 v2 덱, 블라인드 90점).
-     * 선물 덱은 이유 하나·깎인 말 하나, 컷 아래 덱은 깎인 말 하나·살아남은 말 하나가 기본이고, 판정과 맞지 않는 종류는 싣지 않는다.
+     * 리캡 덱에 싣는 근거 카드(착한 짓·나쁜 짓 카드) 많아야 [RECAP_CARDS]장. [completedFor]로 채운 카드를 조회할 때 같은 모양으로 고른다.
+     * 종류마다 저장 상한([limitOf])까지 싣는다: 선물 덱은 이유 3·깎인 말 2, 컷 아래 덱은 살아남은 말 1·깎인 말 3이다. 판정과 맞지 않는 종류는 싣지 않는다.
      * - 같은 종류 안에서는 작가 문장, 본인 말풍선이 있는 카드, 대표 버릇 칩([heroChipKey])이 아닌 카드, 저장 순서 순으로 고른다.
      *   대표 버릇은 결론·캐릭터 카드가 이미 보여 주므로 근거 카드는 새 사실을 하나 더 보탠다.
-     * - 말풍선 없는 항목 점수 대체 카드(`dimension_`)는 작가가 쓴 말풍선 카드를 밀어내지 않는다. 한 종류가 그 카드뿐이면
-     *   다른 종류의 둘째 카드로 채운다(깎인 말을 일부러 뺀 선물 덱과 같은 꼴). 고를 카드가 그것뿐일 때만 싣는다.
-     *   다만 컷 아래 덱의 살아남은 말이 그 카드뿐이면 깎인 말 둘째 카드보다 먼저 싣는다. 칭찬으로 읽히는 한 장이 있어야
-     *   깎인 말만 두 장 이어지는 덱이 되지 않는다(13차).
-     * 저장한 카드는 그대로 두고 조회할 때만 고르므로 옛 결과도 같은 모양이 된다.
+     * - 말풍선 없는 항목 점수 대체 카드(`dimension_`)는 작가가 쓴 말풍선 카드를 밀어내지 않는다. 다른 카드를 다 싣고도 [MIN_CARDS]장이 안 될 때만 싣는다.
+     *   다만 컷 아래 덱의 살아남은 말이 그 카드뿐이면 깎인 말보다 먼저 싣는다. 칭찬으로 읽히는 한 장이 있어야
+     *   깎인 말만 이어지는 덱이 되지 않는다(13차).
+     * 덱 순서는 착한 짓(이유·살아남은 말) 다음 나쁜 짓(깎인 말)이다([inRecapOrder]). 저장한 카드는 그대로 두고 조회할 때만 고르므로 옛 결과도 같은 모양이 된다.
      */
     fun forRecap(passed: Boolean, heroChipKey: String? = null): RoastEvidences {
         val ranked = values.withIndex().filter { (_, evidence) -> limitOf(evidence.kind, passed) > 0 }.sortedWith(
@@ -114,9 +114,19 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
         val firstOfKind = strong.distinctBy { (_, evidence) -> evidence.kind }
         val keepFiller = fillers.firstOrNull { (_, evidence) -> !passed && evidence.kind == EvidenceKind.KEEP }
             ?.takeIf { firstOfKind.none { (_, evidence) -> evidence.kind == EvidenceKind.KEEP } }
-        val picked = (firstOfKind + listOfNotNull(keepFiller) + (strong - firstOfKind.toSet()) + (fillers - setOfNotNull(keepFiller))).take(RECAP_CARDS)
-        return RoastEvidences(picked.sortedBy { (index, _) -> index }.map { (_, evidence) -> evidence }).inDeckOrder()
+        val preferred = firstOfKind + listOfNotNull(keepFiller) + (strong - firstOfKind.toSet())
+        val padding = (fillers - setOfNotNull(keepFiller)).take((MIN_CARDS - preferred.size).coerceAtLeast(0))
+        val capped = (preferred + padding).groupBy { (_, evidence) -> evidence.kind }
+            .flatMap { (kind, cards) -> cards.take(limitOf(kind, passed)) }
+        val picked = (preferred + padding).filter { card -> card in capped }.take(RECAP_CARDS)
+        return RoastEvidences(picked.sortedBy { (index, _) -> index }.map { (_, evidence) -> evidence }).inDeckOrder().inRecapOrder()
     }
+
+    /** 말풍선이 있는 카드마다 그 줄을 보낸 시각([RoastEvidence.withSentAt])을 채운 목록. 순서는 그대로다. */
+    fun withSentAt(sentAtOf: (Int) -> LocalDateTime?): RoastEvidences = RoastEvidences(values.map { evidence -> evidence.withSentAt(sentAtOf) })
+
+    /** 리캡 덱 순서: 착한 짓([EvidenceKind.isNice]: 이유·살아남은 말) 다음 나쁜 짓(깎인 말). 같은 쪽 안에서는 지금 순서를 지킨다. */
+    private fun inRecapOrder(): RoastEvidences = RoastEvidences(values.sortedBy { evidence -> if (evidence.kind.isNice()) 0 else 1 })
 
     private tailrec fun filledTo(kind: EvidenceKind, dimensions: ScoreComponents, fallback: RoastFallback, avoidRoom: Boolean, seed: Int): RoastEvidences {
         if (values.size >= MIN_CARDS) return this
@@ -145,11 +155,11 @@ class RoastEvidences @JsonCreator(mode = JsonCreator.Mode.DELEGATING) constructo
     companion object {
         val EMPTY = RoastEvidences(emptyList())
 
-        /** 저장·조회할 때 채우는 근거 카드 최소 수. 리캡 덱(2판)은 이 수만큼 근거 카드를 싣는다([RECAP_CARDS]). */
+        /** 저장·조회할 때 채우는 근거 카드 최소 수. 리캡 덱은 말풍선 없는 항목 점수 카드를 이 수까지만 채워 싣는다([forRecap]). */
         const val MIN_CARDS = 2
 
-        /** 리캡 덱(2판) 근거 카드 수. */
-        const val RECAP_CARDS = 2
+        /** 리캡 덱 근거 카드(착한 짓·나쁜 짓) 상한. 선물 덱 이유 3 + 깎인 말 2, 컷 아래 덱 살아남은 말 1 + 깎인 말 3까지 실린다. */
+        const val RECAP_CARDS = 5
 
         /** 항목 점수 칩 key 머리말. */
         const val DIMENSION_KEY_PREFIX = "dimension_"

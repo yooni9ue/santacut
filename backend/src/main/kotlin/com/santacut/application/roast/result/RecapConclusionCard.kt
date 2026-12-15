@@ -28,6 +28,8 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property cutDistance 컷 거리 표시
  * @property highlights 요약 칸(많아야 여섯 칸, 말풍선 수·최장 연속과 기록 카드에 없는 사실). 조서 집계가 없으면 비어 있다.
  * @property friendCall 친구 소환 문구(서버 문구, 판정·대화 종류마다 시드로 고른다, [GiftVerdict.friendCall])
+ * @property bestNice 착한 짓 칸. 덱의 첫 착한 짓 카드 값이고, 착한 짓 카드가 없으면 null이다([RecapCards]가 덱을 다 고른 뒤 채운다).
+ * @property worstNaughty 나쁜 짓 칸. 덱의 첫 나쁜 짓 카드 값이고, 나쁜 짓 카드가 없으면 null이다.
  */
 data class RecapConclusionCard(
     override val index: Int,
@@ -48,6 +50,8 @@ data class RecapConclusionCard(
     val cutDistance: String,
     val friendCall: String,
     val highlights: RecapHighlightResults,
+    val bestNice: RecapSidePick? = null,
+    val worstNaughty: RecapSidePick? = null,
 ) : RecapCard {
     override val kind: RecapCardKind = RecapCardKind.CONCLUSION
 
@@ -57,7 +61,7 @@ data class RecapConclusionCard(
         index, RecapDeckKind.CONCLUSION, scoreText, top.rank, top.topPercent, top.cardLabel(), verdict = verdict, passed = passed, grade = grade,
         cutDistance = cutDistance, title = title, archetypeName = archetypeName, bandTag = bandTag, heroQuote = heroQuote,
         heroChipText = heroChipText, finalLine = finalLine, santaMemo = santaMemo, friendCall = friendCall,
-        highlights = highlights.toDeckHighlights(),
+        highlights = highlights.toDeckHighlights(), bestNice = bestNice?.toDeck(), worstNaughty = worstNaughty?.toDeck(),
     )
 
     companion object {

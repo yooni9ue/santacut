@@ -59,19 +59,29 @@ test("the result opens with the verdict and keeps scope details and definitions 
   expect(context).not.toHaveAttribute("open");
   expect(within(context as HTMLElement).getByRole("region", { name: "분석 범위" })).toHaveTextContent("2026년 대화만 분석했어요");
   expect(within(region).queryByRole("region", { name: "1. 산타의 판결" })).toBeNull();
-  const details = region.querySelector("details.flow-definitions");
-  expect(details).not.toBeNull();
-  expect(details).not.toHaveAttribute("open");
-  expect(details).toHaveTextContent("점수와 지표 기준");
-  expect(details).toHaveTextContent("근거 부족으로 총점에서 뺀 항목: 존중 · 바꾸기 전 72.25점 → 지금 78.00점");
-  expect(details).toHaveTextContent("3분 안에");
+  const criteria = within(context as HTMLElement).getByRole("region", { name: "점수와 지표 기준" });
+  expect(criteria).toHaveTextContent("근거 부족으로 총점에서 뺀 항목: 존중 · 바꾸기 전 72.25점 → 지금 78.00점");
+  expect(criteria).toHaveTextContent("3분 안에");
+  expect(region.querySelectorAll("details")).toHaveLength(1);
+});
+
+test("one folded box below the deck holds scope, criteria, the delivery notice, the phrase record and timing in that order", async () => {
+  renderDeck({ ...recap, recap_pending: false, scope, definitions, phrase_facts: [{ phrase: "ㄱㄱ", count: 24, first_at: "03-16 13:56" }], timing: { scored_ms: 6420, report_ms: null } });
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  const context = region.querySelector<HTMLElement>("details.flow-recap-context")!;
+  expect(context.querySelector("summary")).toHaveTextContent("분석 범위와 기준 확인");
+  expect(context.compareDocumentPosition(region.querySelector(".flow-recap-stage")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  const order = [...context.querySelectorAll("section, .flow-recap-timing")].map(node => node.getAttribute("aria-label") ?? node.className);
+  expect(order).toEqual(["분석 범위", "점수와 지표 기준", "배송 시뮬레이션 안내", "입버릇 기록", "flow-recap-timing"]);
+  expect(within(context).getByRole("region", { name: "배송 시뮬레이션 안내" })).toHaveTextContent("실제 선물은 보내지 않아요");
+  expect(context).not.toHaveTextContent("보고서");
 });
 
 test("older results without scope or definitions keep the page as before", async () => {
   renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(within(region).queryByRole("region", { name: "분석 범위" })).toBeNull();
-  expect(region.querySelector("details.flow-definitions")).toBeNull();
+  expect(within(region).queryByRole("region", { name: "점수와 지표 기준" })).toBeNull();
 });
 
 test("the low-confidence note shows only for the new formula with an excluded dimension", () => {

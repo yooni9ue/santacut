@@ -67,7 +67,7 @@ data class VerdictCardResponse(
     override val rankLabel: String,
     @field:Schema(description = "도장 문구. 구간마다 다른 서버 상수입니다.", example = "겨우 실었다")
     val stamp: String,
-    @field:Schema(description = "첫 박자 문구(서버 상수). 이 글 다음에 큰 글자(verdict)를 드러냅니다.", example = "그래서 산타의 올해 판정은…")
+    @field:Schema(description = "첫 박자 문구(서버 상수). 이 글 다음에 큰 글자(verdict)를 드러냅니다.", example = "착한 짓과 나쁜 짓을 달아 봤어요")
     val teaser: String,
     @field:JsonProperty("band_position")
     @field:Schema(description = "미니 컷 표에서 내 칸의 자리(0부터, 0이 가장 높은 구간)", example = "2")

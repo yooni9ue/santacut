@@ -13,7 +13,7 @@ import com.santacut.application.roast.result.RecapVerdictCard
 
 /**
  * 리캡 카드 덱. 순서는 [RecapResult.cards]([com.santacut.application.roast.result.RecapCards])를 그대로 따른다.
- * 숫자 카드, 기록 카드, "산타 픽" 근거 카드, 캐릭터 카드, 판정, 결론 순이다. 조서 집계가 없으면 숫자·기록 카드가 빠진다.
+ * 숫자 카드, 기록 카드, 착한 짓 카드, 나쁜 짓 카드, 캐릭터 카드, 판정, 결론 순이다. 조서 집계가 없으면 숫자·기록 카드가 빠진다.
  * JSON에서는 카드 배열 하나로 나간다.
  */
 class RecapCardResponses(@field:JsonValue private val values: List<RecapCardResponse>) {

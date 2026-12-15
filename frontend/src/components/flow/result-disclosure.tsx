@@ -32,12 +32,20 @@ export function LowConfidenceNote({ formula }: { formula: ScoreFormula | null | 
   </p>;
 }
 
-/** Collapsible "점수와 지표 기준": server-written definitions (weights, formula, cut, burst, room average, ranks, comparisons, delivery). */
+/** "점수와 지표 기준" inside the folded notes under the deck: server-written definitions (weights, formula, cut, burst, room average, ranks, comparisons, delivery). */
 export function ScoreDefinitions({ definitions }: { definitions: RecapDefinitions }) {
   if (definitions.items.length === 0) return null;
-  return <details className="flow-breakdown flow-definitions">
-    <summary>점수와 지표 기준 <span>＋</span></summary>
+  return <section className="flow-scope-notice flow-definitions" aria-label="점수와 지표 기준">
+    <b>점수와 지표 기준</b>
     <LowConfidenceNote formula={definitions.score_formula} />
     <dl>{definitions.items.map(item => <div key={item.key}><dt>{item.title}</dt><dd>{item.text}</dd></div>)}</dl>
-  </details>;
+  </section>;
+}
+
+/** The arrival on the verdict card is a game made from the rank; no real gift is sent (owner report 2026-12-10). */
+export function DeliveryNotice() {
+  return <section className="flow-scope-notice" aria-label="배송 시뮬레이션 안내">
+    <b>배송 시뮬레이션 안내</b>
+    <p>판정 카드의 도착 표시는 순위로 만든 재미용 값이에요. 실제 선물은 보내지 않아요.</p>
+  </section>;
 }
