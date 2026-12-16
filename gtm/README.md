@@ -18,6 +18,7 @@
 | [06-measurement.md](06-measurement.md) | UTM 규칙, 기존 데이터, 측정 공백, 대시보드, 일일 판독 | marketing-growth-analyst |
 | [07-risk-and-compliance.md](07-risk-and-compliance.md) | 개인정보 사실 확인표, 안심 문구, 미성년자, 표기법, 위기 대응 | marketing-lead |
 | [08-adsense-monetization.md](08-adsense-monetization.md) | AdSense 광고 위치·금지 경로, RPM 추정, 업로드당 수익 대 AI 비용, Meta 랜딩 영향, 코호트 테스트, 중단 기준 | marketing-lead, marketing-growth-analyst |
+| [09-adsense-application-runbook.md](09-adsense-application-runbook.md) | AdSense 신청 따라하기: 신청 전 준비(처리방침·약관·글 페이지), 가입, `ads.txt` 소유권 확인, 심사 요청, 승인·반려 대응, 지급까지 | marketing-lead(운영자) |
 | [skills.md](skills.md) | 추천 스킬·에이전트, 설치 명령(실행 안 함) | marketing-lead |
 | [../.agents/product-marketing.md](../.agents/product-marketing.md) | marketingskills 스킬이 읽는 제품 맥락 요약 | marketing-lead |
 
