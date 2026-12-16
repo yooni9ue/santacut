@@ -16,7 +16,7 @@ for (const frame of [80, 250, 600]) {
   await renderStill({ serveUrl, composition, frame, output: resolve(out, `${id}-${frame}.png`), ...browser });
 }
 copyFileSync(resolve(out, `${id}-600.png`), resolve(out, `${id}-cover.png`));
-await renderMedia({ serveUrl, composition, codec: "h264", crf: 20, pixelFormat: "yuv420p", colorSpace: "bt709", muted: true, concurrency: 4, outputLocation: resolve(out, `${id}.mp4`), ...browser,
+await renderMedia({ serveUrl, composition, codec: "h264", crf: 25, pixelFormat: "yuv420p", colorSpace: "bt709", muted: true, concurrency: 4, outputLocation: resolve(out, `${id}.mp4`), ...browser,
   onProgress: ({ progress }) => { const percent = Math.floor(progress * 100); if (percent % 10 === 0 && percent !== globalThis.lastDancePercent) { console.log(`Rendering ${percent}%`); globalThis.lastDancePercent = percent; } }
 });
 console.log(`Rendered ${composition.width}x${composition.height}, ${composition.durationInFrames / composition.fps}s, silent.`);
