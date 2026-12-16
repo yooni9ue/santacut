@@ -291,7 +291,7 @@ test("리캡 카드 글은 클릭하지 않아도 사라지지 않는다: 첫 �
   expect(watched.hidden).toEqual([]);
 });
 
-test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 공유 도구를 감췄다가 다 쓰면 채운다", async ({ page }) => {
+test("카드 문장을 쓰는 동안에는 쓰는 중 문구 없이 쓰는 중 자리 카드를 두고 공유 도구를 감췄다가 다 쓰면 채운다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   let written = false;
   await page.route("**/v1/me/recap", route => {
@@ -303,8 +303,9 @@ test("카드 문장을 쓰는 동안에는 쓰는 중 자리 카드를 두고 �
   await page.clock.install();
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.getByRole("status")).toHaveText("산타가 남은 카드를 쓰는 중이에요");
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 05");
+  // The "산타가 남은 카드를 쓰는 중이에요" pill above the deck is gone (owner request 2026-12-16).
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
   await expect(deck.getByRole("button", { name: /카드 저장$/ })).toHaveCount(0);
   await openCard(page, /산타가 쓰는 중인 카드$/);
   await expect(deck.getByRole("article", { name: "산타가 쓰는 중인 카드" })).toBeVisible();
@@ -418,12 +419,12 @@ test("덱이 저장되면 카드 문장을 기다리지 않고 바로 결과로 
   await expect(page.getByRole("heading", { name: "산타가 카드를 쓰는 중." })).toHaveCount(0);
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("올해의 숫자");
-  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toBeVisible();
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 05");
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
   written = true;
   await page.clock.runFor(3_100);
-  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
   await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
+  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {
@@ -695,6 +696,64 @@ test("심판 덱의 판결 요약과 판결표를 1080x1920 PNG로 저장하고 
   expect(exportFonts.some(url => url.includes("NotoSansKR-ExportCommon.woff2"))).toBe(true);
   expect(exportFonts.some(url => url.includes("NotoSansKR-Variable.woff2"))).toBe(true);
 });
+
+for (const naughty of [false, true]) {
+  test(`결론 카드 공유하기는 판정서 포스터(${naughty ? "나쁜 아이" : "착한 아이"})를 1080x1920 PNG로 만들고 글이 포스터 안에 들어간다`, async ({ page }) => {
+    // The real JUDGMENT rank_label carries the room rank after " · "; the poster keeps only the participant part.
+    const deck = judgmentDeck(naughty);
+    deck.cards = deck.cards.map(card => card.kind === "JUDGMENT" ? { ...card, rank_label: "참가자 126,000명 중 48,213등 · 방 12명 중 말풍선 3등" } : card);
+    await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: naughty ? 5830 : 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+    await page.route("**/v1/me/recap", route => route.fulfill({ json: { ...deck, delivery_sequence: 48213 } }));
+    // No Web Share, so the poster falls back to a download.
+    await page.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
+    await page.goto("/result");
+    await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
+    // With every font face loaded, the poster is measured the moment it mounts off screen.
+    await page.evaluate(() => {
+      const fits: unknown[] = [];
+      Object.defineProperty(window, "posterFits", { value: fits });
+      new MutationObserver(() => {
+        const poster = document.querySelector<HTMLElement>(".flow-conclusion-poster");
+        if (!poster || poster.dataset.measured) return;
+        poster.dataset.measured = "1";
+        const box = poster.getBoundingClientRect();
+        const parts = Array.from(poster.querySelectorAll<HTMLElement>("header span, .flow-conclusion-poster-ribbon, h2, p, dt, dd, footer span"));
+        const facts = poster.querySelector(".flow-conclusion-poster-facts")!.getBoundingClientRect();
+        const foot = poster.querySelector(".flow-conclusion-poster-foot")!.getBoundingClientRect();
+        fits.push({
+          width: box.width, height: box.height, text: poster.textContent,
+          facts: Object.fromEntries(Array.from(poster.querySelectorAll("dl > div")).map(row => [row.querySelector("dt")?.textContent, row.querySelector("dd")?.textContent])),
+          outside: parts.filter(part => { const rect = part.getBoundingClientRect(); return rect.left < box.left - 1 || rect.right > box.right + 1 || rect.top < box.top - 1 || rect.bottom > box.bottom + 1; }).map(part => part.textContent),
+          clipped: parts.filter(part => part.scrollWidth > part.clientWidth + 1).map(part => part.textContent),
+          factsOverFoot: facts.bottom > foot.top,
+        });
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const verdict = page.getByRole("region", { name: "산타 판정" });
+    await expect(verdict.getByText("전체 등수").locator("xpath=following-sibling::strong")).toHaveText("참가자 126,000명 중 48,213등");
+    await expect(verdict).not.toContainText("말풍선");
+    const [download] = await Promise.all([page.waitForEvent("download"), verdict.getByRole("button", { name: /결론 카드 공유하기/ }).click()]);
+    expect(download.suggestedFilename()).toBe("santacut-conclusion.png");
+    const image = await readFile(await download.path());
+    expect(image.subarray(1, 4).toString()).toBe("PNG");
+    expect(image.readUInt32BE(16)).toBe(1080);
+    expect(image.readUInt32BE(20)).toBe(1920);
+    await expect(page.getByText("공유 메뉴를 사용할 수 없어 이미지를 저장했어요.")).toBeVisible();
+    const [fit] = await page.evaluate(() => Reflect.get(window, "posterFits") as { width: number; height: number; text: string; facts: Record<string, string>; outside: string[]; clipped: string[]; factsOverFoot: boolean }[]);
+    expect(fit.width).toBe(360);
+    expect(fit.height).toBe(640);
+    expect(fit.facts).toEqual(naughty
+      ? { "전체 등수": "참가자 126,000명 중 48,213등", "선물 순서": "해당 없음", "선물 도착 예정": "해당 없음", "받을 것": "석탄 한 덩이" }
+      : { "전체 등수": "참가자 126,000명 중 48,213등", "선물 순서": "48,213번째로 받아요", "선물 도착 예정": "12월 25일 새벽 2:24", "받을 선물": "에어팟 프로" });
+    expect(fit.text).toContain(naughty ? "나쁜 아이" : "착한 아이");
+    expect(fit.text).not.toMatch(/말풍선|null|undefined|NaN/);
+    expect(fit.outside).toEqual([]);
+    expect(fit.clipped).toEqual([]);
+    expect(fit.factsOverFoot).toBe(false);
+    // The poster only exists while exporting.
+    await expect(page.locator(".flow-conclusion-poster")).toHaveCount(0);
+  });
+}
 
 test("심판 덱은 말투 선택 없이 같은 문구를 보여 준다", async ({ page }) => {
   await routeJudgment(page);

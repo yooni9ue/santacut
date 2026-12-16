@@ -7,7 +7,7 @@ import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAF
 import { setOnScreenRatio } from "@/test/intersection";
 import { cards, recap } from "@/test/recap-deck";
 import { judgmentCards, judgmentRecap, naughtyJudgmentCards } from "@/test/judgment-deck";
-import { ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
+import { participantRank, ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -55,7 +55,7 @@ test("the result is always the card carousel, even when an older result still ca
   expect(region).not.toHaveTextContent("보고서");
 });
 
-test("the gift verdict opens the result and every card has its own share and save buttons", async () => {
+test("the gift verdict opens the result with the conclusion share, and every card has its own save button but no per-card share (owner request 2026-12-16)", async () => {
   renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(within(region).getByRole("region", { name: "산타 판정" })).toHaveTextContent("착한 아이");
@@ -63,10 +63,11 @@ test("the gift verdict opens the result and every card has its own share and sav
   expect(region.querySelectorAll(".flow-recap-ruling, .flow-recap-ruling-score")).toHaveLength(0);
   expect(within(region).queryByText("자세한 분석 보기")).toBeNull();
   expect(within(region).getByRole("button", { name: /결론 카드 공유하기/ })).toBeEnabled();
-  const share = screen.getByRole("button", { name: "올해의 숫자 카드 공유" });
-  expect(share).toHaveTextContent("이 카드 공유");
-  expect(region.querySelector("#recap-share-actions")).toContainElement(share);
-  expect(screen.getByRole("button", { name: "올해의 숫자 카드 저장" })).toHaveTextContent("이 카드 저장");
+  expect(screen.queryByRole("button", { name: /카드 공유$/ })).toBeNull();
+  expect(region).not.toHaveTextContent("이 카드 공유");
+  const save = screen.getByRole("button", { name: "올해의 숫자 카드 저장" });
+  expect(save).toHaveTextContent("이 카드 저장");
+  expect(region.querySelector("#recap-share-actions")).toContainElement(save);
   goTo("다음 →");
   expect(screen.getByRole("button", { name: "올해의 기록 · 올해 가장 자주 출몰한 시간은 카드 저장" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "전체 8장 개별 저장" })).toBeInTheDocument();
@@ -229,11 +230,13 @@ test("record cards carry their teaser in the contents and an old deed card witho
   expect(card()).toHaveClass("is-side-naughty");
 });
 
-test("while the card writer is still going a writing slot closes the deck, share tools wait, and written cards replace it", async () => {
+test("while the card writer is still going a writing slot closes the deck without a status pill, share tools wait, and written cards replace it", async () => {
   const early = { ...recap, ranking_pending: true, cards: cards.slice(0, 3), recap_pending: true, report: null, report_pending: false };
   const client = renderDeck(early);
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(region).getByRole("status")).toHaveTextContent("산타가 남은 카드를 쓰는 중이에요");
+  // The "산타가 남은 카드를 쓰는 중이에요" pill above the deck is gone (owner request 2026-12-16); the writing slot says it instead.
+  expect(within(region).queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
+  expect(region.querySelector(".flow-recap-writing-note")).toBeNull();
   expect(counter()).toHaveTextContent("01 / 04");
   expect(screen.queryByRole("button", { name: /카드 저장$/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /카드 공유$/ })).toBeNull();
@@ -285,12 +288,13 @@ test("while the recap stream is live the page only polls slowly and the pushed f
     api.defaults.adapter = adapter;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><ResultExtras recapAvailable streaming /></QueryClientProvider>);
-    expect(await screen.findByText("산타가 남은 카드를 쓰는 중이에요")).toBeInTheDocument();
+    await waitFor(() => expect(counter()).toHaveTextContent("01 / 04"));
+    expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(RECAP_STREAM_SAFETY_POLL_MS - 500));
     expect(adapter.mock.calls.filter(([request]) => request.url === "/me/recap")).toHaveLength(1);
     act(() => { client.setQueryData(["me", "recap"], { ...waiting, cards, recap_pending: false }); });
     await waitFor(() => expect(counter()).toHaveTextContent("01 / 08"));
-    expect(screen.queryByText("산타가 남은 카드를 쓰는 중이에요")).toBeNull();
+    expect(screen.queryByRole("article", { name: /산타가 쓰는 중인 카드/ })).toBeNull();
   } finally { vi.useRealTimers(); }
 });
 
@@ -473,7 +477,7 @@ function renderJudgment(data: RecapResponse = judgmentRecap) {
   return renderDeck({ ...data, recap_pending: false });
 }
 
-test("a v3 deck opens on the judgment card with no cover, in contract order, and each card shares and saves itself", async () => {
+test("a v3 deck opens on the judgment card with no cover, in contract order, and each card saves itself", async () => {
   renderJudgment();
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(counter()).toHaveTextContent("01 / 11");
@@ -485,7 +489,7 @@ test("a v3 deck opens on the judgment card with no cover, in contract order, and
     "01산타의 판정", "02착한 짓 1위", "03나쁜 짓 1위", "04점수 계산서", "05방 안 칭호", "06올해의 장면", "07올해의 활동", "08올해의 단짝", "09최종 선고", "10판결 요약", "11우리 방 판결표",
   ]);
   goTo("목차");
-  expect(screen.getByRole("button", { name: "산타의 판정 카드 공유" })).toHaveTextContent("이 카드 공유");
+  expect(screen.queryByRole("button", { name: "산타의 판정 카드 공유" })).toBeNull();
   expect(screen.getByRole("button", { name: "산타의 판정 카드 저장" })).toHaveTextContent("이 카드 저장");
   expect(screen.getByRole("button", { name: "전체 11장 개별 저장" })).toBeInTheDocument();
   // The share toggles live only on the share cards.
@@ -581,33 +585,103 @@ afterEach(() => {
 });
 vi.mock("html2canvas-pro", () => ({ default: vi.fn(async () => document.createElement("canvas")) }));
 
-test("sharing a card sends its PNG through Web Share when files can be shared", async () => {
+/** The real JUDGMENT rank_label: participant rank first, then the room bubble rank (JudgmentCardResponse schema). */
+const ROOM_RANK_LABEL = "참가자 1,284명 중 311등 · 방 5명 중 말풍선 2등";
+const withRankLabel = (deck: RecapResponse["cards"], rank_label: string) =>
+  (deck as unknown as { kind: string }[]).map(item => item.kind === "JUDGMENT" ? { ...item, rank_label } : item) as unknown as RecapResponse["cards"];
+
+test("participantRank keeps only the participant part of a rank label (owner request 2026-12-16)", () => {
+  expect(participantRank("참가자 10명 중 3등 · 방 3명 중 말풍선 2등")).toBe("참가자 10명 중 3등");
+  expect(participantRank(ROOM_RANK_LABEL)).toBe("참가자 1,284명 중 311등");
+  expect(participantRank("참가자 126,000명 중 48,213등 · 상위 38%")).toBe("참가자 126,000명 중 48,213등");
+  expect(participantRank("참가자 4명 중 2등")).toBe("참가자 4명 중 2등");
+  expect(participantRank("곧 나올 등수")).toBe("곧 나올 등수");
+  expect(participantRank("  참가자 중 3등  ")).toBe("참가자 중 3등");
+  expect(participantRank("")).toBeNull();
+  expect(participantRank(" · 방 3명 중 말풍선 2등")).toBeNull();
+  expect(participantRank(null)).toBeNull();
+  expect(participantRank(undefined)).toBeNull();
+});
+
+test("the gift verdict's 전체 등수 shows only the participant rank, without the room rank", async () => {
+  renderJudgment({ ...judgmentRecap, cards: withRankLabel(judgmentRecap.cards, ROOM_RANK_LABEL) });
+  const verdict = await screen.findByRole("region", { name: "산타 판정" });
+  const rank = within(verdict).getByText("전체 등수").nextElementSibling;
+  expect(rank).toHaveTextContent(/^참가자 1,284명 중 311등$/);
+  expect(verdict).not.toHaveTextContent("말풍선");
+  expect(verdict).not.toHaveTextContent("방 ");
+});
+
+test("without a rank label the gift verdict's 전체 등수 falls back to the response rank", async () => {
+  renderJudgment({ ...judgmentRecap, cards: withRankLabel(judgmentRecap.cards, "") });
+  const verdict = await screen.findByRole("region", { name: "산타 판정" });
+  expect(within(verdict).getByText("전체 등수").nextElementSibling).toHaveTextContent(/^311등$/);
+});
+
+test("결론 카드 공유하기 draws the conclusion poster and sends santacut-conclusion.png through Web Share", async () => {
   const { share, downloads } = stubExport({ canShare: true });
-  renderJudgment();
-  await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  jumpTo(10);
-  fireEvent.click(screen.getByRole("button", { name: "판결 요약 카드 공유" }));
+  const html2canvas = (await import("html2canvas-pro")).default as unknown as ReturnType<typeof vi.fn>;
+  const drawn: HTMLElement[] = [];
+  html2canvas.mockImplementation(async (node: HTMLElement) => { drawn.push(node.cloneNode(true) as HTMLElement); return document.createElement("canvas"); });
+  renderJudgment({ ...judgmentRecap, delivery_sequence: 3, cards: withRankLabel(judgmentRecap.cards, ROOM_RANK_LABEL) });
+  const verdict = await screen.findByRole("region", { name: "산타 판정" });
+  fireEvent.click(within(verdict).getByRole("button", { name: /결론 카드 공유하기/ }));
   await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
   const [payload] = share.mock.calls[0] as unknown as [{ files: File[]; text: string }];
-  expect(payload.files[0].name).toBe("santacut-recap-10.png");
+  expect(payload.files[0].name).toBe("santacut-conclusion.png");
   expect(payload.files[0].type).toBe("image/png");
   expect(payload.text).toBe("산타 판결: 착한 아이 72.40점");
   expect(downloads).toEqual([]);
-  await waitFor(() => expect(screen.getByRole("button", { name: "판결 요약 카드 공유" })).toBeEnabled());
+  expect(drawn).toHaveLength(1);
+  const poster = drawn[0].querySelector(".flow-conclusion-poster")!;
+  expect(poster).toHaveClass("is-gift");
+  expect(poster.querySelector(".flow-conclusion-poster-verdict")).toHaveTextContent(/^착한 아이$/);
+  expect(poster.querySelector(".flow-conclusion-poster-type")).toHaveTextContent(/^총대 메는 애$/);
+  expect(poster.querySelector(".flow-conclusion-poster-score")).toHaveTextContent(/^72.40점$/);
+  const facts = Object.fromEntries(Array.from(poster.querySelectorAll("dl > div")).map(row => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]));
+  expect(facts).toEqual({ "전체 등수": "참가자 1,284명 중 311등", "선물 순서": "3번째로 받아요", "선물 도착 예정": "12월 25일 새벽 2:24", "받을 선물": "에어팟 프로" });
+  expect(poster).not.toHaveTextContent("말풍선");
+  expect(poster).not.toHaveTextContent(/null|undefined|NaN/);
+  // The poster only exists while exporting; the page itself is unchanged.
+  await waitFor(() => expect(document.querySelector(".flow-conclusion-poster")).toBeNull());
+  await waitFor(() => expect(within(verdict).getByRole("button", { name: /결론 카드 공유하기/ })).toBeEnabled());
 });
 
-test("sharing falls back to a download when files cannot be shared, and saving always downloads", async () => {
+test("a 나쁜 아이 conclusion poster says 해당 없음 for the gift order and arrival and 석탄 한 덩이 as what arrives", async () => {
+  stubExport({ canShare: true });
+  const html2canvas = (await import("html2canvas-pro")).default as unknown as ReturnType<typeof vi.fn>;
+  const drawn: HTMLElement[] = [];
+  html2canvas.mockImplementation(async (node: HTMLElement) => { drawn.push(node.cloneNode(true) as HTMLElement); return document.createElement("canvas"); });
+  renderJudgment({ ...judgmentRecap, gift_eligible: false, delivery_sequence: 3, cards: withRankLabel(naughtyJudgmentCards as unknown as RecapResponse["cards"], ROOM_RANK_LABEL) });
+  const verdict = await screen.findByRole("region", { name: "산타 판정" });
+  fireEvent.click(within(verdict).getByRole("button", { name: /결론 카드 공유하기/ }));
+  await waitFor(() => expect(drawn).toHaveLength(1));
+  const poster = drawn[0].querySelector(".flow-conclusion-poster")!;
+  expect(poster).toHaveClass("is-coal");
+  expect(poster.querySelector(".flow-conclusion-poster-verdict")).toHaveTextContent(/^나쁜 아이$/);
+  expect(poster.querySelector(".flow-conclusion-poster-ribbon")).toHaveTextContent("석탄 배송 확정");
+  const facts = Object.fromEntries(Array.from(poster.querySelectorAll("dl > div")).map(row => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]));
+  expect(facts).toEqual({ "전체 등수": "참가자 1,284명 중 311등", "선물 순서": "해당 없음", "선물 도착 예정": "해당 없음", "받을 것": "석탄 한 덩이" });
+});
+
+test("sharing the conclusion falls back to a download when files cannot be shared, and saving a card always downloads", async () => {
   const { share, downloads } = stubExport({ canShare: false });
   renderJudgment();
-  await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  jumpTo(11);
-  fireEvent.click(screen.getByRole("button", { name: "우리 방 판결표 카드 공유" }));
+  const verdict = await screen.findByRole("region", { name: "산타 판정" });
+  fireEvent.click(within(verdict).getByRole("button", { name: /결론 카드 공유하기/ }));
   expect(await screen.findByText("공유 메뉴를 사용할 수 없어 이미지를 저장했어요.")).toBeInTheDocument();
   expect(share).not.toHaveBeenCalled();
-  expect(downloads).toEqual(["santacut-recap-11.png"]);
+  expect(downloads).toEqual(["santacut-conclusion.png"]);
+  await waitFor(() => expect(within(verdict).getByRole("button", { name: /결론 카드 공유하기/ })).toBeEnabled());
+  jumpTo(11);
+  expect(screen.queryByRole("button", { name: "우리 방 판결표 카드 공유" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "우리 방 판결표 카드 저장" }));
+  await waitFor(() => expect(downloads).toEqual(["santacut-conclusion.png", "santacut-recap-11.png"]));
   jumpTo(1);
   fireEvent.click(screen.getByRole("button", { name: "산타의 판정 카드 저장" }));
-  await waitFor(() => expect(downloads).toEqual(["santacut-recap-11.png", "santacut-recap-01.png"]));
+  await waitFor(() => expect(downloads).toEqual(["santacut-conclusion.png", "santacut-recap-11.png", "santacut-recap-01.png"]));
+  // Saving never opens the share sheet or shows the share fallback message again.
+  expect(share).not.toHaveBeenCalled();
 });
 
 test("the export copy draws the share card with the viewer's toggles", async () => {
