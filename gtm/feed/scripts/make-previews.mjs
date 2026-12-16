@@ -14,7 +14,7 @@ const only = process.argv[2]; // Optional slug substring: dance regenerates only
 const REELS = [
   ["r1-santa-read-groupchat", "R1. 산타가 우리 단톡방 다 읽음", "12/3(목) 12:00"],
   ["r2-coal-vs-gift", "R2. 석탄 당첨됨. 사유: 고마워 0번", "12/4(금) 21:00"],
-  ["r5-habit-top3", "R5. 산타가 센 내 단톡 습관 TOP3", "12/6(일) 12:00"],
+  ["r5-nice-naughty-top", "R5. 산타 장부: 착한 짓 vs 나쁜 짓", "12/6(일) 12:00"],
   ["r6-group-types", "R6. 단톡방 유형별 산타 판정", "12/8(화) 21:00"],
   ["r3-summon-friends", "R3. 단톡방 6명 중 착한 아이 1명", "12/10(목) 21:00"],
   ["r7-thanks-counter", "R7. POV: 산타가 내 '고마워'를 세는 중", "12/13(일) 12:00"],
