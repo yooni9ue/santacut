@@ -8,7 +8,7 @@ import { COAL_FRAMES, CoalVsGift } from "./reels/CoalVsGift";
 import { Countdown, COUNTDOWN_FRAMES } from "./reels/Countdown";
 import { SANTA_READ_FRAMES, SantaReadGroupchat } from "./reels/SantaReadGroupchat";
 import { SUMMON_FRAMES, SummonFriends } from "./reels/SummonFriends";
-import { HABIT_TOP3_FRAMES, HabitTop3 } from "./reels/HabitTop3";
+import { NICE_NAUGHTY_FRAMES, NiceNaughtyTop } from "./reels/NiceNaughtyTop";
 import { GROUP_TYPES_FRAMES, GroupTypes } from "./reels/GroupTypes";
 import { THANKS_FRAMES, ThanksCounter } from "./reels/ThanksCounter";
 import { ONE_POINT_FRAMES, OnePoint } from "./reels/OnePoint";
@@ -21,7 +21,7 @@ const reels = [
   { id: "r2-coal-vs-gift", component: CoalVsGift, frames: COAL_FRAMES },
   { id: "r3-summon-friends", component: SummonFriends, frames: SUMMON_FRAMES },
   // 2차 묶음(R5~R9)
-  { id: "r5-habit-top3", component: HabitTop3, frames: HABIT_TOP3_FRAMES },
+  { id: "r5-nice-naughty-top", component: NiceNaughtyTop, frames: NICE_NAUGHTY_FRAMES },
   { id: "r6-group-types", component: GroupTypes, frames: GROUP_TYPES_FRAMES },
   { id: "r7-thanks-counter", component: ThanksCounter, frames: THANKS_FRAMES },
   { id: "r8-one-point", component: OnePoint, frames: ONE_POINT_FRAMES },

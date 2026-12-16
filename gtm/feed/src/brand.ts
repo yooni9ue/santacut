@@ -24,6 +24,8 @@ export const SAFE = { top: 220, bottom: 380, side: 90, rightRail: 150 };
 
 const faces: Array<[string, string, string]> = [
   ["Gaegu", "fonts/Gaegu-Bold.ttf", "700"],
+  ["Pretendard", "fonts/Pretendard-Light.woff2", "300"],
+  ["Pretendard", "fonts/Pretendard-Medium.woff2", "500"],
   ["Pretendard", "fonts/Pretendard-SemiBold.woff2", "600"],
   ["Pretendard", "fonts/Pretendard-Bold.woff2", "700"],
   ["Pretendard", "fonts/Pretendard-ExtraBold.woff2", "800"],

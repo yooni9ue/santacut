@@ -18,6 +18,8 @@ const files = [
   [join(pretendard, "Pretendard-ExtraBold.woff2"), "Pretendard-ExtraBold.woff2"],
   [join(pretendard, "Pretendard-Black.woff2"), "Pretendard-Black.woff2"],
   [join(pretendard, "Pretendard-SemiBold.woff2"), "Pretendard-SemiBold.woff2"],
+  [join(pretendard, "Pretendard-Light.woff2"), "Pretendard-Light.woff2"],
+  [join(pretendard, "Pretendard-Medium.woff2"), "Pretendard-Medium.woff2"],
   [join(root, "node_modules", "pretendard", "dist", "LICENSE.txt"), "Pretendard-OFL.txt"],
 ];
 for (const [src, name] of files) {

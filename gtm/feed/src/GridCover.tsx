@@ -13,7 +13,7 @@ export const GridCover: React.FC = () => (
     <div style={{ position: "absolute", top: 240, left: 90, right: 90, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 150, lineHeight: 1.04, letterSpacing: -4 }}>
       너 올해
       <br />
-      <span style={{ color: C.red }}>산타컷</span> 통과
+      <span style={{ color: C.red }}>착한 아이</span>
       <br />
       가능?
     </div>
@@ -21,6 +21,6 @@ export const GridCover: React.FC = () => (
       <Santa width={600} />
     </div>
     <Stamp text="65점 컷" sub="SANTA CUT" delay={-30} size={290} style={{ position: "absolute", right: 90, top: 820 }} />
-    <div style={{ position: "absolute", bottom: 70, left: 90, right: 90, fontSize: 32, fontWeight: 700, color: "#555" }}>카톡 대화 올리면 팩폭 산타가 심사함 · 재미용 · 12/25 0시 마감</div>
+    <div style={{ position: "absolute", bottom: 70, left: 90, right: 90, fontSize: 32, fontWeight: 700, color: "#555" }}>카톡 대화 올리면 산타가 착한 아이·나쁜 아이 판정 · 재미용 · 12/25 0시 마감</div>
   </AbsoluteFill>
 );

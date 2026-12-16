@@ -4,11 +4,15 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, clamp, EndCard, fade, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
+import { BigCaption, clamp, EndCard, ExampleTag, fade, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { ConclusionPoster } from "../ProductScreen";
+import { PEOPLE } from "../data";
 
-// R8. 컷 65점, 1점 차이. 땅콩 65.10(굴뚝에 걸쳐서 통과, 도장 '겨우 실었다') vs 나 64.10(굴뚝 앞 유턴, 도장 '아깝다 진짜').
-// 64점대는 석탄 덱(나쁜 아이, 도착 시각 없음 → "석탄은 택배로 감")이다. 도장·구간 문구는 GiftGrade.kt 값.
-// 순위는 R1~R4와 같은 순위 계산(약 400명): 65.10 → 133등(상위 34%), 64.10 → 140등(상위 35%).
+// R8. 컷 65점, 1점 차이. 땅콩 65.10 착한 아이(무난한 모범생, 618등, 선물 618번째, 12월 25일 새벽 3:47)
+// vs 나 64.10 나쁜 아이(새벽 감성 올빼미, 652등, 선물 순서 해당 없음). 숫자는 src/data.ts(참가자 1,284명).
+// 카드 장면은 두 사람의 결론 카드 공유 이미지(ConclusionPoster)를 나란히 놓는다.
+const NUT = PEOPLE.ddangkong;
+const ME = PEOPLE.oneShort;
 const D = [60, 136, 150, 120, 110];
 const { starts, total } = timeline(D);
 export const ONE_POINT_FRAMES = total;
@@ -77,21 +81,30 @@ const Reveal: React.FC = () => {
   );
 };
 
+const PosterDrop: React.FC<{ coal?: boolean; delay: number; left: number }> = ({ coal, delay, left }) => {
+  const p = usePop(delay, 13);
+  return (
+    <div style={{ position: "absolute", top: 380, left, transform: `translateY(${(1 - p) * (coal ? 1100 : -1100)}px) rotate(${coal ? 3 : -3}deg)`, boxShadow: "0 24px 50px rgba(0,0,0,.25)" }}>
+      <ConclusionPoster p={coal ? ME : NUT} width={390} />
+    </div>
+  );
+};
 const Cards: React.FC = () => (
-  <Shake at={[44, 96]} power={14}>
-    <div style={{ position: "absolute", top: 250, left: SAFE.side - 20, transform: "rotate(-3deg)" }}>
-      <VerdictCard kind="good" nickname="땅콩" score="65.10" grade="굴뚝에 걸쳐서 통과" stamp="겨우 실었다" rank="전국 133등 · 상위 34%" delivery="12월 25일 새벽 4:51" delay={0} stampDelay={44} width={620} fromY={-600} />
+  <Shake at={[14, 64]} power={14}>
+    <div style={{ position: "absolute", top: 250, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
+      <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 80, letterSpacing: -2 }}>둘이 받은 판정서</span>
+      <ExampleTag />
     </div>
-    <div style={{ position: "absolute", top: 780, right: SAFE.rightRail, transform: "rotate(2deg)" }}>
-      <VerdictCard kind="bad" nickname="나" score="64.10" grade="굴뚝 앞 유턴" stamp="아깝다 진짜" rank="전국 140등 · 상위 35%" delay={50} stampDelay={96} width={620} fromY={900} />
-    </div>
+    <PosterDrop delay={0} left={70} />
+    <PosterDrop coal delay={50} left={W - SAFE.rightRail - 390} />
+    <SubCaption text="땅콩 65.10 · 나 64.10" top={1110} delay={70} size={46} />
   </Shake>
 );
 
 const items = [
-  { text: "등수는 7등 차이", at: 30 },
-  { text: "땅콩은 새벽 4:51 굴뚝 도착", at: 44 },
-  { text: "나는 석탄 택배", at: 58 },
+  { text: "등수는 34등 차이", at: 30 },
+  { text: "땅콩은 새벽 3:47 선물 도착", at: 44 },
+  { text: "내 선물 순서는 해당 없음", at: 58 },
 ];
 const Meme: React.FC = () => {
   const frame = useCurrentFrame();
@@ -106,9 +119,8 @@ const Meme: React.FC = () => {
           </div>
         );
       })}
-      <Highlight text="굴뚝 코앞에서 핸들 꺾음" top={1030} delay={76} size={70} />
-      <SubCaption text="(실제 카드 문구)" top={1150} delay={80} size={34} color="#555" weight={700} />
-      <div style={{ position: "absolute", top: 1240, width: W, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 64, color: C.coal, opacity: fade(frame, 84, 90) }}>도장: 아깝다 진짜</div>
+      <Highlight text="0.90점이 석탄 한 덩이" top={1030} delay={76} size={76} />
+      <div style={{ position: "absolute", top: 1200, width: W, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 60, color: C.coal, opacity: fade(frame, 84, 90) }}>받을 것: 석탄 한 덩이</div>
     </AbsoluteFill>
   );
 };
@@ -151,10 +163,10 @@ export const OnePoint: React.FC<ReelProps> = ({ guides, teaser }) => {
       ))}
       <Sfx at={starts[1] + ME_STOP} name="thud" volume={0.95} />
       <Sfx at={starts[1] + ME_STOP + 3} name="fail" volume={0.6} />
-      <Sfx at={starts[2] + 44} name="thud" volume={0.85} />
-      <Sfx at={starts[2] + 46} name="ding" volume={0.35} />
-      <Sfx at={starts[2] + 96} name="thud" volume={0.95} />
-      <Sfx at={starts[2] + 99} name="fail" volume={0.45} />
+      <Sfx at={starts[2] + 14} name="thud" volume={0.85} />
+      <Sfx at={starts[2] + 16} name="ding" volume={0.35} />
+      <Sfx at={starts[2] + 64} name="thud" volume={0.95} />
+      <Sfx at={starts[2] + 67} name="fail" volume={0.45} />
       {items.map((it) => (
         <Sfx key={it.text} at={starts[3] + it.at} name="pop" volume={0.5} />
       ))}
