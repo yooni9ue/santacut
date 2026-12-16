@@ -668,31 +668,29 @@
   .flow-gift-verdict-mascot { flex-basis: 64px; width: 64px; height: 54px; }
 }
 
-/* 결론 카드 공유 이미지(화면에는 보이지 않고 내보낼 때만 그린다). 9:16 축제 포스터. */
+/* 결론 카드 공유 이미지(화면에는 보이지 않고 내보낼 때만 그린다). 9:16 판정서 포스터.
+   2026-12-16 다듬기: 한 서체(Noto Sans KR 가변)의 굵기 대비로 위계를 만들고, 장식(눈송이·이중 테두리·기울인 리본·글로)은 뺐다.
+   자간은 0이 아니게 둔다: html2canvas는 자간 0이면 단어 단위로 그리는데, WebKit에서 숫자+한글 단어 폭을 잘못 재 글자가 겹친다. */
 .flow-conclusion-poster-host { width: 360px; }
-.flow-conclusion-poster { position: relative; overflow: hidden; box-sizing: border-box; width: 360px; height: 640px; padding: 26px 24px 22px; display: flex; flex-direction: column; align-items: center; text-align: center; font-family: "Santa Export Sans", sans-serif; border-radius: 0; }
-.flow-conclusion-poster.is-gift { color: #fff8ea; background: radial-gradient(circle at 50% 18%, #e2453a 0%, #b3201c 42%, #6e0f10 100%); }
-.flow-conclusion-poster.is-coal { color: #f4efe6; background: radial-gradient(circle at 50% 18%, #4a4540 0%, #2a2724 48%, #141211 100%); }
-.flow-conclusion-poster::before { content: ""; position: absolute; inset: 10px; border: 2px solid rgba(255, 214, 120, .85); border-radius: 18px; pointer-events: none; }
-.flow-conclusion-poster::after { content: ""; position: absolute; inset: 15px; border: 1px dashed rgba(255, 214, 120, .45); border-radius: 14px; pointer-events: none; }
-.flow-conclusion-poster-snow { position: absolute; inset: 0; pointer-events: none; opacity: .55;
-  background-image: radial-gradient(circle, #fff 1.4px, transparent 1.6px), radial-gradient(circle, #fff 1px, transparent 1.2px), radial-gradient(circle, rgba(255,255,255,.8) 2px, transparent 2.3px);
-  background-size: 46px 46px, 29px 29px, 83px 83px; background-position: 0 0, 13px 17px, 31px 9px; }
-.flow-conclusion-poster > *:not(.flow-conclusion-poster-snow) { position: relative; z-index: 1; }
-.flow-conclusion-poster-head { width: 100%; display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #ffd678; }
-.flow-conclusion-poster-ribbon { margin-top: 14px; padding: 6px 18px; font-size: 14px; font-weight: 900; color: #3a1a00; background: linear-gradient(90deg, #f6c453, #ffe9a8, #f6c453); border-radius: 999px; box-shadow: 0 3px 0 rgba(0,0,0,.25); transform: rotate(-3deg); }
-.flow-conclusion-poster.is-coal .flow-conclusion-poster-ribbon { color: #fff; background: linear-gradient(90deg, #ff7a52, #ffab7d, #ff7a52); }
-.flow-conclusion-poster-mascot { width: 118px; height: 118px; margin-top: 8px; }
+.flow-conclusion-poster { position: relative; overflow: hidden; box-sizing: border-box; width: 360px; height: 640px; padding: 30px 28px 26px; display: flex; flex-direction: column; align-items: stretch; text-align: left; font-family: "Santa Export Sans", sans-serif; letter-spacing: -.01em; border-radius: 0; --poster-ink: #f7efe2; --poster-accent: #ecc98a; --poster-rule: rgba(247, 239, 226, .2); }
+.flow-conclusion-poster.is-gift { background: radial-gradient(120% 70% at 100% 0%, rgba(255, 196, 140, .22) 0%, rgba(255, 196, 140, 0) 55%), linear-gradient(168deg, #a11d1f 0%, #74121a 58%, #4c0b12 100%); color: var(--poster-ink); }
+.flow-conclusion-poster.is-coal { --poster-accent: #e6a77d; background: radial-gradient(120% 70% at 100% 0%, rgba(230, 167, 125, .16) 0%, rgba(230, 167, 125, 0) 55%), linear-gradient(168deg, #33312e 0%, #1f1e1c 60%, #121110 100%); color: var(--poster-ink); }
+.flow-conclusion-poster-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid var(--poster-rule); font-size: 10px; font-weight: 600; letter-spacing: .2em; color: var(--poster-accent); }
+.flow-conclusion-poster-head span:last-child { letter-spacing: -.01em; font-weight: 500; color: rgba(247, 239, 226, .72); }
+.flow-conclusion-poster-ribbon { align-self: flex-start; margin-top: 40px; padding: 4px 10px 5px; border: 1px solid var(--poster-accent); border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--poster-accent); }
+.flow-conclusion-poster-verdict { margin: 16px 0 0; font-size: 58px; line-height: 1.04; font-weight: 800; letter-spacing: -.03em; color: var(--poster-ink); }
+.flow-conclusion-poster-type { margin: 16px 0 0; font-size: 17px; line-height: 1.35; font-weight: 500; color: rgba(247, 239, 226, .82); word-break: keep-all; }
+.flow-conclusion-poster-scoreline { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 40px; }
+.flow-conclusion-poster-label { display: block; font-size: 11px; font-weight: 500; color: rgba(247, 239, 226, .6); }
+.flow-conclusion-poster-score { margin: 2px 0 0; font-size: 72px; line-height: 1; font-weight: 300; letter-spacing: -.05em; color: var(--poster-ink); white-space: nowrap; }
+.flow-conclusion-poster-score small { margin-left: 4px; font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--poster-accent); }
+.flow-conclusion-poster-mascot { flex: none; width: 76px; height: 76px; }
 .flow-conclusion-poster-mascot svg { width: 100%; height: 100%; }
-.flow-conclusion-poster-verdict { margin: 2px 0 0; font-size: 50px; line-height: 1.05; font-weight: 900; letter-spacing: -.02em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.28), 0 0 18px rgba(255, 214, 120, .55); }
-.flow-conclusion-poster.is-coal .flow-conclusion-poster-verdict { color: #ffd04d; }
-.flow-conclusion-poster-type { margin: 6px 0 0; font-size: 17px; font-weight: 800; color: #ffe2a0; }
-.flow-conclusion-poster-score { margin: 4px 0 0; font-size: 56px; line-height: 1; font-weight: 900; letter-spacing: -.03em; }
-.flow-conclusion-poster-score small { margin-left: 2px; font-size: 20px; font-weight: 800; }
-.flow-conclusion-poster-facts { width: 100%; margin: 16px 0 0; padding: 4px 14px; box-sizing: border-box; background: rgba(255, 248, 234, .96); color: #2b1a12; border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-.flow-conclusion-poster.is-coal .flow-conclusion-poster-facts { background: rgba(244, 239, 230, .94); }
-.flow-conclusion-poster-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px dashed rgba(43, 26, 18, .2); }
-.flow-conclusion-poster-facts > div:last-child { border-bottom: 0; }
-.flow-conclusion-poster-facts dt { flex: none; font-size: 13px; font-weight: 700; color: #8a5a3c; }
-.flow-conclusion-poster-facts dd { margin: 0; font-size: 15px; font-weight: 900; text-align: right; word-break: keep-all; }
-.flow-conclusion-poster-foot { margin-top: auto; width: 100%; display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #ffd678; }
+.flow-conclusion-poster-facts { margin: 34px 0 0; padding: 0; border-top: 1px solid var(--poster-rule); }
+.flow-conclusion-poster-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--poster-rule); }
+.flow-conclusion-poster-facts dt { flex: none; font-size: 12px; font-weight: 400; color: rgba(247, 239, 226, .62); }
+.flow-conclusion-poster-facts dd { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.02em; text-align: right; color: var(--poster-ink); word-break: keep-all; }
+.flow-conclusion-poster-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; color: var(--poster-ink); }
+.flow-conclusion-poster-foot span:last-child { font-weight: 500; color: var(--poster-accent); }
+/* 판정 패널의 공유 버튼은 첫 화면에서 보이도록 마스코트 바로 아래에 둔다. */
+.flow-gift-verdict .flow-recap-cover-share { margin: -12px 0 18px; }
