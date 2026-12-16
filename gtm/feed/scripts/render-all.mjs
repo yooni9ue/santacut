@@ -6,12 +6,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { makeBundle, reels, root } from "./shared.mjs";
-import { checkChips } from "./chips.mjs";
+import { checkTerms } from "./check-terms.mjs";
 
-// 칩 글자가 서버 규칙(scripts/chips.mjs)과 다르면 렌더하지 않는다.
-const chipErrors = checkChips();
-if (chipErrors.length) {
-  for (const m of chipErrors) console.error(`칩 검사 실패: ${m}`);
+// 예전 결과 화면 문구가 남았거나 판정 유형이 서버 enum과 다르면 렌더하지 않는다(scripts/check-terms.mjs).
+const termErrors = checkTerms();
+if (termErrors.length) {
+  for (const m of termErrors) console.error(`문구 검사 실패: ${m}`);
   process.exit(1);
 }
 
