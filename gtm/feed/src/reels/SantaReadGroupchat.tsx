@@ -5,20 +5,23 @@ import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
 import { BigCaption, Bubble, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Santa, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop } from "../components";
-import { ProductScreen } from "../ProductScreen";
+import { JudgmentPage, Phone, ResultPage } from "../ProductScreen";
+import { PEOPLE, rankLabel, typeLine } from "../data";
 
 // R1. 런칭 릴스(플레이북 #1): "산타가 우리 단톡방 다 읽음"
 const D = [60, 130, 110, 110, 90, 110];
 const { starts, total } = timeline(D);
 export const SANTA_READ_FRAMES = total;
 
+// 화자 "나"는 72.40점 착한 아이(총대 메는 애, 참가자 1,284명 중 311등). src/data.ts의 PEOPLE.me.
+const ME = PEOPLE.me;
 const chat: Array<{ name?: string; text: string; mine?: boolean }> = [
-  { name: "감자", text: "연말 모임 언제 함??" },
-  { text: "ㅇㅇ", mine: true },
-  { name: "민트", text: "작년에도 이 얘기 함" },
-  { text: "ㅇㅇ", mine: true },
-  { name: "도토리", text: "답장은 ㅇㅇ인데 결국 다 옴ㅋㅋ" },
-  { text: "ㅇㅇ", mine: true },
+  { text: "연말 모임 날짜 정하자", mine: true },
+  { name: "감자", text: "또 너야ㅋㅋ" },
+  { text: "토요일 7시 ㄱ? 내가 예약할게", mine: true },
+  { name: "민트", text: "총대 고마워" },
+  { name: "도토리", text: "늦으면 벌금 있음?" },
+  { text: "만 원", mine: true },
 ];
 
 const Hook: React.FC = () => {
@@ -89,7 +92,7 @@ const Judging: React.FC = () => {
   );
 };
 
-const SWIPE = 56;
+const SWIPE = 62;
 const Screen: React.FC = () => {
   const frame = useCurrentFrame();
   const chip = interpolate(frame, [SWIPE + 4, SWIPE + 9, SWIPE + 13], [1.7, 0.94, 1], clamp);
@@ -99,17 +102,12 @@ const Screen: React.FC = () => {
       <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 96, letterSpacing: -3 }}>실제로 이렇게 나옴</span>
       <ExampleTag text="예시 화면" />
     </div>
-    <div style={{ position: "absolute", top: 400, width: W, display: "flex", justifyContent: "center", transform: "scale(1.4)", transformOrigin: "center top" }}>
-      <ProductScreen
-        delay={2}
-        swipeAt={SWIPE}
-        v={{ verdict: "착한 아이", grade: "굴뚝에 걸쳐서 통과", line: "답장은 늘 ㅇㅇ. 그래도 모임엔 다 나감.", score: "72.40", cut: "+7.40", day: "12월 25일", rank: "전국 97등 · 상위 25%" }}
-        c={{ score: "72.40", rank: "전국 97등 · 상위 25%", current: 2, detail: "바지 걸렸는데 통과" }}
-      />
+    <div style={{ position: "absolute", top: 385, width: W, display: "flex", justifyContent: "center", transform: "scale(1.0)", transformOrigin: "center top" }}>
+      <Phone delay={2} swipes={[SWIPE]} pages={[<ResultPage key="r" p={ME} />, <JudgmentPage key="j" card={{ kind: "JUDGMENT", p: ME }} />]} />
     </div>
     {frame >= SWIPE + 4 ? (
-      <div style={{ position: "absolute", top: 1180, width: W, display: "flex", justifyContent: "center" }}>
-        <div style={{ transform: `scale(${chip}) rotate(-3deg)`, background: C.ink, color: "#fff", borderRadius: 22, padding: "18px 40px", fontSize: 64, fontWeight: 900, letterSpacing: -2, boxShadow: `8px 10px 0 ${C.red}` }}>전국 97등 · 상위 25%</div>
+      <div style={{ position: "absolute", top: 1290, width: W, display: "flex", justifyContent: "center" }}>
+        <div style={{ transform: `scale(${chip}) rotate(-3deg)`, background: C.ink, color: "#fff", borderRadius: 22, padding: "18px 40px", fontSize: 48, fontWeight: 900, letterSpacing: -2, boxShadow: `8px 10px 0 ${C.red}`, whiteSpace: "nowrap" }}>{rankLabel(ME)}</div>
       </div>
     ) : null}
   </Shake>
@@ -119,10 +117,11 @@ const Screen: React.FC = () => {
 const StampBeat: React.FC = () => (
   <Shake at={[6]} power={22}>
     <div style={{ position: "absolute", top: 330, width: W, display: "flex", justifyContent: "center" }}>
-      <Stamp text="겨우 실었다" sub="SANTA CUT 2026" delay={0} size={540} rotate={-12} />
+      <Stamp text="선물 명단 등재" sub="SANTA CUT 2026" delay={0} size={540} rotate={-12} />
     </div>
-    <Highlight text="바지 걸렸는데 통과" top={960} delay={14} size={92} />
-    <SubCaption text={"굴뚝에 걸쳐서 통과 · 72.40점\n전국 97등 · 상위 25%"} top={1120} delay={22} size={46} />
+    <Highlight text={`유형: ${ME.type}`} top={950} delay={14} size={84} />
+    <SubCaption text={`산타: "${typeLine(ME)}"`} top={1090} delay={20} size={40} />
+    <SubCaption text={`착한 아이 · ${ME.score}점 · ${rankLabel(ME)}`} top={1170} delay={26} size={40} color={C.red} />
   </Shake>
 );
 

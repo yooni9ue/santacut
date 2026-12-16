@@ -9,7 +9,7 @@
     "render": "npm run assets && node scripts/render-all.mjs",
     "stills": "npm run assets && node scripts/qa-stills.mjs",
     "typecheck": "tsc --noEmit",
-    "check:chips": "node scripts/chips.mjs",
+    "check:terms": "node scripts/check-terms.mjs",
     "previews": "node scripts/make-previews.mjs",
     "render:dance": "node scripts/copy-fonts.mjs && node scripts/render-dance.mjs",
     "render:neon": "node scripts/copy-fonts.mjs && node scripts/render-dance.mjs r11-neon-dance"

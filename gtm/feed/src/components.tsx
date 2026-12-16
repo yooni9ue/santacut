@@ -322,61 +322,6 @@ export const Chip: React.FC<{ text: string; note?: string; delay: number; style?
   );
 };
 
-// 결과 판정 카드(예시). 서버 VERDICT 필드 구조를 따른다:
-// verdict, stamp, grade, rank_label, delivery_label(+ "굴뚝 도착"), 석탄이면 delivery_label이 null이라 "석탄은 택배로 감".
-export const VerdictCard: React.FC<{
-  kind: "good" | "bad";
-  score: string;
-  stamp: string;
-  grade: string;
-  rank: string;
-  delivery?: string;
-  delay: number;
-  stampDelay: number;
-  width?: number;
-  nickname?: string;
-  fromY?: number;
-}> = ({ kind, score, stamp, grade, rank, delivery, delay, stampDelay, width = 780, nickname, fromY = 300 }) => {
-  const p = usePop(delay, 14);
-  const good = kind === "good";
-  const s = width / 780;
-  return (
-    <div
-      style={{
-        width,
-        background: "#fff",
-        border: `${4 * s}px solid ${C.ink}`,
-        borderRadius: 28 * s,
-        boxShadow: `${10 * s}px ${12 * s}px 0 ${good ? C.red : C.coal}`,
-        padding: `${30 * s}px ${40 * s}px ${30 * s}px`,
-        transform: `translateY(${(1 - p) * fromY}px) rotate(${(1 - p) * -8}deg)`,
-        opacity: Math.min(1, p * 1.6),
-        position: "relative",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 26 * s, fontWeight: 800, color: C.muted }}>
-        <span>
-          <span style={{ color: C.red }}>최종 판정</span>
-          {nickname ? ` · ${nickname}` : ""}
-        </span>
-        <ExampleTag style={{ fontSize: 24 * s, padding: `${3 * s}px ${12 * s}px` }} />
-      </div>
-      <div style={{ display: "inline-block", marginTop: 16 * s, border: `${3 * s}px solid ${C.coal}`, borderRadius: 8 * s, padding: `${2 * s}px ${12 * s}px`, fontSize: 24 * s, fontWeight: 900, letterSpacing: 2 }}>{good ? "GIFT" : "COAL"}</div>
-      <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 100 * s, letterSpacing: -3 * s, marginTop: 6 * s, color: good ? C.red : C.coal, lineHeight: 1 }}>{good ? "착한 아이" : "나쁜 아이"}</div>
-      <div style={{ fontSize: 38 * s, fontWeight: 900, marginTop: 6 * s, letterSpacing: -1 }}>{grade}</div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 12 * s, marginTop: 4 * s }}>
-        <span style={{ fontSize: 132 * s, fontWeight: 900, letterSpacing: -7 * s, lineHeight: 1.05 }}>{score}</span>
-        <span style={{ fontSize: 36 * s, fontWeight: 800, color: C.muted }}>점</span>
-      </div>
-      <div style={{ display: "inline-block", fontSize: 40 * s, fontWeight: 900, marginTop: 6 * s, letterSpacing: -1, background: C.ink, color: "#fff", borderRadius: 12 * s, padding: `${6 * s}px ${18 * s}px` }}>{rank}</div>
-      <div style={{ borderTop: `${3 * s}px dashed ${C.line}`, marginTop: 22 * s, paddingTop: 18 * s, fontSize: 42 * s, fontWeight: 900, letterSpacing: -1.5 * s }}>
-        {delivery ? `${delivery} 굴뚝 도착` : "석탄은 택배로 감"}
-      </div>
-      <Stamp text={stamp} delay={stampDelay} size={260 * s} color={good ? C.red : C.coal} style={{ position: "absolute", right: 22 * s, top: 110 * s }} />
-    </div>
-  );
-};
-
 export const Gift: React.FC<{ size?: number }> = ({ size = 200 }) => (
   <svg width={size} height={size} viewBox="0 0 120 120" fill="none">
     <rect x="16" y="48" width="88" height="62" rx="6" fill={C.red} stroke={C.ink} strokeWidth="4" />

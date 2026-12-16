@@ -4,11 +4,16 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, clamp, Coal, EndCard, fade, Gift, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { BigCaption, clamp, Coal, EndCard, ExampleTag, fade, Gift, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { ConclusionPoster, Phone, ResultPage } from "../ProductScreen";
+import { orderLabel, PEOPLE } from "../data";
 
 // R4. 마감 카운트다운(플레이북 #15).
 // daysLeft = 마지막 심사일(12/24)까지 남은 날. 12/17 → 7, 12/21 → 3, 12/24 → 0(D-DAY, 오늘 밤 0시 마감).
-const D = [60, 130, 100, 140, 110];
+// 예시 결과는 src/data.ts의 72.40점 착한 아이(PEOPLE.me)와 41.30점 나쁜 아이(PEOPLE.coalMe)다.
+const ME = PEOPLE.me;
+const COAL = PEOPLE.coalMe;
+const D = [60, 130, 100, 130, 140, 110];
 const { starts, total } = timeline(D);
 export const COUNTDOWN_FRAMES = total;
 export type CountdownProps = ReelProps & { daysLeft: number };
@@ -54,7 +59,7 @@ const Hook: React.FC<{ daysLeft: number }> = ({ daysLeft }) => {
 const steps = [
   { n: "1", text: "카톡방에서 대화 내보내기", at: 6 },
   { n: "2", text: "올리면 산타가 65점 컷 심사", at: 20 },
-  { n: "3", text: "카드 받고 단톡방에 인증", at: 34 },
+  { n: "3", text: "결론 카드 단톡방에 공유", at: 34 },
 ];
 const Row: React.FC<{ n: string; text: string; at: number; top: number; joke?: boolean }> = ({ n, text, at, top, joke }) => {
   const frame = useCurrentFrame();
@@ -93,9 +98,9 @@ const Ticket: React.FC<{ coal?: boolean; delay: number; top: number }> = ({ coal
   return (
     <div style={{ position: "absolute", top, left: SAFE.side + 20, right: SAFE.side + 50, background: coal ? C.coal : "#fff", color: coal ? "#fff" : C.ink, border: `5px solid ${C.ink}`, borderRadius: 30, padding: "26px 36px", boxShadow: `10px 12px 0 ${coal ? "#999" : C.red}`, transform: `translateX(${(1 - p) * (coal ? -700 : 700)}px) rotate(${coal ? 2 : -2}deg)`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <div>
-        <div style={{ fontSize: 30, fontWeight: 800, opacity: 0.75 }}>{coal ? "석탄 당첨이면 · 예시" : "통과하면 · 예시"}</div>
-        <div style={{ fontSize: coal ? 64 : 52, fontWeight: 900, letterSpacing: -2.5, marginTop: 4, lineHeight: 1.15, whiteSpace: "pre-line" }}>{coal ? "석탄은 택배로 감" : "12월 25일 새벽 2:24\n굴뚝 도착"}</div>
-        <div style={{ display: "inline-block", marginTop: 10, background: coal ? "#fff" : C.ink, color: coal ? C.ink : "#fff", borderRadius: 10, padding: "4px 14px", fontSize: 32, fontWeight: 900 }}>{coal ? "전국 352등 · 상위 88%" : "전국 97등 · 상위 25%"}</div>
+        <div style={{ fontSize: 30, fontWeight: 800, opacity: 0.75 }}>{coal ? "나쁜 아이면 · 예시" : "착한 아이면 · 예시"}</div>
+        <div style={{ fontSize: 46, fontWeight: 900, letterSpacing: -2, marginTop: 4, lineHeight: 1.15, whiteSpace: "pre-line" }}>{coal ? "올해 선물은 없어요\n석탄 한 덩이" : `선물 도착 예정\n${ME.arrival}`}</div>
+        <div style={{ display: "inline-block", marginTop: 10, background: coal ? "#fff" : C.ink, color: coal ? C.ink : "#fff", borderRadius: 10, padding: "4px 14px", fontSize: 32, fontWeight: 900 }}>{`선물 순서 · ${orderLabel(coal ? COAL : ME)}`}</div>
       </div>
       {coal ? <Coal size={130} stroke="#fff" /> : <Gift size={130} />}
     </div>
@@ -104,12 +109,36 @@ const Ticket: React.FC<{ coal?: boolean; delay: number; top: number }> = ({ coal
 
 const Delivery: React.FC = () => (
   <AbsoluteFill>
-    <BigCaption lines={["도착 방식도 갈림"]} top={290} size={112} />
+    <BigCaption lines={["컷 65에서 갈림"]} top={290} size={112} />
     <Ticket delay={4} top={460} />
     <Ticket coal delay={32} top={850} />
     <SubCaption text="도착 시각은 시뮬레이션임" top={1250} delay={46} size={40} color="#555" weight={700} />
   </AbsoluteFill>
 );
+
+// 결과 화면의 공유 버튼 → 9:16 결론 카드
+const PRESS = 40;
+const ShareIt: React.FC = () => {
+  const frame = useCurrentFrame();
+  const poster = usePop(PRESS + 6, 13);
+  return (
+    <Shake at={[PRESS + 12]} power={12}>
+      <div style={{ position: "absolute", top: 260, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
+        <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 84, letterSpacing: -2 }}>결과는 이렇게 나옴</span>
+        <ExampleTag text="예시 화면" />
+      </div>
+      <div style={{ position: "absolute", top: 390, left: 40, transform: "scale(0.86)", transformOrigin: "left top" }}>
+        <Phone delay={0} pages={[<ResultPage key="r" p={ME} pressAt={PRESS} />]} />
+      </div>
+      {frame >= PRESS + 6 ? (
+        <div style={{ position: "absolute", top: 560, right: SAFE.rightRail, transform: `translateX(${(1 - poster) * 600}px) rotate(5deg)`, boxShadow: "0 24px 50px rgba(0,0,0,.3)" }}>
+          <ConclusionPoster p={ME} width={380} />
+        </div>
+      ) : null}
+      <SubCaption text={"공유 버튼 한 번이면\n이 판정서가 나옴"} top={1290} delay={PRESS + 14} size={42} color={C.red} />
+    </Shake>
+  );
+};
 
 const Punch: React.FC = () => {
   const frame = useCurrentFrame();
@@ -140,12 +169,16 @@ export const Countdown: React.FC<CountdownProps> = ({ guides, teaser, daysLeft }
         <TransitionSeries.Sequence durationInFrames={D[2]}>
           <Delivery />
         </TransitionSeries.Sequence>
-        <TransitionSeries.Transition presentation={slide({ direction: "from-bottom" })} timing={t} />
+        <TransitionSeries.Transition presentation={slide({ direction: "from-right" })} timing={t} />
         <TransitionSeries.Sequence durationInFrames={D[3]}>
+          <ShareIt />
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition presentation={slide({ direction: "from-bottom" })} timing={t} />
+        <TransitionSeries.Sequence durationInFrames={D[4]}>
           <Punch />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition presentation={wipe({ direction: "from-left" })} timing={t} />
-        <TransitionSeries.Sequence durationInFrames={D[4]}>
+        <TransitionSeries.Sequence durationInFrames={D[5]}>
           <EndCard headline={daysLeft > 0 ? [`마감 ${dLabel(daysLeft)}`, "석탄 받기 전에 심사"] : ["오늘 밤 0시 마감", "밤 11시 전에 올려"]} size={110} teaser={teaser} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
@@ -165,8 +198,10 @@ export const Countdown: React.FC<CountdownProps> = ({ guides, teaser, daysLeft }
       <Sfx at={starts[1] + 64} name="fail" volume={0.5} />
       <Sfx at={starts[2] + 4} name="whoosh" volume={0.5} />
       <Sfx at={starts[2] + 32} name="fail" volume={0.5} />
-      <Sfx at={starts[3] + 34} name="thud" volume={0.9} />
-      <Sfx at={starts[4] + 10} name="pop" volume={0.6} />
+      <Sfx at={starts[3] + PRESS} name="blip" volume={0.6} />
+      <Sfx at={starts[3] + PRESS + 12} name="thud" volume={0.8} />
+      <Sfx at={starts[4] + 34} name="thud" volume={0.9} />
+      <Sfx at={starts[5] + 10} name="pop" volume={0.6} />
     </Paper>
   );
 };
