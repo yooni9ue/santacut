@@ -74,15 +74,14 @@ export const REEL_CHIPS = {
   "R5 3위": metricChip("night_ratio", 0.18),
   "R5 2위": phraseChip("ㅇㅇ", 61),
   "R5 1위": metricChip("laugh_density", 214),
-  "R6 총무형": phraseChip("부탁", 33),
-  "R6 읽씹형": metricChip("message_count", 38),
-  "R6 새벽형": metricChip("night_ratio", 0.41),
-  "R6 리액션봇": phraseChip("ㄹㅇㅋㅋ", 212),
-  "R6 칭찬 장인": metricChip("kind_words_density", 9.4),
   "R7": thanksChip(2318),
 };
 
-/** 칩 글자·비교 문구가 src/reels/*.tsx와 posts/r<N>-*.md 모두에 있는지 검사한다. 빠진 항목 목록을 돌려준다. */
+/**
+ * 칩 글자가 src/reels/*.tsx와 posts/r<N>-*.md 모두에 있는지 검사한다. 빠진 항목 목록을 돌려준다.
+ * 심판 덱(deck_version 3) 카드는 방 밖과 견주지 않아 비교 문구(note)를 그리지 않으므로, 2026-12-16부터 칩 글자만 검사한다.
+ * R6은 판정 유형 7종 릴스로 바뀌어 칩을 쓰지 않는다.
+ */
 export const checkChips = () => {
   const here = join(fileURLToPath(import.meta.url), "..", "..");
   const read = (dir, pick) => readdirSync(join(here, dir)).filter(pick).map((f) => readFileSync(join(here, dir, f), "utf8")).join("\n");
@@ -91,7 +90,7 @@ export const checkChips = () => {
   for (const [k, c] of Object.entries(REEL_CHIPS)) {
     const reel = k.split(" ")[0].toLowerCase(); // "R5 1위" → r5
     const post = read("posts", (f) => f.startsWith(`${reel}-`));
-    for (const t of [c.text, c.note]) {
+    for (const t of [c.text]) {
       if (!src.includes(t)) missing.push(`${k}: 화면(src/reels)에 "${t}" 없음`);
       if (!post.includes(t)) missing.push(`${k}: 게시 시트(posts/${reel}-*.md)에 "${t}" 없음`);
     }

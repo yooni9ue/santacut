@@ -4,7 +4,8 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, clamp, Coal, EndCard, fade, Gift, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { BigCaption, clamp, Coal, EndCard, fade, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { VerdictCard } from "../JudgmentUI";
 
 // R4. 마감 카운트다운(플레이북 #15).
 // daysLeft = 마지막 심사일(12/24)까지 남은 날. 12/17 → 7, 12/21 → 3, 12/24 → 0(D-DAY, 오늘 밤 0시 마감).
@@ -54,7 +55,7 @@ const Hook: React.FC<{ daysLeft: number }> = ({ daysLeft }) => {
 const steps = [
   { n: "1", text: "카톡방에서 대화 내보내기", at: 6 },
   { n: "2", text: "올리면 산타가 65점 컷 심사", at: 20 },
-  { n: "3", text: "카드 받고 단톡방에 인증", at: 34 },
+  { n: "3", text: "결과 링크를 단톡방에 공유", at: 34 },
 ];
 const Row: React.FC<{ n: string; text: string; at: number; top: number; joke?: boolean }> = ({ n, text, at, top, joke }) => {
   const frame = useCurrentFrame();
@@ -88,25 +89,16 @@ const HowTo: React.FC = () => {
   );
 };
 
-const Ticket: React.FC<{ coal?: boolean; delay: number; top: number }> = ({ coal, delay, top }) => {
-  const p = usePop(delay, 12);
-  return (
-    <div style={{ position: "absolute", top, left: SAFE.side + 20, right: SAFE.side + 50, background: coal ? C.coal : "#fff", color: coal ? "#fff" : C.ink, border: `5px solid ${C.ink}`, borderRadius: 30, padding: "26px 36px", boxShadow: `10px 12px 0 ${coal ? "#999" : C.red}`, transform: `translateX(${(1 - p) * (coal ? -700 : 700)}px) rotate(${coal ? 2 : -2}deg)`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-      <div>
-        <div style={{ fontSize: 30, fontWeight: 800, opacity: 0.75 }}>{coal ? "석탄 당첨이면 · 예시" : "통과하면 · 예시"}</div>
-        <div style={{ fontSize: coal ? 64 : 52, fontWeight: 900, letterSpacing: -2.5, marginTop: 4, lineHeight: 1.15, whiteSpace: "pre-line" }}>{coal ? "석탄은 택배로 감" : "12월 25일 새벽 2:24\n굴뚝 도착"}</div>
-        <div style={{ display: "inline-block", marginTop: 10, background: coal ? "#fff" : C.ink, color: coal ? C.ink : "#fff", borderRadius: 10, padding: "4px 14px", fontSize: 32, fontWeight: 900 }}>{coal ? "전국 352등 · 상위 88%" : "전국 97등 · 상위 25%"}</div>
-      </div>
-      {coal ? <Coal size={130} stroke="#fff" /> : <Gift size={130} />}
-    </div>
-  );
-};
-
+// 덱 위 선물 판정(예시) 두 장. 착한 아이는 도착 예정 시각이, 나쁜 아이는 "선물 순서 해당 없음"이 찍힌다.
 const Delivery: React.FC = () => (
   <AbsoluteFill>
-    <BigCaption lines={["도착 방식도 갈림"]} top={290} size={112} />
-    <Ticket delay={4} top={460} />
-    <Ticket coal delay={32} top={850} />
+    <BigCaption lines={["판정은 둘 중 하나"]} top={290} size={108} />
+    <div style={{ position: "absolute", top: 460, left: SAFE.side - 20, transform: "rotate(-2deg)" }}>
+      <VerdictCard kind="good" score="72.40" rank="참가자 400명 중 97등" order="97번째로 받아요" delivery="12월 25일 새벽 2:24" delay={4} stampDelay={14} width={450} fromY={700} />
+    </div>
+    <div style={{ position: "absolute", top: 560, right: SAFE.side - 20, transform: "rotate(2deg)" }}>
+      <VerdictCard kind="bad" score="41.30" rank="참가자 400명 중 352등" delay={32} stampDelay={42} width={450} fromY={700} />
+    </div>
     <SubCaption text="도착 시각은 시뮬레이션임" top={1250} delay={46} size={40} color="#555" weight={700} />
   </AbsoluteFill>
 );

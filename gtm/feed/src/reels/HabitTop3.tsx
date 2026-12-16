@@ -4,11 +4,13 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, Bubble, Chip, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
+import { BigCaption, Bubble, Chip, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { VerdictCard } from "../JudgmentUI";
 
 // R5. 카운트다운 리스티클: "산타가 센 내 단톡 습관 TOP3"
-// 화자는 R1의 72.40점(굴뚝에 걸쳐서 통과, 전국 97등 · 상위 25%)과 같은 사람이다. R1 카드 문구도 "답장은 늘 ㅇㅇ".
-// 칩 글자·비교 문구는 scripts/chips.mjs(서버 MetricSpec.chipFormat·ChipNote와 같은 규칙)가 낸 값 그대로다. 바꾸면 `node scripts/chips.mjs`로 검사한다.
+// 화자는 R1의 72.40점(착한 아이, 칼답 요정, 참가자 400명 중 97등)과 같은 사람이다. R1의 착한 짓 1위 칩도 "'ㅇㅇ' 61번".
+// 칩 글자는 scripts/chips.mjs(서버 MetricSpec.chipFormat과 같은 규칙)가 낸 값 그대로다. 바꾸면 `node scripts/chips.mjs`로 검사한다.
+// 심판 덱은 방 밖과 견주지 않아서(상위 N%·남들의 N배 없음) 칩 아래 비교 문구를 두지 않는다.
 const D = [60, 105, 105, 115, 135, 110];
 const { starts, total } = timeline(D);
 export const HABIT_TOP3_FRAMES = total;
@@ -61,7 +63,7 @@ const Hook: React.FC = () => {
 };
 
 // 순위 장면 틀: 큰 순위 숫자 + 예시 표시 + 칩 + 소품 + 한 줄 펀치
-const RankFrame: React.FC<{ n: number; chip: string; note: string; punch: string; children: React.ReactNode }> = ({ n, chip, note, punch, children }) => {
+const RankFrame: React.FC<{ n: number; chip: string; punch: string; children: React.ReactNode }> = ({ n, chip, punch, children }) => {
   const frame = useCurrentFrame();
   const num = interpolate(frame, [0, 8, 12], [2.2, 0.9, 1], clamp);
   return (
@@ -72,7 +74,7 @@ const RankFrame: React.FC<{ n: number; chip: string; note: string; punch: string
       </div>
       <ExampleTag style={{ position: "absolute", top: 300, right: SAFE.side }} />
       <div style={{ position: "absolute", top: 500, left: SAFE.side, right: SAFE.side }}>
-        <Chip text={chip} note={note} delay={HIT - 4} />
+        <Chip text={chip} delay={HIT - 4} />
       </div>
       {children}
       <Highlight text={punch} top={1250} delay={HIT + 26} size={66} />
@@ -81,7 +83,7 @@ const RankFrame: React.FC<{ n: number; chip: string; note: string; punch: string
 };
 
 const Third: React.FC = () => (
-  <RankFrame n={3} chip="새벽 출몰률 18%" note="남들의 3배" punch="새벽 2시 야식 총책임자">
+  <RankFrame n={3} chip="새벽 출몰률 18%" punch="새벽 2시 야식 총책임자">
     <div style={{ position: "absolute", top: 760, left: SAFE.side + 20, right: SAFE.side + 80 }}>
       <Bubble text="지금 치킨 시킬 사람" mine delay={HIT + 6} size={50} />
       <Bubble text="아무도 안 자는 거 다 앎" mine delay={HIT + 14} size={50} />
@@ -94,7 +96,7 @@ const Second: React.FC = () => {
   const frame = useCurrentFrame();
   const count = Math.round(interpolate(frame, [HIT - 2, HIT + 30], [0, 61], clamp));
   return (
-    <RankFrame n={2} chip="'ㅇㅇ' 61번" note="내 최다 입버릇" punch="성의는 ㅇ 두 개 분량">
+    <RankFrame n={2} chip="'ㅇㅇ' 61번" punch="성의는 ㅇ 두 개 분량">
       <div style={{ position: "absolute", top: 740, left: SAFE.side + 20, right: SAFE.side + 380 }}>
         {[0, 1, 2, 3].map((i) => (
           <Bubble key={i} text="ㅇㅇ" mine delay={HIT + i * 6} size={50} />
@@ -113,7 +115,7 @@ const rainK = Array.from({ length: 50 }).map((_, i) => ({ x: 80 + (i % 7) * 104 
 const First: React.FC = () => {
   const frame = useCurrentFrame();
   return (
-    <RankFrame n={1} chip="ㅋ 밀도 한 번에 2.1개" note="상위 6%급" punch="말풍선 하나에 ㅋ 두 개꼴">
+    <RankFrame n={1} chip="ㅋ 밀도 한 번에 2.1개" punch="말풍선 하나에 ㅋ 두 개꼴">
       {rainK.map((k, i) => {
         const t = frame - k.at;
         if (t < 0) return null;
@@ -132,7 +134,7 @@ const Result: React.FC = () => (
   <Shake at={[34]} power={18}>
     <BigCaption lines={["그래서 판정은"]} top={280} size={104} />
     <div style={{ position: "absolute", top: 430, width: W, display: "flex", justifyContent: "center" }}>
-      <VerdictCard kind="good" score="72.40" grade="굴뚝에 걸쳐서 통과" stamp="겨우 실었다" rank="전국 97등 · 상위 25%" delivery="12월 25일 새벽 2:24" delay={6} stampDelay={34} />
+      <VerdictCard kind="good" score="72.40" rank="참가자 400명 중 97등" order="97번째로 받아요" delivery="12월 25일 새벽 2:24" width={680} delay={6} stampDelay={34} />
     </div>
     <Highlight text="ㅋ가 하드캐리한 걸로 함" top={1130} delay={56} size={66} rotate={2} />
   </Shake>

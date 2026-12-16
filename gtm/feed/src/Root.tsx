@@ -13,6 +13,7 @@ import { GROUP_TYPES_FRAMES, GroupTypes } from "./reels/GroupTypes";
 import { THANKS_FRAMES, ThanksCounter } from "./reels/ThanksCounter";
 import { ONE_POINT_FRAMES, OnePoint } from "./reels/OnePoint";
 import { DELIVERY_FRAMES, SantaDelivery } from "./reels/SantaDelivery";
+import { SHARE_LINK_FRAMES, ShareLink } from "./reels/ShareLink";
 
 // 컴포지션 id = 파일 slug. renders/<id>.mp4 로 나간다.
 // -teaser: Day-0 관문(D1~D5) 통과 전에 올리는 판. 링크·DM 안내 없이 예고 문구만 나온다.
@@ -26,6 +27,8 @@ const reels = [
   { id: "r7-thanks-counter", component: ThanksCounter, frames: THANKS_FRAMES },
   { id: "r8-one-point", component: OnePoint, frames: ONE_POINT_FRAMES },
   { id: "r9-santa-delivery", component: SantaDelivery, frames: DELIVERY_FRAMES },
+  // 3차(2026-12-16): 공유 링크 루프
+  { id: "r12-share-link", component: ShareLink, frames: SHARE_LINK_FRAMES },
 ] as const;
 
 export const Root: React.FC = () => (

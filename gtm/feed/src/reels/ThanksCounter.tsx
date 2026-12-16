@@ -4,10 +4,11 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, Bubble, Chip, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
+import { BigCaption, Bubble, Chip, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { VerdictCard } from "../JudgmentUI";
 
 // R7. POV: 산타가 내 '고마워'를 셌음. 카운터는 끝까지 0번.
-// 화자는 귤 47.80점(석탄 당첨, 전국 330등 · 상위 83%, R3와 같은 숫자). R2(나, 말풍선 1,204개)와 다른 사람·다른 숫자다.
+// 화자는 귤 47.80점(나쁜 아이, 참가자 400명 중 330등, R3와 같은 숫자). R2(나, 말풍선 1,204개)와 다른 사람·다른 숫자다.
 // 고마움 칩은 서버 형식('고마워' 0번, 비교 문구 "말풍선 N개 중 0번"). 서버는 고마, 고맙, 감사, 땡큐, ㄱㅅ를 센다. '고구마'는 세지 않는다.
 const D = [60, 175, 130, 105, 110];
 const { starts, total } = timeline(D);
@@ -110,9 +111,9 @@ const Result: React.FC = () => (
       <Chip text="'고마워' 0번" note="말풍선 2,318개 중 0번" delay={0} />
     </div>
     <div style={{ position: "absolute", top: 470, width: W, display: "flex", justifyContent: "center" }}>
-      <VerdictCard kind="bad" nickname="귤" score="47.80" grade="석탄 당첨" stamp="반품 불가" rank="전국 330등 · 상위 83%" delay={4} stampDelay={30} width={760} />
+      <VerdictCard kind="bad" nickname="귤" score="47.80" rank="참가자 400명 중 330등" delay={4} stampDelay={30} width={680} />
     </div>
-    <Highlight text="고맙단 말 0번 → 반품도 0번" top={1230} delay={52} size={64} rotate={2} />
+    <Highlight text="고맙단 말 0번 → 석탄 확정" top={1230} delay={52} size={64} rotate={2} />
   </Shake>
 );
 
