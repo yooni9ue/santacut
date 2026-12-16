@@ -429,7 +429,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 - **숫자**: 숫자는 모두 서버가 센 값이고 화면은 숫자를 만들지 않는다. `cut_distance`는 문자열(`"+7.40"`)이면 그대로, 숫자면 부호를 붙여 소수 둘째 자리로 찍는다. `SCORE_BREAKDOWN`의 `total`·`contribution`도 소수 둘째 자리로 찍고, `total`이 없으면 `score_text`를 쓴다. `GIFT_SENTENCE`에 `gift_name`이 없을 때 나쁜 아이면 `석탄`을 찍고, 착한 아이면 선물 이름 줄을 뺀다.
 - **착한 아이인지**는 그 카드의 `gift_eligible`로 정한다. 없으면 `verdict_word`가 `나쁜 아이`일 때만 나쁜 아이로 본다. `JUDGMENT`·`GIFT_SENTENCE`·`SHARE_SUMMARY`는 착한 아이면 크림·빨강, 나쁜 아이면 숯색으로 칠한다.
 - **공유 토글**: `SHARE_SUMMARY`·`GROUP_TABLE`이 보일 때만 공유 버튼 위에 `이름 가리기`·`인용문 숨기기` 토글(`aria-pressed`)이 있다. 이름 가리기를 켜면 본인 줄은 `나`, 다른 사람은 `○○`로 찍고, 인용문 숨기기를 켜면 인용 말풍선과 대화 줄을 뺀다. 두 토글은 이 두 카드의 화면과 PNG에만 걸린다. 두 카드에는 인용문 필드가 없으므로, 판결 요약은 덱의 `NICE_TOP`·`NAUGHTY_TOP` 실제 인용문(`quote`)을 칭호 아래 함께 싣고 `인용문 숨기기`를 켜면 뺀다. 이름 가리기는 `GROUP_TABLE`의 `speaker`에 걸린다.
-- **저장·공유**: 카드마다 `이 카드 공유`·`이 카드 저장` 버튼이 있다(덱이 다 써진 뒤, `recap_pending: false`). 둘 다 지금 카드의 최종 상태 사본을 PNG로 만든다. 공유는 브라우저가 파일 공유를 받으면(`navigator.canShare({ files })`) Web Share로 PNG 파일과 `share_text`를 보내고, 받지 않으면 PNG를 내려받는다. 파일 이름은 `santacut-recap-{순번 두 자리}.png`다. `전체 N장 개별 저장`은 덱의 모든 카드를 차례로 저장한다.
+- **저장·공유**: 카드마다 `이 카드 저장` 버튼이 있다(덱이 다 써진 뒤, `recap_pending: false`). 지금 카드의 최종 상태 사본을 PNG로 내려받고, 파일 이름은 `santacut-recap-{순번 두 자리}.png`다. 카드별 `이 카드 공유` 버튼은 2026-12-16에 뺐다. 공유는 덱 위 선물 판정의 `결론 카드 공유하기` 하나다. 이 버튼은 판정서 포스터(착한 아이/나쁜 아이, 총점, `type_title`, 전체 등수, 선물 순서, 선물 도착 예정, 받을 선물)를 1080×1920 PNG `santacut-conclusion.png`로 만든다. 브라우저가 파일 공유를 받으면(`navigator.canShare({ files })`) Web Share로 PNG와 `share_text`를 보내고, 받지 않으면 PNG를 내려받는다. 전체 등수는 `JUDGMENT`의 `rank_label`에서 ` · ` 앞 참가자 순위만 찍는다. `전체 N장 개별 저장`은 덱의 모든 카드를 차례로 저장한다.
 - 카드는 320×569(9:16) 무대에서도 넘치지 않게 그리고, 덱 위 버튼과 토글의 누르는 곳은 높이 44px 이상이다.
 
 화면이 응답을 다루는 규칙(`drawableRecap`):
@@ -1072,7 +1072,8 @@ type RecapResponse = {
 | 필드 | 뜻 |
 | --- | --- |
 | `nickname`, `score_text`, `rank`, `tied`, `verdict`, `comment` | 공유 당시 결과 |
-| `eta_date` | 도착 예정일(`Asia/Seoul`, `yyyy-MM-dd`). 남이 보는 화면이라 시각은 없다 |
+| `eta_date`, `eta` | 서울 날짜(`yyyy-MM-dd`)와 공유 당시 도착 예정 시각(UTC ISO-8601). 공유 화면은 `eta`를 서울 시각으로 표시한다 |
+| `participant_count` | 공유 당시 전체 참가자 수. 예전 링크에는 `null`일 수 있다 |
 | `stage` | `PREVIEW` 또는 `FINAL` |
 | `archetype_name`, `top_percent` | 유형 이름과 상위 %. 없으면 `null` |
 | `quote` | 본인이 `include_quote`를 켰을 때만 온다. 아니면 `null` |
@@ -1081,7 +1082,7 @@ type RecapResponse = {
 | `cards` | 저장된 덱 카드 배열. 키는 snake_case이고, 이름이 `GET /v1/me/recap` 카드 필드와 같은 자리가 많다. 덱을 저장하기 전 링크나 1판 덱이면 `null` |
 | `url`, `image_url` | 공개 페이지 주소와 OG 이미지(1200×630) 주소 |
 
-- 카드는 서버가 거른 뒤 내보낸다. 정확한 시각인 `delivery_eta`는 빼고, `delivery_label`은 `12월 25일`처럼 날짜만 남긴다. 최종 선고(`GIFT_SENTENCE`)와 판결 요약(`SHARE_SUMMARY`)의 `details`에는 시각이 들어 있어서 뺀다. 장면 카드에는 처음부터 본인 줄만 저장된다. 상대 말은 어느 카드에도 없다.
+- 카드는 서버가 거른 뒤 내보낸다. 카드의 `delivery_eta`는 빼고 `delivery_label`은 날짜만 남긴다. 공유 화면의 도착 예정 시각은 최상위 `eta`를 쓴다. 장면 카드에는 처음부터 본인 줄만 저장된다. 상대 말은 어느 카드에도 없다.
 - 카드 내용 21판(`RecapDeck.REVISION`)부터는 심판 덱 카드에 결과 화면이 그리는 구조 값도 저장한다. `items`, `excluded`, `weight_sum`, `formula`, `titles`, `message_count`, `lines`, `months`, `hours`, `exchange_count`, `median_reply_minutes`, `headline_title`, `nice_label`, `naughty_label`, `rows`, `basis`, `stamp`다. 20판 이하 링크에는 이 값이 없어서 화면이 그 자리를 숨긴다. 주인이 다시 공유하면 같은 토큰에 21판으로 다시 저장된다.
 
 공개 페이지는 메인과 같은 흰색·먹색·빨강과 손글씨 제목을 쓴다. 응답에는 `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `Content-Security-Policy`(인라인 스크립트는 해시로만 허용, 글꼴은 공개 출처의 `/fonts`, 이미지는 같은 출처)가 붙는다. 이 HTML은 백엔드 템플릿이므로 변경 반영에는 백엔드 배포가 필요하다.

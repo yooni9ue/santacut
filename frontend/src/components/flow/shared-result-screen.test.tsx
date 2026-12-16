@@ -167,5 +167,5 @@ test("getPublicShare reads the public endpoint, maps 404 to null and never calls
 });
 
 test("link previews use the backend share page's title and description", () => {
-  expect(shareMetaText(share({ tied: true }))).toEqual({ title: "루돌프인턴 · 산타컷 72.40점 · 총대 메는 애", description: "공동 311위 · 선물 도착 예정 2026년 12월 25일 · 착한 아이" });
+  expect(shareMetaText(share({ tied: true }))).toEqual({ title: "루돌프인턴 · 산타컷 72.40점 · 총대 메는 애", description: "참가자 1,284명 중 공동 311위 · 선물 도착 예정 2026년 12월 25일 · 착한 아이" });
 });

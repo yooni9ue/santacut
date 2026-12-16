@@ -9,10 +9,13 @@ import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInte
 import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type GiftLine } from "./recap-cards";
 import { isShareCard, JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
 import { ResultLinkShare } from "./result-link-share";
+import { getRankings } from "@/lib/rankings";
 import { DeliveryNotice, ScopeNotice, ScoreDefinitions } from "./result-disclosure";
 
 // Saved PNGs are drawn from a static 9:16 copy at this width, then scaled to 1080 x 1920.
 const EXPORT_WIDTH = 340;
+/** Width of the shared conclusion poster (9:16, rendered at device scale). */
+const POSTER_WIDTH = 360;
 const FONT_ERROR_MESSAGE = "공유 이미지 글꼴을 불러오지 못했어요. 다시 시도해 주세요.";
 const exportError = (failure: unknown) => failure instanceof Error && failure.message === FONT_ERROR_MESSAGE ? FONT_ERROR_MESSAGE : resultError(failure);
 /** Name of the trailing slot that stands in for the cards the writer has not finished yet. */
@@ -62,7 +65,8 @@ function subscribeMotion(onChange: () => void) {
 const reducedMotionNow = () => typeof window.matchMedia === "function" && window.matchMedia(motionQuery).matches;
 /** What the hidden export copy draws: an old-deck card or a v3 judgment card with share options. */
 type ExportPreview = { type: "card"; card: RecapCard; skin: string; width: number; deckRank: string | null; gift: GiftLine }
-  | { type: "judgment"; card: JudgmentCard; width: number; tone: RecapTone; options: JudgmentShareOptions };
+  | { type: "judgment"; card: JudgmentCard; width: number; tone: RecapTone; options: JudgmentShareOptions }
+  | { type: "conclusion"; recap: RecapResponse; width: number };
 
 /**
  * Result page: the gift verdict stays visible above the recap story; the v3 judgment deck follows it.
@@ -70,7 +74,7 @@ type ExportPreview = { type: "card"; card: RecapCard; skin: string; width: numbe
  * The long-form report is off (owner decision 2026-12-14), so recap.report is ignored even when an older result still carries one.
  * While the card writer is still going (recap_pending) a writing slot closes the deck and share tools wait until the deck is whole.
  */
-export function ResultExtras({ recapAvailable, ranked = false, streaming = false }: { recapAvailable?: boolean; ranked?: boolean; streaming?: boolean }) {
+export function ResultExtras({ recapAvailable, ranked = false, streaming = false, eta, tied = false }: { recapAvailable?: boolean; ranked?: boolean; streaming?: boolean; eta?: string | null; tied?: boolean }) {
   const recapQuery = useQuery({
     queryKey: ["me", "recap"],
     queryFn: ({ signal }) => getMyRecap(signal),
@@ -82,6 +86,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     refetchInterval: query => { const interval = recapRefetchInterval(query.state); return streaming && interval !== false ? Math.max(interval, RECAP_STREAM_SAFETY_POLL_MS) : interval; },
   });
   const recap = recapAvailable ? recapQuery.data ?? undefined : undefined;
+  const rankingQuery = useQuery({ queryKey: ["rankings", "result-top"], queryFn: ({ signal }) => getRankings(undefined, signal), enabled: Boolean(recapAvailable), staleTime: 30_000 });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const exportLock = useRef(false);
@@ -150,6 +155,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const canShare = Boolean(recap && !recap.recap_pending && (activeSlide?.type === "card" || activeSlide?.type === "judgment"));
   const deckCards: Array<{ type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard }> = recap
     ? recap.judgment_cards?.length ? recap.judgment_cards.map(card => ({ type: "judgment", card }) as const) : recap.cards.map(card => ({ type: "card", card }) as const) : [];
+  const conclusionCard = deckCards.find(item => item.card.kind === "JUDGMENT" || item.card.kind === "CONCLUSION" || item.card.kind === "VERDICT");
   const previewOf = (item: (typeof deckCards)[number], snapshot: RecapResponse): ExportPreview => item.type === "judgment"
     ? { type: "judgment", card: item.card, width: EXPORT_WIDTH, tone: RESULT_TONE, options: shareOptions }
     : { type: "card", card: item.card, skin: snapshot.skin, width: EXPORT_WIDTH, deckRank: deckRankLabel(snapshot.cards), gift: giftLine(item.card, snapshot) };
@@ -201,6 +207,14 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
       flushSync(() => setExportPreview(preview));
       return exportRef.current;
     }, `santacut-recap-${String(Math.max(1, number)).padStart(2, "0")}.png`, share ? recap.share_text : "", share);
+  }
+
+  function exportConclusion() {
+    if (!recap || recap.recap_pending) return;
+    void exportCard(() => {
+      flushSync(() => setExportPreview({ type: "conclusion", recap, width: POSTER_WIDTH }));
+      return exportRef.current;
+    }, "santacut-conclusion.png", recap.share_text, true);
   }
 
   async function exportAll() {
@@ -302,8 +316,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
 
   return <>
     {recap && <section className="flow-recap" aria-label="팩폭 산타 카드">
-      <GiftVerdict recap={recap} />
-      {recap.recap_pending && <p className="flow-status-pill flow-recap-writing-note" role="status">산타가 남은 카드를 쓰는 중이에요</p>}
+      <GiftVerdict recap={recap} onShare={exportConclusion} sharing={busy} canShare={Boolean(conclusionCard)} />
       <div className="flow-recap-top"><strong><span>지금 카드</span> {String(activeIndex + 1).padStart(2, "0")} <i>/</i> {String(slideCount).padStart(2, "0")}</strong>
         <div className="flow-recap-top-actions">
           <button type="button" disabled={locked} aria-expanded={showContents} onClick={() => setShowContents(value => !value)}>목차 <span aria-hidden="true">⌄</span></button>
@@ -347,9 +360,9 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
           <button type="button" aria-pressed={shareOptions.maskNames} onClick={() => setShareOptions(value => ({ ...value, maskNames: !value.maskNames }))}>이름 가리기</button>
           <button type="button" aria-pressed={shareOptions.hideQuotes} onClick={() => setShareOptions(value => ({ ...value, hideQuotes: !value.hideQuotes }))}>인용문 숨기기</button>
         </div>}
-        <div className="flow-extra-actions"><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 공유`} onClick={() => exportActiveCard(true)}>이 카드 공유 <span aria-hidden="true">↗</span></button><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
+        <div className="flow-extra-actions"><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {deckCards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
-      <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} />
+      <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} rankLabel={recap.judgment_cards?.[0]?.rank_label ?? recap.cards[0]?.rank_label ?? null} eta={eta} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
       {/* Everything that explains the deck sits folded below it, in the order of recap deck design §7. */}
       <details className="flow-recap-context"><summary>분석 범위와 기준 확인 <span aria-hidden="true">＋</span></summary><div>
@@ -359,9 +372,16 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         {timingLine(recap.timing) && <p className="flow-recap-timing">생성 시간 {timingLine(recap.timing)}</p>}
         <p className="flow-recap-snapshot">점수와 판정은 생성 시점에 고정돼요. 선물 순서는 다른 참가자 결과에 따라 바뀔 수 있어요.</p>
       </div></details>
+      <section className="flow-result-ranking" aria-label="전체 등수">
+        <div className="flow-ranking-caption"><b>전체 등수</b><span>{typeof rankingQuery.data?.participant_count === "number" ? `참가자 ${rankingQuery.data.participant_count.toLocaleString("ko-KR")}명` : "실시간 순위"}</span></div>
+        {(rankingQuery.data?.rows?.length ?? 0) > 0 ? <ol className="flow-ranking-list">{rankingQuery.data!.rows.slice(0, 3).map((entry, index) => <li key={`${entry.rank}-${entry.nickname}-${index}`}><span className={index === 0 ? "is-first" : ""}>{entry.tied ? `공동 ${entry.rank}` : entry.rank}</span><b>{entry.nickname}</b><strong>{(entry.score_hundredths / 100).toFixed(2)}<small>점</small></strong></li>)}</ol> : <p className="flow-ranking-empty">{rankingQuery.isError ? "전체 순위를 불러오지 못했어요." : "전체 순위를 집계하고 있어요."}</p>}
+        <div className="flow-result-ranking-mine"><span>내 등수</span><strong>{recap.rank == null ? "계산 중" : `${tied ? "공동 " : ""}${recap.rank.toLocaleString("ko-KR")}등`}</strong></div>
+        <a href="/ranking" className="flow-result-ranking-link">전체 랭킹 보기 <span aria-hidden="true">↗</span></a>
+      </section>
     </section>}
     {exportPreview && <div className="flow-recap-export" aria-hidden="true" style={{ width: exportPreview.width }}>
-      {exportPreview.type === "judgment" ? <article ref={exportRef} className={judgmentCardClass(exportPreview.card)}>
+      {exportPreview.type === "conclusion" ? <article ref={exportRef} className="flow-conclusion-poster-host"><ConclusionPoster recap={exportPreview.recap} /></article>
+        : exportPreview.type === "judgment" ? <article ref={exportRef} className={judgmentCardClass(exportPreview.card)}>
         <JudgmentFace card={exportPreview.card} tone={exportPreview.tone} options={isShareCard(exportPreview.card) ? exportPreview.options : NO_SHARE_OPTIONS} deck={recap?.judgment_cards} />
       </article> : <article ref={exportRef} className={recapCardClass(exportPreview.card, exportPreview.skin)}>
         <RecapFace card={exportPreview.card} deckRank={exportPreview.deckRank} skin={exportPreview.skin} pending={false} gift={exportPreview.gift} />
@@ -373,25 +393,67 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   </>;
 }
 
-function GiftVerdict({ recap }: { recap: RecapResponse }) {
+/** Participant-only rank: the room part (" · 방 N명 중 …") is dropped (owner request 2026-12-16). */
+export function participantRank(label: string | null | undefined): string | null {
+  const head = label?.split(" · ")[0]?.trim();
+  return head ? head : null;
+}
+
+/** Facts the conclusion card and its shared poster both show. */
+function conclusionFacts(recap: RecapResponse) {
   const judgment = recap.judgment_cards?.find(card => card.kind === "JUDGMENT");
   const giftEligible = recap.gift_eligible ?? (judgment?.kind === "JUDGMENT" ? judgment.gift_eligible : null) ?? recap.skin === "GIFT";
   const giftOrder = giftEligible ? recap.delivery_sequence : null;
   const giftSentence = recap.judgment_cards?.find(card => card.kind === "GIFT_SENTENCE");
   const deliveryLabel = giftSentence?.kind === "GIFT_SENTENCE" ? giftSentence.delivery_label : null;
+  const giftName = giftSentence?.kind === "GIFT_SENTENCE" ? giftSentence.gift_name : null;
   const legacyDelivery = deckDelivery(recap.cards);
   const arrival = deliveryLabel || (legacyDelivery?.kind === "scheduled" ? `${legacyDelivery.date} ${legacyDelivery.time}` : null);
+  const rank = participantRank(recap.judgment_cards?.[0]?.rank_label ?? recap.cards[0]?.rank_label)
+    ?? (recap.rank == null ? "순위를 정하고 있어요" : `${recap.rank.toLocaleString("ko-KR")}등`);
+  const order = giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음";
+  const typeTitle = judgment?.kind === "JUDGMENT" ? judgment.type_title ?? null : null;
+  return { giftEligible, arrival, rank, order, giftName, typeTitle };
+}
+
+function GiftVerdict({ recap, onShare, sharing, canShare }: { recap: RecapResponse; onShare: () => void; sharing: boolean; canShare: boolean }) {
+  const { giftEligible, arrival, rank, order } = conclusionFacts(recap);
   return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
     <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{recap.score_text}<small>점</small></span></div>
     <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
     <div className="flow-gift-verdict-details">
       <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
-      <div><span>선물 순서</span><strong>{giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음"}</strong></div>
+      <div><span>전체 등수</span><strong>{rank}</strong></div>
+      <div><span>선물 순서</span><strong>{order}</strong></div>
       {giftEligible && arrival && <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{arrival}</strong></div>}
     </div>
     <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
-    {!recap.recap_pending && <a className="flow-recap-cover-share" href="#recap-share-actions">결론 카드 공유하기 <span aria-hidden="true">↗</span></a>}
+    {!recap.recap_pending && canShare && <button type="button" className="flow-recap-cover-share" disabled={sharing} onClick={onShare}>결론 카드 공유하기 <span aria-hidden="true">↗</span></button>}
   </section>;
+}
+
+/**
+ * Shared PNG for "결론 카드 공유하기" (owner request 2026-12-16): a festive 9:16 poster with the verdict, score,
+ * participant rank, gift order and arrival time. It only exists off-screen while exporting, so the page UI is unchanged.
+ */
+function ConclusionPoster({ recap }: { recap: RecapResponse }) {
+  const { giftEligible, arrival, rank, order, giftName, typeTitle } = conclusionFacts(recap);
+  return <div className={`flow-conclusion-poster ${giftEligible ? "is-gift" : "is-coal"}`}>
+    <div className="flow-conclusion-poster-snow" aria-hidden="true" />
+    <header className="flow-conclusion-poster-head"><span>SANTA CUT 2026</span><span>산타 판정서</span></header>
+    <div className="flow-conclusion-poster-ribbon">{giftEligible ? "선물 명단 등재" : "석탄 배송 확정"}</div>
+    <div className="flow-conclusion-poster-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div>
+    <h2 className="flow-conclusion-poster-verdict">{giftEligible ? "착한 아이" : "나쁜 아이"}</h2>
+    {typeTitle && <p className="flow-conclusion-poster-type">{typeTitle}</p>}
+    <p className="flow-conclusion-poster-score">{recap.score_text}<small>점</small></p>
+    <dl className="flow-conclusion-poster-facts">
+      <div><dt>전체 등수</dt><dd>{rank}</dd></div>
+      <div><dt>선물 순서</dt><dd>{order}</dd></div>
+      <div><dt>선물 도착 예정</dt><dd>{giftEligible ? arrival ?? "시간을 정하고 있어요" : "해당 없음"}</dd></div>
+      <div><dt>{giftEligible ? "받을 선물" : "받을 것"}</dt><dd>{giftEligible ? giftName ?? "산타가 고르는 중" : "석탄 한 덩이"}</dd></div>
+    </dl>
+    <footer className="flow-conclusion-poster-foot"><span>너도 산타 판정 받아 봐</span><span>santacut.me ✳</span></footer>
+  </div>;
 }
 
 /** Lines the writing slot steps through so the wait reads as work in progress (owner report 2026-12-15 "장부 왤케 느림"). */
