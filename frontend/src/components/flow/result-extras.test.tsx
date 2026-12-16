@@ -55,6 +55,15 @@ test("the result is always the card carousel, even when an older result still ca
   expect(region).not.toHaveTextContent("보고서");
 });
 
+test("the conclusion share button sits right under the verdict headline from the first screen and waits, disabled, while cards are still being written", async () => {
+  renderDeck({ ...recap, recap_pending: true });
+  const verdict = await screen.findByRole("region", { name: "산타 판정" });
+  const waiting = within(verdict).getByRole("button", { name: /공유 이미지 준비 중/ });
+  expect(waiting).toBeDisabled();
+  // Before the facts table, so it shows without scrolling.
+  expect(waiting.compareDocumentPosition(verdict.querySelector(".flow-gift-verdict-details")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 test("the gift verdict opens the result with the conclusion share, and every card has its own save button but no per-card share (owner request 2026-12-16)", async () => {
   renderDeck({ ...recap, recap_pending: false });
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });

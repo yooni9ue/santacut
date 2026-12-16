@@ -418,9 +418,12 @@ function conclusionFacts(recap: RecapResponse) {
 
 function GiftVerdict({ recap, onShare, sharing, canShare }: { recap: RecapResponse; onShare: () => void; sharing: boolean; canShare: boolean }) {
   const { giftEligible, arrival, rank, order } = conclusionFacts(recap);
+  const ready = !recap.recap_pending && canShare;
   return <section className={`flow-gift-verdict ${giftEligible ? "is-gift" : "is-coal"}`} aria-label="산타 판정">
     <div className="flow-gift-verdict-top"><p className="flow-gift-verdict-eyebrow">2026 산타컷 판정</p><span className="flow-gift-verdict-score">{recap.score_text}<small>점</small></span></div>
     <div className="flow-gift-verdict-hero"><h2>{giftEligible ? "착한 아이" : "나쁜 아이"}</h2><div className="flow-gift-verdict-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div></div>
+    {/* Shown from the first screen (owner request 2026-12-16); it waits, disabled, until the conclusion card is written. */}
+    <button type="button" className="flow-recap-cover-share" disabled={sharing || !ready} onClick={onShare}>{ready ? "결론 카드 공유하기" : "공유 이미지 준비 중"} <span aria-hidden="true">↗</span></button>
     <div className="flow-gift-verdict-details">
       <div><span>선물 판정</span><strong>{giftEligible ? "선물 받을 수 있어요" : "올해 선물은 없어요"}</strong></div>
       <div><span>전체 등수</span><strong>{rank}</strong></div>
@@ -428,7 +431,6 @@ function GiftVerdict({ recap, onShare, sharing, canShare }: { recap: RecapRespon
       {giftEligible && arrival && <div className="flow-gift-verdict-delivery"><span>선물 도착 예정</span><strong>{arrival}</strong></div>}
     </div>
     <p className="flow-gift-verdict-foot">{giftEligible ? "산타의 배송 명단에 올랐어요." : "다음 크리스마스에는 다시 도전해 봐요."}</p>
-    {!recap.recap_pending && canShare && <button type="button" className="flow-recap-cover-share" disabled={sharing} onClick={onShare}>결론 카드 공유하기 <span aria-hidden="true">↗</span></button>}
   </section>;
 }
 
@@ -439,20 +441,21 @@ function GiftVerdict({ recap, onShare, sharing, canShare }: { recap: RecapRespon
 function ConclusionPoster({ recap }: { recap: RecapResponse }) {
   const { giftEligible, arrival, rank, order, giftName, typeTitle } = conclusionFacts(recap);
   return <div className={`flow-conclusion-poster ${giftEligible ? "is-gift" : "is-coal"}`}>
-    <div className="flow-conclusion-poster-snow" aria-hidden="true" />
-    <header className="flow-conclusion-poster-head"><span>SANTA CUT 2026</span><span>산타 판정서</span></header>
+    <header className="flow-conclusion-poster-head"><span>SANTA CUT</span><span>2026 산타 판정서</span></header>
     <div className="flow-conclusion-poster-ribbon">{giftEligible ? "선물 명단 등재" : "석탄 배송 확정"}</div>
-    <div className="flow-conclusion-poster-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div>
     <h2 className="flow-conclusion-poster-verdict">{giftEligible ? "착한 아이" : "나쁜 아이"}</h2>
     {typeTitle && <p className="flow-conclusion-poster-type">{typeTitle}</p>}
-    <p className="flow-conclusion-poster-score">{recap.score_text}<small>점</small></p>
+    <div className="flow-conclusion-poster-scoreline">
+      <div><span className="flow-conclusion-poster-label">산타 점수</span><p className="flow-conclusion-poster-score">{recap.score_text}<small>점</small></p></div>
+      <div className="flow-conclusion-poster-mascot" aria-hidden="true"><StuckSanta freed={giftEligible} /></div>
+    </div>
     <dl className="flow-conclusion-poster-facts">
       <div><dt>전체 등수</dt><dd>{rank}</dd></div>
       <div><dt>선물 순서</dt><dd>{order}</dd></div>
       <div><dt>선물 도착 예정</dt><dd>{giftEligible ? arrival ?? "시간을 정하고 있어요" : "해당 없음"}</dd></div>
       <div><dt>{giftEligible ? "받을 선물" : "받을 것"}</dt><dd>{giftEligible ? giftName ?? "산타가 고르는 중" : "석탄 한 덩이"}</dd></div>
     </dl>
-    <footer className="flow-conclusion-poster-foot"><span>너도 산타 판정 받아 봐</span><span>santacut.me ✳</span></footer>
+    <footer className="flow-conclusion-poster-foot"><span>너도 산타 판정 받아 봐</span><span>santacut.me</span></footer>
   </div>;
 }
 
