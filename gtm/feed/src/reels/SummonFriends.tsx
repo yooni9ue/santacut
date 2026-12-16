@@ -4,23 +4,26 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { Bubble, clamp, EndCard, ExampleTag, fade, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop } from "../components";
+import { FONT_CARD } from "../brand";
+import { Bubble, clamp, EndCard, ExampleTag, fade, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { PillStamp, R } from "../JudgmentUI";
 
 // R3. 단톡방 루프(플레이북 #5): "단톡방 6명 중 착한 아이 1명"
-// 방 전체 결과 화면은 제품에 없다. 각자 받은 결과 카드를 모아 놓은 콜라주로 보여 준다.
+// 제품의 우리 방 판결표(GROUP_TABLE)는 올린 사람만 실제 점수이고 나머지는 규칙 기반 간이 판정이다.
+// 그래서 방 사람들이 각자 올려 받은 판정 카드(심판 덱 첫 장)를 모아 놓은 콜라주로 보여 준다. 유형은 서버 판정 유형 7종 중에서 골랐다.
 const D = [60, 250, 130, 110];
 const { starts, total } = timeline(D);
 export const SUMMON_FRAMES = total;
 
-type M = { name: string; score: string; grade: string; rank: string; good: boolean; x: number; y: number; r: number };
+type M = { name: string; score: string; type: string; rank: string; good: boolean; x: number; y: number; r: number };
 // 등장 순서대로. 도토리(유일한 착한 아이)가 마지막.
 const members: M[] = [
-  { name: "감자", score: "58.20", grade: "굴뚝 앞 유턴", rank: "전국 203등 · 상위 51%", good: false, x: 100, y: 430, r: -5 },
-  { name: "민트", score: "52.70", grade: "명단에 없음", rank: "전국 268등 · 상위 67%", good: false, x: 510, y: 450, r: 4 },
-  { name: "호두", score: "63.90", grade: "굴뚝 앞 유턴", rank: "전국 141등 · 상위 36%", good: false, x: 110, y: 760, r: 3 },
-  { name: "귤", score: "47.80", grade: "석탄 당첨", rank: "전국 330등 · 상위 83%", good: false, x: 500, y: 780, r: -4 },
-  { name: "나", score: "41.30", grade: "석탄 당첨", rank: "전국 352등 · 상위 88%", good: false, x: 100, y: 1080, r: -3 },
-  { name: "도토리", score: "82.10", grade: "썰매 탑승 완료", rank: "전국 12등 · 상위 3%", good: true, x: 510, y: 1070, r: 5 },
+  { name: "감자", score: "58.20", type: "눈팅 장인", rank: "참가자 400명 중 203등", good: false, x: 100, y: 430, r: -5 },
+  { name: "민트", score: "52.70", type: "새벽 감성 올빼미", rank: "참가자 400명 중 268등", good: false, x: 510, y: 450, r: 4 },
+  { name: "호두", score: "63.90", type: "무난한 모범생", rank: "참가자 400명 중 141등", good: false, x: 110, y: 760, r: 3 },
+  { name: "귤", score: "47.80", type: "단톡방 확성기", rank: "참가자 400명 중 330등", good: false, x: 500, y: 780, r: -4 },
+  { name: "나", score: "41.30", type: "물음표 살포기", rank: "참가자 400명 중 352등", good: false, x: 100, y: 1080, r: -3 },
+  { name: "도토리", score: "82.10", type: "총대 메는 애", rank: "참가자 400명 중 12등", good: true, x: 510, y: 1070, r: 5 },
 ];
 const STEP = 22;
 const at = (i: number) => 6 + i * STEP;
@@ -49,26 +52,33 @@ const Hook: React.FC = () => {
   );
 };
 
-// 제품 결과 카드 생김새를 줄인 미니 카드. 글자는 28px 이상, 도장은 점수를 가리지 않게 카드 오른쪽 위 모서리에.
+// 판정 카드(JUDGMENT)를 줄인 미니 카드. 나쁜 아이는 제품처럼 어두운 카드다. 딱지는 점수를 가리지 않게 카드 오른쪽 위 모서리에.
 const MiniCard: React.FC<{ m: M; delay: number }> = ({ m, delay }) => {
   const p = usePop(delay, 13);
   const frame = useCurrentFrame();
   if (frame < delay) return null;
+  const dark = !m.good;
   return (
     <div style={{ position: "absolute", left: m.x, top: m.y, width: 400, transform: `translateY(${(1 - p) * -260}px) rotate(${m.r + (1 - p) * 25}deg) scale(${0.8 + 0.2 * p})`, opacity: Math.min(1, p * 2) }}>
-      <div style={{ background: m.good ? "#fff" : "#f8f8f5", border: `${m.good ? 5 : 3}px solid ${m.good ? C.red : C.ink}`, borderRadius: 22, padding: "16px 22px 18px", boxShadow: `6px 8px 0 ${m.good ? C.red : "#cfcfc8"}` }}>
-        <div style={{ fontSize: 28, fontWeight: 900 }}>
-          <span style={{ color: C.red }}>최종 판정</span> · {m.name}
+      <div style={{ fontFamily: FONT_CARD, background: dark ? R.coalCard : "#fff", color: dark ? "#fff" : R.ink, border: `${m.good ? 4 : 2}px solid ${m.good ? R.red : "#dedbd7"}`, borderRadius: 22, padding: "16px 22px 18px", boxShadow: "0 10px 25px #1f29231c" }}>
+        <div style={{ fontSize: 26, fontWeight: 800 }}>
+          <span style={{ color: dark ? "#f5dcd8" : R.red }}>산타의 판정</span> · {m.name}
         </div>
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 2 }}>
-          <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 54, whiteSpace: "nowrap", color: m.good ? C.red : C.coal }}>{m.good ? "착한 아이" : "나쁜 아이"}</span>
-          <span style={{ fontSize: 50, fontWeight: 900, letterSpacing: -2 }}>{m.score}</span>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 4 }}>
+          <span style={{ fontWeight: 900, fontSize: 50, letterSpacing: -2.5, whiteSpace: "nowrap", color: m.good ? R.verdictRed : "#fff" }}>{m.good ? "착한 아이" : "나쁜 아이"}</span>
+          <span style={{ fontSize: 46, fontWeight: 900, letterSpacing: -2 }}>{m.score}</span>
         </div>
-        <div style={{ fontSize: 30, fontWeight: 800 }}>{m.grade}</div>
-        <div style={{ display: "inline-block", marginTop: 8, background: C.ink, color: "#fff", borderRadius: 10, padding: "4px 12px", fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>{m.rank}</div>
+        <div style={{ fontSize: 28, fontWeight: 800, marginTop: 2 }}>
+          <span style={{ fontSize: 22, opacity: 0.7, marginRight: 8 }}>유형</span>
+          {m.type}
+        </div>
+        <div style={{ marginTop: 6, fontSize: 22, fontWeight: 600, color: dark ? "#d9d5d0" : R.muted }}>{m.rank}</div>
       </div>
-      {m.good ? <Stamp text="선물 실었다" delay={delay + 12} size={130} style={{ position: "absolute", right: -40, top: -96 }} /> : null}
-      {m.name === "나" ? <Stamp text="반품 불가" delay={delay + 10} size={124} color={C.coal} rotate={10} style={{ position: "absolute", right: -36, top: -94 }} /> : null}
+      {m.good || m.name === "나" ? (
+        <div style={{ position: "absolute", right: -30, top: -40 }}>
+          <PillStamp gift={m.good} delay={delay + (m.good ? 12 : 10)} size={30} rotate={m.good ? -8 : 8} />
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -92,7 +102,7 @@ const Collage: React.FC = () => {
           <div style={{ position: "absolute", top: 600, left: SAFE.side - 20, right: SAFE.side - 20, height: 420, borderRadius: 40, background: "rgba(255,255,255,.92)", border: `5px solid ${C.ink}`, opacity: fade(frame, 150, 156) }} />
           <SubCaption text="여기서 난?" top={640} delay={150} size={80} />
           <div style={{ position: "absolute", top: 760, left: SAFE.side, right: SAFE.side, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 104, lineHeight: 1.1, color: C.red, transform: `scale(${interpolate(frame, [156, 162, 166], [1.6, 0.95, 1], clamp)})`, opacity: fade(frame, 156, 159) }}>
-            석탄 카드를
+            결과 링크를
             <br />
             단톡에 올려 버려
           </div>
@@ -106,9 +116,9 @@ const Share: React.FC = () => (
   <AbsoluteFill>
     <Slam lines={[["3분", "뒤", "단톡방"]]} top={290} size={110} delay={0} gap={4} />
     <div style={{ position: "absolute", top: 450, left: SAFE.side, right: SAFE.side + 30 }}>
-      <Bubble mine size={38} maxWidth={760} delay={4} text={"산타가 내 단톡방 읽고 석탄 보냄. 반품도 안 된대. 혼자 받긴 억울하다. 석탄 동기 구함. #⁠산타컷 #⁠석탄당첨"} />
-      <Bubble name="도토리" text="82.10점 받은 사람 등장" delay={26} />
-      <Bubble name="민트" text="오늘 밤 석탄 54000개 받을 거야" delay={48} />
+      <Bubble mine size={36} maxWidth={760} delay={4} text={"산타가 내 단톡방 다 읽더니 대기만성형이래. 크게 될 상이라는데 그게 언제냐. 너도 읽혀 봐. santacut.me/s/…"} />
+      <Bubble name="도토리" text="링크 여니까 네 카드 다 보임ㅋㅋ" delay={26} />
+      <Bubble name="민트" text="나쁜 짓 1위 뭐냐ㅋㅋㅋ" delay={48} />
       <Bubble name="감자" text="잠깐 나도 내보내서 해 봄" delay={70} />
     </div>
   </AbsoluteFill>

@@ -4,11 +4,12 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, Bubble, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Santa, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop } from "../components";
-import { ProductScreen } from "../ProductScreen";
+import { BigCaption, Bubble, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Santa, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { DeckHead, DeckNav, Judge, JudgeCard, Phone, PillStamp, VerdictPanel } from "../JudgmentUI";
 
 // R1. 런칭 릴스(플레이북 #1): "산타가 우리 단톡방 다 읽음"
-const D = [60, 130, 110, 110, 90, 110];
+// 결과 화면은 지금 제품(심판 덱 deck_version 3)의 생김새다: 덱 위 선물 판정 → 판정 카드 → 착한 짓 1위. 데이터는 예시.
+const D = [60, 130, 110, 150, 90, 110];
 const { starts, total } = timeline(D);
 export const SANTA_READ_FRAMES = total;
 
@@ -89,40 +90,60 @@ const Judging: React.FC = () => {
   );
 };
 
-const SWIPE = 56;
+// 휴대폰 화면: 선물 판정이 먼저 보이고, 아래 덱으로 내려간 뒤 판정 카드에서 착한 짓 1위로 넘긴다.
+const SCROLL = 30;
+const SWIPE = 84;
+const DECK: Array<"NICE" | "NAUGHTY" | null> = [null, "NICE", "NICE", "NAUGHTY", "NAUGHTY", null, null, null, null, null, null, null, null];
+const judgment: Judge = { kind: "JUDGMENT", gift: true, type: "칼답 요정", score: "72.40", cutDistance: "+7.40", typeLine: "읽자마자 답장, 손가락에 알림 달린 사람", rank: "참가자 400명 중 97등 · 방 5명 중 말풍선 3등" };
+const nice: Judge = { kind: "NICE_TOP", ordinal: 1, label: "대답 하나는 칼같은 상", chip: "'ㅇㅇ' 61번", quote: "ㅇㅇ 나 7시까지 감", sentAt: "11월 28일 18:02", line: "성의는 두 글자, 출석은 100%" };
 const Screen: React.FC = () => {
   const frame = useCurrentFrame();
-  const chip = interpolate(frame, [SWIPE + 4, SWIPE + 9, SWIPE + 13], [1.7, 0.94, 1], clamp);
+  const scroll = interpolate(frame, [SCROLL, SCROLL + 16], [0, -640], { ...clamp, easing: (t) => t * t * (3 - 2 * t) });
+  const x = interpolate(frame, [SWIPE, SWIPE + 10], [0, -520], { ...clamp, easing: (t) => t * t * (3 - 2 * t) });
+  const enter = interpolate(frame, [2, 16], [500, 0], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) });
+  const touch = frame >= SWIPE - 6 && frame <= SWIPE + 10;
+  const tx = interpolate(frame, [SWIPE - 6, SWIPE + 10], [400, 120], clamp);
+  const idx = frame >= SWIPE + 5 ? 1 : 0;
+  const chip = interpolate(frame, [SWIPE + 12, SWIPE + 17, SWIPE + 21], [1.7, 0.94, 1], clamp);
   return (
-  <Shake at={[SWIPE + 9]} power={12}>
-    <div style={{ position: "absolute", top: 290, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
-      <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 96, letterSpacing: -3 }}>실제로 이렇게 나옴</span>
-      <ExampleTag text="예시 화면" />
-    </div>
-    <div style={{ position: "absolute", top: 400, width: W, display: "flex", justifyContent: "center", transform: "scale(1.4)", transformOrigin: "center top" }}>
-      <ProductScreen
-        delay={2}
-        swipeAt={SWIPE}
-        v={{ verdict: "착한 아이", grade: "굴뚝에 걸쳐서 통과", line: "답장은 늘 ㅇㅇ. 그래도 모임엔 다 나감.", score: "72.40", cut: "+7.40", day: "12월 25일", rank: "전국 97등 · 상위 25%" }}
-        c={{ score: "72.40", rank: "전국 97등 · 상위 25%", current: 2, detail: "바지 걸렸는데 통과" }}
-      />
-    </div>
-    {frame >= SWIPE + 4 ? (
-      <div style={{ position: "absolute", top: 1180, width: W, display: "flex", justifyContent: "center" }}>
-        <div style={{ transform: `scale(${chip}) rotate(-3deg)`, background: C.ink, color: "#fff", borderRadius: 22, padding: "18px 40px", fontSize: 64, fontWeight: 900, letterSpacing: -2, boxShadow: `8px 10px 0 ${C.red}` }}>전국 97등 · 상위 25%</div>
+    <Shake at={[SWIPE + 17]} power={12}>
+      <div style={{ position: "absolute", top: 290, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
+        <span style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 96, letterSpacing: -3 }}>실제로 이렇게 나옴</span>
+        <ExampleTag text="예시 화면" />
       </div>
-    ) : null}
-  </Shake>
+      <div style={{ position: "absolute", top: 400, width: W, display: "flex", justifyContent: "center", transform: `translateY(${enter}px) scale(1.4)`, transformOrigin: "center top" }}>
+        <Phone>
+          <div style={{ padding: "22px 18px", transform: `translateY(${scroll}px)` }}>
+            <VerdictPanel gift score="72.40" rank="참가자 400명 중 97등" order="97번째로 받아요" delivery="12월 25일 새벽 2:24" width={484} />
+            <div style={{ height: 24 }} />
+            <DeckHead index={idx} sides={DECK} width={484} />
+            <div style={{ position: "relative", height: 728, overflow: "hidden", margin: "0 -18px" }}>
+              <div style={{ display: "flex", transform: `translateX(${x}px)` }}>
+                <div style={{ flex: "0 0 520px", display: "flex", justifyContent: "center" }}><JudgeCard card={judgment} width={408} base={SCROLL + 8} /></div>
+                <div style={{ flex: "0 0 520px", display: "flex", justifyContent: "center" }}><JudgeCard card={nice} width={408} base={SWIPE + 6} /></div>
+              </div>
+            </div>
+            <DeckNav name={idx ? "착한 짓 1위" : "산타의 판정"} width={484} />
+          </div>
+          {touch ? <div style={{ position: "absolute", top: 520, left: tx, width: 70, height: 70, borderRadius: "50%", background: "rgba(36,36,36,.25)", border: "3px solid rgba(255,255,255,.8)" }} /> : null}
+        </Phone>
+      </div>
+      {frame >= SWIPE + 12 ? (
+        <div style={{ position: "absolute", top: 1300, width: W, display: "flex", justifyContent: "center" }}>
+          <div style={{ transform: `scale(${chip}) rotate(-3deg)`, background: C.ink, color: "#fff", borderRadius: 22, padding: "18px 40px", fontSize: 58, fontWeight: 900, letterSpacing: -2, boxShadow: `8px 10px 0 ${C.red}` }}>착한 짓·나쁜 짓 1·2위까지</div>
+        </div>
+      ) : null}
+    </Shake>
   );
 };
 
 const StampBeat: React.FC = () => (
   <Shake at={[6]} power={22}>
-    <div style={{ position: "absolute", top: 330, width: W, display: "flex", justifyContent: "center" }}>
-      <Stamp text="겨우 실었다" sub="SANTA CUT 2026" delay={0} size={540} rotate={-12} />
+    <div style={{ position: "absolute", top: 470, width: W, display: "flex", justifyContent: "center" }}>
+      <PillStamp gift delay={0} size={120} />
     </div>
-    <Highlight text="바지 걸렸는데 통과" top={960} delay={14} size={92} />
-    <SubCaption text={"굴뚝에 걸쳐서 통과 · 72.40점\n전국 97등 · 상위 25%"} top={1120} delay={22} size={46} />
+    <Highlight text="칼답 요정 · 선물 컷 +7.40" top={860} delay={14} size={70} />
+    <SubCaption text={"착한 아이 · 72.40점\n참가자 400명 중 97등"} top={1060} delay={22} size={46} />
   </Shake>
 );
 
@@ -171,8 +192,9 @@ export const SantaReadGroupchat: React.FC<ReelProps> = ({ guides, teaser }) => {
         <Sfx key={`t${i}`} at={starts[2] + 10 + i * 6} name="tick" volume={0.5} />
       ))}
       <Sfx at={starts[2] + CROSS} name="ding" volume={0.6} />
+      <Sfx at={starts[3] + SCROLL} name="whoosh" volume={0.45} />
       <Sfx at={starts[3] + SWIPE} name="flip" volume={0.8} />
-      <Sfx at={starts[3] + SWIPE + 9} name="thud" volume={0.9} />
+      <Sfx at={starts[3] + SWIPE + 17} name="thud" volume={0.9} />
       <Sfx at={starts[4] + 6} name="thud" volume={0.95} />
       <Sfx at={starts[5] + 10} name="pop" volume={0.6} />
     </Paper>

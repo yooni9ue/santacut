@@ -4,11 +4,12 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, clamp, EndCard, fade, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
+import { BigCaption, clamp, EndCard, fade, Highlight, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { VerdictCard } from "../JudgmentUI";
 
-// R8. 컷 65점, 1점 차이. 땅콩 65.10(굴뚝에 걸쳐서 통과, 도장 '겨우 실었다') vs 나 64.10(굴뚝 앞 유턴, 도장 '아깝다 진짜').
-// 64점대는 석탄 덱(나쁜 아이, 도착 시각 없음 → "석탄은 택배로 감")이다. 도장·구간 문구는 GiftGrade.kt 값.
-// 순위는 R1~R4와 같은 순위 계산(약 400명): 65.10 → 133등(상위 34%), 64.10 → 140등(상위 35%).
+// R8. 컷 65점, 1점 차이. 땅콩 65.10(착한 아이) vs 나 64.10(나쁜 아이, 선물 순서 해당 없음).
+// 판정 카드의 컷 칩은 서버 형식 `선물 컷 65 · -0.90`(cut_distance_text)이다.
+// 순위는 R1~R4와 같은 순위 계산(참가자 400명): 65.10 → 133등, 64.10 → 140등.
 const D = [60, 136, 150, 120, 110];
 const { starts, total } = timeline(D);
 export const ONE_POINT_FRAMES = total;
@@ -80,10 +81,10 @@ const Reveal: React.FC = () => {
 const Cards: React.FC = () => (
   <Shake at={[44, 96]} power={14}>
     <div style={{ position: "absolute", top: 250, left: SAFE.side - 20, transform: "rotate(-3deg)" }}>
-      <VerdictCard kind="good" nickname="땅콩" score="65.10" grade="굴뚝에 걸쳐서 통과" stamp="겨우 실었다" rank="전국 133등 · 상위 34%" delivery="12월 25일 새벽 4:51" delay={0} stampDelay={44} width={620} fromY={-600} />
+      <VerdictCard kind="good" nickname="땅콩" score="65.10" rank="참가자 400명 중 133등" order="133번째로 받아요" delivery="12월 25일 새벽 4:51" delay={0} stampDelay={44} width={540} fromY={-600} />
     </div>
-    <div style={{ position: "absolute", top: 780, right: SAFE.rightRail, transform: "rotate(2deg)" }}>
-      <VerdictCard kind="bad" nickname="나" score="64.10" grade="굴뚝 앞 유턴" stamp="아깝다 진짜" rank="전국 140등 · 상위 35%" delay={50} stampDelay={96} width={620} fromY={900} />
+    <div style={{ position: "absolute", top: 860, right: SAFE.rightRail, transform: "rotate(2deg)" }}>
+      <VerdictCard kind="bad" nickname="나" score="64.10" rank="참가자 400명 중 140등" delay={50} stampDelay={96} width={540} fromY={900} />
     </div>
   </Shake>
 );
@@ -91,7 +92,7 @@ const Cards: React.FC = () => (
 const items = [
   { text: "등수는 7등 차이", at: 30 },
   { text: "땅콩은 새벽 4:51 굴뚝 도착", at: 44 },
-  { text: "나는 석탄 택배", at: 58 },
+  { text: "나는 선물 순서 해당 없음", at: 58 },
 ];
 const Meme: React.FC = () => {
   const frame = useCurrentFrame();
@@ -106,8 +107,8 @@ const Meme: React.FC = () => {
           </div>
         );
       })}
-      <Highlight text="굴뚝 코앞에서 핸들 꺾음" top={1030} delay={76} size={70} />
-      <SubCaption text="(실제 카드 문구)" top={1150} delay={80} size={34} color="#555" weight={700} />
+      <Highlight text="선물 컷 65 · -0.90" top={1030} delay={76} size={70} />
+      <SubCaption text="(판정 카드에 진짜 이렇게 찍힘)" top={1150} delay={80} size={34} color="#555" weight={700} />
       <div style={{ position: "absolute", top: 1240, width: W, textAlign: "center", fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 64, color: C.coal, opacity: fade(frame, 84, 90) }}>도장: 아깝다 진짜</div>
     </AbsoluteFill>
   );

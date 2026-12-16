@@ -4,10 +4,12 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, Bubble, Chip, clamp, Coal, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, VerdictCard } from "../components";
+import { BigCaption, clamp, Coal, EndCard, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline } from "../components";
+import { Judge, JudgeCard, VerdictCard } from "../JudgmentUI";
 
 // R2. 판정 리빌(플레이북 #2): "석탄 당첨됨. 사유: 고마워 0번"
-// 등장인물: 도토리 82.10(썰매 탑승 완료), 나 41.30(석탄 당첨). 한 순위 계산(참가자 약 400명) 안의 숫자다.
+// 등장인물: 도토리 82.10(착한 아이), 나 41.30(나쁜 아이). 한 순위 계산(참가자 400명) 안의 숫자다.
+// 카드는 지금 제품의 심판 덱 생김새(덱 위 선물 판정, 나쁜 짓 1위, 점수 계산서)이고 데이터는 예시다.
 const D = [60, 80, 120, 140, 140, 110];
 const { starts, total } = timeline(D);
 export const COAL_FRAMES = total;
@@ -36,9 +38,9 @@ const GiftScene: React.FC = () => (
   <Shake at={[18]} power={12}>
     <BigCaption lines={["도토리 82.10점"]} top={290} size={112} />
     <div style={{ position: "absolute", top: 460, width: W, display: "flex", justifyContent: "center" }}>
-      <VerdictCard kind="good" nickname="도토리" score="82.10" grade="썰매 탑승 완료" stamp="선물 실었다" rank="전국 12등 · 상위 3%" delivery="12월 25일 새벽 1:07" delay={2} stampDelay={18} />
+      <VerdictCard kind="good" nickname="도토리" score="82.10" rank="참가자 400명 중 12등" order="12번째로 받아요" delivery="12월 25일 새벽 1:07" delay={2} stampDelay={18} width={680} />
     </div>
-    <Highlight text="분명 불법적인 일을 하고 있을 것" top={1210} delay={30} size={60} />
+    <Highlight text="분명 불법적인 일을 하고 있을 것" top={1265} delay={30} size={60} />
   </Shake>
 );
 
@@ -50,7 +52,7 @@ const CoalScene: React.FC = () => {
     <Shake at={[22, 34]} power={20}>
       <BigCaption lines={["떨어지는 중…"]} red={[0]} top={290} size={120} />
       <div style={{ position: "absolute", top: 460, width: W, display: "flex", justifyContent: "center", transform: `translateY(${fall}px) rotate(${wob}deg)` }}>
-        <VerdictCard kind="bad" nickname="나" score="41.30" grade="석탄 당첨" stamp="반품 불가" rank="전국 352등 · 상위 88%" delay={-30} stampDelay={34} />
+        <VerdictCard kind="bad" nickname="나" score="41.30" rank="참가자 400명 중 352등" delay={-30} stampDelay={34} width={680} />
       </div>
       <Highlight text="어차피 오늘 울려고 했음" top={1210} delay={56} size={66} rotate={2} />
       <div style={{ position: "absolute", top: 1170, left: SAFE.side - 10, opacity: fade(frame, 56, 62) }}>
@@ -60,89 +62,52 @@ const CoalScene: React.FC = () => {
   );
 };
 
+const naughty: Judge = { kind: "NAUGHTY_TOP", ordinal: 1, label: "감사품절상", chip: "'고마워' 0번", quote: "그건 ○○이 알아서 해", sentAt: "3월 14일 23:41", line: "고맙단 말을 1년 내내 아낌. 산타도 인사 못 받음." };
 const Evidence: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill>
-      <BigCaption lines={["산타가 뽑은 증거"]} top={290} size={112} />
-      <div style={{ position: "absolute", top: 450, left: SAFE.side, right: SAFE.side + 30, background: "#fff", border: `4px solid ${C.ink}`, borderRadius: 28, padding: "28px 38px 32px", boxShadow: `10px 12px 0 ${C.coal}` }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 28, fontWeight: 800 }}>
-          <span style={{ color: C.red }}>점수 깎인 말 1</span>
-          <ExampleTag />
-        </div>
-        <div style={{ marginTop: 22, marginRight: 40 }}>
-          <Bubble text="그건 ○○이 알아서 해" mine delay={4} size={48} />
-        </div>
-        <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 60, color: C.red, opacity: fade(frame, 22, 28), marginTop: -4, marginLeft: 20, letterSpacing: -1 }}>↑ 이 부분 진짜 감동</div>
-        <div style={{ marginTop: 22, display: "flex", flexDirection: "column", gap: 18 }}>
-          <Chip text="'고마워' 0번" note="말풍선 1,204개 중 0번" delay={40} />
-          <Chip text="물음표 살포율 34%" note="남들의 2.4배" delay={62} />
-        </div>
-        <div style={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 64, marginTop: 18, opacity: fade(frame, 80, 86) }}>감사품절상</div>
-        <div style={{ fontSize: 34, fontWeight: 700, color: "#3c3c37", marginTop: 4, opacity: fade(frame, 84, 90), lineHeight: 1.4 }}>고맙단 말을 1년 내내 아낌. 산타도 인사 못 받음.</div>
+      <BigCaption lines={["산타가 뽑은 증거"]} top={280} size={104} />
+      <div style={{ position: "absolute", top: 420, left: SAFE.side + 10 }}>
+        <JudgeCard card={naughty} width={520} base={4} />
       </div>
-      <SubCaption text="카드엔 내 말만, 이름은 ○○로 가려짐" top={1325} delay={96} size={38} color="#555" weight={700} />
+      <div style={{ position: "absolute", top: 800, left: SAFE.side + 560, width: 260, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 58, lineHeight: 1.1, color: C.red, opacity: fade(frame, 36, 42), transform: "rotate(-4deg)" }}>← 이 부분<br />진짜 감동</div>
+      <SubCaption text="이름은 ○○로 가려짐" top={1365} delay={60} size={38} color="#555" weight={700} />
     </AbsoluteFill>
   );
 };
 
-const tiers = [
-  { name: "굴뚝 프리패스", range: "90+" },
-  { name: "썰매 탑승 완료", range: "75~89" },
-  { name: "굴뚝에 걸쳐서 통과", range: "65~74" },
-  { name: "굴뚝 앞 유턴", range: "55~64" },
-  { name: "명단에 없음", range: "50~54" },
-  { name: "석탄 당첨", range: "≤49" },
-];
+// 점수 계산서(SCORE_BREAKDOWN): 표시한 항목 점수로 다시 계산하면 총점과 같다. 11.40 + 11.25 + 10.50 + 8.15 = 41.30.
+const breakdown: Judge = {
+  kind: "SCORE_BREAKDOWN",
+  total: "41.30",
+  cutDistance: "-23.70",
+  items: [
+    { name: "공감", score: "38.00", weight: 30, contribution: "11.40" },
+    { name: "응원", score: "45.00", weight: 25, contribution: "11.25" },
+    { name: "존중", score: "42.00", weight: 25, contribution: "10.50" },
+    { name: "협력", score: "40.75", weight: 20, contribution: "8.15" },
+  ],
+  formula: "(공감 38.00×30 + 응원 45.00×25 + 존중 42.00×25 + 협력 40.75×20) ÷ 100 = 41.30",
+};
 export const TABLE_STEP = 12;
+const LAND = 8 + 5 * TABLE_STEP;
 const Cutline: React.FC = () => {
   const frame = useCurrentFrame();
-  const idx = Math.min(5, Math.max(0, Math.floor((frame - 8) / TABLE_STEP)));
-  const landed = frame >= 8 + 5 * TABLE_STEP;
   return (
-    <Shake at={[8 + 5 * TABLE_STEP]} power={20}>
-      <BigCaption lines={["산타컷 6단계, 나는?"]} top={290} size={104} />
-      <div style={{ position: "absolute", top: 450, left: SAFE.side + 20, right: SAFE.side + 60 }}>
-        {tiers.map((t, i) => {
-          const active = frame >= 8 && idx === i;
-          const coal = i === 5;
-          return (
-            <div key={t.name} style={{ position: "relative", marginTop: i === 3 ? 44 : 0 }}>
-              {i === 3 ? <div style={{ position: "absolute", left: 0, right: 0, top: -30, borderTop: `5px dashed ${C.red}`, textAlign: "right", fontSize: 26, fontWeight: 900, color: C.red, paddingTop: 2 }}>선물 컷 65</div> : null}
-              <div
-                style={{
-                  height: 104,
-                  marginBottom: 14,
-                  borderRadius: 22,
-                  border: `4px solid ${active ? (coal ? C.coal : C.red) : C.line}`,
-                  background: active ? (coal ? C.coal : C.red) : "#fff",
-                  color: active ? "#fff" : C.ink,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 34px",
-                  fontSize: 46,
-                  fontWeight: 900,
-                  letterSpacing: -1.5,
-                  transform: active ? "scale(1.04)" : "none",
-                }}
-              >
-                <span>{t.name}</span>
-                <span style={{ fontSize: 36, fontWeight: 800, opacity: 0.85 }}>{coal && landed ? "● 나 41.30점" : t.range}</span>
-              </div>
-            </div>
-          );
-        })}
+    <Shake at={[LAND]} power={20}>
+      <BigCaption lines={["점수 계산서까지 옴"]} top={280} size={100} />
+      <div style={{ position: "absolute", top: 410, width: W, display: "flex", justifyContent: "center" }}>
+        <JudgeCard card={breakdown} width={520} base={4} />
       </div>
-      {landed ? <Highlight text="석탄 특송 출발" top={1225} delay={8 + 5 * TABLE_STEP + 4} size={64} /> : null}
-      {landed ? <SubCaption text="전국 352등 · 상위 88%" top={1330} delay={8 + 5 * TABLE_STEP + 14} size={40} /> : null}
+      {frame >= LAND ? <Highlight text="석탄 배송 확정" top={1350} delay={LAND} size={64} /> : null}
     </Shake>
   );
 };
 
 export const CoalVsGift: React.FC<ReelProps> = ({ guides, teaser }) => {
   const t = linearTiming({ durationInFrames: T });
-  const land = 8 + 5 * TABLE_STEP;
+  const land = LAND;
   return (
     <Paper guides={guides} teaser={teaser}>
       <TransitionSeries>
@@ -167,7 +132,7 @@ export const CoalVsGift: React.FC<ReelProps> = ({ guides, teaser }) => {
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition presentation={wipe({ direction: "from-left" })} timing={t} />
         <TransitionSeries.Sequence durationInFrames={D[5]}>
-          <EndCard headline={["통과냐 석탄이냐", "너는 어느 칸?"]} teaser={teaser} />
+          <EndCard headline={["선물이냐 석탄이냐", "너는 어느 쪽?"]} teaser={teaser} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
       <Sfx at={0} name="pop" volume={0.5} />
@@ -183,8 +148,8 @@ export const CoalVsGift: React.FC<ReelProps> = ({ guides, teaser }) => {
       <Sfx at={starts[2] + 34} name="thud" volume={0.9} />
       <Sfx at={starts[2] + 38} name="fail" volume={0.55} />
       <Sfx at={starts[3] + 4} name="pop" volume={0.45} />
-      <Sfx at={starts[3] + 40} name="pop" volume={0.6} />
-      <Sfx at={starts[3] + 62} name="pop" volume={0.6} />
+      <Sfx at={starts[3] + 16} name="pop" volume={0.6} />
+      <Sfx at={starts[3] + 28} name="pop" volume={0.6} />
       {Array.from({ length: 6 }).map((_, i) => (
         <Sfx key={`k${i}`} at={starts[4] + 8 + i * TABLE_STEP} name="tick" volume={0.6} />
       ))}

@@ -4,11 +4,13 @@ import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { C, FONT_HEAD, SAFE, W } from "../brand";
-import { BigCaption, clamp, Coal, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop, VerdictCard } from "../components";
+import { BigCaption, clamp, Coal, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Sfx, Shake, Slam, SubCaption, T, timeline, usePop } from "../components";
+import { Judge, JudgeCard, PillStamp } from "../JudgmentUI";
 
-// R9. 배송 조회 패러디(12/24 저녁): 산타 특송 조회 → 굴뚝 도착 예정 → 결과 카드.
+// R9. 배송 조회 패러디(12/24 저녁): 산타 특송 조회 → 굴뚝 도착 예정 → 최종 선고 카드(GIFT_SENTENCE).
 // 실제 택배사 화면을 흉내 내지 않는 일반 목록형이다. 제품에 배송 조회 화면은 없다(패러디라고 화면에 적는다).
-// 도토리 82.10점(썰매 탑승 완료, 도장 '선물 실었다', 전국 12등 · 상위 3%, 12월 25일 새벽 1:07 도착)은 R2·R3와 같은 숫자다.
+// 도토리 82.10점(착한 아이, 총대 메는 애, 참가자 400명 중 12등, 12월 25일 새벽 1:07 도착)은 R2·R3와 같은 숫자다.
+// 선물 이름은 서버 규칙(GiftName): 75점 이상이면 '반짝이는' + 유형 선물(총대 메는 애 → 모임장 전용 메가폰).
 // 도착 시각은 서버 delivery_label 형식이고 시뮬레이션이다. 시즌은 12/25 0시에 닫힌다.
 const D = [60, 170, 140, 110];
 const { starts, total } = timeline(D);
@@ -49,8 +51,8 @@ const Hook: React.FC = () => {
 
 const steps = [
   { time: "12.24 19:12", title: "접수", desc: "올해_단톡방.txt 받음", at: 8 },
-  { time: "12.24 19:13", title: "심사 완료", desc: "82.10점 · 컷 65 통과 · 전국 12등", at: 28 },
-  { time: "12.24 19:13", title: "상차 완료", desc: "도장: 선물 실었다", at: 48 },
+  { time: "12.24 19:13", title: "심사 완료", desc: "82.10점 · 착한 아이 · 12등", at: 28 },
+  { time: "12.24 19:13", title: "상차 완료", desc: "선물: 반짝이는 메가폰", at: 48 },
   { time: "12.25 00:00", title: "배송 출발", desc: "마감 0시, 썰매 이륙", at: 72 },
   { time: "12.25 01:07", title: "굴뚝 도착 예정", desc: "루돌프 휴게소 경유 중", at: 100 },
 ];
@@ -88,25 +90,26 @@ const Tracking: React.FC = () => {
         ))}
       </div>
       <div style={{ position: "absolute", top: 740, right: SAFE.side + 20, opacity: fade(frame, 48, 52) }}>
-        <Stamp text="선물 실었다" delay={50} size={210} rotate={-12} />
+        <PillStamp gift delay={50} size={52} rotate={-8} />
       </div>
       <SubCaption text="배송 조회는 패러디 · 도착 시각은 시뮬레이션" top={1330} delay={20} size={34} color="#555" weight={700} />
     </AbsoluteFill>
   );
 };
 
+const sentence: Judge = { kind: "GIFT_SENTENCE", gift: true, giftName: "반짝이는 모임장 전용 메가폰", delivery: "12월 25일 새벽 1:07", line: "반짝이는 모임장 전용 메가폰 당첨, 내년에도 이만큼만 하자" };
 const Arrival: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <Shake at={[30]} power={16}>
-      <BigCaption lines={["배송 완료(예정)"]} top={270} size={104} />
-      <div style={{ position: "absolute", top: 420, width: W, display: "flex", justifyContent: "center" }}>
-        <VerdictCard kind="good" nickname="도토리" score="82.10" grade="썰매 탑승 완료" stamp="선물 실었다" rank="전국 12등 · 상위 3%" delivery="12월 25일 새벽 1:07" delay={2} stampDelay={30} />
+      <BigCaption lines={["배송 완료(예정)"]} top={260} size={100} />
+      <div style={{ position: "absolute", top: 390, width: W, display: "flex", justifyContent: "center" }}>
+        <JudgeCard card={sentence} width={470} base={2} />
       </div>
-      <Highlight text="썰매 짐칸 예약됨" top={1150} delay={50} size={66} />
-      <div style={{ position: "absolute", top: 1255, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 16, fontSize: 42, fontWeight: 900, color: C.coal, opacity: fade(frame, 70, 78) }}>
-        <Coal size={80} />
-        석탄이면? 택배로 감
+      <Highlight text="선물 이름까지 정해 줌" top={1250} delay={50} size={60} />
+      <div style={{ position: "absolute", top: 1345, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 16, fontSize: 40, fontWeight: 900, color: C.coal, opacity: fade(frame, 70, 78) }}>
+        <Coal size={70} />
+        나쁜 아이면? 석탄 배송 확정
       </div>
     </Shake>
   );

@@ -14,6 +14,8 @@ export const C = {
 
 export const FONT_HEAD = '"Gaegu", "Pretendard", sans-serif';
 export const FONT_BODY = '"Pretendard", "Malgun Gothic", sans-serif';
+// 결과 화면 카드 글꼴(result-polish.css "Santa Recap Sans" = Noto Sans KR 가변 폰트).
+export const FONT_CARD = '"Noto Sans KR", "Pretendard", sans-serif';
 
 export const W = 1080;
 export const H = 1920;
@@ -28,6 +30,7 @@ const faces: Array<[string, string, string]> = [
   ["Pretendard", "fonts/Pretendard-Bold.woff2", "700"],
   ["Pretendard", "fonts/Pretendard-ExtraBold.woff2", "800"],
   ["Pretendard", "fonts/Pretendard-Black.woff2", "900"],
+  ["Noto Sans KR", "fonts/NotoSansKR-Variable.woff2", "100 900"],
 ];
 
 let loaded = false;
