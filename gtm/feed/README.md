@@ -6,29 +6,31 @@
 
 **영상은 [renders/ 갤러리](renders/README.md)에서 미리보기(GIF)로 바로 볼 수 있다.** GitHub은 저장소 안 MP4를 페이지에서 재생하지 않아서, 갤러리의 그림이나 「MP4 받기」를 누르면 원본을 내려받는다.
 
-| slug | 길이 | 기둥·아이디어 | 게시(캘린더) | 게시 시트 |
-| --- | --- | --- | --- | --- |
-| `r1-santa-read-groupchat` | 18.7초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
-| `r2-coal-vs-gift` | 20초 | P1·P2 · #2 | 12/4(금) 탈락 유머 | [posts/r2-coal-vs-gift.md](posts/r2-coal-vs-gift.md) |
-| `r3-summon-friends` | 17.3초 | P2 단톡방 루프 · #5 | 12/10(목) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
-| `r4-countdown-d7` | 16.7초 | P5 카운트다운 · #15 | 12/17(목) D-7 (변형 `r4-countdown-d3` 12/21, `r4-countdown-dday` 12/24) | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
-| `r5-habit-top3` | 19.3초 | P1 리빌 · #7 응용 | 12/6(일) 12:00 | [posts/r5-habit-top3.md](posts/r5-habit-top3.md) |
-| `r6-group-types` | 21.3초 | P2 리액션 · #14 응용 | 12/8(화) 21:00 | [posts/r6-group-types.md](posts/r6-group-types.md) |
-| `r7-thanks-counter` | 18초 | P1 리빌 · #12 응용(R2의 짝) | 12/13(일) 12:00 | [posts/r7-thanks-counter.md](posts/r7-thanks-counter.md) |
-| `r8-one-point` | 17.9초 | P2 탈락 리액션 · #4·#8 응용 | 12/15(화) 21:00 | [posts/r8-one-point.md](posts/r8-one-point.md) |
-| `r9-santa-delivery` | 15초 | P5 마감 · #3 응용 | 12/24(목) 18:00(관문 통과 때만) | [posts/r9-santa-delivery.md](posts/r9-santa-delivery.md) |
-| `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 아래 「그리드 커버」 |
+| slug | 길이 | 기둥·아이디어 | 게시(캘린더) | 제품 장면 | 게시 시트 |
+| --- | --- | --- | --- | --- | --- |
+| `r1-santa-read-groupchat` | 18.7초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | 판정 패널 → 판정 카드(JUDGMENT) | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
+| `r2-coal-vs-gift` | 20초 | P1·P2 · #2 | 12/4(금) 탈락 유머 | 판정서 선물판 vs 석탄판, 나쁜 짓 카드, 석탄 판정 패널 | [posts/r2-coal-vs-gift.md](posts/r2-coal-vs-gift.md) |
+| `r3-summon-friends` | 21초 | P2 단톡방 루프 · #5 | 12/10(목) | 우리 방 판결표(GROUP_TABLE), 각자 판정 패널(참가자 등수) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
+| `r4-countdown-d7` | 20.7초 | P5 카운트다운 · #15 | 12/17(목) D-7 (변형 `r4-countdown-d3` 12/21, `r4-countdown-dday` 12/24) | 선물 순서·도착 티켓, 판정 패널 공유 버튼 → 판정서 | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
+| `r5-nice-naughty-top` | 16.7초 | P1 리빌 | 12/6(일) 12:00 | 착한 짓 1·2위, 나쁜 짓 1·2위 카드 | [posts/r5-nice-naughty-top.md](posts/r5-nice-naughty-top.md) |
+| `r6-group-types` | 22.6초 | P2 리액션 · #14 응용 | 12/8(화) 21:00 | 판정 유형 7가지와 방 안 칭호 | [posts/r6-group-types.md](posts/r6-group-types.md) |
+| `r7-thanks-counter` | 19초 | P1 리빌 | 12/13(일) 12:00 | 나쁜 짓·착한 짓 카드 횟수, 석탄 판정 패널 | [posts/r7-thanks-counter.md](posts/r7-thanks-counter.md) |
+| `r8-one-point` | 17.9초 | P2 탈락 리액션 · #4 응용 | 12/15(화) 21:00 | 65.10 vs 64.10 판정서 나란히 | [posts/r8-one-point.md](posts/r8-one-point.md) |
+| `r9-santa-delivery` | 18.7초 | P5 마감 · #3 응용 | 12/24(목) 18:00(관문 통과 때만) | 선물 순서·분 단위 도착이 있는 판정 패널 → 판정서 공유 | [posts/r9-santa-delivery.md](posts/r9-santa-delivery.md) |
+| `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 없음 | 아래 「그리드 커버」 |
+
+2026-12-16에 지금 결과 화면(main) 기준으로 R1~R9와 그리드 커버를 다시 만들었다. 예전 결과 화면(6구간·도장·전국 순위·입버릇 칩)은 제품에서 사라졌고, R5는 입버릇 카드가 명세에서 빠져 착한 짓·나쁜 짓 카드 릴스(`r5-nice-naughty-top`)로 바꿨다.
 
 - `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 20(R5~R9는 용량 때문에 CRF 23), 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS, 아래 「소리」 참고)
 - `renders/<slug>-teaser.mp4`: 티저. 본편과 같고 엔드 카드와 아래쪽 띠만 다르다. DM·링크 안내 없이 "12월, 산타가 단톡방 심사하러 옴"만 나온다. **git에는 넣지 않는다**(저장소 용량). 필요하면 `node scripts/render-all.mjs <slug>`로 본편과 함께 로컬에 다시 만든다
 - `renders/<slug>-cover.png`: 릴스 커버(훅 자막이 다 박힌 1.3초 지점). 티저 커버 `-teaser-cover.png`도 렌더 때 함께 나오지만 git에는 넣지 않는다
 - `renders/grid-cover-1080x1350.png`: 프로필 그리드용 4:5 정지 이미지
 
-## 관문: D1~D5 통과 전에는 티저만, v11 화면 확인 전에는 대체 캡션
+## 관문: D1~D5 통과 전에는 티저만, 운영 화면이 다르면 대체 캡션
 
 Day-0 관문 D1~D5(운영 공개, 동의 문구 수정, 실기기 검증, AI 예산, 처리방침 게시)를 **모두 통과한 뒤에만** 본편을 올리고 DM 자동 응답·링크 스티커를 연다(05 문서 0절). D5는 기한이 12/3이다. 그 전에는 `-teaser` 판과 각 게시 시트의 티저 캡션을 쓴다. 소프트 런칭도 D5 통과 뒤로 미룬다. R4는 12/17까지 관문을 통과하지 못하면 올리지 않는다.
 
-결과 카드 장면은 리캡 v11 화면(도장, 큰 순위 칩, 도착 시각)을 보여 준다. 프론트는 아직 이 필드를 그리지 않는다(`docs/frontend-todo.md` P1 「리캡 v11 새 필드 그리기」, 기한 12/3). 본편을 올리기 전에 운영 화면에서 표시를 확인하고(D3 실기기 검증 때), 아직이면 시트의 「대체 캡션」("화면은 예시이고 실제 카드 모양은 다를 수 있어요")을 쓴다.
+제품 장면은 지금 결과 화면을 옮긴 근사치다(판정 패널, 판정 카드, 결론 카드 공유 이미지). 본편을 올리기 전에 운영 화면과 같은지 확인하고, 다르면 시트의 「대체 캡션」("화면은 예시이고 실제 카드 모양은 다를 수 있어요")을 쓴다.
 
 ## 명령
 
@@ -42,11 +44,11 @@ node scripts/render-all.mjs main    # 티저 빼고 본편만
 node scripts/render-all.mjs r3      # slug 일부로 골라 렌더
 npm run stills                      # 안전 영역 가이드를 켠 QA 스틸 → qa/
 node scripts/qa-stills.mjs r2 0,120 # 특정 릴스·프레임만
-python scripts/contact-sheet.py     # QA 스틸을 릴스별 한 장으로(qa/sheet-r1.png 등, Pillow 필요)
+PYTHONUTF8=1 python scripts/contact-sheet.py  # QA 스틸을 릴스별 한 장으로(qa/sheet-r1.png 등, Pillow 필요)
 node scripts/render-all.mjs teaser  # 티저만 다시 만들기(git 제외 파일)
 npm run studio                      # 브라우저 미리보기(Remotion Studio)
 npm run typecheck
-npm run check:chips                 # 칩 글자·비교 문구를 서버 규칙과 대조(화면·게시 시트). 실패하면 render도 멈춤
+npm run check:terms                 # 예전 결과 화면 문구가 src/·posts/에 남았는지, 판정 유형이 서버 enum과 같은지 검사. 실패하면 render도 멈춤
 npm run previews                    # 본편마다 GIF 미리보기(previews/)를 만들고 renders/README.md 갤러리를 다시 씀
 ```
 
@@ -63,32 +65,31 @@ npm run previews                    # 본편마다 GIF 미리보기(previews/)�
 
 ## 카드 문구와 숫자
 
-- 결과 카드에 들어가는 글자는 실제 제품 값만 쓴다. 도장(`선물 실었다`, `겨우 실었다`, `반품 불가`), 구간 이름과 범위(`≤49`), 구간 문구(`바지 걸렸는데 통과`, `석탄 특송 출발`), 공유 문구(`share_text`)는 `backend/.../analysis/model/GiftGrade.kt`에서 가져왔다. 칩·비교 문구·순위·도착 형식은 `docs/api/frontend-api-guide.md` 7절을 따른다. 석탄 덱은 도착 시각이 없어 "석탄은 택배로 감"을 쓴다.
-- **순위는 결과 카드마다 늘 보인다**(제품 조건). 형식은 `rank_label`의 `전국 N등 · 상위 N%`다. 모든 숫자는 참가자 약 400명인 순위 계산 하나에서 나온 값처럼 서로 맞춘다.
+- 화면 글자는 지금 제품 문구만 쓴다. 판정 패널: "2026 산타컷 판정", 점수 알약, "착한 아이"/"나쁜 아이", "결론 카드 공유하기 ↗", 선물 판정("선물 받을 수 있어요"/"올해 선물은 없어요"), 전체 등수, 선물 순서("N번째로 받아요"/"해당 없음"), 선물 도착 예정(착한 아이만, 분 단위). 판정서: "SANTA CUT / 2026 산타 판정서", "선물 명단 등재"/"석탄 배송 확정", 유형, 산타 점수, 받을 선물(나쁜 아이는 받을 것 "석탄 한 덩이"), "너도 산타 판정 받아 봐 · santacut.me". 판정 카드 꼬리말은 "SANTA CUT · 착한 아이·나쁜 아이 심판 2026"이다.
+- **등수는 늘 보인다**(제품 조건). 꼴은 참가자 순위만 쓴 `참가자 1,284명 중 N등`이고 방 순위·상위 비율은 쓰지 않는다. 모든 인물의 숫자는 참가자 1,284명인 순위 계산 하나에서 나온 값처럼 `src/data.ts`에 모아 맞췄다. 점수가 높을수록 등수가 앞서고, 선물 순서는 등수와 같은 줄 세우기(착한 아이만), 도착 시각은 순서가 빠를수록 이르다.
+- 컷은 65점이다(65 이상 착한 아이·선물, 아래는 나쁜 아이·석탄). 받을 선물은 서버 `GiftName` 규칙대로 유형 선물에 꾸밈말(85점 이상 "황금", 75점 이상 "반짝이는")을 붙인다.
 
-| 인물 | 점수 | 구간 | 순위 | 나오는 곳 |
-| --- | --- | --- | --- | --- |
-| (이름 없음) | 72.40 | 굴뚝에 걸쳐서 통과 | 전국 97등 · 상위 25% | R1 |
-| 도토리 | 82.10 | 썰매 탑승 완료 | 전국 12등 · 상위 3% | R2, R3 |
-| 호두 | 63.90 | 굴뚝 앞 유턴 | 전국 141등 · 상위 36% | R3 |
-| 감자 | 58.20 | 굴뚝 앞 유턴 | 전국 203등 · 상위 51% | R3 |
-| 민트 | 52.70 | 명단에 없음 | 전국 268등 · 상위 67% | R3 |
-| 귤 | 47.80 | 석탄 당첨 | 전국 330등 · 상위 83% | R3 |
-| 나 | 41.30 | 석탄 당첨 | 전국 352등 · 상위 88% | R2, R3 |
-| (이름 없음, R1과 같은 사람) | 72.40 | 굴뚝에 걸쳐서 통과 | 전국 97등 · 상위 25% | R5 |
-| 귤 | 47.80 | 석탄 당첨 | 전국 330등 · 상위 83% | R7 |
-| 도토리 | 82.10 | 썰매 탑승 완료 | 전국 12등 · 상위 3% | R9 |
-| 땅콩 | 65.10 | 굴뚝에 걸쳐서 통과 | 전국 133등 · 상위 34% | R8 |
-| 나(R8 화자) | 64.10 | 굴뚝 앞 유턴 | 전국 140등 · 상위 35% | R8 |
-| 총무형 | 81.40 | 썰매 탑승 완료 | 전국 16등 · 상위 4% | R6 |
-| 읽씹형 | 51.30 | 명단에 없음 | 전국 279등 · 상위 70% | R6 |
-| 새벽형 | 61.20 | 굴뚝 앞 유턴 | 전국 160등 · 상위 40% | R6 |
-| 리액션봇 | 67.80 | 굴뚝에 걸쳐서 통과 | 전국 118등 · 상위 30% | R6 |
-| 칭찬 장인 | 93.60 | 굴뚝 프리패스 | 전국 3등 · 상위 1% | R6 |
+| 인물 | 점수 | 판정 | 유형 | 전체 등수 | 선물 순서 | 선물 도착 예정 | 나오는 곳 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 칼답 요정(유형 대표) | 93.60 | 착한 아이 | 칼답 요정 | 3등 | 3번째 | 12월 25일 새벽 1:01 | R6 |
+| 도토리 | 82.10 | 착한 아이 | 단톡방 확성기 | 41등 | 41번째 | 12월 25일 새벽 1:11 | R2, R3 |
+| 총대 메는 애(유형 대표) | 81.40 | 착한 아이 | 총대 메는 애 | 47등 | 47번째 | 12월 25일 새벽 1:12 | R6 |
+| 나(R1 화자) | 72.40 | 착한 아이 | 총대 메는 애 | 311등 | 311번째 | 12월 25일 새벽 2:24 | R1, R4, R5, R9 |
+| 무난한 모범생(유형 대표) | 70.20 | 착한 아이 | 무난한 모범생 | 402등 | 402번째 | 12월 25일 새벽 2:49 | R6 |
+| 단톡방 확성기(유형 대표) | 67.80 | 착한 아이 | 단톡방 확성기 | 540등 | 540번째 | 12월 25일 새벽 3:26 | R6 |
+| 땅콩 | 65.10 | 착한 아이 | 무난한 모범생 | 618등 | 618번째 | 12월 25일 새벽 3:47 | R8 |
+| 나(R8 화자) | 64.10 | 나쁜 아이 | 새벽 감성 올빼미 | 652등 | 해당 없음 | 없음 | R8 |
+| 호두 | 63.90 | 나쁜 아이 | 총대 메는 애 | 660등 | 해당 없음 | 없음 | R3 |
+| 새벽 감성 올빼미(유형 대표) | 61.20 | 나쁜 아이 | 새벽 감성 올빼미 | 760등 | 해당 없음 | 없음 | R6 |
+| 감자 | 58.20 | 나쁜 아이 | 칼답 요정 | 851등 | 해당 없음 | 없음 | R3 |
+| 물음표 살포기(유형 대표) | 57.40 | 나쁜 아이 | 물음표 살포기 | 880등 | 해당 없음 | 없음 | R6 |
+| 민트 | 52.70 | 나쁜 아이 | 물음표 살포기 | 1,019등 | 해당 없음 | 없음 | R3 |
+| 눈팅 장인(유형 대표) | 51.30 | 나쁜 아이 | 눈팅 장인 | 1,044등 | 해당 없음 | 없음 | R6 |
+| 귤 | 47.80 | 나쁜 아이 | 새벽 감성 올빼미 | 1,127등 | 해당 없음 | 없음 | R3, R7 |
+| 나(R2·R3 화자) | 41.30 | 나쁜 아이 | 눈팅 장인 | 1,203등 | 해당 없음 | 없음 | R2, R3 |
 
-- 상위 비율은 참가자 400명 기준 올림(`등수 ÷ 400`)이다. 2차 묶음도 이 계산 하나 안에서 맞췄다.
-- 2차 묶음의 칩 글자와 비교 문구는 `node scripts/chips.mjs`가 서버 규칙(`MetricSpec.chipFormat`·`percentileOf`, `ChipNote.ofPercentile`, 기준 분포 `backend/.../dossier/metrics.json`)으로 계산한다. 이 스크립트는 `src/reels/*.tsx`에 같은 글자가 있는지도 검사하고, 다르면 종료 코드 1을 낸다. 지금 쓰는 칩: `새벽 출몰률 18%`(남들의 3배), `'ㅇㅇ' 61번`(내 최다 입버릇), `ㅋ 밀도 한 번에 2.1개`(상위 6%급), `'부탁' 33번`, `올해 말풍선 38개`(하위 7%급), `새벽 출몰률 41%`(상위 1%급), `'ㄹㅇㅋㅋ' 212번`, `따뜻한 말 11번에 1번`(상위 1%급), `'고마워' 0번`(말풍선 2,318개 중 0번). 100개당 값은 50 이상이면 `한 번에 N개`, 아래면 `N번에 1번`으로 찍힌다. 비교 문구에는 "전국"을 붙이지 않는다.
-- 도장은 구간마다 서버 값을 쓴다. 64점대(굴뚝 앞 유턴)는 `아깝다 진짜`, 50~54(명단에 없음)는 `산타 읽씹`, 90+는 `산타 최애`다. `반품 불가`는 49점 이하에만 찍는다.
+- 유형 이름과 산타 한 줄은 `JudgmentType.kt` 고정 문구(착한 아이면 착한 줄, 나쁜 아이면 나쁜 줄의 매운맛)다. 착한 짓·나쁜 짓 카드의 큰 숫자는 "약속 제안 19번", "하루 넘긴 답장 23번"처럼 행동과 횟수로 쓰고, 따옴표 친 낱말 횟수 칩이나 비교 문구는 쓰지 않는다. 입버릇 카드와 퀴즈 카드는 제품 명세에서 빠졌으니 다시 넣지 않는다.
+- `npm run check:terms`(`scripts/check-terms.mjs`)는 예전 문구(6구간 이름, 예전 도장, 구간 문구, `전국 N등`, `상위 N%`, 입버릇·따옴표 낱말 칩, 예전 R6 별명, 프론트 테스트 픽스처에만 있는 유형 이름)가 `src/`나 `posts/`에 있으면 줄 번호와 함께 찍고 종료 코드 1을 낸다. `src/data.ts`의 유형 7개(이름·선물·한 줄)가 `JudgmentType.kt`와 다를 때도 실패한다. `npm run render`는 이 검사부터 돌려서 실패하면 렌더하지 않는다.
 
 ## 브랜드 소스
 
@@ -99,12 +100,15 @@ npm run previews                    # 본편마다 GIF 미리보기(previews/)�
 | 본문 폰트 | Pretendard(SIL OFL 1.1) | npm `pretendard@1.3.9` |
 | 로고 | `산타컷✳` 워드마크 | `frontend/src/app/page.tsx`의 `toon-logo` |
 | 일러스트 | 굴뚝에 낀 산타 | `frontend/src/components/stuck-santa.tsx`를 `src/components.tsx`의 `Santa`로 옮김 |
-| 결과 화면 | R1의 휴대폰 화면 | `frontend/src/components/flow/result-extras.tsx`(RecapFace)와 `flow.css`의 `.flow-recap-*`를 `src/ProductScreen.tsx`로 옮김. 데이터는 예시 |
+| 결과 화면 판정 패널 | 휴대폰 첫 화면, 릴스 장면의 판정 패널(`GiftVerdict`, `VerdictCard`) | `frontend/src/components/flow/result-extras.tsx`의 `GiftVerdict`와 `result-polish.css`의 `.flow-gift-verdict*`를 `src/ProductScreen.tsx`로 옮김. 데이터는 예시 |
+| 판정 카드 | 휴대폰을 넘긴 화면(`JudgmentPage`) | `frontend/src/components/flow/judgment-cards.tsx`의 `JudgmentFace`와 `.flow-judge-*`. 카드 순서·필드는 `docs/design/recap-judgment-deck.md` |
+| 결론 카드 공유 이미지 | 9:16 판정서(`ConclusionPoster`) | `result-extras.tsx`의 `ConclusionPoster`와 `.flow-conclusion-poster*` |
+| 판정 유형 | 유형 이름·선물·한 줄 | `backend/.../domain/roast/model/JudgmentType.kt`, 선물 꾸밈말은 `GiftName.kt`. `src/data.ts`에 옮겨 두고 `check:terms`가 대조 |
 
 ## 제작 규칙
 
 - **안전 영역**: 위 220px, 아래 380px, 아래쪽 오른편 버튼 줄(폭 150px)에는 글자를 두지 않는다. 로고는 그리드 4:5 미리보기 영역(y 285~1635) 안의 아래쪽 브랜드 띠(y 1432~1520)에 둔다. 기준값은 `src/brand.ts`의 `SAFE`다. `npm run stills` 스틸에는 이 영역이 파랑·분홍·초록 점선으로 칠해져 나온다.
-- **첫 1.5초**: 단어가 하나씩 박히는 키네틱 자막, 펀치 인, 흔들림으로 시작한다. 0프레임에도 첫 단어가 보인다. 첫 장면 배경과 소품은 편마다 다르다(R1 빨강·산타, R2 먹색·석탄, R3 연분홍·이름표, R4 흰색·알람 시계, R5 겨자색·산타 메모, R6 초록·유형 이름표, R7 남색·숫자 0, R8 빨강·석탄색 사선, R9 연회색·배송 조회 띠). 그리드에 나란히 놓여도 구분된다.
+- **첫 1.5초**: 단어가 하나씩 박히는 키네틱 자막, 펀치 인, 흔들림으로 시작한다. 0프레임에도 첫 단어가 보인다. 첫 장면 배경과 소품은 편마다 다르다(R1 빨강·산타, R2 먹색·석탄, R3 연분홍·이름표, R4 흰색·알람 시계, R5 겨자색·착한 짓 나쁜 짓 장부, R6 초록·유형 이름표, R7 남색·숫자 212, R8 빨강·석탄색 사선, R9 연회색·배송 조회 띠). 그리드에 나란히 놓여도 구분된다.
 - **장면 전환**: `@remotion/transitions`로 10프레임씩 겹쳐 빈 프레임이 없다.
 - **대화·결과는 전부 가짜다**: 닉네임(감자, 도토리, 민트, 호두, 귤)과 메시지, 점수는 지어낸 것이다. 결과 카드와 화면에 `예시`를 붙이고, 말풍선 속 이름 자리는 `○○`로 가린다.
 - **메신저 UI를 흉내 내지 않는다**: 회색·먹색 말풍선만 쓰고, 카카오톡·인스타그램 로고나 고유 화면 요소는 넣지 않는다.
@@ -123,12 +127,13 @@ npm run previews                    # 본편마다 GIF 미리보기(previews/)�
 ```
 src/brand.ts               색·폰트·안전 영역
 src/components.tsx         키네틱 자막, 흔들림, 브랜드 띠, 도장, 말풍선, 칩, 결과 카드, 산타, 엔드 카드, 효과음
-src/ProductScreen.tsx      실제 결과 화면 모양의 휴대폰 화면
+src/data.ts                예시 인물(점수·유형·등수·선물 순서·도착)과 판정 유형 표
+src/ProductScreen.tsx      판정 패널·판정 카드·결론 카드 공유 이미지·휴대폰 틀
 src/reels/*.tsx            릴스 9편(본편·티저 겸용)
 src/GridCover.tsx          그리드 커버
 scripts/make-sfx.mjs       효과음·배경 비트 합성
 scripts/render-all.mjs     MP4·커버 렌더
-scripts/chips.mjs          칩 글자·비교 문구 계산과 검사(서버 규칙)
+scripts/check-terms.mjs    예전 문구·판정 유형 검사
 scripts/make-previews.mjs  GitHub 갤러리용 GIF 미리보기와 renders/README.md
 previews/*.gif             GIF 미리보기
 scripts/qa-stills.mjs      QA 스틸
