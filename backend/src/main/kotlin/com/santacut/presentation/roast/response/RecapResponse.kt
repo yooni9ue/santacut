@@ -43,7 +43,7 @@ data class RecapResponse(
     val rankingPending: Boolean,
     @field:JsonProperty("recap_pending")
     @field:Schema(
-        description = "리캡 카드 문장을 아직 쓰는 중이면 true입니다(장문 보고서 대기는 report_pending). 이때 cards는 서버 집계로 만든 앞부분(NUMBERS, STAT)뿐이고(집계가 없으면 VERDICT 한 장), " +
+        description = "리캡 카드 문장을 아직 쓰는 중이면 true입니다(장문 보고서 대기는 report_pending). 이때 deck_version 3은 cards가 JUDGMENT 한 장뿐이고(덱 대신 쓰는 중 자리를 보여 줍니다), deck_version 2는 서버 집계로 만든 앞부분(NUMBERS, STAT)뿐입니다(집계가 없으면 VERDICT 한 장). " +
             "문장이 저장되면 같은 assessment_id로 나머지 카드가 붙은 완성 덱이 옵니다. 채점 뒤 길어야 약 100초 안에 false가 됩니다.",
     )
     val recapPending: Boolean,
@@ -68,7 +68,7 @@ data class RecapResponse(
     @field:ArraySchema(
         arraySchema = Schema(
             description = "카드 목록(순서 고정, 모두 1080x1920). deck_version이 3이면 심판 덱 카드(docs/design/recap-judgment-deck.md 순서)이고, " +
-                "recap_pending 동안은 NICE_TOP·NAUGHTY_TOP 없이 옵니다. 아래는 deck_version 2(심판 덱 재료가 없는 옛 결과) 설명입니다. 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 5)이 붙습니다. " +
+                "recap_pending 동안은 판정 패널 재료인 JUDGMENT 한 장만 옵니다(2026-12-18부터, 카드 대신 쓰는 중 자리를 보여 주세요). 아래는 deck_version 2(심판 덱 재료가 없는 옛 결과) 설명입니다. 조서 집계가 있으면 맨 앞에 NUMBERS, 그 뒤에 STAT(최대 5)이 붙습니다. " +
                 "선물 덱: (NUMBERS), (STAT…), REASON(1), CUT(1), (PERSONA), VERDICT, CONCLUSION. 컷 아래 덱: (NUMBERS), (STAT…), CUT(1), KEEP(1), (PERSONA), VERDICT, CONCLUSION. " +
                 "근거 카드는 늘 두 장입니다. STAT은 덱이 11장(말풍선 300개 아래면 9장)을 넘지 않는 만큼만 붙습니다(입버릇, 시간대, 날짜, 스타일 순으로 남김). CUTLINE은 더 보내지 않고 표는 VERDICT의 bands로 옮겼습니다. " +
                 "recap_pending이 true면 앞부분 NUMBERS·STAT만(집계가 없으면 VERDICT 한 장) 오고, 완성 덱도 이 앞부분과 같은 순서로 시작합니다.",
@@ -77,7 +77,7 @@ data class RecapResponse(
             oneOf = [
                 NumbersCardResponse::class, StatCardResponse::class, ReasonCardResponse::class, CutCardResponse::class, KeepCardResponse::class,
                 PersonaCardResponse::class, VerdictCardResponse::class, ConclusionCardResponse::class, JudgmentCardResponse::class, SideTopCardResponse::class,
-                ScoreBreakdownCardResponse::class, RoomTitlesCardResponse::class, SceneCardResponse::class, ActivityCardResponse::class, RelationCardResponse::class,
+                RoomTitlesCardResponse::class, SceneCardResponse::class, ActivityCardResponse::class, RelationCardResponse::class,
                 GiftSentenceCardResponse::class, ShareSummaryCardResponse::class, GroupTableCardResponse::class,
             ],
         ),
@@ -115,8 +115,8 @@ data class RecapResponse(
     val phraseFacts: PhraseFactResponses,
     @field:JsonProperty("deck_version")
     @field:Schema(
-        description = "카드 덱 판(2026-12-15 추가). 3이면 심판 덱(JUDGMENT, NICE_TOP, NAUGHTY_TOP, SCORE_BREAKDOWN, ROOM_TITLES, SCENE_OF_YEAR, ACTIVITY, RELATION, " +
-            "GIFT_SENTENCE, SHARE_SUMMARY, GROUP_TABLE 순, 재료가 없는 카드는 빠짐)이고, 심판 덱 재료가 없는 옛 결과(이 기능 전 조서, 이벤트 JSON 제출)는 2(덱 2판 카드)입니다. 계약: docs/design/recap-judgment-deck.md",
+        description = "카드 덱 판(2026-12-15 추가). 3이면 심판 덱(NICE_TOP 2장, NAUGHTY_TOP 2장, JUDGMENT, ROOM_TITLES, SCENE_OF_YEAR, ACTIVITY, RELATION, " +
+            "GIFT_SENTENCE, SHARE_SUMMARY, GROUP_TABLE 순, 재료가 없는 카드는 빠짐, SCORE_BREAKDOWN은 2026-12-18부터 보내지 않음)이고, 심판 덱 재료가 없는 옛 결과(이 기능 전 조서, 이벤트 JSON 제출)는 2(덱 2판 카드)입니다. 계약: docs/design/recap-judgment-deck.md",
         allowableValues = ["2", "3"],
     )
     val deckVersion: Int,

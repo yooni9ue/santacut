@@ -35,8 +35,9 @@ data class RecapDeck(
          * 20판에서 심판 덱(리캡 덱 3판: 판정, 착한 짓·나쁜 짓 대표, 점수 내역, 방 칭호, 장면, 활동, 단짝, 선고, 요약, 단체 판정표)으로 올렸다.
          * 심판 덱 카드는 제목([RecapDeckCard.title])과 서버가 만든 표시 줄([RecapDeckCard.details])로 담는다.
          * 21판에서 공개 결과 화면이 본인 결과 화면과 같은 카드로 그리도록 심판 덱 카드의 구조 값(점수 항목, 방 칭호, 장면 본인 줄, 활동 수, 단짝 횟수, 요약 칸, 단체 판정표 줄)과 판정 카드 도장을 더했다.
+         * 22판(2026-12-18)에서 착한 짓·나쁜 짓 대표 카드의 이유([RecapDeckCard.reason])를 더하고 점수 내역 카드를 뺐다(오너 요구 "이유 필수", "점수 계산서 빼").
          */
-        const val REVISION = 21
+        const val REVISION = 22
         private const val REVISION_FIELD = "revision"
         private const val VERSION_FIELD = "version"
         private const val GIFT_SKIN = "GIFT"

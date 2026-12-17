@@ -1,8 +1,10 @@
 package com.santacut.application.roast.result
 
+import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.roast.model.EvidenceKind
 import com.santacut.domain.roast.model.QuoteText
 import com.santacut.domain.roast.model.RoastEvidence
+import com.santacut.domain.roast.model.RoastEvidences
 import com.santacut.domain.share.model.RecapDeckCard
 import com.santacut.domain.share.model.RecapDeckKind
 
@@ -20,6 +22,8 @@ import com.santacut.domain.share.model.RecapDeckKind
  * @property dimTag 영역 태그. 점수 장부라 리캡 덱(2판)에는 싣지 않아 늘 null이다. 응답 필드는 남겨 둔다.
  * @property kicker 쪽 키커(서버 상수, `착한 짓 {n}`·`나쁜 짓 {n}`, 쪽에 한 장뿐이면 번호 없이 `착한 짓`). [RecapCards]가 덱을 다 고른 뒤 매긴다.
  * @property sentAt 말풍선 줄을 보낸 한국 시각(`yyyy-MM-dd HH:mm`). 통계 카드이거나 이 필드 전에 저장한 결과면 null이다.
+ * @property dimension 칩이 가리키는 항목 점수([RoastEvidence.dimension], 항목 점수 대체 카드면 칩 key의 항목). 심판 덱 착한 짓·나쁜 짓 카드의 이유([RecapSideTopCard.reason])에 쓰고 응답에는 싣지 않는다.
+ *   이어 볼 항목이 없거나 이 필드 전에 저장한 결과면 null이다.
  */
 data class RecapEvidenceCard(
     override val index: Int,
@@ -33,6 +37,7 @@ data class RecapEvidenceCard(
     val dimTag: String?,
     val kicker: String,
     val sentAt: String? = null,
+    val dimension: ScoreDimension? = null,
 ) : RecapCard {
     /** 착한 짓·나쁜 짓 쪽. 종류에서 바로 나온다. */
     val side: RecapSide get() = RecapSide.of(kind) ?: RecapSide.NICE
@@ -62,6 +67,7 @@ data class RecapEvidenceCard(
         fun of(evidence: RoastEvidence, ordinal: Int): RecapEvidenceCard = RecapEvidenceCard(
             0, kindOf(evidence.kind), ordinal, evidence.quote, evidence.chip?.text().orEmpty(), evidence.chip?.note, evidence.label, evidence.line, null,
             RecapSide.of(evidence.kind).kickerOf(ordinal, ordinal), evidence.sentAt.takeIf { evidence.quote != null },
+            ScoreDimension.ofKey(evidence.dimension) ?: ScoreDimension.ofKey(evidence.chipKey.removePrefix(RoastEvidences.DIMENSION_KEY_PREFIX)),
         )
 
         private fun kindOf(kind: EvidenceKind): RecapCardKind = when (kind) {

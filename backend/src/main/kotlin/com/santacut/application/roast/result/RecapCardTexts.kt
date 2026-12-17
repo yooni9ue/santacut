@@ -14,7 +14,6 @@ object RecapCardTexts {
             (card.topNice + card.topNaughty).flatMap { pick -> listOfNotNull(pick.quote, pick.chipText) }
         is RecapJudgmentCard -> listOf(card.typeTitle, card.typeLine.spicy)
         is RecapSideTopCard -> listOfNotNull(card.label, card.quote, card.chipText, card.line.spicy)
-        is RecapScoreBreakdownCard -> listOf(card.formula)
         is RecapRoomTitlesCard -> listOf(card.headline)
         is RecapSceneCard -> card.lines.map(RecapSceneLine::text) + card.line.spicy
         is RecapActivityCard -> listOf(card.bigValue, card.bigLabel)

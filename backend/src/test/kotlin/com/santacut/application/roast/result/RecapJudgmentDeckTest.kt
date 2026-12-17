@@ -7,8 +7,6 @@ import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.Assessments
 import com.santacut.domain.analysis.model.DataSource
 import com.santacut.domain.analysis.model.GiftVerdict
-import com.santacut.domain.analysis.model.LowConfidenceDimensions
-import com.santacut.domain.analysis.model.Score
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.ranking.model.ResultPopulation
 import com.santacut.domain.ranking.model.ResultProfile
@@ -24,7 +22,6 @@ import com.santacut.domain.share.service.ShareDeckReader
 import com.santacut.presentation.roast.response.RecapResponse
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,12 +35,12 @@ class RecapJudgmentDeckTest {
     private val stats: DossierStats = TestDossiers.tally(TestJudgmentChats.messages()).withNamesMasked(TestJudgmentChats.SPEAKER_NAMES).stats
 
     @Test
-    fun `조서 집계가 있으면 착한 짓 두 장 나쁜 짓 두 장이 맨 앞인 심판 덱 열세 장이고 덱 판은 3이다`() {
+    fun `조서 집계가 있으면 착한 짓 두 장 나쁜 짓 두 장이 맨 앞인 심판 덱 열두 장이고 덱 판은 3이며 점수 계산서 카드는 없다`() {
         val result = resultOf(GIFT)
         assertEquals(RecapJudgmentDeck.VERSION, result.deckVersion)
         assertEquals(
             listOf(
-                RecapCardKind.NICE_TOP, RecapCardKind.NICE_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.JUDGMENT, RecapCardKind.SCORE_BREAKDOWN, RecapCardKind.ROOM_TITLES,
+                RecapCardKind.NICE_TOP, RecapCardKind.NICE_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.JUDGMENT, RecapCardKind.ROOM_TITLES,
                 RecapCardKind.SCENE_OF_YEAR, RecapCardKind.ACTIVITY, RecapCardKind.RELATION, RecapCardKind.GIFT_SENTENCE, RecapCardKind.SHARE_SUMMARY, RecapCardKind.GROUP_TABLE,
             ),
             result.cards.values.map(RecapCard::kind),
@@ -98,48 +95,6 @@ class RecapJudgmentDeckTest {
     }
 
     @Test
-    fun `점수 내역의 항목 점수와 가중치로 다시 계산하면 총점과 같고 보탠 점수 합도 같다`() {
-        listOf(resultOf(GIFT), resultOf(EXCLUDED_TOTAL, lowConfidence = "cooperation_sharing")).forEach { result ->
-            val card = result.cards.values.single<RecapScoreBreakdownCard>()
-            val recomputed = card.items.fold(BigDecimal.ZERO) { sum, item -> sum + item.score * BigDecimal(item.weight) }
-                .divide(BigDecimal(card.weightSum), 2, RoundingMode.HALF_UP)
-            assertEquals(card.total, recomputed)
-            assertEquals(card.total, card.items.fold(BigDecimal.ZERO) { sum, item -> sum + item.contribution })
-            assertEquals(result.score, card.total)
-        }
-        val excluded = resultOf(EXCLUDED_TOTAL, lowConfidence = "cooperation_sharing").cards.values.single<RecapScoreBreakdownCard>()
-        assertEquals(listOf("협력"), excluded.excluded.map(RecapScoreExcluded::name))
-        assertEquals(80, excluded.weightSum)
-    }
-
-    @Test
-    fun `새 평가는 정밀 점수가 반올림 경계에 걸려도 표시한 항목 점수로 다시 계산한 값이 총점과 같아 점수 내역 카드가 늘 있다`() {
-        // 정밀 값의 가중 합은 5650.69(→56.51)지만 표시하는 항목 점수(70.00, 60.00, 50.00, 40.01)의 가중 합은 5650.2(→56.50)다.
-        val score = Score.shrunk(listOf("70.0049", "60.0049", "50.0049", "40.0149").map(::BigDecimal), LowConfidenceDimensions.NONE, null)
-        val components = TestRoasts.mapper.writeValueAsString(score.components.toList())
-
-        val card = resultOf(score.hundredths, components = components).cards.values.single<RecapScoreBreakdownCard>()
-
-        assertEquals(5650, score.hundredths)
-        assertEquals(card.total, card.items.fold(BigDecimal.ZERO) { sum, item -> sum + item.score * BigDecimal(item.weight) }.divide(BigDecimal(card.weightSum), 2, RoundingMode.HALF_UP))
-    }
-
-    @Test
-    fun `근거 부족 항목을 빼지 않던 옛 공식 평가는 모든 항목으로 맞춰 점수 내역 카드를 싣는다`() {
-        // 옛 공식: 82×30 + 70×25 + 73.5×25 + 10×20 = 6247.5 → 62.48(근거 부족 협력도 넣었다)
-        val card = resultOf(OLD_FORMULA_TOTAL, lowConfidence = "cooperation_sharing").cards.values.single<RecapScoreBreakdownCard>()
-
-        assertEquals(BigDecimal("62.48"), card.total)
-        assertEquals(100, card.weightSum)
-        assertTrue(card.excluded.isEmpty())
-    }
-
-    @Test
-    fun `다시 계산한 값이 총점과 다른 옛 공식 평가는 점수 내역 카드를 뺀다`() {
-        assertTrue(resultOf(GIFT + 1).cards.values.none { card -> card is RecapScoreBreakdownCard })
-    }
-
-    @Test
     fun `같은 입력이면 응답 JSON이 글자까지 같고 null 글자가 없다`() {
         val first = TestRoasts.mapper.writeValueAsString(RecapResponse.from(resultOf(GIFT)))
         val second = TestRoasts.mapper.writeValueAsString(RecapResponse.from(resultOf(GIFT)))
@@ -177,10 +132,56 @@ class RecapJudgmentDeckTest {
     }
 
     @Test
-    fun `작가 문장을 기다리는 동안은 착한 짓 나쁜 짓 대표 카드 없이 나머지 서버 카드만 보낸다`() {
-        val kinds = resultOf(GIFT, pending = true).cards.values.map(RecapCard::kind)
-        assertFalse(RecapCardKind.NICE_TOP in kinds || RecapCardKind.NAUGHTY_TOP in kinds)
-        assertEquals(RecapCardKind.JUDGMENT, kinds.first())
+    fun `작가 문장을 기다리는 동안은 판정 카드 한 장만 보내 착한 짓 앞 순서가 아닌 덱이 먼저 보이지 않는다`() {
+        val pending = resultOf(GIFT, pending = true)
+        assertEquals(RecapJudgmentDeck.VERSION, pending.deckVersion, "완성되면 심판 덱이 올 결과는 기다리는 동안에도 덱 판이 3이다")
+        assertEquals(listOf(RecapCardKind.JUDGMENT), pending.cards.values.map(RecapCard::kind))
+        assertTrue(pending.refetchNeeded())
+        val done = resultOf(GIFT)
+        assertEquals(RecapCardKind.NICE_TOP, done.cards.values.first().kind, "완성 덱은 착한 짓 1위로 시작한다")
+        assertEquals(pending.cards.values.single(), done.cards.values.single<RecapJudgmentCard>().at(0))
+    }
+
+    @Test
+    fun `착한 짓 나쁜 짓 카드는 늘 비지 않은 이유가 있다`() {
+        val cases = listOf(
+            resultOf(GIFT), resultOf(COAL), resultOf(GIFT, evidence = emptyList()), resultOf(COAL, evidence = emptyList()),
+            resultOf(GIFT, evidence = listOf(EVIDENCE[0], EVIDENCE[2])), resultOf(GIFT, evidence = EVIDENCE.map { card -> card.copy(line = "") }),
+        )
+        cases.forEach { result ->
+            val sides = result.cards.values.filterIsInstance<RecapSideTopCard>()
+            assertEquals(4, sides.size)
+            sides.forEach { card ->
+                assertTrue(card.reason.isNotBlank(), card.toString())
+                assertFalse("null" in card.reason, card.reason)
+                val chipDigits = Regex("\\d+").findAll(card.chipText.orEmpty()).map { match -> match.value }.toSet()
+                assertTrue(Regex("\\d+").findAll(card.reason).all { match -> match.value in chipDigits }, "칩에 없는 숫자를 넣지 않는다: ${card.reason}")
+            }
+        }
+    }
+
+    @Test
+    fun `이유는 작가 관찰 문장과 항목 점수로 만들고 재료가 없으면 칩이나 항목 틀로 쓴다`() {
+        val withDimension = EVIDENCE.mapIndexed { at, card -> if (at == 0) card.copy(dimension = "care_empathy") else card }
+        val sides = resultOf(GIFT, evidence = withDimension).cards.values.filterIsInstance<RecapSideTopCard>()
+        assertEquals("고맙다는 말을 아끼지 않음. 이 행동이 공감 점수를 올렸어요.", sides[0].reason)
+        assertEquals("약속을 먼저 잡는 사람. 이 행동이 착한 짓으로 산타 장부에 올랐어요.", sides[1].reason)
+        assertEquals("'뭐임' 38번 기록이 나쁜 짓으로 산타 장부에 적혔어요.", sides[2].reason, "칩에 없는 숫자(120)가 든 작가 문장은 이유에 쓰지 않는다")
+        val filler = resultOf(GIFT, evidence = emptyList()).cards.values.filterIsInstance<RecapSideTopCard>()
+        assertEquals("산타가 대화에서 상대 기분을 살피고 챙기는 말을 높게 봐 공감 점수 90점이 나왔어요. 그래서 착한 짓으로 쳤어요.", filler[0].reason)
+        assertEquals("산타가 대화에서 함께 돕고 나누는 말을 아쉽게 봐 협력 점수 50점에 그쳤어요. 그래서 나쁜 짓으로 적었어요.", filler[2].reason)
+    }
+
+    @Test
+    fun `이유는 응답과 공유 덱에 실린다`() {
+        val result = resultOf(GIFT)
+        val json = TestRoasts.mapper.readTree(TestRoasts.mapper.writeValueAsString(RecapResponse.from(result)))
+        val sides = json.path("cards").filter { card -> card.path("kind").asString() in setOf("NICE_TOP", "NAUGHTY_TOP") }
+        assertEquals(4, sides.size)
+        assertTrue(sides.all { card -> card.path("reason").asString().isNotBlank() })
+        val deck = result.toDeck().cards.convertEach { card -> card }
+        assertTrue(deck.filter { card -> card.kind.name.endsWith("_TOP") }.all { card -> !card.reason.isNullOrBlank() })
+        assertTrue(deck.none { card -> card.kind.name == "SCORE_BREAKDOWN" })
     }
 
     @Test
@@ -194,7 +195,7 @@ class RecapJudgmentDeckTest {
     }
 
     @Test
-    fun `공유 덱은 카드 내용 20판으로 저장해 다시 읽히고 장면은 본인 줄만 싣는다`() {
+    fun `공유 덱은 지금 카드 내용 판으로 저장해 다시 읽히고 장면은 본인 줄만 싣는다`() {
         val deck = resultOf(GIFT).toDeck()
         assertEquals(RecapDeck.REVISION, deck.revision)
         val json = TestRoasts.mapper.writeValueAsString(deck)
@@ -234,8 +235,6 @@ class RecapJudgmentDeckTest {
     companion object {
         private const val GIFT = 7450
         private const val COAL = 4600
-        private const val EXCLUDED_TOTAL = 7559
-        private const val OLD_FORMULA_TOTAL = 6248
         private const val RANK = 3
         private const val PARTICIPANTS = 10L
         private const val GIFT_DIMENSIONS = "[90,80,70,50]"

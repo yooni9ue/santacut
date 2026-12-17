@@ -2,7 +2,6 @@ package com.santacut.application.roast.result
 
 import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.GiftVerdict
-import com.santacut.domain.analysis.model.LowConfidenceDimensions
 import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.dossier.model.DossierStats
@@ -17,10 +16,11 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
- * 심판 덱(리캡 덱 3판, `docs/design/recap-judgment-deck.md`)의 순서와 값. 착한 짓 → 나쁜 짓 → 판정 → 점수 내역 → 방 칭호 → 장면 → 활동 → 단짝 → 선고 → 요약 → 단체 판정표 순이다.
+ * 심판 덱(리캡 덱 3판, `docs/design/recap-judgment-deck.md`)의 순서와 값. 착한 짓 → 나쁜 짓 → 판정 → 방 칭호 → 장면 → 활동 → 단짝 → 선고 → 요약 → 단체 판정표 순이다.
+ * 점수 내역(점수 계산서) 카드는 2026-12-18 오너 요구("점수 계산서 빼")로 싣지 않는다.
  * 카드의 숫자는 모두 서버가 원본 파일에서 센 값(조서 집계, 평가의 항목 점수)이고, 판정 유형·선물·문구는 규칙과 고정 틀로 정해 같은 입력이면 늘 같은 덱이다.
- * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가,
- * 표시한 항목 점수로 다시 계산한 값이 총점과 다르면(정밀 값으로 총점을 낸 옛 평가) 점수 내역 카드가 빠진다.
+ * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가 빠진다.
+ * 착한 짓·나쁜 짓 카드마다 왜 점수를 올렸는지·깎았는지 쉬운 말 이유([RecapSideTopCard.reason])를 늘 싣는다(2026-12-18 오너 요구 "이유 필수", [reasonOf]).
  * 착한 짓·나쁜 짓은 덱 2판([RecapCards])이 검증·정리한 근거 카드에서 각각 앞 두 장을 옮겨 덱 맨 앞에 둔다(2026-12-17 오너 요구 "착한 짓 나쁜 짓이 제일 첫 순서, 각각 2개씩").
  * 근거 카드가 두 장보다 적은 쪽은 평가의 항목 점수 카드로 채워 쪽마다 늘 두 장이다([filledSide]).
  */
@@ -30,8 +30,6 @@ object RecapJudgmentDeck {
     const val NAUGHTY = "나쁜 아이"
     private const val SELF = "본인"
     private const val HUNDREDTHS_SCALE = 2
-    private const val HUNDRED = 100
-    private const val EXCLUDED_REASON = "근거가 모자라 빼고 남은 가중치로 다시 나눔"
     private const val GROUP_BASIS = "본인 줄은 실제 채점 점수예요. 다른 사람 줄은 말을 채점하지 않고, 서버가 센 말풍선 지분·대화 연 비율·답장 속도·새벽 비율로 낸 규칙 기반 간이 판정이에요."
     private val DIGITS = Regex("\\d+")
     private const val SIDE_PAGES = 2
@@ -59,7 +57,6 @@ object RecapJudgmentDeck {
             *nice.toTypedArray(),
             *naughty.toTypedArray(),
             judgmentCard(gift, type, verdictWord, rankLabelOf(top, stats)),
-            breakdownOf(gift, latest),
             titles,
             judgment?.scene?.let(::sceneOf),
             activityOf(stats),
@@ -103,65 +100,85 @@ object RecapJudgmentDeck {
     private fun dimensionsOf(card: RecapSideTopCard): List<ScoreDimension> =
         ScoreDimension.entries.filter { dimension -> card.chipText?.startsWith(dimension.label + DIMENSION_CHIP) == true }
 
-    /** 항목 점수로 만든 착한 짓·나쁜 짓 카드. 숫자는 평가에 저장한 항목 점수를 반올림한 값이다. */
+    /** 항목 점수로 만든 착한 짓·나쁜 짓 카드. 숫자는 평가에 저장한 항목 점수를 반올림한 값이고, 이유는 항목 뜻을 푼 서버 틀이다([dimensionReason]). */
     private fun dimensionCard(dimension: ScoreDimension, kind: RecapCardKind, scores: ScoreComponents): RecapSideTopCard {
         val points = scores.scoreOf(dimension).setScale(0, RoundingMode.HALF_UP).toPlainString()
         val chip = "${dimension.label}$DIMENSION_CHIP ${points}점"
+        val reason = dimensionReason(dimension, kind == RecapCardKind.NICE_TOP, points)
         return if (kind == RecapCardKind.NICE_TOP) {
-            RecapSideTopCard(0, kind, "${dimension.label} 모범상", null, null, null, chip, RecapToneLine("$chip, 산타 장부에 착한 짓으로 적혔어", "${dimension.label} ${points}점, 이건 인정"))
+            RecapSideTopCard(0, kind, "${dimension.label} 모범상", null, null, null, chip, RecapToneLine("$chip, 산타 장부에 착한 짓으로 적혔어", "${dimension.label} ${points}점, 이건 인정"), reason)
         } else {
-            RecapSideTopCard(0, kind, "${dimension.label} 보충상", null, null, null, chip, RecapToneLine("$chip, 산타 장부에 살짝 적혔어", "${dimension.label} ${points}점, 내년엔 좀 더 하자"))
+            RecapSideTopCard(0, kind, "${dimension.label} 보충상", null, null, null, chip, RecapToneLine("$chip, 산타 장부에 살짝 적혔어", "${dimension.label} ${points}점, 내년엔 좀 더 하자"), reason)
         }
     }
 
     /**
      * 덱 2판 근거 카드 [card]를 대표 카드로 옮긴다. 보낸 시각을 모르는 말풍선은 싣지 않고, 말풍선도 칩도 없으면 null이다.
-     * 매운맛 한 줄은 저장한 작가 문장이되 칩 글자에 없는 숫자가 들었거나 비었으면 서버 틀로 바꾼다.
+     * 매운맛 한 줄은 저장한 작가 문장이되 칩 글자에 없는 숫자가 들었거나 비었으면 서버 틀로 바꾼다. 이유는 [reasonOf]로 만든다.
      */
     private fun sideTopOf(card: RecapEvidenceCard, kind: RecapCardKind): RecapSideTopCard? {
         val quote = card.quote?.takeIf { text -> text.isNotBlank() && card.sentAt != null }
         val chip = card.chipText.ifBlank { null }
         if (quote == null && chip == null) return null
         val nice = kind == RecapCardKind.NICE_TOP
-        val written = card.line?.takeIf { line -> line.isNotBlank() && DIGITS.findAll(line).all { number -> chip?.contains(number.value) == true } }
+        val written = card.line?.takeIf { line -> line.isNotBlank() && numbersFit(line, chip) }
         val mild = if (nice) "${card.label}, 산타 장부에 착한 짓으로 적혔어" else "${card.label}, 산타 장부에 살짝 적혔어"
         val spicy = written ?: if (nice) "${card.label} 인정, 이건 진짜 착했다" else "${card.label}, 이건 변명 불가"
-        return RecapSideTopCard(0, kind, card.label, quote, quote?.let { card.sentAt }, quote?.let { SELF }, chip, RecapToneLine(mild, spicy))
+        return RecapSideTopCard(0, kind, card.label, quote, quote?.let { card.sentAt }, quote?.let { SELF }, chip, RecapToneLine(mild, spicy), reasonOf(card, nice, written, chip, quote))
     }
 
-    /**
-     * 점수 내역. 넣은 항목의 점수 × 가중치 합을 넣은 가중치 합으로 나눠 반올림한 값이 총점과 같을 때만 싣는다.
-     * 넣는 항목은 근거 부족 항목을 뺀 것이 먼저이고, 맞지 않으면 모든 항목(근거 부족 항목을 빼지 않던 옛 공식 평가)으로 다시 맞춰 본다.
-     * 새 평가는 표시하는 항목 점수(소수 둘째 자리)로 총점을 내므로 늘 맞는다([com.santacut.domain.analysis.model.Score.shrunk]).
-     * 둘 다 맞지 않는 옛 평가(정밀 값으로 총점을 내 0.01점 어긋난 평가)만 빠진다.
-     */
-    private fun breakdownOf(gift: GiftVerdict, latest: Assessment): RecapScoreBreakdownCard? {
-        val lowConfidence = latest.lowConfidenceDimensions()
-        val withoutLow = ScoreDimension.entries.filterNot { dimension -> dimension in lowConfidence }.ifEmpty { ScoreDimension.entries }
-        return listOf(withoutLow, ScoreDimension.entries).distinct().firstNotNullOfOrNull { kept -> breakdownWith(gift, latest, kept) }
-    }
+    /** [text]의 숫자가 모두 칩 글자 [chip]에 있는지. 칩에 없는 숫자를 카드에 싣지 않는다. */
+    private fun numbersFit(text: String, chip: String?): Boolean = DIGITS.findAll(text).all { number -> chip?.contains(number.value) == true }
 
     /**
-     * [kept] 항목으로 낸 점수 내역. 다시 계산한 값이 총점과 다르면 null이다.
-     * 항목마다 보탠 점수는 100분의 1점 단위로 내림한 뒤 남은 몫을 소수 부분이 큰 항목부터 1씩 더해 합이 총점과 같게 한다.
+     * 착한 짓·나쁜 짓 근거 카드의 이유(2026-12-18 오너 요구 "착한 짓 나쁜 짓 카드마다 이유 필수"). 무엇을 했는지와 그래서 어느 항목 점수를 올렸는지·깎았는지를 쉬운 말로 쓴다.
+     * 무엇을 했는지는 작가 관찰 문장 [written](칩에 없는 숫자가 없을 때만), 없으면 칩 글자 [chip], 둘 다 없으면 말풍선 [quote]를 가리킨다. 칩 비교 문구(상위 n%급)는 심판 덱이 전역 비율을 쓰지 않아 넣지 않는다.
+     * 항목은 칩이 가리키는 항목 점수([RecapEvidenceCard.dimension])이고, 모르면 착한 짓·나쁜 짓 장부에 올랐다고만 쓴다.
+     * 말풍선도 작가 문장도 없는 항목 점수 칩(`공감 점수 90점`)이면 항목 카드와 같은 틀([dimensionReason])이다. 칩에 없는 숫자는 넣지 않는다.
      */
-    private fun breakdownWith(gift: GiftVerdict, latest: Assessment, kept: List<ScoreDimension>): RecapScoreBreakdownCard? {
-        val scores = latest.dimensionScores()
-        val weightSum = kept.sumOf(ScoreDimension::weight)
-        val total = scores.weightedHundredthsWithout(LowConfidenceDimensions(ScoreDimension.entries - kept.toSet()))
-        if (total != latest.scoreHundredths) return null
-        val exact = kept.map { dimension -> scores.scoreOf(dimension).multiply(BigDecimal(dimension.weight * HUNDRED)).divide(BigDecimal(weightSum), PRECISION, RoundingMode.HALF_UP) }
-        val floors = exact.map { value -> value.setScale(0, RoundingMode.FLOOR).intValueExact() }
-        val bonus = exact.indices.sortedWith(compareByDescending<Int> { at -> exact[at] - BigDecimal(floors[at]) }.thenBy { at -> at }).take((total - floors.sum()).coerceAtLeast(0)).toSet()
-        val items = kept.mapIndexed { at, dimension ->
-            RecapScoreItem(dimension.label, scores.scoreOf(dimension).setScale(HUNDREDTHS_SCALE, RoundingMode.HALF_UP), dimension.weight, points(floors[at] + if (at in bonus) 1 else 0))
+    private fun reasonOf(card: RecapEvidenceCard, nice: Boolean, written: String?, chip: String?, quote: String?): String {
+        val dimension = card.dimension
+        val dimensionChip = ScoreDimension.entries.firstOrNull { entry -> chip?.startsWith(entry.label + DIMENSION_CHIP) == true }
+        if (written == null && quote == null && dimensionChip != null) {
+            return dimensionReason(dimensionChip, nice, DIGITS.find(chip.orEmpty())?.value)
         }
-        val excluded = ScoreDimension.entries.filter { dimension -> dimension !in kept }.map { dimension -> RecapScoreExcluded(dimension.label, EXCLUDED_REASON) }
-        val formula = items.joinToString(" + ", "(", ")") { item -> "${item.name} ${item.score.toPlainString()}×${item.weight}" } + " ÷ $weightSum = ${points(total).toPlainString()}"
-        return RecapScoreBreakdownCard(0, items, excluded, weightSum, points(total), GiftVerdict.CUT_POINTS, points(gift.cutDistanceHundredths()), formula)
+        val what = written?.trim()?.trimEnd('.', '!', '~')?.let { line -> "$line." } ?: chip?.let { found -> "$found 기록" } ?: "이 말"
+        val effect = when {
+            dimension != null && nice -> "${dimension.label} 점수를 올렸어요."
+            dimension != null -> "${dimension.label} 점수를 깎았어요."
+            nice -> "착한 짓으로 산타 장부에 올랐어요."
+            else -> "나쁜 짓으로 산타 장부에 적혔어요."
+        }
+        return if (written != null) "$what 이 행동이 $effect" else "${what}${subjectParticle(what)} $effect"
     }
 
-    private const val PRECISION = 10
+    /** [word] 뒤에 붙는 주격 조사(받침이 있으면 이, 없으면 가). 한글이 아닌 글자로 끝나면 이다. */
+    private fun subjectParticle(word: String): String {
+        val last = word.trimEnd().lastOrNull() ?: return "이"
+        if (last !in '가'..'힣') return "이"
+        return if ((last - '가') % JONG_COUNT == 0) "가" else "이"
+    }
+
+    private const val JONG_COUNT = 28
+
+    /**
+     * 항목 점수 카드의 이유. 항목 뜻([DIMENSION_MEANING])을 산타가 대화에서 높게(착한 짓) 또는 아쉽게(나쁜 짓) 봐 그 점수가 나왔다고 쓴다.
+     * 점수 [points]는 칩에 찍은 값이고, 없으면 숫자 없이 쓴다.
+     */
+    private fun dimensionReason(dimension: ScoreDimension, nice: Boolean, points: String?): String {
+        val meaning = DIMENSION_MEANING.getValue(dimension)
+        val score = points?.let { value -> "${dimension.label} 점수 ${value}점" } ?: "${dimension.label} 점수"
+        return if (nice) "산타가 대화에서 $meaning 높게 봐 ${score}${subjectParticle(score)} 나왔어요. 그래서 착한 짓으로 쳤어요."
+        else "산타가 대화에서 $meaning 아쉽게 봐 ${score}에 그쳤어요. 그래서 나쁜 짓으로 적었어요."
+    }
+
+    /** 항목마다 무엇을 보는지(목적격 조사까지). 채점 프롬프트의 항목 뜻을 쉬운 말로 줄였다. */
+    private val DIMENSION_MEANING = mapOf(
+        ScoreDimension.CARE_EMPATHY to "상대 기분을 살피고 챙기는 말을",
+        ScoreDimension.POSITIVITY_SUPPORT to "응원하고 북돋는 말을",
+        ScoreDimension.RESPECTFUL_COMMUNICATION to "부드러운 말투와 상대를 존중하는 태도를",
+        ScoreDimension.COOPERATION_SHARING to "함께 돕고 나누는 말을",
+    )
 
     private fun titlesOf(self: SpeakerTally, judgment: JudgmentStats): RecapRoomTitlesCard? {
         val standings = RoomTitle.standingsOf(self, judgment.speakers).sortedWith(compareBy(RoomStanding::rank).thenBy { standing -> standing.title.ordinal })

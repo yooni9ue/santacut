@@ -40,6 +40,12 @@ data class SideTopCardResponse(
     @field:JsonProperty("chip_text")
     @field:Schema(description = "서버가 센 근거 횟수 칩. 없으면 없습니다.", nullable = true, example = "'고마워' 55번")
     val chipText: String?,
+    @field:Schema(
+        description = "이 말·기록이 왜 착한 짓(점수를 올림)·나쁜 짓(점수를 깎음)인지 쉬운 말로 쓴 이유(2026-12-18 추가). 늘 있고 비지 않습니다. " +
+            "작가 관찰 문장과 칩이 가리키는 항목 점수로 만들고, 그 재료가 없으면 항목·쪽마다 정한 서버 틀입니다. 칩에 없는 숫자는 넣지 않습니다.",
+        example = "고맙다는 말을 아끼지 않음. 이 행동이 공감 점수를 올렸어요.",
+    )
+    val reason: String,
     @field:JsonProperty("line")
     @field:Schema(description = "한 줄. 기본(매운맛)과 같습니다.")
     val line: String,
@@ -53,7 +59,7 @@ data class SideTopCardResponse(
     companion object {
         fun from(card: RecapSideTopCard, top: RecapTopResult, scoreText: String): SideTopCardResponse = SideTopCardResponse(
             card.index, card.kind.name, RecapCardResponse.WIDTH, RecapCardResponse.HEIGHT, scoreText, top.rank, null, top.judgmentLabel(),
-            card.label, card.quote, card.sentAt, card.speaker, card.chipText, card.line.spicy, card.line.mild, card.line.spicy,
+            card.label, card.quote, card.sentAt, card.speaker, card.chipText, card.reason, card.line.spicy, card.line.mild, card.line.spicy,
         )
     }
 }
