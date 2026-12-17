@@ -18,9 +18,9 @@
 
 | 순서 | kind | 축 | 핵심 숫자 | 필드 |
 | --- | --- | --- | --- | --- |
-| 1 | `JUDGMENT` | 판정 | 총점 | `gift_eligible`, `verdict_word`(착한 아이/나쁜 아이), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`(웃기게 포장한 한 줄), `rank_label`(방·참가자 모집단 포함) |
-| 2~3 | `NICE_TOP`(착한 짓 1·2위) | 판정 | 그 근거의 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`(서버 값), `line` |
-| 4~5 | `NAUGHTY_TOP`(나쁜 짓 1·2위) | 판정 | 그 근거의 횟수 | NICE_TOP과 같다 |
+| 1~2 | `NICE_TOP`(착한 짓 1·2위) | 판정 | 그 근거의 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`(서버 값), `line` |
+| 3~4 | `NAUGHTY_TOP`(나쁜 짓 1·2위) | 판정 | 그 근거의 횟수 | NICE_TOP과 같다 |
+| 5 | `JUDGMENT` | 판정 | 총점 | `gift_eligible`, `verdict_word`(착한 아이/나쁜 아이), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`(웃기게 포장한 한 줄), `rank_label`(방·참가자 모집단 포함) |
 | 다음 | `SCORE_BREAKDOWN` | 증거 | 총점 | `items[{name, score, weight, contribution}]`, `excluded[{name, reason}]`, `total`, `cut`, `cut_distance`, `formula`. 표시한 숫자로 다시 계산하면 총점과 소수 둘째 자리까지 같아야 한다 |
 | 다음 | `ROOM_TITLES` | 증거 | 방 안 순위 하나 | `titles[{title, rank, of, value_text}]`(수다왕·선톡왕·답장 속도왕·올빼미 등 방 안 비교), `headline`(가장 높은 칭호) |
 | 다음 | `SCENE_OF_YEAR` | 증거 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(실제 대화 3~6줄), `line` |
@@ -32,7 +32,9 @@
 
 ## 화면
 
-- 순서는 위 표대로다. 판정 카드가 첫 장이고, 선고(선물) 카드는 증거 뒤, 공유 카드 앞이다.
+- 순서는 위 표대로다. 착한 짓 두 장, 나쁜 짓 두 장이 맨 앞이고 판정 카드가 그다음이다(2026-12-17 오너 요구). 선고(선물) 카드는 증거 뒤, 공유 카드 앞이다.
+- 착한 짓·나쁜 짓은 쪽마다 두 장씩 싣는다. 근거가 모자란 쪽만 한 장 이하가 된다.
+- 카드를 넘길 때 애니메이션이 없다. 스와이프·탭·화살표로 넘기면 다음 카드가 바로 최종 상태로 보이고, 카드 등장 연출도 없다(2026-12-17 오너 요구).
 - 화면은 말투 선택 없이 한 문구를 보여 준다. 기존 API 호환을 위해 서버의 `*_mild` / `*_spicy` 필드는 유지하고 화면은 `spicy` 문구를 쓴다. 착한 짓·나쁜 짓은 각 카드의 실제 행동과 근거가 읽히게 한다.
 - 공유 카드에는 토글 두 개가 있다: 이름 가리기(상대 라벨도 숨김), 인용문 숨기기.
 - 나쁜 아이도 공유하고 싶게 웃기게 포장한다.
