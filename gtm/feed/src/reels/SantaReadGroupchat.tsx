@@ -7,9 +7,10 @@ import { C, FONT_HEAD, SAFE, W } from "../brand";
 import { BigCaption, Bubble, clamp, EndCard, ExampleTag, fade, Highlight, HookBg, Paper, PunchIn, ReelProps, Santa, Sfx, Shake, Slam, Stamp, SubCaption, T, timeline, usePop } from "../components";
 import { JudgmentPage, Phone, ResultPage } from "../ProductScreen";
 import { PEOPLE, rankLabel, typeLine } from "../data";
+import { NAUGHTY, NICE } from "./NiceNaughtyTop";
 
 // R1. 런칭 릴스(플레이북 #1): "산타가 우리 단톡방 다 읽음"
-const D = [60, 130, 110, 110, 90, 110];
+const D = [60, 130, 110, 130, 90, 110];
 const { starts, total } = timeline(D);
 export const SANTA_READ_FRAMES = total;
 
@@ -92,7 +93,10 @@ const Judging: React.FC = () => {
   );
 };
 
-const SWIPE = 62;
+// 제품 심판 덱 순서: 결과 화면 → 착한 짓 1·2위 → 나쁜 짓 1·2위 → 산타의 판정(JUDGMENT). 톡 누르면 바로 다음 카드(넘김 움직임 없음).
+// 증거 카드 넷은 R5와 같은 카드를 빠르게 훑고, 판정 카드에서 멈춘다.
+const TAPS = [42, 50, 58, 66];
+const SWIPE = 76;
 const Screen: React.FC = () => {
   const frame = useCurrentFrame();
   const chip = interpolate(frame, [SWIPE + 4, SWIPE + 9, SWIPE + 13], [1.7, 0.94, 1], clamp);
@@ -103,7 +107,7 @@ const Screen: React.FC = () => {
       <ExampleTag text="예시 화면" />
     </div>
     <div style={{ position: "absolute", top: 385, width: W, display: "flex", justifyContent: "center", transform: "scale(1.0)", transformOrigin: "center top" }}>
-      <Phone delay={2} swipes={[SWIPE]} pages={[<ResultPage key="r" p={ME} />, <JudgmentPage key="j" card={{ kind: "JUDGMENT", p: ME }} />]} />
+      <Phone delay={2} swipes={[...TAPS, SWIPE]} pages={[<ResultPage key="r" p={ME} />, ...[...NICE, ...NAUGHTY].map((c, i) => <JudgmentPage key={i} card={c} />), <JudgmentPage key="j" card={{ kind: "JUDGMENT", p: ME }} />]} />
     </div>
     {frame >= SWIPE + 4 ? (
       <div style={{ position: "absolute", top: 1290, width: W, display: "flex", justifyContent: "center" }}>
@@ -170,6 +174,9 @@ export const SantaReadGroupchat: React.FC<ReelProps> = ({ guides, teaser }) => {
         <Sfx key={`t${i}`} at={starts[2] + 10 + i * 6} name="tick" volume={0.5} />
       ))}
       <Sfx at={starts[2] + CROSS} name="ding" volume={0.6} />
+      {TAPS.map((f) => (
+        <Sfx key={`f${f}`} at={starts[3] + f} name="flip" volume={0.45} />
+      ))}
       <Sfx at={starts[3] + SWIPE} name="flip" volume={0.8} />
       <Sfx at={starts[3] + SWIPE + 9} name="thud" volume={0.9} />
       <Sfx at={starts[4] + 6} name="thud" volume={0.95} />

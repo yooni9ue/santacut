@@ -1,4 +1,4 @@
-// 릴스 화면(src/)과 게시 시트(posts/)에 예전 결과 화면(리캡 v11) 문구가 남았는지, 판정 유형 이름이 서버 enum과 같은지 검사한다.
+// 릴스 화면(src/)과 게시 시트(posts/), 갤러리 제목(scripts/make-previews.mjs, renders/README.md)에 예전 결과 화면(리캡 v11) 문구가 남았는지, 판정 유형 이름이 서버 enum과 같은지 검사한다.
 // 사용: node scripts/check-terms.mjs   → 문제가 있으면 목록을 찍고 종료 코드 1. render-all.mjs도 이 검사를 먼저 돌리고, 실패하면 렌더하지 않는다.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -16,7 +16,7 @@ const STALE = [
   // 예전 도착·석탄 문구와 카드 이름
   "석탄은 택배로 감", "굴뚝 도착", "리캡 v11", "RecapFace", "전국 순위", "전국 몇 등", "순위 칩",
   // 빠진 카드(입버릇·퀴즈)와 예전 칩
-  "입버릇", "퀴즈 카드", "새벽 출몰률", "물음표 살포율", "ㅋ 밀도", "따뜻한 말 ", "고마워' 0번",
+  "입버릇", "퀴즈 카드", "새벽 출몰률", "물음표 살포율", "ㅋ 밀도", "따뜻한 말 ", "고마워' 0번", "고마워 0번", "'고마워'를 세는", "고마워 카운터",
   // 예전 R6 별명과 제품 enum에 없는 유형 이름(프론트 테스트 픽스처 값)
   "총무형", "읽씹형", "새벽형", "리액션봇", "칭찬 장인", "리액션 자판기", "읽고 튀는 애", "새벽 출몰러", "조용한 응원단",
   // 예전 순위 꼴: 전국 N등, 상위·하위 N%
@@ -33,7 +33,9 @@ const files = (dir) =>
 
 export const checkTerms = () => {
   const errors = [];
-  for (const file of [...files(join(here, "src")), ...files(join(here, "posts"))]) {
+  // 갤러리 제목(make-previews.mjs)과 그 결과물(renders/README.md)도 본다.
+  const extra = [join(here, "scripts", "make-previews.mjs"), join(here, "renders", "README.md")];
+  for (const file of [...files(join(here, "src")), ...files(join(here, "posts")), ...extra]) {
     const lines = readFileSync(file, "utf8").split("\n");
     lines.forEach((line, i) => {
       for (const term of STALE) {

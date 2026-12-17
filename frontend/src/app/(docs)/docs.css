@@ -1,0 +1,25 @@
+/* Text pages (/about, /guide, /faq, /terms, /privacy): the home look, tuned for long reading. */
+.doc-app { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.doc-content { padding: 34px 24px 48px; word-break: keep-all; overflow-wrap: anywhere; }
+.doc-app .doc-content h1 { font-size: 30px; font-weight: 800; letter-spacing: -.035em; line-height: 1.3; }
+.doc-app .doc-kicker { color: var(--toon-red); font-size: 12px; font-weight: 700; letter-spacing: .08em; margin-bottom: 12px; }
+.doc-app .doc-intro { margin-top: 16px; color: #5c5c56; font-size: 15px; line-height: 1.75; }
+.doc-app .doc-updated { margin-top: 12px; color: #86867e; font-size: 12px; }
+.doc-app .doc-content section { margin-top: 34px; padding-top: 26px; border-top: 1px solid var(--toon-line); }
+.doc-app .doc-content h2 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.4; }
+.doc-app .doc-content h3 { margin-top: 20px; font-size: 16px; font-weight: 750; line-height: 1.5; }
+.doc-app .doc-content p { margin-top: 12px; color: #3d3d38; font-size: 15px; line-height: 1.8; }
+.doc-app .doc-content ul, .doc-app .doc-content ol { margin: 12px 0 0; padding-left: 20px; color: #3d3d38; font-size: 15px; line-height: 1.8; }
+.doc-app .doc-content li + li { margin-top: 6px; }
+.doc-app .doc-content li > ul { margin-top: 6px; }
+.doc-app .doc-content dl { margin-top: 12px; }
+.doc-app .doc-content dt { margin-top: 18px; font-size: 15px; font-weight: 750; }
+.doc-app .doc-content dd { margin: 6px 0 0; color: #3d3d38; font-size: 15px; line-height: 1.8; }
+.doc-app .doc-content a { color: var(--toon-red); text-decoration: underline; text-underline-offset: 3px; }
+.doc-app .doc-content strong { font-weight: 750; }
+.doc-app .doc-note { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--toon-surface); font-size: 14px; }
+.doc-app .doc-content table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
+.doc-app .doc-content th, .doc-app .doc-content td { padding: 8px 6px; border-bottom: 1px solid var(--toon-line); text-align: left; vertical-align: top; }
+.doc-app .doc-content th { font-weight: 750; }
+.doc-app .doc-cta { display: inline-flex; margin-top: 18px; min-height: 48px; align-items: center; padding: 0 18px; border-radius: 10px; background: var(--toon-red); font-size: 15px; font-weight: 750; }
+.doc-app .doc-content a.doc-cta { color: #fff; text-decoration: none; }

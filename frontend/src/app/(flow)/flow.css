@@ -328,3 +328,6 @@
 @media (max-width: 360px) {
   .flow-source-icon.flow-kakao-icon { width: 36px; }
 }
+
+/* Footer links to the text and policy pages, under the frame note. */
+.flow-site-links{display:flex;flex-wrap:wrap;gap:0 14px;padding:0 26px 12px}.flow-site-links a{display:inline-flex;align-items:center;min-height:44px;font-size:11px;color:#6f6f68;text-decoration:underline;text-underline-offset:4px}
