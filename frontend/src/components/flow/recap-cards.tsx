@@ -403,8 +403,6 @@ export function CoverFace({ scope, live = false }: { scope: AnalysisScope; live?
 }
 export const COVER_NAME = "표지";
 
-/** Cards that play a reveal timeline; the rest render in their final state right away. */
-export const STAGED_KINDS = new Set(["NUMBERS", "STAT", "REASON", "CUT", "KEEP", "VERDICT", "CONCLUSION"]);
 
 /** Article classes shared by the live card and the export copy so both paint the same skin. */
 export function recapCardClass(card: RecapCard, skin: string) {

@@ -220,11 +220,6 @@
 .flow-recap-card.is-side-naughty .flow-recap-sent span { background: #ffffff1f; color: #e9e6df; }
 .flow-recap-art.is-side { align-items: center; flex-basis: 120px; height: 120px; }
 .flow-recap-art.is-side .flow-side-art { width: auto; height: 100%; max-height: 112px; }
-.flow-recap-card.is-staged .flow-beat.is-rise { animation-name: flow-recap-rise; animation-duration: .6s; }
-.flow-recap-card.is-staged .flow-recap-side.is-naughty { animation: flow-recap-stamp .45s cubic-bezier(.2, .8, .2, 1) both; }
-.flow-recap-card.is-staged .flow-recap-side.is-nice { animation: flow-recap-in .4s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes flow-recap-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
-@keyframes flow-recap-stamp { 0% { opacity: 0; transform: scale(1.8) rotate(-12deg); } 70% { opacity: 1; transform: scale(.94) rotate(-3deg); } 100% { opacity: 1; transform: rotate(-4deg); } }
 
 /* Cover: the year, the message count, and the road ahead. */
 .flow-recap-card.is-cover { background: #fff; }
@@ -256,7 +251,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
  .flow-recap-progress > span > i { animation: none !important; }
- .flow-recap-card.is-staged .flow-recap-side { animation: none !important; }
 }
 .flow-recap-copy .flow-recap-rarity { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: #242424; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
 
@@ -330,10 +324,6 @@
 .flow-recap-card.is-verdict.is-coal .flow-recap-verdict-quote { border-color: #ff7a6e; }
 .flow-recap-card.is-verdict.is-coal .flow-recap-verdict-quote cite { color: #e6c8a6; }
 /* The gauge fills up to the score and the marker slides in, only while the card plays its reveal. */
-.flow-recap-card.is-staged .flow-recap-gauge-fill { animation: flow-recap-gauge-fill .9s cubic-bezier(.2, .8, .2, 1) calc(var(--beat, 0s) + .2s) both; }
-.flow-recap-card.is-staged .flow-recap-gauge-me { animation: flow-recap-gauge-me .9s cubic-bezier(.2, .8, .2, 1) calc(var(--beat, 0s) + .2s) both; }
-@keyframes flow-recap-gauge-fill { from { width: 0; } }
-@keyframes flow-recap-gauge-me { from { left: 0; } }
 @container recap (max-width: 270px) {
  .flow-recap-card.is-verdict .flow-recap-copy { gap: 6px; }
  .flow-recap-card.is-verdict .flow-recap-copy .flow-recap-hero { font-size: 40px; }
@@ -345,7 +335,6 @@
  .flow-recap-copy .flow-recap-verdict-quote p { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
- .flow-recap-card.is-staged .flow-recap-gauge-fill, .flow-recap-card.is-staged .flow-recap-gauge-me { animation: none !important; }
 }
 
 /*
