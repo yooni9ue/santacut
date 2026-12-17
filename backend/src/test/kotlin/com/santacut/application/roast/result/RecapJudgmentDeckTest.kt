@@ -38,12 +38,12 @@ class RecapJudgmentDeckTest {
     private val stats: DossierStats = TestDossiers.tally(TestJudgmentChats.messages()).withNamesMasked(TestJudgmentChats.SPEAKER_NAMES).stats
 
     @Test
-    fun `조서 집계가 있으면 계약 순서의 심판 덱 열한 장이고 덱 판은 3이다`() {
+    fun `조서 집계가 있으면 착한 짓 두 장 나쁜 짓 두 장이 맨 앞인 심판 덱 열세 장이고 덱 판은 3이다`() {
         val result = resultOf(GIFT)
         assertEquals(RecapJudgmentDeck.VERSION, result.deckVersion)
         assertEquals(
             listOf(
-                RecapCardKind.JUDGMENT, RecapCardKind.NICE_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.SCORE_BREAKDOWN, RecapCardKind.ROOM_TITLES,
+                RecapCardKind.NICE_TOP, RecapCardKind.NICE_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.JUDGMENT, RecapCardKind.SCORE_BREAKDOWN, RecapCardKind.ROOM_TITLES,
                 RecapCardKind.SCENE_OF_YEAR, RecapCardKind.ACTIVITY, RecapCardKind.RELATION, RecapCardKind.GIFT_SENTENCE, RecapCardKind.SHARE_SUMMARY, RecapCardKind.GROUP_TABLE,
             ),
             result.cards.values.map(RecapCard::kind),
@@ -136,11 +136,11 @@ class RecapJudgmentDeckTest {
     @Test
     fun `인용문은 보낸 시각과 본인 라벨이 있을 때만 싣고 상대는 가린 라벨이다`() {
         val cards = resultOf(GIFT).cards.values
-        val nice = cards.filterIsInstance<RecapSideTopCard>().single { card -> card.kind == RecapCardKind.NICE_TOP }
+        val nice = cards.filterIsInstance<RecapSideTopCard>().first { card -> card.kind == RecapCardKind.NICE_TOP }
         assertEquals("고마워 진짜 덕분이야", nice.quote)
         assertEquals("2026-03-14 20:04", nice.sentAt)
         assertEquals("본인", nice.speaker)
-        val naughty = cards.filterIsInstance<RecapSideTopCard>().single { card -> card.kind == RecapCardKind.NAUGHTY_TOP }
+        val naughty = cards.filterIsInstance<RecapSideTopCard>().first { card -> card.kind == RecapCardKind.NAUGHTY_TOP }
         assertNull(naughty.quote, "보낸 시각을 모르는 말풍선은 싣지 않는다")
         assertEquals("'뭐임' 38번", naughty.chipText)
         assertEquals("뭐임 남발상, 이건 변명 불가", naughty.line.spicy, "칩에 없는 숫자가 든 작가 문장은 서버 틀로 바꾼다")
@@ -227,7 +227,10 @@ class RecapJudgmentDeckTest {
         private val EVIDENCE = listOf(
             RoastEvidence(EvidenceKind.REASON, 1, "kind_words_density", RoastChip("'고마워'", "55번"), "고마워 진짜 덕분이야", "감사장인상", "고맙다는 말을 아끼지 않음", RoastSource.AI)
                 .copy(sentAt = "2026-03-14 20:04"),
+            RoastEvidence(EvidenceKind.REASON, 3, "plan_offers", RoastChip("약속 제안", "19번"), "토요일 7시 강남역 ㄱ? 내가 예약할게", "약속발사상", "약속을 먼저 잡는 사람", RoastSource.AI)
+                .copy(sentAt = "2026-03-16 13:56"),
             RoastEvidence(EvidenceKind.CUT, 2, "phrase_x", RoastChip("'뭐임'", "38번"), "뭐임 이게", "뭐임 남발상", "하루 120번은 뭐임을 외쳤음", RoastSource.AI),
+            RoastEvidence(EvidenceKind.CUT, 4, "late_replies", RoastChip("읽씹", "27번"), "아 이제 봤다", "읽씹장인상", "읽고 답을 미룬 날이 많았음", RoastSource.AI),
         )
     }
 }

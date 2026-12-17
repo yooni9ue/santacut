@@ -66,10 +66,8 @@
 .flow-recap-stage { position: relative; overflow: hidden; touch-action: pan-y; }
 .flow-recap-track { position: relative; }
 .flow-recap-slide { position: relative; width: 100%; will-change: transform; }
-.flow-recap-slide.is-neighbor { position: absolute; top: 0; }
 .flow-recap-slide.is-next { left: calc(100% + 12px); }
 .flow-recap-slide.is-previous { right: calc(100% + 12px); }
-.flow-recap-stage.is-settling .flow-recap-slide { transition: transform 260ms cubic-bezier(.22, .8, .22, 1); }
 .flow-recap-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 340px; margin-inline: auto; aspect-ratio: 9 / 16; padding: 16px 18px 0; container: recap / inline-size; border: 1px solid #dcdcd5; border-radius: 16px 13px 17px 12px; background: #f8f8f5; color: #242424; overflow: hidden; overflow-wrap: anywhere; touch-action: pan-y; }
 /* Paper colour changes by card kind so a swipe always lands on a visibly new card. */
 .flow-recap-card.is-cutline, .flow-recap-card.is-conclusion { background: #fff; }
@@ -238,20 +236,11 @@
 /* The final card turns its illustration slot into a delivery reveal. Its frame never changes size. */
 
 /* Reveal timeline: staged cards only. Tap, reduced motion and the export copy all show the final state. */
-.flow-recap-card.is-staged { cursor: pointer; }
-.flow-recap-card.is-staged .flow-beat { animation: flow-recap-in .5s cubic-bezier(.2, .8, .2, 1) var(--beat, 0s) both; }
-.flow-recap-card.is-staged .flow-beat.is-pop, .flow-recap-card.is-staged .flow-beat.is-count-up { animation-name: flow-recap-pop; animation-duration: .7s; }
-.flow-recap-card.is-staged .flow-beat.is-slot { animation-name: flow-recap-slot; animation-duration: .9s; }
-.flow-recap-card.is-staged .flow-beat.is-flip { animation-name: flow-recap-flip; animation-duration: .8s; }
 @keyframes flow-recap-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes flow-recap-pop { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.12) rotate(2deg); } 100% { opacity: 1; transform: none; } }
-@keyframes flow-recap-slot { 0% { opacity: 0; transform: translateY(-110%); filter: blur(6px); } 35% { opacity: 1; transform: translateY(35%); filter: blur(4px); } 65% { transform: translateY(-12%); filter: blur(1px); } 100% { opacity: 1; transform: none; filter: none; } }
-@keyframes flow-recap-flip { 0% { opacity: 0; transform: perspective(600px) rotateX(90deg); } 60% { opacity: 1; transform: perspective(600px) rotateX(-14deg); } 100% { opacity: 1; transform: none; } }
 @keyframes flow-recap-pulse { 50% { opacity: .45; } }
 @keyframes flow-recap-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
- .flow-recap-card.is-staged .flow-beat, .flow-recap-card-top span.is-pending, .flow-recap-rank-skeleton { animation: none !important; }
- .flow-recap-stage.is-settling .flow-recap-slide { transition: none; }
+ .flow-recap-card-top span.is-pending, .flow-recap-rank-skeleton { animation: none !important; }
 }
 @container recap (max-width: 340px) {
  .flow-recap-burst { min-height: 136px; padding: 24px 20px; }

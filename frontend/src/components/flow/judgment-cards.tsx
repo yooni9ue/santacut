@@ -230,7 +230,7 @@ function Body({ card, tone, options, deck }: { card: JudgmentCard; tone: RecapTo
   }
 }
 
-/** One judgment card face. The reveal timeline runs only through the parent's is-staged class, so the face itself is always final. */
+/** One judgment card face, always drawn in its final state (the deck has no reveal motion). */
 export function JudgmentFace({ card, tone, options, deck = [] }: { card: JudgmentCard; tone: RecapTone; options: JudgmentShareOptions; deck?: JudgmentCard[] }) {
   const side = card.kind === "NICE_TOP" ? "NICE" : card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
   return <>
