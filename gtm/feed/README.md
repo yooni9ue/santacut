@@ -8,20 +8,22 @@
 
 | slug | 길이 | 기둥·아이디어 | 게시(캘린더) | 제품 장면 | 게시 시트 |
 | --- | --- | --- | --- | --- | --- |
-| `r1-santa-read-groupchat` | 18.7초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | 판정 패널 → 판정 카드(JUDGMENT) | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
+| `r1-santa-read-groupchat` | 19.3초 | P1 리빌 · #1 | 12/3(목) 공개 런칭 | 판정 패널 → 착한 짓 1·2위 → 나쁜 짓 1·2위 → 판정 카드(JUDGMENT) | [posts/r1-santa-read-groupchat.md](posts/r1-santa-read-groupchat.md) |
 | `r2-coal-vs-gift` | 20초 | P1·P2 · #2 | 12/4(금) 탈락 유머 | 판정서 선물판 vs 석탄판, 나쁜 짓 카드, 석탄 판정 패널 | [posts/r2-coal-vs-gift.md](posts/r2-coal-vs-gift.md) |
 | `r3-summon-friends` | 21초 | P2 단톡방 루프 · #5 | 12/10(목) | 우리 방 판결표(GROUP_TABLE), 각자 판정 패널(참가자 등수) | [posts/r3-summon-friends.md](posts/r3-summon-friends.md) |
 | `r4-countdown-d7` | 20.7초 | P5 카운트다운 · #15 | 12/17(목) D-7 (변형 `r4-countdown-d3` 12/21, `r4-countdown-dday` 12/24) | 선물 순서·도착 티켓, 판정 패널 공유 버튼 → 판정서 | [posts/r4-countdown-d7.md](posts/r4-countdown-d7.md) |
 | `r5-nice-naughty-top` | 16.7초 | P1 리빌 | 12/6(일) 12:00 | 착한 짓 1·2위, 나쁜 짓 1·2위 카드 | [posts/r5-nice-naughty-top.md](posts/r5-nice-naughty-top.md) |
 | `r6-group-types` | 22.6초 | P2 리액션 · #14 응용 | 12/8(화) 21:00 | 판정 유형 7가지와 방 안 칭호 | [posts/r6-group-types.md](posts/r6-group-types.md) |
-| `r7-thanks-counter` | 19초 | P1 리빌 | 12/13(일) 12:00 | 나쁜 짓·착한 짓 카드 횟수, 석탄 판정 패널 | [posts/r7-thanks-counter.md](posts/r7-thanks-counter.md) |
+| `r7-thanks-counter` | 19초 | P1 리빌 | 12/13(일) 12:00 | 착한 짓 1·2위 → 나쁜 짓 1위 카드 횟수, 석탄 판정 패널 | [posts/r7-thanks-counter.md](posts/r7-thanks-counter.md) |
 | `r8-one-point` | 17.9초 | P2 탈락 리액션 · #4 응용 | 12/15(화) 21:00 | 65.10 vs 64.10 판정서 나란히 | [posts/r8-one-point.md](posts/r8-one-point.md) |
 | `r9-santa-delivery` | 18.7초 | P5 마감 · #3 응용 | 12/24(목) 18:00(관문 통과 때만) | 선물 순서·분 단위 도착이 있는 판정 패널 → 판정서 공유 | [posts/r9-santa-delivery.md](posts/r9-santa-delivery.md) |
 | `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 12/3 | 없음 | 아래 「그리드 커버」 |
 
 2026-12-16에 지금 결과 화면(main)을 기준으로 R1~R9와 그리드 커버를 다시 만들었다. 예전 결과 화면(6구간·도장·전국 순위·입버릇 칩)은 제품에서 사라졌다. R5는 입버릇 카드가 명세에서 빠져서 착한 짓·나쁜 짓 카드 릴스(`r5-nice-naughty-top`)로 바꿨다.
 
-- `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 25(R1~R9, 저장소 용량 때문에. 춤 릴스 R10·R11은 CRF 20), 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS, 아래 「소리」 참고)
+2026-12-18에 제품 심판 덱이 또 바뀌어 다시 렌더했다. 덱은 착한 짓 1위, 착한 짓 2위, 나쁜 짓 1위, 나쁜 짓 2위 다음에 산타의 판정(JUDGMENT)이 온다. 그 뒤로 점수 계산서, 방 안 칭호, 올해의 장면, 올해의 활동, 올해의 단짝, 최종 선고, 판결 요약, 우리 방 판결표가 이어진다. 첫 카드는 판정이 아니라 착한 짓 카드다. 나쁜 짓 카드는 검은 바탕(`#161514`)이고, 카드는 넘기거나 뒤집는 움직임 없이 바로 바뀐다. 그래서 R1은 결과 화면에서 착한 짓·나쁜 짓 카드 넷을 훑은 뒤 판정 카드에서 멈추고(장면이 20프레임 길어짐), R7은 착한 짓 1·2위 다음 나쁜 짓 1위(212번)에서 멈춘다.
+
+- `renders/<slug>.mp4`: 본편. 1080×1920, 30fps, H.264(yuv420p, BT.709), CRF 25(저장소 용량 때문에. 춤 릴스 R10·R11도 2026-12-17에 CRF 25로 다시 인코딩), 소리 AAC 128k(직접 합성한 효과음과 배경 비트, loudnorm으로 약 -16 LUFS, 아래 「소리」 참고)
 - `renders/<slug>-teaser.mp4`: 티저. 본편과 같고 엔드 카드와 아래쪽 띠만 다르다. DM·링크 안내 없이 "12월, 산타가 단톡방 심사하러 옴"만 나온다. **git에는 넣지 않는다**(저장소 용량). 필요하면 `node scripts/render-all.mjs <slug>`로 본편과 함께 로컬에 다시 만든다
 - `renders/<slug>-cover.png`: 릴스 커버(훅 자막이 다 박힌 1.3초 지점). 티저 커버 `-teaser-cover.png`도 렌더 때 함께 나오지만 git에는 넣지 않는다
 - `renders/grid-cover-1080x1350.png`: 프로필 그리드용 4:5 정지 이미지
@@ -89,6 +91,8 @@ npm run previews                    # 본편마다 GIF 미리보기(previews/)�
 | 나(R2·R3 화자) | 41.30 | 나쁜 아이 | 눈팅 장인 | 1,203등 | 해당 없음 | 없음 | R2, R3 |
 
 - 유형 이름과 산타 한 줄은 `JudgmentType.kt`에 고정된 문구다(착한 아이는 착한 줄, 나쁜 아이는 매운맛 나쁜 줄). 착한 짓·나쁜 짓 카드의 큰 숫자는 "약속 제안 19번", "하루 넘긴 답장 23번"처럼 행동과 횟수로 쓰고, 따옴표 친 낱말 횟수 칩이나 비교 문구는 쓰지 않는다. 입버릇 카드와 퀴즈 카드는 제품 명세에서 빠졌으니 다시 넣지 않는다.
+- 판정 카드 색은 제품 `result-polish.css`를 따른다. 착한 짓 카드와 다른 카드는 크림 `#fffaf0`이고, 착한 짓 알약은 빨간 바탕이다(`.flow-recap-side.is-nice`). 나쁜 짓 카드는 검은 바탕 `#161514`, 글자 `#f6f3ea`, 아래 띠 `#0b0b0a`, 큰 숫자 `#ff7a6e`, 한 줄 `#e9e6df`다. 말풍선은 흰 바탕에 먹색 글자이고 그림자가 없다. 나쁜 짓 알약은 흰 테두리·흰 글자에 -4도 기울인다(`.is-naughty`). 석탄 판정 카드는 `#2a2927`이다.
+- 덱 순서를 보여 주는 장면은 착한 짓 1·2위 → 나쁜 짓 1·2위 → 산타의 판정 순서를 지킨다. 휴대폰 속 카드는 `Phone`의 `swipes` 프레임에 손가락이 톡 누르면 바로 바뀐다(미끄러지는 넘김은 제품에 없다). 장면 사이 편집 전환은 그대로 쓴다.
 - `npm run check:terms`(`scripts/check-terms.mjs`)는 예전 문구(6구간 이름, 예전 도장, 구간 문구, `전국 N등`, `상위 N%`, 입버릇·따옴표 낱말 칩, 예전 R6 별명, 프론트 테스트 픽스처에만 있는 유형 이름)가 `src/`나 `posts/`에 있으면 줄 번호와 함께 출력하고 종료 코드 1로 끝난다. `src/data.ts`의 유형 7개(이름·선물·한 줄)가 `JudgmentType.kt`와 다를 때도 실패한다. `npm run render`는 이 검사를 먼저 돌리고, 실패하면 렌더하지 않는다.
 
 ## 브랜드 소스
@@ -101,7 +105,7 @@ npm run previews                    # 본편마다 GIF 미리보기(previews/)�
 | 로고 | `산타컷✳` 워드마크 | `frontend/src/app/page.tsx`의 `toon-logo` |
 | 일러스트 | 굴뚝에 낀 산타 | `frontend/src/components/stuck-santa.tsx`를 `src/components.tsx`의 `Santa`로 옮김 |
 | 결과 화면 판정 패널 | 휴대폰 첫 화면, 릴스 장면의 판정 패널(`GiftVerdict`, `VerdictCard`) | `frontend/src/components/flow/result-extras.tsx`의 `GiftVerdict`와 `result-polish.css`의 `.flow-gift-verdict*`를 `src/ProductScreen.tsx`로 옮김. 데이터는 예시 |
-| 판정 카드 | 휴대폰을 넘긴 화면(`JudgmentPage`) | `frontend/src/components/flow/judgment-cards.tsx`의 `JudgmentFace`와 `.flow-judge-*`. 카드 순서·필드는 `docs/design/recap-judgment-deck.md` |
+| 판정 카드 | 휴대폰을 톡 누른 다음 화면(`JudgmentPage`) | `frontend/src/components/flow/judgment-cards.tsx`의 `JudgmentFace`와 `.flow-judge-*`. 카드 순서·필드는 `docs/design/recap-judgment-deck.md` |
 | 결론 카드 공유 이미지 | 9:16 판정서(`ConclusionPoster`) | `result-extras.tsx`의 `ConclusionPoster`와 `.flow-conclusion-poster*` |
 | 판정 유형 | 유형 이름·선물·한 줄 | `backend/.../domain/roast/model/JudgmentType.kt`, 선물 꾸밈말은 `GiftName.kt`. `src/data.ts`에 옮겨 두고 `check:terms`가 대조 |
 
@@ -120,7 +124,7 @@ npm run previews                    # 본편마다 GIF 미리보기(previews/)�
 
 ## 저장소 용량
 
-`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. R1~R9와 R4 변형은 CRF 25로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-12-17 기준 합계는 약 30.6MiB(du 31M)이고, 그중 춤 릴스 R10·R11(CRF 20)이 약 10.1MB라 한도를 조금 넘는다. 줄이려면 춤 릴스를 CRF 23으로 다시 렌더한다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다. GitHub 갤러리용 GIF 미리보기(`previews/`, 216px·6fps·소리 없음)는 한 편에 0.4~0.6MB, 모두 약 5MB이고 이 한도와 따로 센다. 렌더를 바꾸면 `npm run previews`로 함께 다시 만든다.
+`renders/`에서 git에 올라가는 파일은 30MB 이하로 유지한다. 그래서 티저 MP4와 티저 커버는 `.gitignore`로 빼고, 본편·커버·그리드 커버만 올린다. R1~R9와 R4 변형은 CRF 25로 인코딩한다(`scripts/shared.mjs`의 `crf`). 2026-12-18 기준 합계는 약 25.7MiB(26.9MB)이고, 그중 춤 릴스 R10·R11(CRF 25)이 약 5.1MB다. 새 릴스를 더할 때도 `git ls-files gtm/feed/renders | xargs du -ch`로 합계를 확인한다. GitHub 갤러리용 GIF 미리보기(`previews/`, 216px·6fps·소리 없음)는 한 편에 0.4~0.6MB, 모두 약 5MB이고 이 한도와 따로 센다. 렌더를 바꾸면 `npm run previews`로 함께 다시 만든다.
 
 ## 파일 구성
 

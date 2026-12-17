@@ -17,11 +17,11 @@ const { starts, total } = timeline(D);
 export const NICE_NAUGHTY_FRAMES = total;
 const SWIPE = 62;
 
-const NICE: JCard[] = [
+export const NICE: JCard[] = [
   { kind: "NICE_TOP", ordinal: 1, label: "약속발사상", chip: "약속 제안 19번", quote: "토요일 7시 강남역 ㄱ? 내가 예약할게", sentAt: "3월 16일 13:56", line: "거절은 받아 본 적 없다. 받아 줄 사람이 없었을 뿐." },
   { kind: "NICE_TOP", ordinal: 2, label: "생일 알람상", chip: "생일 축하 1등 12번", quote: "생일 축하해!! 케이크는 내가 쏜다", sentAt: "5월 2일 00:01", line: "자정 땡 하면 축하부터, 알람보다 정확했다." },
 ];
-const NAUGHTY: JCard[] = [
+export const NAUGHTY: JCard[] = [
   { kind: "NAUGHTY_TOP", ordinal: 1, label: "읽씹장인상", chip: "하루 넘긴 답장 23번", quote: "아 미안 지금 봤어 내일 답할게", sentAt: "8월 2일 02:24", line: "'지금 봤어'가 23번. 산타도 지금 봤다." },
   { kind: "NAUGHTY_TOP", ordinal: 2, label: "벌금 선언상", chip: "약속 지각 7번", quote: "늦으면 벌금 만 원", sentAt: "7월 14일 21:04", line: "벌금 얘기 꺼낸 사람이 다음 날 20분 늦었다." },
 ];
