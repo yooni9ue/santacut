@@ -25,7 +25,7 @@ import java.math.BigDecimal
  * @property scoreText 총점 표시("73.73")
  * @property shareText 서버가 고정한 공유 문구. 등급마다 다르고 총점 표시가 들어간다. 둘이 나눈 대화면 단톡방 대신 갠톡이라 쓴다.
  * @property top 모든 카드 상단 바 값(순위, 상위 비율)
- * @property cards 카드 덱(순서 고정, index는 0부터). 작가 문장을 기다리는 동안([recapPending])은 숫자·기록 카드만이다([RecapCards.pendingPart]).
+ * @property cards 카드 덱(순서 고정, index는 0부터). 작가 문장을 기다리는 동안([recapPending])은 심판 덱이면 판정 카드 한 장, 덱 2판이면 숫자·기록 카드만이다([RecapCards.pendingPart]).
  * @property recapPending 작가 문장(카드)을 기다리는 중인지. 참이면 덱이 아직 앞부분뿐이라 다시 조회한다.
  * @property report 장문 보고서. 아직 쓰는 중이거나, 보고서 호출이 꺼졌거나 실패·탈락했거나, 이 기능 전 결과면 null이다(카드로 보여 준다).
  * @property reportPending 장문 보고서를 기다리는 중인지([com.santacut.domain.roast.model.Roast.RECAP_WAIT] 안에서만 참). 덱은 줄이지 않고 다시 조회만 하게 한다.

@@ -46,20 +46,21 @@ data class RecapCards(val values: List<RecapCard>, val pair: Boolean = false) {
         RecapDeckCards(values.map { card -> card.toDeckCard(top, scoreText).let { deck -> if (pair) RecapPartnerNotes.publicOf(deck) else deck } })
 
     /**
-     * 작가 문장을 기다리는 동안 보여 줄 앞부분. 서버 집계로만 만든 숫자·기록 카드만 남겨, 대체 문장이 완성본처럼 보이지 않게 한다.
-     * 숫자·기록 카드가 하나도 없으면(조서 집계 없음) 빈 덱 대신 점수와 컷 표를 싣는 판정 카드 한 장을 남긴다. index는 0부터 다시 매긴다.
+     * 작가 문장을 기다리는 동안 보여 줄 앞부분. 대체 문장이 완성본처럼 보이지 않게 작가 문장이 든 카드를 뺀다. index는 0부터 다시 매긴다.
+     * 심판 덱(3판)은 판정 카드 한 장만 남긴다(판정 패널의 등수·판정 재료). 2026-12-18 오너 신고 "옛 리캡 덱이 잠깐 보였다가 개선된 게 나옴":
+     * 착한 짓·나쁜 짓 카드만 빼고 나머지를 보내면 판정 → 점수 계산서 → 방 칭호…로 시작하는 덱(착한 짓·나쁜 짓 순서 전 모양)이 먼저 보였다가
+     * 완성되면 착한 짓 1위가 맨 앞에 끼어들었다. 프론트는 이 동안 카드 대신 쓰는 중 자리만 그린다.
+     * 덱 2판은 서버 집계로만 만든 숫자·기록 카드만 남기고, 그것도 없으면(조서 집계 없음) 빈 덱 대신 점수와 컷 표를 싣는 판정 카드 한 장을 남긴다.
      */
     fun pendingPart(): RecapCards {
-        val head = values.filter { card -> card.kind in SERVER_KINDS }.ifEmpty { values.filter { card -> card.kind == RecapCardKind.VERDICT } }
+        val judgment = values.filter { card -> card.kind == RecapCardKind.JUDGMENT }
+        val head = judgment.ifEmpty { values.filter { card -> card.kind in LEGACY_SERVER_KINDS }.ifEmpty { values.filter { card -> card.kind == RecapCardKind.VERDICT } } }
         return RecapCards(head.mapIndexed { index, card -> card.at(index) }, pair)
     }
 
     companion object {
-        /** 작가 문장 없이 서버 집계로만 만드는 카드 종류. 심판 덱(3판)은 착한 짓·나쁜 짓 대표 카드만 작가 문장을 기다린다. */
-        private val SERVER_KINDS = setOf(
-            RecapCardKind.NUMBERS, RecapCardKind.STAT, RecapCardKind.JUDGMENT, RecapCardKind.SCORE_BREAKDOWN, RecapCardKind.ROOM_TITLES, RecapCardKind.SCENE_OF_YEAR,
-            RecapCardKind.ACTIVITY, RecapCardKind.RELATION, RecapCardKind.GIFT_SENTENCE, RecapCardKind.SHARE_SUMMARY, RecapCardKind.GROUP_TABLE,
-        )
+        /** 덱 2판에서 작가 문장 없이 서버 집계로만 만드는 카드 종류. */
+        private val LEGACY_SERVER_KINDS = setOf(RecapCardKind.NUMBERS, RecapCardKind.STAT)
 
         /** 덱 장수 상한. 기록 카드는 이 안에 남는 자리만큼만 싣는다. */
         const val MAX_DECK_CARDS = 18
