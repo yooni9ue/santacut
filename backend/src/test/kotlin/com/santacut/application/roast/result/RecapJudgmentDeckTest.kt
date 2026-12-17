@@ -52,6 +52,24 @@ class RecapJudgmentDeckTest {
     }
 
     @Test
+    fun `근거 카드가 쪽마다 한 장뿐이어도 항목 점수 카드로 채워 착한 짓 나쁜 짓이 늘 두 장씩이다`() {
+        val kinds = resultOf(GIFT, evidence = listOf(EVIDENCE[0], EVIDENCE[2])).cards.values.map(RecapCard::kind)
+        assertEquals(listOf(RecapCardKind.NICE_TOP, RecapCardKind.NICE_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.NAUGHTY_TOP, RecapCardKind.JUDGMENT), kinds.take(5))
+    }
+
+    @Test
+    fun `근거 카드가 하나도 없어도 착한 짓은 높은 항목 나쁜 짓은 낮은 항목으로 두 장씩이고 항목이 겹치지 않는다`() {
+        for (score in listOf(GIFT, COAL)) {
+            val sides = resultOf(score, evidence = emptyList()).cards.values.filterIsInstance<RecapSideTopCard>()
+            assertEquals(2, sides.count { card -> card.kind == RecapCardKind.NICE_TOP })
+            assertEquals(2, sides.count { card -> card.kind == RecapCardKind.NAUGHTY_TOP })
+            val chips = sides.mapNotNull(RecapSideTopCard::chipText)
+            assertEquals(4, chips.map { chip -> chip.substringBefore(" 점수") }.distinct().size, chips.toString())
+            assertTrue(sides.all { card -> card.label.isNotBlank() && card.line.spicy.isNotBlank() })
+        }
+    }
+
+    @Test
     fun `카드 숫자는 조서 집계와 평가 값 그대로다`() {
         val cards = resultOf(GIFT).cards.values
         val judgment = assertNotNull(stats.judgment)
@@ -194,13 +212,14 @@ class RecapJudgmentDeckTest {
         pending: Boolean = false,
         dossier: DossierStats? = stats,
         components: String? = null,
+        evidence: List<RoastEvidence> = EVIDENCE,
     ): RecapResult {
         val components = components ?: if (lowConfidence != null) EXCLUDED_DIMENSIONS else if (hundredths >= GiftVerdict.CUT_HUNDREDTHS) GIFT_DIMENSIONS else COAL_DIMENSIONS
         val assessment = Assessment("me", "me", DataSource.KAKAO, hundredths, "판정", "한마디", components, AT, 6, lowConfidence, 50, 2, null, null)
         val gift = GiftVerdict(hundredths)
         val snapshot = ResultSnapshot("s", "me", "me", RANK, RANK, ETA, AT)
         val profile = ResultProfile.of(assessment, snapshot, ResultPopulation.of(Assessments(listOf(assessment))), PARTICIPANTS)
-        val content = RoastContent.fallbackOf(gift, fallback).copy(evidence = RoastEvidences(EVIDENCE))
+        val content = RoastContent.fallbackOf(gift, fallback).copy(evidence = RoastEvidences(evidence))
         return RecapResult.of(
             assessment, snapshot, profile, content.forDeck(gift, assessment.dimensionScores(), fallback), null, null, fallback,
             recapPending = pending, dossier = dossier,
