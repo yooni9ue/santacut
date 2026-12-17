@@ -95,6 +95,8 @@ AdSense는 "고유하고 쓸모 있는 콘텐츠"가 있는 사이트만 승인�
 
 ### 2-4. 준비 완료 확인
 
+> 2026-12-18: `/privacy`, `/terms`, `/about`, `/guide`, `/faq`, 푸터 링크, `robots.txt`·`sitemap.xml`을 `feat/adsense-pages` 브랜치에서 만들었다. 운영에 배포되기 전까지 1절 표는 그대로 404다. 배포 전에 `frontend/src/lib/site.ts`의 문의 메일을 넣고 법률 검토를 받는다.
+
 - [ ] 1절의 확인 명령에서 `/privacy`, `/terms`, `/about`, `/guide`, `/faq`가 모두 `200`이다(`/ads.txt`는 3단계에서 만든다).
 - [ ] 휴대폰으로 열어서 깨진 화면이나 "준비 중" 같은 빈 페이지가 없다.
 
