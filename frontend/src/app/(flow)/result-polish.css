@@ -403,6 +403,14 @@
 .flow-judge-card.is-judgment.is-coal .flow-recap-card-top span, .flow-judge-card.is-share-summary.is-coal .flow-recap-card-top span { color: #f6f3ea; }
 .flow-judge-card.is-judgment.is-coal .flow-recap-card-bottom, .flow-judge-card.is-share-summary.is-coal .flow-recap-card-bottom { border-top-color: #ffffff2e; background: #0000002e; color: #ffffffb3; }
 .flow-judge-card.is-judgment.is-coal .flow-recap-kicker, .flow-judge-card.is-share-summary.is-coal .flow-recap-kicker { color: #ffd166; }
+/* 나쁜 짓 카드는 검은 배경으로 착한 짓(크림)과 대비한다(2026-12-18 오너 요구). */
+.flow-judge-card.is-naughty-top { background: #161514; border-color: #161514; color: #f6f3ea; }
+.flow-judge-card.is-naughty-top .flow-recap-card-top span { color: #f6f3ea; }
+.flow-judge-card.is-naughty-top .flow-recap-card-bottom { border-top-color: #ffffff26; background: #0b0b0a; color: #ffffffb3; }
+.flow-judge-card.is-naughty-top .flow-judge-title { color: #fff; }
+.flow-judge-card.is-naughty-top .flow-judge-big b { color: #ff7a6e; }
+.flow-judge-card.is-naughty-top .flow-judge-line { color: #e9e6df; }
+.flow-judge-card.is-naughty-top .flow-judge-quote { background: #fff; color: #161514; box-shadow: none; }
 .flow-judge-copy { gap: 8px; justify-content: center; min-height: 0; }
 .flow-judge-copy > * { margin: 0 !important; }
 .flow-judge-eyebrow { font-size: 13px; font-weight: 700; color: inherit; opacity: .8; }

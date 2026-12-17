@@ -3,6 +3,7 @@ package com.santacut.application.roast.result
 import com.santacut.domain.analysis.model.Assessment
 import com.santacut.domain.analysis.model.GiftVerdict
 import com.santacut.domain.analysis.model.LowConfidenceDimensions
+import com.santacut.domain.analysis.model.ScoreComponents
 import com.santacut.domain.analysis.model.ScoreDimension
 import com.santacut.domain.dossier.model.DossierStats
 import com.santacut.domain.dossier.model.JudgmentStats
@@ -18,9 +19,10 @@ import java.math.RoundingMode
 /**
  * 심판 덱(리캡 덱 3판, `docs/design/recap-judgment-deck.md`)의 순서와 값. 착한 짓 → 나쁜 짓 → 판정 → 점수 내역 → 방 칭호 → 장면 → 활동 → 단짝 → 선고 → 요약 → 단체 판정표 순이다.
  * 카드의 숫자는 모두 서버가 원본 파일에서 센 값(조서 집계, 평가의 항목 점수)이고, 판정 유형·선물·문구는 규칙과 고정 틀로 정해 같은 입력이면 늘 같은 덱이다.
- * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가, 착한 짓·나쁜 짓 근거가 없으면 그 쪽 카드가,
+ * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가,
  * 표시한 항목 점수로 다시 계산한 값이 총점과 다르면(정밀 값으로 총점을 낸 옛 평가) 점수 내역 카드가 빠진다.
  * 착한 짓·나쁜 짓은 덱 2판([RecapCards])이 검증·정리한 근거 카드에서 각각 앞 두 장을 옮겨 덱 맨 앞에 둔다(2026-12-17 오너 요구 "착한 짓 나쁜 짓이 제일 첫 순서, 각각 2개씩").
+ * 근거 카드가 두 장보다 적은 쪽은 평가의 항목 점수 카드로 채워 쪽마다 늘 두 장이다([filledSide]).
  */
 object RecapJudgmentDeck {
     const val VERSION = 3
@@ -33,6 +35,7 @@ object RecapJudgmentDeck {
     private const val GROUP_BASIS = "본인 줄은 실제 채점 점수예요. 다른 사람 줄은 말을 채점하지 않고, 서버가 센 말풍선 지분·대화 연 비율·답장 속도·새벽 비율로 낸 규칙 기반 간이 판정이에요."
     private val DIGITS = Regex("\\d+")
     private const val SIDE_PAGES = 2
+    private const val DIMENSION_CHIP = " 점수"
 
     /**
      * 판정 [gift], 최신 평가 [latest], 조서 집계 [stats], 덱 2판 [legacy](대표 근거와 도착 표시를 옮긴다), 순위 [top]으로 덱을 만든다. index는 0부터다.
@@ -43,8 +46,12 @@ object RecapJudgmentDeck {
         val type = self?.let { found -> JudgmentType.of(found, judgment.speakers) } ?: fallbackType(stats)
         val verdictWord = if (gift.passed) NICE else NAUGHTY
         val evidence = legacy.values.filterIsInstance<RecapEvidenceCard>()
-        val nice = evidence.filter { card -> card.side == RecapSide.NICE }.mapNotNull { card -> sideTopOf(card, RecapCardKind.NICE_TOP) }.take(SIDE_PAGES)
-        val naughty = evidence.filter { card -> card.side == RecapSide.NAUGHTY }.mapNotNull { card -> sideTopOf(card, RecapCardKind.NAUGHTY_TOP) }.take(SIDE_PAGES)
+        val scores = latest.dimensionScores()
+        val ranked = scores.rankedDimensions()
+        val niceShown = evidence.filter { card -> card.side == RecapSide.NICE }.mapNotNull { card -> sideTopOf(card, RecapCardKind.NICE_TOP) }.take(SIDE_PAGES)
+        val naughtyShown = evidence.filter { card -> card.side == RecapSide.NAUGHTY }.mapNotNull { card -> sideTopOf(card, RecapCardKind.NAUGHTY_TOP) }.take(SIDE_PAGES)
+        val nice = filledSide(niceShown, RecapCardKind.NICE_TOP, ranked, scores, naughtyShown.flatMap(::dimensionsOf).toSet())
+        val naughty = filledSide(naughtyShown, RecapCardKind.NAUGHTY_TOP, ranked.reversed(), scores, nice.flatMap(::dimensionsOf).toSet())
         val deliveryLabel = legacy.values.filterIsInstance<RecapVerdictCard>().firstOrNull()?.deliveryLabel?.takeIf { gift.passed }
         val titles = if (judgment != null && self != null) titlesOf(self, judgment) else null
         val giftName = GiftName.of(gift.hundredths, gift.passed, type)
@@ -79,6 +86,32 @@ object RecapJudgmentDeck {
     private fun rankLabelOf(top: RecapTopResult, stats: DossierStats): String {
         val room = stats.room ?: return top.judgmentLabel()
         return "${top.judgmentLabel()} · 방 ${room.memberCount}명 중 말풍선 ${room.selfRank}등"
+    }
+
+    /**
+     * 착한 짓·나쁜 짓 카드 [shown]이 [SIDE_PAGES]장보다 적으면 항목 점수 카드로 채운다(2026-12-18 오너 요구 "착한 짓 나쁜 짓 2장씩은 무조건 필수").
+     * 항목은 [order] 순(착한 짓은 점수 높은 순, 나쁜 짓은 낮은 순)으로 고르고, 이미 다른 카드가 쓴 항목 [taken]과 이 쪽 카드가 쓴 항목은 건너뛴다.
+     * 항목이 네 개라 두 쪽 모두 두 장을 채울 수 있다.
+     */
+    private fun filledSide(shown: List<RecapSideTopCard>, kind: RecapCardKind, order: List<ScoreDimension>, scores: ScoreComponents, taken: Set<ScoreDimension>): List<RecapSideTopCard> {
+        val used = taken + shown.flatMap(::dimensionsOf)
+        val fills = order.filterNot { dimension -> dimension in used }.take((SIDE_PAGES - shown.size).coerceAtLeast(0)).map { dimension -> dimensionCard(dimension, kind, scores) }
+        return shown + fills
+    }
+
+    /** 칩이 항목 점수(`공감 점수 90점`)인 카드가 쓴 항목. */
+    private fun dimensionsOf(card: RecapSideTopCard): List<ScoreDimension> =
+        ScoreDimension.entries.filter { dimension -> card.chipText?.startsWith(dimension.label + DIMENSION_CHIP) == true }
+
+    /** 항목 점수로 만든 착한 짓·나쁜 짓 카드. 숫자는 평가에 저장한 항목 점수를 반올림한 값이다. */
+    private fun dimensionCard(dimension: ScoreDimension, kind: RecapCardKind, scores: ScoreComponents): RecapSideTopCard {
+        val points = scores.scoreOf(dimension).setScale(0, RoundingMode.HALF_UP).toPlainString()
+        val chip = "${dimension.label}$DIMENSION_CHIP ${points}점"
+        return if (kind == RecapCardKind.NICE_TOP) {
+            RecapSideTopCard(0, kind, "${dimension.label} 모범상", null, null, null, chip, RecapToneLine("$chip, 산타 장부에 착한 짓으로 적혔어", "${dimension.label} ${points}점, 이건 인정"))
+        } else {
+            RecapSideTopCard(0, kind, "${dimension.label} 보충상", null, null, null, chip, RecapToneLine("$chip, 산타 장부에 살짝 적혔어", "${dimension.label} ${points}점, 내년엔 좀 더 하자"))
+        }
     }
 
     /**
