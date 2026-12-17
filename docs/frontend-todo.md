@@ -197,7 +197,7 @@
 - [x] **AdSense 신청 준비: 글 페이지 5개, 푸터 링크, robots·sitemap**(2026-12-18, [GTM 09](../gtm/09-adsense-application-runbook.md) 2단계, `feat/adsense-pages`)
   - 페이지: `/privacy`(개인정보 처리방침), `/terms`(이용약관), `/about`(소개), `/guide`(카카오톡 내보내기·올리기·결과 보기), `/faq`. `frontend/src/app/(docs)/`의 서버 컴포넌트라 정적으로 미리 렌더링되고, 자바스크립트 없이 본문이 HTML에 들어 있다.
   - 처리방침 6절 「광고와 분석 도구」는 런북 2-1 초안을 그대로 옮겼다(Google 광고 쿠키, `adssettings.google.com`, `aboutads.info`, GA4 차단 부가 기능, 국외 이전). 나머지 절(처리 항목, 보관 기간, Gemini 국외 이전, 공개 정보, 위탁, 삭제 요청, 안전 조치)은 `/review` 동의 문구, API 가이드 5·6.1절, 백엔드 설계 10.3절에서 가져왔다. **출시 전 법률 검토가 필요하다.**
-  - 문의 메일: `frontend/src/lib/site.ts`의 `SITE_CONTACT_EMAIL` 한 곳만 바꾸면 처리방침·약관·FAQ에 모두 들어간다. 지금 값은 자리표시자 `__CONTACT_EMAIL__`이다.
+  - 문의 메일: `frontend/src/lib/site.ts`의 `SITE_CONTACT_EMAIL` 한 곳만 바꾸면 처리방침·약관·FAQ에 모두 들어간다. 운영 문의 메일로 정했다(2026-12-18 오너 지정).
   - 결과 삭제: 프론트에 삭제 화면이 없어 FAQ와 처리방침은 "문의 메일로 닉네임과 함께 요청"으로 안내한다. 삭제 화면(`DELETE /v1/me`)이 생기면 두 페이지 문구를 바꾼다.
   - 서비스 종료 뒤 파기: 약관·처리방침은 "12/31 종료 뒤 참가 정보·결과를 지체 없이 파기"로 적었다. 백엔드에 자동 파기 작업은 없으니 운영자가 종료 뒤 직접 지워야 한다(백업은 최대 21일 뒤 자동 삭제).
   - 푸터: `SiteLinks`(`frontend/src/components/site-footer.tsx`)를 랜딩 `toon-footer`, 흐름 화면 공통 `FlowFrame`(안내 문구 아래), 글 페이지에 붙였다. 기존 화면은 링크만 더했다.

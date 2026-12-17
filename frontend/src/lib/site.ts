@@ -2,7 +2,7 @@
 export const SITE_URL = "https://santacut.me";
 
 /** Service contact address shown on /privacy, /terms and /faq. Replace before release. */
-export const SITE_CONTACT_EMAIL = "__CONTACT_EMAIL__";
+export const SITE_CONTACT_EMAIL = "fkanwm@gmail.com";
 
 /** Text pages linked from every footer and listed in sitemap.xml. */
 export const SITE_PAGES = [
