@@ -1,7 +1,7 @@
 import React from "react";
 import { interpolate, useCurrentFrame } from "remotion";
 import { C } from "./brand";
-import { clamp, Coal, Gift, Santa, Stamp, usePop } from "./components";
+import { clamp, Santa, Stamp, usePop } from "./components";
 import { CUT, cutGap, gift, giftName, num, orderLabel, Person, rankLabel, typeLine, verdictWord } from "./data";
 
 // 지금 제품 화면(main)의 생김새를 Remotion으로 옮긴 근사치. 데이터는 지어낸 예시다.
@@ -107,6 +107,14 @@ const VerdictStamp: React.FC<{ g: boolean }> = ({ g }) => (
   <span style={{ padding: `${3 * kc}px ${8 * kc}px`, border: "2px solid currentColor", borderRadius: 6 * kc, fontSize: 12 * kc, fontWeight: 900, transform: "rotate(-6deg)", color: g ? "#2f7d4a" : "#ff8a65", whiteSpace: "nowrap" }}>{g ? "선물 명단 등재" : "석탄 배송 확정"}</span>
 );
 
+// 착한 짓·나쁜 짓 표식(제품 recap-cards.tsx SideMark: 리본 / 석탄 덩이)
+const SideMark: React.FC<{ side: "NICE" | "NAUGHTY"; size: number }> = ({ side, size }) =>
+  side === "NICE" ? (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none"><path d="M8 7C5 6.6 3 5.4 3 3.7 3 2.7 3.8 2 4.6 2 6.6 2 8 5 8 7Zm0 0c3-.4 5-1.6 5-3.3C13 2.7 12.2 2 11.4 2 9.4 2 8 5 8 7Zm0 0-3 7m3-7 3 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  ) : (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none"><path d="M2 13c.6-2.6 2.4-4 4.4-4 1-1.8 3.8-2.1 5.2-.4 2 0 3.4 1.8 3 4.4Z" fill="currentColor" /><path d="M5 9c.3-1.8 1.7-2.8 3.3-2.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+  );
+
 const Body: React.FC<{ card: JCard; dark: boolean }> = ({ card, dark }) => {
   switch (card.kind) {
     case "JUDGMENT": {
@@ -130,21 +138,24 @@ const Body: React.FC<{ card: JCard; dark: boolean }> = ({ card, dark }) => {
       );
     }
     case "NICE_TOP":
-    case "NAUGHTY_TOP":
+    case "NAUGHTY_TOP": {
+      // 나쁜 짓 카드는 검은 바탕(.flow-judge-card.is-naughty-top): 제목 흰색, 큰 숫자 #ff7a6e, 한 줄 #e9e6df, 말풍선은 흰 바탕·그림자 없음.
+      const naughty = card.kind === "NAUGHTY_TOP";
       return (
         <>
-          <h3 style={{ margin: 0, fontSize: 22 * kc, fontWeight: 900, lineHeight: 1.2, letterSpacing: "-0.03em" }}>{card.label}</h3>
-          <Big value={card.chip} />
-          <figure style={{ margin: 0, padding: `${10 * kc}px ${12 * kc}px`, border: "1px solid #efdfd9", borderRadius: `${14 * kc}px ${14 * kc}px ${14 * kc}px ${4 * kc}px`, background: "#fdf6f3", color: INK }}>
+          <h3 style={{ margin: 0, fontSize: 22 * kc, fontWeight: 900, lineHeight: 1.2, letterSpacing: "-0.03em", color: naughty ? "#fff" : undefined }}>{card.label}</h3>
+          <Big value={card.chip} color={naughty ? "#ff7a6e" : undefined} />
+          <figure style={{ margin: 0, padding: `${10 * kc}px ${12 * kc}px`, borderRadius: `${14 * kc}px ${14 * kc}px ${14 * kc}px ${4 * kc}px`, background: "#fff", color: naughty ? "#161514" : INK, boxShadow: naughty ? "none" : `0 ${1 * kc}px 0 #31231d22` }}>
             <blockquote style={{ margin: 0, fontSize: 15 * kc, fontWeight: 700, lineHeight: 1.4, wordBreak: "keep-all" }}>{card.quote}</blockquote>
             <figcaption style={{ display: "flex", gap: 8 * kc, marginTop: 6 * kc, fontSize: 11 * kc, color: "#62625b" }}>
               <span>본인</span>
               <span>{card.sentAt}</span>
             </figcaption>
           </figure>
-          <p style={lineStyle}>{card.line}</p>
+          <p style={{ ...lineStyle, color: naughty ? "#e9e6df" : undefined }}>{card.line}</p>
         </>
       );
+    }
     case "SCORE_BREAKDOWN": {
       const total = card.items.reduce((s, it) => s + (it.score * it.weight) / 100, 0);
       return (
@@ -236,43 +247,60 @@ const Body: React.FC<{ card: JCard; dark: boolean }> = ({ card, dark }) => {
 };
 
 /** 판정 카드 한 장(폰 화면 크기) */
+// 카드 바탕(result-polish.css): 기본 크림 #fffaf0, 석탄 판정 카드 #2a2927, 나쁜 짓 카드 검정 #161514.
 export const JudgmentPage: React.FC<{ card: JCard }> = ({ card }) => {
-  const dark = card.kind === "JUDGMENT" && !gift(card.p);
+  const coal = card.kind === "JUDGMENT" && !gift(card.p);
+  const naughty = card.kind === "NAUGHTY_TOP";
+  const dark = coal || naughty;
   const side = card.kind === "NICE_TOP" ? "NICE" : card.kind === "NAUGHTY_TOP" ? "NAUGHTY" : null;
   const name = side && "ordinal" in card ? `${KIND_NAME[card.kind]} ${card.ordinal}위` : KIND_NAME[card.kind];
+  const bg = naughty ? "#161514" : coal ? "#2a2927" : "#fffaf0";
+  const tag = <span style={{ marginLeft: "auto", fontSize: 10 * kc, fontWeight: 800, color: dark ? "#d7d3cf" : "#77716d", border: `1px solid ${dark ? "#777" : "#d9d4cf"}`, borderRadius: 999, padding: `${1 * kc}px ${7 * kc}px` }}>예시</span>;
   return (
-    <div style={{ width: SCREEN_W, height: SCREEN_H, boxSizing: "border-box", display: "flex", flexDirection: "column", padding: `${30 * kc}px ${20 * kc}px 0`, background: dark ? "#30302f" : "#fffdfb", color: dark ? "#fff" : "#292725", flex: "0 0 auto" }}>
+    <div style={{ width: SCREEN_W, height: SCREEN_H, boxSizing: "border-box", display: "flex", flexDirection: "column", padding: `${30 * kc}px ${20 * kc}px 0`, background: bg, color: dark ? "#f6f3ea" : "#292725", flex: "0 0 auto" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: 13 * kc, fontWeight: 900, letterSpacing: -0.5 }}>산타컷</span>
-        <span style={{ fontSize: 12 * kc, fontWeight: 700, color: dark ? "#fff" : "#77716d" }}>{card.kind === "GROUP_TABLE" ? "santacut.me ✳" : "산타 심판 2026"}</span>
+        <span style={{ fontSize: 12 * kc, fontWeight: 700, color: dark ? "#f6f3ea" : "#77716d" }}>{card.kind === "GROUP_TABLE" ? "santacut.me ✳" : "산타 심판 2026"}</span>
       </div>
-      <p style={{ margin: `${14 * kc}px 0 0`, display: "flex", alignItems: "center", gap: 5 * kc, color: dark ? "#f2d9d5" : RED, fontSize: 13 * kc, fontWeight: 800 }}>
-        {side === "NICE" ? <Gift size={16 * kc} /> : side === "NAUGHTY" ? <Coal size={16 * kc} /> : null}
-        {name}
-        <span style={{ marginLeft: "auto", fontSize: 10 * kc, fontWeight: 800, color: dark ? "#d7d3cf" : "#77716d", border: `1px solid ${dark ? "#777" : "#d9d4cf"}`, borderRadius: 999, padding: `${1 * kc}px ${7 * kc}px` }}>예시</span>
-      </p>
+      {side ? (
+        // 착한 짓은 빨간 알약(.flow-recap-side.is-nice), 나쁜 짓은 흰 테두리 알약을 -4도 기울임(.is-naughty)
+        <div style={{ margin: `${14 * kc}px 0 0`, display: "flex", alignItems: "center" }}>
+          <p style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 * kc, padding: `${5 * kc}px ${11 * kc}px ${5 * kc}px ${9 * kc}px`, border: `${2 * kc}px solid ${naughty ? "#fff" : "#d9362b"}`, borderRadius: 999, background: naughty ? "transparent" : "#d9362b", color: "#fff", fontSize: 13 * kc, fontWeight: 900, lineHeight: 1.25, transform: naughty ? "rotate(-4deg)" : "none", transformOrigin: "left center" }}>
+            <SideMark side={side} size={16 * kc} />
+            {name}
+          </p>
+          {tag}
+        </div>
+      ) : (
+        <p style={{ margin: `${14 * kc}px 0 0`, display: "flex", alignItems: "center", gap: 5 * kc, color: dark ? "#ffd166" : RED, fontSize: 13 * kc, fontWeight: 800 }}>
+          {name}
+          {tag}
+        </p>
+      )}
       <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", gap: 12 * kc, paddingBottom: 10 * kc }}>
         <Body card={card} dark={dark} />
       </div>
-      <p style={{ margin: `0 ${-20 * kc}px`, padding: 9 * kc, borderTop: `1px solid ${dark ? "#ffffff2e" : "#eee9e5"}`, background: dark ? "#0000002e" : "#fffdfb", color: dark ? "#ffffffb3" : "#8c8580", textAlign: "center", fontSize: 8 * kc, letterSpacing: "0.13em" }}>SANTA CUT · 착한 아이·나쁜 아이 심판 2026</p>
+      <p style={{ margin: `0 ${-20 * kc}px`, padding: 9 * kc, borderTop: `1px solid ${naughty ? "#ffffff26" : coal ? "#ffffff2e" : "#eee9e5"}`, background: naughty ? "#0b0b0a" : coal ? "#0000002e" : bg, color: dark ? "#ffffffb3" : "#8c8580", textAlign: "center", fontSize: 8 * kc, letterSpacing: "0.13em" }}>SANTA CUT · 착한 아이·나쁜 아이 심판 2026</p>
     </div>
   );
 };
 
 // ---------------------------------------------------------------- 휴대폰 틀
-/** pages를 옆으로 넘겨 보여 주는 휴대폰. swipes[i] 프레임에 i+1번째 화면으로 넘어간다. */
+/** pages를 차례로 보여 주는 휴대폰. swipes[i] 프레임에 손가락이 오른쪽을 톡 누르고 i+1번째 화면으로 바로 바뀐다.
+ * 제품 심판 덱은 카드 넘김·뒤집기 움직임 없이 즉시 바뀌므로(judgment-cards.tsx "no reveal motion") 미끄러지는 동작을 넣지 않는다. */
 export const Phone: React.FC<{ pages: React.ReactNode[]; swipes?: number[]; delay?: number; tilt?: number }> = ({ pages, swipes = [], delay = 0, tilt = -2 }) => {
   const frame = useCurrentFrame();
   const enter = interpolate(frame, [delay, delay + 14], [500, 0], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) });
-  const x = swipes.reduce((acc, at) => acc - interpolate(frame, [at, at + 10], [0, SCREEN_W], { ...clamp, easing: (t) => t * t * (3 - 2 * t) }), 0);
-  const swipe = swipes.find((at) => frame >= at - 6 && frame <= at + 10);
-  const tx = swipe === undefined ? 0 : interpolate(frame, [swipe - 6, swipe + 10], [420, 120], clamp);
+  const x = -SCREEN_W * swipes.filter((at) => frame >= at).length;
+  const swipe = swipes.find((at) => frame >= at - 5 && frame < at + 5);
+  const tapScale = swipe === undefined ? 0 : interpolate(frame, [swipe - 5, swipe, swipe + 5], [1.3, 0.85, 1.15], clamp);
+  const tx = 400;
   return (
     <div style={{ width: SCREEN_W + 40, height: SCREEN_H + 66, boxSizing: "border-box", borderRadius: 64, background: "#1d1d1d", padding: "33px 20px", boxShadow: "0 30px 60px rgba(0,0,0,.18)", transform: `translateY(${enter}px) rotate(${tilt}deg)`, position: "relative" }}>
       <div style={{ position: "absolute", top: 12, left: "50%", width: 120, height: 12, marginLeft: -60, borderRadius: 6, background: "#000" }} />
       <div style={{ width: SCREEN_W, height: SCREEN_H, borderRadius: 40, overflow: "hidden", position: "relative", background: "#f6f6f4" }}>
         <div style={{ display: "flex", transform: `translateX(${x}px)` }}>{pages}</div>
-        {swipe !== undefined ? <div style={{ position: "absolute", top: 600, left: tx, width: 70, height: 70, borderRadius: "50%", background: "rgba(36,36,36,.25)", border: "3px solid rgba(255,255,255,.8)" }} /> : null}
+        {swipe !== undefined ? <div style={{ position: "absolute", top: 600, left: tx, width: 70, height: 70, borderRadius: "50%", background: "rgba(36,36,36,.25)", border: "3px solid rgba(255,255,255,.8)", transform: `scale(${tapScale})` }} /> : null}
       </div>
     </div>
   );

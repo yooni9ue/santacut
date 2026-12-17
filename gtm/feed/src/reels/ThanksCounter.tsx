@@ -11,6 +11,7 @@ import { PEOPLE, typeLine } from "../data";
 // R7. POV: 산타가 내 새벽 메시지를 셌음. 카운터가 212에서 멈춘다(심판 덱 NAUGHTY_TOP 카드의 횟수).
 // 화자는 귤 47.80점 나쁜 아이(새벽 감성 올빼미, 참가자 1,284명 중 1,127등, src/data.ts PEOPLE.gyul). R3에 나오는 귤과 같은 사람이다.
 // 착한 짓 카드(NICE_TOP)도 함께 보여 준다: 새벽에 한 착한 짓 4번. 숫자는 서버가 센 값이라는 설정이다.
+// 제품 심판 덱 순서(착한 짓 1·2위 → 나쁜 짓 1·2위 → 산타의 판정)대로 착한 짓 1위 → 2위 → 나쁜 짓 1위(212번)에서 멈춘다.
 const GYUL = PEOPLE.gyul;
 const D = [60, 170, 140, 130, 110];
 const { starts, total } = timeline(D);
@@ -20,8 +21,9 @@ const NIGHT = 212;
 const NICE_COUNT = 4;
 
 const CARDS: JCard[] = [
-  { kind: "NAUGHTY_TOP", ordinal: 1, label: "새벽 야근상", chip: `새벽 메시지 ${NIGHT}번`, quote: "자? 아 다들 자는구나", sentAt: "11월 8일 03:12", line: "새벽 3시에 '자?'를 보내는 건 질문이 아니라 알람이다." },
   { kind: "NICE_TOP", ordinal: 1, label: "새벽 상담소상", chip: `새벽 고민 상담 ${NICE_COUNT}번`, quote: "괜찮아 내가 들어줄게", sentAt: "4월 21일 02:40", line: "잠은 안 잤지만 친구 고민은 다 들어 줬다." },
+  { kind: "NICE_TOP", ordinal: 2, label: "플레이리스트상", chip: "노래 추천 9번", quote: "이 노래 들어 봐", sentAt: "3월 4일 01:14", line: "추천은 성실했다. 시간이 새벽이었을 뿐." },
+  { kind: "NAUGHTY_TOP", ordinal: 1, label: "새벽 야근상", chip: `새벽 메시지 ${NIGHT}번`, quote: "자? 아 다들 자는구나", sentAt: "11월 8일 03:12", line: "새벽 3시에 '자?'를 보내는 건 질문이 아니라 알람이다." },
 ];
 
 const Hook: React.FC = () => {
@@ -96,7 +98,8 @@ const Scan: React.FC = () => {
   );
 };
 
-const SWIPE = 70;
+const TAP = 40; // 착한 짓 1위 → 2위
+const SWIPE = 72; // 착한 짓 2위 → 나쁜 짓 1위
 const Result: React.FC = () => (
   <Shake at={[SWIPE + 10]} power={10}>
     <div style={{ position: "absolute", top: 250, left: SAFE.side, right: SAFE.side, display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
@@ -104,7 +107,7 @@ const Result: React.FC = () => (
       <ExampleTag text="예시 화면" />
     </div>
     <div style={{ position: "absolute", top: 380, width: W, display: "flex", justifyContent: "center", transform: "scale(0.98)", transformOrigin: "center top" }}>
-      <Phone delay={0} swipes={[SWIPE]} pages={CARDS.map((c, i) => <JudgmentPage key={i} card={c} />)} />
+      <Phone delay={0} swipes={[TAP, SWIPE]} pages={CARDS.map((c, i) => <JudgmentPage key={i} card={c} />)} />
     </div>
   </Shake>
 );
@@ -154,6 +157,7 @@ export const ThanksCounter: React.FC<ReelProps> = ({ guides, teaser }) => {
         <Sfx key={`m${i}`} at={starts[1] + 8 + i * STEP} name={m.nice ? "ding" : "tick"} volume={0.55} />
       ))}
       <Sfx at={starts[1] + 8 + months.length * STEP} name="thud" volume={0.7} />
+      <Sfx at={starts[2] + TAP} name="flip" volume={0.6} />
       <Sfx at={starts[2] + SWIPE} name="flip" volume={0.8} />
       <Sfx at={starts[3] + 30} name="thud" volume={0.95} />
       <Sfx at={starts[3] + 34} name="fail" volume={0.45} />
