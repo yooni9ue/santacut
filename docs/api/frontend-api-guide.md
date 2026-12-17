@@ -407,21 +407,21 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 오너 지시(2026-12-15): 리캡은 연말 결산이 아니라 "선물을 받을 만큼 착한 아이였나, 나쁜 아이였나"를 가리는 심판이고, 모든 카드는 그 판정의 증거다. 계약은 [리캡 심판 덱 계약](../design/recap-judgment-deck.md)이고, 여기에는 화면이 읽는 순서와 필드, 화면이 응답을 다루는 규칙만 적는다. 구현 기준은 `frontend/src/lib/results.ts`의 `JudgmentCard`·`isJudgmentDeck`·`drawableRecap`과 `frontend/src/components/flow/judgment-cards.tsx`다.
 
-응답 최상위에 `deck_version`(number, 없을 수 있음)이 붙는다. `3`이면 `cards`가 아래 순서의 심판 덱이다. 카드는 10~12장이고, 재료가 없는 카드는 서버가 뺀다. 결과 화면에는 표지가 없고 판정 카드가 첫 장이다. 덱 위에 따로 두던 선물 판정 카드(`GiftVerdict`, #242·#243)는 판정 카드와 내용이 겹쳐 없앴다. 이 덱에서는 결과 화면에 카드 덱과 덱 아래 접힌 안내만 있다.
+응답 최상위에 `deck_version`(number, 없을 수 있음)이 붙는다. `3`이면 `cards`가 아래 순서의 심판 덱이다. 카드는 10~12장이고, 재료가 없는 카드는 서버가 뺀다. 결과 화면에는 표지가 없다. 2026-12-17부터 착한 짓 두 장·나쁜 짓 두 장이 맨 앞이고 판정 카드가 그다음이다. 등수 같은 판정 값은 첫 장이 아니라 `kind: "JUDGMENT"` 카드에서 읽는다. 카드를 넘길 때 애니메이션은 없다. 덱 위에 따로 두던 선물 판정 카드(`GiftVerdict`, #242·#243)는 판정 카드와 내용이 겹쳐 없앴다. 이 덱에서는 결과 화면에 카드 덱과 덱 아래 접힌 안내만 있다.
 
 | 순서 | `kind` | 화면 이름 | 핵심 숫자 | 필드 |
 | --- | --- | --- | --- | --- |
-| 1 | `JUDGMENT` | 산타의 판정 | 총점 | `gift_eligible`, `verdict_word`(`착한 아이`/`나쁜 아이`), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`*, `rank_label` |
-| 2 | `NICE_TOP` | 착한 짓 1위 | 근거 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`, `line`* |
-| 3 | `NAUGHTY_TOP` | 나쁜 짓 1위 | 근거 횟수 | `NICE_TOP`과 같다 |
-| 4 | `SCORE_BREAKDOWN` | 점수 계산서 | 총점 | `items[{name, score, weight, contribution}]`, `excluded[{name, reason}]`, `total`, `cut`, `cut_distance`, `formula` |
-| 5 | `ROOM_TITLES` | 방 안 칭호 | 방 안 순위 | `titles[{title, rank, of, value_text}]`, `headline` |
-| 6 | `SCENE_OF_YEAR` | 올해의 장면 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(3~6줄), `line`* |
-| 7 | `ACTIVITY` | 올해의 활동 | 가장 바쁜 달·시간대 | `big_value`, `big_label`, `months[{month, count}]`, `hours[{hour, count}]` |
-| 8 | `RELATION` | 올해의 단짝 | 주고받은 횟수 | `partner`(가린 라벨), `exchange_count`, `median_reply_minutes`, `line`* |
-| 9 | `GIFT_SENTENCE` | 최종 선고 | 도착 시각 | `gift_eligible`, `gift_name`(나쁜 아이면 `"석탄"`), `delivery_label`, `sentence_line`* |
-| 10 | `SHARE_SUMMARY` | 판결 요약 | 총점 | `verdict_word`, `type_title`, `headline_title`, `score_text`, `nice_label`, `naughty_label`, `delivery_label` |
-| 11 | `GROUP_TABLE` | 우리 방 판결표 | 방 인원 | `rows[{speaker, verdict_word, score_text, type_title, is_self}]`, `basis` |
+| 1~2 | `NICE_TOP` | 착한 짓 1·2위 | 근거 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`, `line`* |
+| 3~4 | `NAUGHTY_TOP` | 나쁜 짓 1·2위 | 근거 횟수 | `NICE_TOP`과 같다 |
+| 5 | `JUDGMENT` | 산타의 판정 | 총점 | `gift_eligible`, `verdict_word`(`착한 아이`/`나쁜 아이`), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`*, `rank_label` |
+| 6 | `SCORE_BREAKDOWN` | 점수 계산서 | 총점 | `items[{name, score, weight, contribution}]`, `excluded[{name, reason}]`, `total`, `cut`, `cut_distance`, `formula` |
+| 7 | `ROOM_TITLES` | 방 안 칭호 | 방 안 순위 | `titles[{title, rank, of, value_text}]`, `headline` |
+| 8 | `SCENE_OF_YEAR` | 올해의 장면 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(3~6줄), `line`* |
+| 9 | `ACTIVITY` | 올해의 활동 | 가장 바쁜 달·시간대 | `big_value`, `big_label`, `months[{month, count}]`, `hours[{hour, count}]` |
+| 10 | `RELATION` | 올해의 단짝 | 주고받은 횟수 | `partner`(가린 라벨), `exchange_count`, `median_reply_minutes`, `line`* |
+| 11 | `GIFT_SENTENCE` | 최종 선고 | 도착 시각 | `gift_eligible`, `gift_name`(나쁜 아이면 `"석탄"`), `delivery_label`, `sentence_line`* |
+| 12 | `SHARE_SUMMARY` | 판결 요약 | 총점 | `verdict_word`, `type_title`, `headline_title`, `score_text`, `nice_label`, `naughty_label`, `delivery_label` |
+| 13 | `GROUP_TABLE` | 우리 방 판결표 | 방 인원 | `rows[{speaker, verdict_word, score_text, type_title, is_self}]`, `basis` |
 
 - 모든 카드에는 [카드 공통 필드](#카드-공통-필드)의 `index`, `score_text`, `width`, `height`, `rank`, `rank_label`, `top_percent`가 올 수 있다. 화면은 이 덱에서 `rank_label`을 `JUDGMENT`에만 찍는다.
 - **톤 문구**(* 표시): `type_line`, `line`, `sentence_line`은 서버가 두 톤으로 보낸다(`type_line_mild`·`type_line_spicy`처럼 `<필드>_mild`·`<필드>_spicy`). 화면은 고른 톤의 필드 → 꼬리 없는 `<필드>` → 다른 톤 순으로 처음 있는 값을 찍는다. 톤은 덱 위 `매운맛`/`순한맛` 버튼으로 바꾸고 기본은 매운맛이다. 고른 톤은 브라우저 `localStorage`의 `santacut.recap.tone`에 남는다. 저장소를 못 쓰는 브라우저에서도 그 방문 동안은 고른 톤을 유지한다. 저장·공유 PNG도 지금 고른 톤으로 그린다.
@@ -641,7 +641,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 #### 장문 보고서 `report`
 
-**2026-12-14 오너 결정으로 끔(2026-12-15 재확인, #244의 다시 켜기는 되돌림).** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱의 판정 카드(심판 덱은 첫 장 `JUDGMENT`)에 크게 찍고(덱 위 선물 판정 카드(#242·#243)는 2026-12-15 심판 덱 작업에서 없앴다), 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
+**2026-12-14 오너 결정으로 끔(2026-12-15 재확인, #244의 다시 켜기는 되돌림).** 결과 화면은 다시 리캡 카드 덱(캐러셀: 밀어 넘기기, 이전·다음, "지금 카드 n / N", "전체 카드 보기")이고 장문 보고서는 그리지 않는다. 서버는 `RECAP_REPORT_ENABLED` 기본값이 `false`라 새 결과에 `report: null`, `report_pending: false`, `report_sections_pending: []`를 준다. 예전 결과에 `report`가 남아 있어도 화면은 무시한다. 판결과 총점은 덱의 판정 카드(심판 덱은 착한 짓·나쁜 짓 다음 `JUDGMENT`)에 크게 찍고(덱 위 선물 판정 카드(#242·#243)는 2026-12-15 심판 덱 작업에서 없앴다), 생성 시간은 `timing.scored_ms`(점수)만 찍는다. 아래 내용은 스위치를 켰을 때의 계약이다.
 
 2026-12-08 추가(백엔드 PR 머지 후). 카드 덱은 숫자와 한 줄 농담만 보여 줘서 내용이 얇다는 오너 지적에 따라, 같은 결과를 긴 분석 글로도 준다. 채점 뒤 AI가 카드와 따로 쓴 글이고 카드에 싣지 못한 기록과 네 항목 점수까지 다룬다.
 

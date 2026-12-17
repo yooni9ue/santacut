@@ -2,11 +2,11 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
 import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type JudgmentCard, type RecapCard, type RecapResponse, type RecapSide, type RecapTone } from "@/lib/results";
 
-import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, STAGED_KINDS, type GiftLine } from "./recap-cards";
+import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, type GiftLine } from "./recap-cards";
 import { isShareCard, JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
 import { ResultLinkShare } from "./result-link-share";
 import { getRankings } from "@/lib/rankings";
@@ -24,14 +24,10 @@ const WRITING_NAME = "산타가 쓰는 중인 카드";
 const clock = () => Date.now();
 /** A press held at least this long does not count as a tap. */
 const LONG_PRESS_MS = 400;
-/** Share of the stage that must be on screen before the deck plays its reveal. */
-const STAGE_VISIBLE_RATIO = .5;
-/** Whether at least half of the stage is on screen right now; with no layout box (jsdom) the observer's last answer stands. */
-function stageOnScreen(stage: HTMLElement | null, fallback: boolean) {
-  const box = stage?.getBoundingClientRect();
-  if (!box || box.height <= 0) return fallback;
-  return (Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0)) / box.height >= STAGE_VISIBLE_RATIO;
-}
+/** A swipe must move at least this far sideways to change the card. */
+const SWIPE_PX = 50;
+/** A click this soon after a swipe is the browser's echo of the swipe, not a tap. */
+const SWIPE_CLICK_MS = 400;
 
 /** One slide of the deck: the screen's cover, a server card (old deck or v3 judgment deck), or the writing slot while the card writer is still going. */
 type Slide = { type: "cover"; scope: AnalysisScope } | { type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard } | { type: "writing" };
@@ -41,7 +37,7 @@ const NO_SHARE_OPTIONS: JudgmentShareOptions = { maskNames: false, hideQuotes: f
 
 function slidesOf(recap: RecapResponse | undefined): Slide[] {
   if (!recap) return [];
-  // v3 judgment deck: the conclusion comes first, so there is no cover.
+  // v3 judgment deck: good and naughty deeds lead (2 each, owner rule 2026-12-17), then the verdict; there is no cover.
   if (recap.judgment_cards?.length) return [
     ...recap.judgment_cards.map(card => ({ type: "judgment", card }) as const),
     ...(recap.recap_pending ? [{ type: "writing" } as const] : []),
@@ -97,34 +93,11 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const [activeIndex, setActiveIndex] = useState(0);
   const [showContents, setShowContents] = useState(false);
   const [assessmentId, setAssessmentId] = useState<string>();
-  // Slides already left in this visit; coming back to one skips its reveal. A tap during a reveal skips it for this visit.
-  const [seenSlides, setSeenSlides] = useState<ReadonlySet<string>>(() => new Set());
-  const [skippedSlide, setSkippedSlide] = useState<string>();
-  const inViewRef = useRef(false);
-  // The one slide allowed to play its reveal, chosen when it first shows (owner report 2026-12-15 "보였다가 사라졌다").
-  // A card painted in its final state is never put back to the hidden start of a reveal.
-  const [revealKey, setRevealKey] = useState<string>();
-  const decidedKey = useRef<string | undefined>(undefined);
+  // Cards change instantly with no reveal or slide motion (owner rule 2026-12-17 "리캡 넘길 때 애니메이션 없음").
   const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionNow, () => true);
   const touchStart = useRef<{ x: number; y: number } | undefined>(undefined);
-  const swipeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const swipedAt = useRef(0);
   const press = useRef<{ at: number; long: boolean }>({ at: 0, long: false });
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const [swipe, setSwipe] = useState<{ x: number; neighbor: number | null; settling: boolean }>({ x: 0, neighbor: null, settling: false });
-
-  useEffect(() => () => { if (swipeTimer.current) clearTimeout(swipeTimer.current); }, []);
-
-  const hasDeck = Boolean(recap);
-  useLayoutEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= STAGE_VISIBLE_RATIO);
-      inViewRef.current = visible;
-    }, { threshold: [0, STAGE_VISIBLE_RATIO] });
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, [hasDeck]);
 
   // Written cards behind an optional cover, plus one writing slot at the end while the card writer is still going.
   const slides = slidesOf(recap);
@@ -142,15 +115,6 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const activeSlide = slides[activeIndex];
   const slideKey = (index: number) => `${recap?.assessment_id}-${index}`;
   const activeKey = slideKey(activeIndex);
-  const stagedKind = activeSlide?.type === "cover" || activeSlide?.type === "judgment" || (activeSlide?.type === "card" && STAGED_KINDS.has(activeSlide.card.kind));
-  const staged = !reducedMotion && revealKey === activeKey && skippedSlide !== activeKey;
-  // Before the first paint of each slide: it plays its reveal only if it has one, was never shown, and the stage is on screen now.
-  // Otherwise it shows its final state for good, so text that was on screen never fades out and waits for a tap.
-  useLayoutEffect(() => {
-    if (!hasDeck || decidedKey.current === activeKey) return;
-    decidedKey.current = activeKey;
-    setRevealKey(stagedKind && !seenSlides.has(activeKey) && stageOnScreen(stageRef.current, inViewRef.current) ? activeKey : undefined);
-  }, [hasDeck, activeKey, stagedKind, seenSlides]);
   // Every card can be saved or shared once the whole deck is written.
   const canShare = Boolean(recap && !recap.recap_pending && (activeSlide?.type === "card" || activeSlide?.type === "judgment"));
   const deckCards: Array<{ type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard }> = recap
@@ -159,13 +123,11 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   const previewOf = (item: (typeof deckCards)[number], snapshot: RecapResponse): ExportPreview => item.type === "judgment"
     ? { type: "judgment", card: item.card, width: EXPORT_WIDTH, tone: RESULT_TONE, options: shareOptions }
     : { type: "card", card: item.card, skin: snapshot.skin, width: EXPORT_WIDTH, deckRank: deckRankLabel(snapshot.cards), gift: giftLine(item.card, snapshot) };
-  const locked = busy || swipe.settling;
+  const locked = busy;
   const atEnd = activeIndex >= slideCount - 1;
 
-  /** Every move goes through here so the slide being left is remembered as seen. */
   function go(index: number) {
     if (index < 0 || index > slideCount - 1 || index === activeIndex) return;
-    setSeenSlides(seen => seen.has(activeKey) ? seen : new Set(seen).add(activeKey));
     setActiveIndex(index);
   }
 
@@ -249,51 +211,36 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     }
   }
 
+  /** A vertical move hands the gesture back to page scrolling. */
   function moveSwipe(event: React.TouchEvent<HTMLElement>) {
     const start = touchStart.current;
-    if (!start || !recap || busy || swipe.settling || event.touches.length !== 1) return;
+    if (!start || event.touches.length !== 1) return;
     const dx = event.touches[0].clientX - start.x;
     const dy = event.touches[0].clientY - start.y;
-    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
-      touchStart.current = undefined;
-      if (swipe.x) setSwipe({ x: 0, neighbor: null, settling: false });
-      return;
-    }
-    if (Math.abs(dx) < 8) return;
-    const neighbor = activeIndex + (dx < 0 ? 1 : -1);
-    const canMove = neighbor >= 0 && neighbor < slideCount;
-    const width = stageRef.current?.querySelector<HTMLElement>(".flow-recap-slide")?.getBoundingClientRect().width || EXPORT_WIDTH;
-    setSwipe({ x: Math.sign(dx) * Math.min(canMove ? Math.abs(dx) : Math.abs(dx) * .18, canMove ? width : 28), neighbor: canMove ? neighbor : null, settling: false });
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) touchStart.current = undefined;
   }
 
+  /** A long enough sideways swipe switches the card at once, with no slide motion. */
   function finishSwipe(event: React.TouchEvent<HTMLElement>) {
     const start = touchStart.current;
     touchStart.current = undefined;
-    if (!start || !recap || busy || swipe.settling) return;
+    if (!start || !recap || busy) return;
     const dx = event.changedTouches[0].clientX - start.x;
     const dy = event.changedTouches[0].clientY - start.y;
-    const neighbor = activeIndex + (dx < 0 ? 1 : -1);
-    const advance = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && neighbor >= 0 && neighbor < slideCount;
-    if (!swipe.x && !advance) return;
-    const width = stageRef.current?.querySelector<HTMLElement>(".flow-recap-slide")?.getBoundingClientRect().width || EXPORT_WIDTH;
-    setSwipe({ x: advance ? Math.sign(dx) * (width + 12) : 0, neighbor: advance ? neighbor : swipe.neighbor, settling: true });
-    const duration = reducedMotion ? 0 : 280;
-    swipeTimer.current = setTimeout(() => {
-      if (advance) go(neighbor);
-      setSwipe({ x: 0, neighbor: null, settling: false });
-      swipeTimer.current = undefined;
-    }, duration);
+    if (Math.abs(dx) <= SWIPE_PX || Math.abs(dx) <= Math.abs(dy)) return;
+    swipedAt.current = clock();
+    go(activeIndex + (dx < 0 ? 1 : -1));
   }
 
-  /** A tap during a reveal shows the card's final state; otherwise the left third goes back and the rest goes on. */
+  /** The left third goes back and the rest goes on. */
   function tap(back: boolean) {
     if (locked) return;
-    if (staged) { setSkippedSlide(activeKey); return; }
     go(activeIndex + (back ? -1 : 1));
   }
 
   function tapCard(event: React.MouseEvent<HTMLElement>) {
     if (press.current.long) { press.current.long = false; return; }
+    if (clock() - swipedAt.current < SWIPE_CLICK_MS) return;
     const box = event.currentTarget.getBoundingClientRect();
     tap(box.width > 0 && event.clientX - box.left < box.width / 3);
   }
@@ -303,12 +250,12 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
     else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); tap(false); }
   }
 
-  const renderSlide = (slide: Slide | undefined, live: boolean) => {
+  const renderSlide = (slide: Slide | undefined) => {
     if (!recap || !slide) return null;
     if (slide.type === "writing") return <WritingCard recap={recap} animate={!reducedMotion && slide === activeSlide} />;
-    if (slide.type === "cover") return <CoverFace scope={slide.scope} live={live} />;
+    if (slide.type === "cover") return <CoverFace scope={slide.scope} live={false} />;
     if (slide.type === "judgment") return <JudgmentFace card={slide.card} tone={RESULT_TONE} options={isShareCard(slide.card) ? shareOptions : NO_SHARE_OPTIONS} deck={recap.judgment_cards} />;
-    return <RecapFace card={slide.card} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} live={live} gift={giftLine(slide.card, recap)} />;
+    return <RecapFace card={slide.card} deckRank={deckRankLabel(recap.cards)} skin={recap.skin} pending={recap.ranking_pending} live={false} gift={giftLine(slide.card, recap)} />;
   };
   const slideClass = (slide: Slide | undefined) => !recap || !slide ? "" : slide.type === "card" ? recapCardClass(slide.card, recap.skin) : slide.type === "judgment" ? judgmentCardClass(slide.card)
     : slide.type === "cover" ? `flow-recap-card is-cover ${recap.skin === "COAL" ? "is-coal" : ""}` : `flow-recap-card is-writing ${recap.skin === "COAL" ? "is-coal" : ""}`;
@@ -337,21 +284,17 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
           <span>{String(index + 1).padStart(2, "0")}</span>{side && <SideMark side={side} />}{nameOf(slide)}
         </button>;
       })}</div>}
-      <div ref={stageRef} className={`flow-recap-stage${swipe.settling ? " is-settling" : ""}`} role="group" tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
+      <div className="flow-recap-stage" role="group" tabIndex={0} aria-label="카드를 눌러 넘겨요. 왼쪽 3분의 1은 이전, 나머지는 다음이에요."
         onTouchStart={event => { touchStart.current = !locked && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined; }}
-        onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; setSwipe({ x: 0, neighbor: null, settling: false }); }}
+        onTouchMove={moveSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchStart.current = undefined; }}
         onPointerDown={() => { press.current = { at: clock(), long: false }; }}
         onPointerUp={() => { press.current.long = clock() - press.current.at >= LONG_PRESS_MS; }}
-        onClickCapture={event => { if (swipe.settling || Math.abs(swipe.x) > 8) { event.preventDefault(); event.stopPropagation(); } }}
         onClick={tapCard} onKeyDown={keyCard}>
-        <div className="flow-recap-track"><div className="flow-recap-slide" style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
-          {activeSlide && <article key={activeKey} className={`${slideClass(activeSlide)}${staged ? " is-staged" : ""}`} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${nameOf(activeSlide)}`} aria-busy={activeSlide.type === "writing" ? true : undefined}>
-            {renderSlide(activeSlide, staged)}
+        <div className="flow-recap-track"><div className="flow-recap-slide">
+          {activeSlide && <article key={activeKey} className={slideClass(activeSlide)} aria-roledescription="카드" aria-label={`${position(activeIndex)}, ${nameOf(activeSlide)}`} aria-busy={activeSlide.type === "writing" ? true : undefined}>
+            {renderSlide(activeSlide)}
           </article>}
-        </div>
-        {swipe.neighbor !== null && <div aria-hidden="true" className={`flow-recap-slide is-neighbor ${swipe.neighbor > activeIndex ? "is-next" : "is-previous"}`} style={{ transform: `translate3d(${swipe.x}px, 0, 0)` }}>
-          <article className={slideClass(slides[swipe.neighbor])}>{renderSlide(slides[swipe.neighbor], false)}</article>
-        </div>}</div>
+        </div></div>
       </div>
       <div className="flow-recap-nav"><button type="button" disabled={locked || activeIndex === 0} onClick={() => go(activeIndex - 1)}>← 이전</button><span>{nameOf(activeSlide)}</span><button type="button" disabled={locked || atEnd} onClick={() => go(activeIndex + 1)}>다음 →</button></div>
       {atEnd && slideCount > 1 && activeSlide?.type !== "writing" && <button type="button" className="flow-recap-replay" disabled={locked} onClick={() => go(0)}>처음부터 다시 보기 <span aria-hidden="true">↺</span></button>}
@@ -362,7 +305,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
         </div>}
         <div className="flow-extra-actions"><button disabled={busy} aria-label={`${nameOf(activeSlide)} 카드 저장`} onClick={() => exportActiveCard(false)}>이 카드 저장</button></div>
         <div className="flow-extra-actions flow-recap-save-all"><button disabled={busy} onClick={() => void exportAll()}>전체 {deckCards.length}장 개별 저장 <span aria-hidden="true">↓</span></button></div></div>}
-      <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} rankLabel={recap.judgment_cards?.[0]?.rank_label ?? recap.cards[0]?.rank_label ?? null} eta={eta} />
+      <ResultLinkShare key={recap.assessment_id} ranked={ranked || recap.rank != null} rankLabel={(recap.judgment_cards?.find(item => item.kind === "JUDGMENT") ?? recap.judgment_cards?.[0])?.rank_label ?? recap.cards[0]?.rank_label ?? null} eta={eta} />
       <p className="flow-extra-share-text">{recap.share_text}</p>
       {/* Everything that explains the deck sits folded below it, in the order of recap deck design §7. */}
       <details className="flow-recap-context"><summary>분석 범위와 기준 확인 <span aria-hidden="true">＋</span></summary><div>
@@ -409,7 +352,7 @@ function conclusionFacts(recap: RecapResponse) {
   const giftName = giftSentence?.kind === "GIFT_SENTENCE" ? giftSentence.gift_name : null;
   const legacyDelivery = deckDelivery(recap.cards);
   const arrival = deliveryLabel || (legacyDelivery?.kind === "scheduled" ? `${legacyDelivery.date} ${legacyDelivery.time}` : null);
-  const rank = participantRank(recap.judgment_cards?.[0]?.rank_label ?? recap.cards[0]?.rank_label)
+  const rank = participantRank((recap.judgment_cards?.find(item => item.kind === "JUDGMENT") ?? recap.judgment_cards?.[0])?.rank_label ?? recap.cards[0]?.rank_label)
     ?? (recap.rank == null ? "순위를 정하고 있어요" : `${recap.rank.toLocaleString("ko-KR")}등`);
   const order = giftEligible ? giftOrder != null ? `${giftOrder.toLocaleString("ko-KR")}번째로 받아요` : "순서를 정하고 있어요" : "해당 없음";
   const typeTitle = judgment?.kind === "JUDGMENT" ? judgment.type_title ?? null : null;

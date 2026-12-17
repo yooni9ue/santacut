@@ -4,7 +4,6 @@ import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
 import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type AnalysisScope, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
-import { setOnScreenRatio } from "@/test/intersection";
 import { cards, recap } from "@/test/recap-deck";
 import { judgmentCards, judgmentRecap, naughtyJudgmentCards } from "@/test/judgment-deck";
 import { participantRank, ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
@@ -121,111 +120,50 @@ test("the contents list names every card, jumps to the chosen one and closes", a
   expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 단톡 캐릭터");
 });
 
-test("a tap on a staged card skips its reveal to the final state", async () => {
-  renderDeck(recap);
-  await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(card()).toHaveClass("is-staged");
-  fireEvent.click(card());
-  expect(card()).not.toHaveClass("is-staged");
-  expect(card()).toHaveTextContent("3,412개");
-  goTo("다음 →");
-  expect(card()).toHaveClass("is-staged");
-  // Good and naughty deeds play their reveal too; the persona card does not.
-  jumpTo(4);
-  expect(card()).toHaveClass("is-staged", "is-side-nice");
-  jumpTo(6);
-  expect(card()).not.toHaveClass("is-staged");
-});
-
-test("a card first shown off screen keeps its final state, and only a card that first shows on screen plays its reveal (owner report 2026-12-15)", async () => {
-  setOnScreenRatio(0);
+test("cards never play a reveal: every card shows its final state at once (owner rule 2026-12-17)", async () => {
   renderDeck(recap);
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(card()).not.toHaveClass("is-staged");
   expect(card()).toHaveTextContent("3,412개");
-  act(() => setOnScreenRatio(.5));
-  act(() => setOnScreenRatio(1));
-  expect(card()).not.toHaveClass("is-staged");
-  goTo("다음 →");
-  expect(card()).toHaveClass("is-staged");
-  act(() => setOnScreenRatio(.3));
-  goTo("다음 →");
-  expect(card()).not.toHaveClass("is-staged");
-  act(() => setOnScreenRatio(1));
-  expect(card()).not.toHaveClass("is-staged");
-  goTo("← 이전");
-  expect(card()).not.toHaveClass("is-staged");
-});
-
-test("a revisited card does not replay, and Enter or Space skips a reveal", async () => {
-  renderDeck(recap);
-  await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(card()).toHaveClass("is-staged");
-  goTo("다음 →");
+  for (let step = 1; step < 8; step += 1) {
+    goTo("다음 →");
+    expect(card()).not.toHaveClass("is-staged");
+  }
   fireEvent.keyDown(card(), { key: "Enter" });
-  expect(card()).not.toHaveClass("is-staged");
-  goTo("다음 →");
-  fireEvent.keyDown(card(), { key: " " });
-  expect(card()).not.toHaveClass("is-staged");
-  goTo("← 이전");
-  goTo("← 이전");
-  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 숫자");
-  expect(card()).not.toHaveClass("is-staged");
+  expect(counter()).toHaveTextContent("08 / 08");
 });
 
-test("a horizontal swipe follows the finger and settles on the next card", async () => {
+test("a horizontal swipe switches the card at once with no slide motion", async () => {
   renderDeck(recap);
   const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const stage = deck.querySelector<HTMLElement>(".flow-recap-stage")!;
-  vi.useFakeTimers();
-  try {
-    fireEvent.touchStart(stage, { touches: [{ clientX: 280, clientY: 200 }] });
-    fireEvent.touchMove(stage, { touches: [{ clientX: 180, clientY: 205 }] });
-    expect(stage.querySelector(".flow-recap-slide")).toHaveStyle({ transform: "translate3d(-100px, 0, 0)" });
-    expect(stage.querySelector(".flow-recap-slide.is-next")).toBeInTheDocument();
-    expect(counter()).toHaveTextContent("01 / 08");
-    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 180, clientY: 205 }] });
-    expect(stage).toHaveClass("is-settling");
-    act(() => vi.advanceTimersByTime(280));
-    expect(counter()).toHaveTextContent("02 / 08");
-    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
-    expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 기록");
-    fireEvent.touchStart(stage, { touches: [{ clientX: 100, clientY: 200 }] });
-    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 205 }] });
-    expect(stage.querySelector(".flow-recap-slide.is-previous")).toBeInTheDocument();
-    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 210, clientY: 205 }] });
-    act(() => vi.advanceTimersByTime(280));
-    expect(counter()).toHaveTextContent("01 / 08");
-  } finally {
-    vi.useRealTimers();
-  }
+  fireEvent.touchStart(stage, { touches: [{ clientX: 280, clientY: 200 }] });
+  fireEvent.touchMove(stage, { touches: [{ clientX: 180, clientY: 205 }] });
+  expect(stage.querySelector(".flow-recap-slide")?.getAttribute("style")).toBeNull();
+  expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
+  expect(counter()).toHaveTextContent("01 / 08");
+  fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 180, clientY: 205 }] });
+  expect(stage).not.toHaveClass("is-settling");
+  expect(counter()).toHaveTextContent("02 / 08");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("올해의 기록");
+  fireEvent.click(card(), { clientX: 300 });
+  expect(counter()).toHaveTextContent("02 / 08");
+  fireEvent.touchStart(stage, { touches: [{ clientX: 100, clientY: 200 }] });
+  fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 210, clientY: 205 }] });
+  expect(counter()).toHaveTextContent("01 / 08");
 });
 
 test("vertical and short swipes keep the current card", async () => {
   renderDeck(recap);
   const deck = await screen.findByRole("region", { name: "팩폭 산타 카드" });
   const stage = deck.querySelector<HTMLElement>(".flow-recap-stage")!;
-  vi.useFakeTimers();
-  try {
-    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
-    fireEvent.touchMove(stage, { touches: [{ clientX: 220, clientY: 300 }] });
-    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 220, clientY: 300 }] });
-    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
-    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
-    fireEvent.touchMove(stage, { touches: [{ clientX: 218, clientY: 202 }] });
-    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 218, clientY: 202 }] });
-    act(() => vi.advanceTimersByTime(280));
-    expect(counter()).toHaveTextContent("01 / 08");
-    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
-    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
-    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 202 }] });
-    expect(stage.querySelector(".flow-recap-slide.is-next")).toBeInTheDocument();
-    fireEvent.touchMove(stage, { touches: [{ clientX: 210, clientY: 300 }] });
-    expect(stage.querySelector(".flow-recap-slide.is-neighbor")).toBeNull();
-    expect(stage.querySelector(".flow-recap-slide")).toHaveStyle({ transform: "translate3d(0px, 0, 0)" });
-  } finally {
-    vi.useRealTimers();
-  }
+  fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+  fireEvent.touchMove(stage, { touches: [{ clientX: 220, clientY: 300 }] });
+  fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 160, clientY: 300 }] });
+  expect(counter()).toHaveTextContent("01 / 08");
+  fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 200 }] });
+  fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 218, clientY: 202 }] });
+  expect(counter()).toHaveTextContent("01 / 08");
 });
 
 test("record cards carry their teaser in the contents and an old deed card without kicker or side falls back to its kind", async () => {
@@ -375,17 +313,6 @@ test("reduced motion shows the finished card without a reveal", async () => {
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(card()).not.toHaveClass("is-staged");
   expect(screen.queryByRole("button", { name: "자동 넘김" })).toBeNull();
-});
-
-test("a card first shown off screen stays visible when scrolled into view", async () => {
-  setOnScreenRatio(.4);
-  renderDeck({ ...recap, scope, cards: cards.slice(0, 2) });
-  await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(card()).not.toHaveClass("is-staged");
-  act(() => setOnScreenRatio(.8));
-  expect(card()).not.toHaveClass("is-staged");
-  goTo("다음 →");
-  expect(card()).toHaveClass("is-staged");
 });
 
 test("a held press does not count as a tap", async () => {

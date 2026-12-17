@@ -161,7 +161,7 @@ test("새 결과는 선물 판정 카드와 리캡 덱을 보이고 결론 카�
   expect(image.readUInt32BE(20)).toBe(1920);
 });
 
-test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", async ({ page }) => {
+test("리캡 카드를 손으로 밀면 애니메이션 없이 바로 다음 카드로 바뀐다", async ({ page }) => {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
   await page.route("**/v1/me/recap", route => route.fulfill({ json: recapDeck("swipe-motion") }));
   await page.goto("/result");
@@ -178,8 +178,9 @@ test("리캡 카드를 손으로 밀면 다음 카드가 따라 들어온다", a
     touch("touchstart", 280);
     touch("touchmove", 170);
   });
-  await expect(stage.locator(".flow-recap-slide").first()).toHaveAttribute("style", /translate3d\(-110px/);
-  await expect(stage.locator(".flow-recap-slide.is-next")).toBeVisible();
+  // No slide motion (owner rule 2026-12-17): the card does not follow the finger and no neighbour is drawn.
+  await expect(stage.locator(".flow-recap-slide.is-neighbor")).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
   await stage.evaluate(element => {
     const event = new Event("touchend", { bubbles: true, cancelable: true });
     Object.defineProperties(event, { touches: { value: [] }, changedTouches: { value: [{ clientX: 170, clientY: 200 }] } });

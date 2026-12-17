@@ -16,11 +16,11 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
- * 심판 덱(리캡 덱 3판, `docs/design/recap-judgment-deck.md`)의 순서와 값. 판정 → 착한 짓 → 나쁜 짓 → 점수 내역 → 방 칭호 → 장면 → 활동 → 단짝 → 선고 → 요약 → 단체 판정표 순이다.
+ * 심판 덱(리캡 덱 3판, `docs/design/recap-judgment-deck.md`)의 순서와 값. 착한 짓 → 나쁜 짓 → 판정 → 점수 내역 → 방 칭호 → 장면 → 활동 → 단짝 → 선고 → 요약 → 단체 판정표 순이다.
  * 카드의 숫자는 모두 서버가 원본 파일에서 센 값(조서 집계, 평가의 항목 점수)이고, 판정 유형·선물·문구는 규칙과 고정 틀로 정해 같은 입력이면 늘 같은 덱이다.
  * 재료가 없는 카드는 빼고 숫자를 지어내 채우지 않는다: 장면·단짝 재료가 없으면 그 카드가, 견줄 칭호가 없으면 방 칭호 카드가, 착한 짓·나쁜 짓 근거가 없으면 그 쪽 카드가,
  * 표시한 항목 점수로 다시 계산한 값이 총점과 다르면(정밀 값으로 총점을 낸 옛 평가) 점수 내역 카드가 빠진다.
- * 착한 짓·나쁜 짓은 덱 2판([RecapCards])이 검증·정리한 근거 카드에서 각각 앞 두 장을 옮긴다.
+ * 착한 짓·나쁜 짓은 덱 2판([RecapCards])이 검증·정리한 근거 카드에서 각각 앞 두 장을 옮겨 덱 맨 앞에 둔다(2026-12-17 오너 요구 "착한 짓 나쁜 짓이 제일 첫 순서, 각각 2개씩").
  */
 object RecapJudgmentDeck {
     const val VERSION = 3
@@ -49,9 +49,9 @@ object RecapJudgmentDeck {
         val titles = if (judgment != null && self != null) titlesOf(self, judgment) else null
         val giftName = GiftName.of(gift.hundredths, gift.passed, type)
         val cards = listOfNotNull(
-            judgmentCard(gift, type, verdictWord, rankLabelOf(top, stats)),
             *nice.toTypedArray(),
             *naughty.toTypedArray(),
+            judgmentCard(gift, type, verdictWord, rankLabelOf(top, stats)),
             breakdownOf(gift, latest),
             titles,
             judgment?.scene?.let(::sceneOf),
