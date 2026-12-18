@@ -691,3 +691,24 @@
 .flow-conclusion-poster-foot span:last-child { font-weight: 500; color: var(--poster-accent); }
 /* 판정 패널의 공유 버튼은 첫 화면에서 보이도록 마스코트 바로 아래에 둔다. */
 .flow-gift-verdict .flow-recap-cover-share { margin: -12px 0 18px; }
+
+/* 착한 짓·나쁜 짓 대표 카드(2026-12-18 오너 요구). 위의 중립 팔레트 묶음(.flow-judge-card:not(...):not(...), 특이도 0,5,0)이
+   나쁜 짓 카드 배경을 흰색으로, 글자를 검정으로 덮어 흰 "나쁜 짓 1위" 띠와 제목이 안 보였다. 같은 특이도로 맨 끝에 두어 이긴다.
+   착한 짓은 크림 바탕, 나쁜 짓은 검은 바탕에 밝은 글자다. */
+.flow-recap-card.flow-judge-card.is-nice-top:not(.is-judgment):not(.is-share-summary) { border-color: #eadfcb; background: #fffaf0; color: #292725; }
+.flow-recap-card.flow-judge-card.is-naughty-top:not(.is-judgment):not(.is-share-summary) { border-color: #161514; background: #161514; color: #f6f3ea; }
+.flow-recap-card.flow-judge-card.is-nice-top:not(.is-judgment):not(.is-share-summary) .flow-recap-card-bottom { border-top-color: #eadfcb; background: #fffaf0; color: #8c8580; }
+.flow-recap-card.flow-judge-card.is-naughty-top:not(.is-judgment):not(.is-share-summary) .flow-recap-card-top span,
+.flow-recap-card.flow-judge-card.is-naughty-top:not(.is-judgment):not(.is-share-summary) .flow-recap-card-top span:last-child { color: #f6f3ea; }
+.flow-recap-card.flow-judge-card.is-naughty-top:not(.is-judgment):not(.is-share-summary) .flow-recap-card-bottom { border-top-color: #ffffff26; background: #0b0b0a; color: #ffffffb3; }
+.flow-recap-card.flow-judge-card.is-naughty-top:not(.is-judgment):not(.is-share-summary) .flow-judge-title { color: #fff; }
+.flow-recap-card.flow-judge-card.is-naughty-top:not(.is-judgment):not(.is-share-summary) .flow-judge-line { color: #e9e6df; }
+/* 쪽 띠: 착한 짓은 빨간 칠 띠, 나쁜 짓은 같은 모양의 흰 테두리 띠에 흰 글자. 기울이지 않아 PNG에서도 또렷하다. */
+.flow-recap-card.flow-judge-card .flow-recap-kicker.flow-recap-side { padding: 5px 12px 5px 10px; font-size: 14px; letter-spacing: -.01em; }
+.flow-recap-card.flow-judge-card .flow-recap-kicker.flow-recap-side.is-nice { border-color: #d9362b; background: #d9362b; color: #fff !important; }
+.flow-recap-card.flow-judge-card .flow-recap-kicker.flow-recap-side.is-naughty { border-color: #fff; background: transparent; color: #fff !important; transform: none; }
+/* 이유 줄: 제목 바로 아래, 작은 "이유" 딱지와 쉬운 말 한두 줄. */
+.flow-judge-reason { display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border-radius: 10px; background: #f4ead8; color: #31231d; font-size: 14px; font-weight: 700; line-height: 1.45; word-break: keep-all; }
+.flow-judge-reason span { flex: none; padding: 1px 7px; border-radius: 999px; background: #d9362b; color: #fff; font-size: 12px; font-weight: 900; line-height: 1.6; }
+.flow-recap-card.flow-judge-card.is-naughty-top .flow-judge-reason { background: #ffffff1a; color: #f6f3ea; }
+.flow-recap-card.flow-judge-card.is-naughty-top .flow-judge-reason span { background: #fff; color: #161514; }
