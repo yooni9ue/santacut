@@ -624,7 +624,7 @@ test("보고서가 실린 예전 결과도 카드 캐러셀로 보이고 보고�
   expect((await download).suggestedFilename()).toBe("santacut-recap-09.png");
 });
 
-// v3 judgment deck (docs/design/recap-judgment-deck.md): GET /v1/me/recap carries the 11 judgment kinds with deck_version 3.
+// v3 judgment deck (docs/design/recap-judgment-deck.md): GET /v1/me/recap carries 12 judgment cards with deck_version 3, 착한 짓 1·2위 and 나쁜 짓 1·2위 first.
 const judgmentDeck = (naughty = false) => ({ ...judgmentRecap, gift_eligible: !naughty, recap_pending: false, cards: naughty ? naughtyJudgmentCards : judgmentCards });
 async function routeJudgment(page: Page, naughty = false) {
   await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: naughty ? 5830 : 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
@@ -633,21 +633,43 @@ async function routeJudgment(page: Page, naughty = false) {
 
 for (const naughty of [false, true]) {
   for (const width of [320, 360, 375]) {
-    test(`심판 덱(${naughty ? "나쁜 아이" : "착한 아이"}) 11장은 폭 ${width}px에서 글이 카드 안에 들어가고 버튼은 44px 이상이다`, async ({ page }) => {
+    test(`심판 덱(${naughty ? "나쁜 아이" : "착한 아이"}) 12장은 폭 ${width}px에서 글이 카드 안에 들어가고 버튼은 44px 이상이며 나쁜 짓 카드는 검은 바탕에 띠와 이유가 보인다`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 740 });
       await routeJudgment(page, naughty);
       await page.goto("/result");
       await page.evaluate(async () => { await Promise.all(Array.from(document.fonts).map(face => face.load())); await document.fonts.ready; });
       const region = page.getByRole("region", { name: "팩폭 산타 카드" });
-      await expect(region.locator(".flow-recap-top strong")).toContainText("01 / 11");
+      await expect(region.locator(".flow-recap-top strong")).toContainText("01 / 12");
       await expect(region.getByRole("region", { name: "산타 판정" })).toHaveCount(1);
       const stage = region.locator(".flow-recap-stage");
-      await expect(stage.getByRole("heading", { level: 3 })).toHaveText(naughty ? "나쁜 아이" : "착한 아이");
+      await expect(stage.locator(".flow-recap-kicker")).toHaveText("착한 짓 1위");
       for (const [index, card] of judgmentCards.entries()) {
         if (index > 0) await region.getByRole("button", { name: "다음 →" }).click();
-        await expect(region.locator(".flow-recap-top strong")).toContainText(`${String(index + 1).padStart(2, "0")} / 11`);
+        await expect(region.locator(".flow-recap-top strong")).toContainText(`${String(index + 1).padStart(2, "0")} / 12`);
         await expect(stage.locator(".flow-recap-card")).toHaveClass(new RegExp(`is-${card.kind.toLowerCase().replaceAll("_", "-")}`));
+        if (card.kind === "JUDGMENT") await expect(stage.getByRole("heading", { level: 3 })).toHaveText(naughty ? "나쁜 아이" : "착한 아이");
+        if (card.kind === "NICE_TOP" || card.kind === "NAUGHTY_TOP") {
+          const look = await stage.locator(".flow-recap-card").evaluate(node => {
+            const pill = node.querySelector(".flow-recap-kicker")!;
+            const reason = node.querySelector(".flow-judge-reason")!;
+            const style = (element: Element) => getComputedStyle(element);
+            return { background: style(node).backgroundColor, pill: pill.textContent, pillColor: style(pill).color, pillBorder: style(pill).borderTopColor,
+              reason: reason.textContent, reasonColor: style(reason).color, reasonVisible: reason.getBoundingClientRect().height > 0 };
+          });
+          const ordinal = judgmentCards.slice(0, index + 1).filter(item => item.kind === card.kind).length;
+          expect(look.pill).toBe(`${card.kind === "NICE_TOP" ? "착한 짓" : "나쁜 짓"} ${ordinal}위`);
+          expect(look.reason).toContain("이유");
+          expect(look.reasonVisible).toBe(true);
+          if (card.kind === "NAUGHTY_TOP") {
+            expect(look.background).toBe("rgb(22, 21, 20)");
+            expect(look.pillColor).toBe("rgb(255, 255, 255)");
+            expect(look.pillBorder).toBe("rgb(255, 255, 255)");
+            expect(look.reasonColor).toBe("rgb(246, 243, 234)");
+          } else {
+            expect(look.background).toBe("rgb(255, 250, 240)");
+          }
+        }
         if (card.kind === "GIFT_SENTENCE") await expect(stage.getByRole("heading", { level: 3 })).toHaveText(naughty ? "석탄" : "에어팟 프로");
         const fit = await stage.locator(".flow-recap-card").evaluate(node => {
           const footer = node.querySelector(".flow-recap-card-bottom")!.getBoundingClientRect();
@@ -678,10 +700,10 @@ test("심판 덱의 판결 요약과 판결표를 1080x1920 PNG로 저장하고 
   await routeJudgment(page);
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  for (const [name, number] of [["판결 요약", "10"], ["우리 방 판결표", "11"]] as const) {
+  for (const [name, number] of [["판결 요약", "11"], ["우리 방 판결표", "12"]] as const) {
     await openCard(page, new RegExp(`${name}$`));
     await expect(deck.getByRole("group", { name: "공유 카드 설정" })).toBeVisible();
-    if (number === "11") {
+    if (number === "12") {
       await deck.getByRole("button", { name: "이름 가리기" }).click();
       await expect(deck.getByRole("button", { name: "이름 가리기" })).toHaveAttribute("aria-pressed", "true");
       await expect(deck.locator(".flow-recap-stage tbody")).not.toContainText("상대1");
@@ -761,8 +783,28 @@ test("심판 덱은 말투 선택 없이 같은 문구를 보여 준다", async 
   await page.goto("/result");
   const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
   await expect(deck.locator(".flow-recap-tone")).toHaveCount(0);
+  await openCard(page, /산타의 판정$/);
   await expect(deck.locator(".flow-recap-stage")).toContainText("그래도 선물은 준다.");
   await page.reload();
   await expect(deck.locator(".flow-recap-tone")).toHaveCount(0);
+  await openCard(page, /산타의 판정$/);
   await expect(deck.locator(".flow-recap-stage")).toContainText("그래도 선물은 준다.");
+});
+
+test("심판 덱 결과는 리캡을 쓰는 동안 쓰는 중 자리만 보여 주고, 다 쓰면 착한 짓 1위부터 연다(옛 덱이 먼저 비치지 않는다)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let recapRequests = 0;
+  await page.route("**/v1/me/result", route => route.fulfill({ json: { score_hundredths: 7240, verdict: "판정", rank: 1, recap_available: true, dossier_available: false } }));
+  await page.route("**/v1/me/recap", route => {
+    recapRequests += 1;
+    const verdictOnly = judgmentCards.filter(card => card.kind === "JUDGMENT");
+    return route.fulfill({ json: recapRequests < 2 ? { ...judgmentDeck(), recap_pending: true, ranking_pending: true, cards: verdictOnly } : judgmentDeck() });
+  });
+  await page.goto("/result");
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 01");
+  await expect(deck.locator(".flow-recap-stage .flow-recap-card")).toHaveClass(/is-writing/);
+  await expect(deck.locator(".flow-recap-stage .flow-judge-card")).toHaveCount(0);
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 12", { timeout: 10_000 });
+  await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("착한 짓 1위");
 });

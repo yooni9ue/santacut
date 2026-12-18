@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
 import { RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, type AnalysisScope, type RecapCard, type RecapReport, type RecapResponse } from "@/lib/results";
 import { cards, recap } from "@/test/recap-deck";
-import { judgmentCards, judgmentRecap, naughtyJudgmentCards } from "@/test/judgment-deck";
+import { judgmentCards, judgmentRecap, naughtyJudgmentCards, scoreBreakdownCard } from "@/test/judgment-deck";
 import { participantRank, ResultExtras, WRITING_STEP_MS, WRITING_STEPS } from "./result-extras";
 
 const original = api.defaults.adapter;
@@ -413,29 +413,73 @@ function renderJudgment(data: RecapResponse = judgmentRecap) {
   return renderDeck({ ...data, recap_pending: false });
 }
 
-test("a v3 deck opens on the judgment card with no cover, in contract order, and each card saves itself", async () => {
+test("a v3 deck opens on 착한 짓 1위 with no cover, in contract order without the score breakdown, and each card saves itself", async () => {
   renderJudgment();
   const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  expect(counter()).toHaveTextContent("01 / 11");
-  expect(card()).toHaveClass("flow-judge-card", "is-judgment", "is-gift");
-  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("착한 아이");
+  expect(counter()).toHaveTextContent("01 / 12");
+  expect(card()).toHaveClass("flow-judge-card", "is-nice-top");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("착한 짓 1위");
+  expect(card().querySelector(".flow-judge-reason")).toHaveTextContent("이유약속을 먼저 잡는 사람. 이 행동이 협력 점수를 올렸어요.");
   expect(region.querySelector(".flow-gift-verdict")).toHaveTextContent("착한 아이");
   goTo("목차");
   expect(within(screen.getByLabelText("카드 목차")).getAllByRole("button").map(button => button.textContent)).toEqual([
-    "01산타의 판정", "02착한 짓 1위", "03나쁜 짓 1위", "04점수 계산서", "05방 안 칭호", "06올해의 장면", "07올해의 활동", "08올해의 단짝", "09최종 선고", "10판결 요약", "11우리 방 판결표",
+    "01착한 짓 1위", "02착한 짓 2위", "03나쁜 짓 1위", "04나쁜 짓 2위", "05산타의 판정", "06방 안 칭호", "07올해의 장면", "08올해의 활동", "09올해의 단짝", "10최종 선고", "11판결 요약", "12우리 방 판결표",
   ]);
   goTo("목차");
-  expect(screen.queryByRole("button", { name: "산타의 판정 카드 공유" })).toBeNull();
-  expect(screen.getByRole("button", { name: "산타의 판정 카드 저장" })).toHaveTextContent("이 카드 저장");
-  expect(screen.getByRole("button", { name: "전체 11장 개별 저장" })).toBeInTheDocument();
+  expect(region).not.toHaveTextContent("점수 계산서");
+  expect(screen.queryByRole("button", { name: "착한 짓 1위 카드 공유" })).toBeNull();
+  expect(screen.getByRole("button", { name: "착한 짓 1위 카드 저장" })).toHaveTextContent("이 카드 저장");
+  expect(screen.getByRole("button", { name: "전체 12장 개별 저장" })).toBeInTheDocument();
   // The share toggles live only on the share cards.
   expect(screen.queryByRole("group", { name: "공유 카드 설정" })).toBeNull();
-  jumpTo(9);
+  jumpTo(4);
+  expect(card()).toHaveClass("is-naughty-top");
+  expect(card().querySelector(".flow-recap-kicker.flow-recap-side.is-naughty")).toHaveTextContent("나쁜 짓 2위");
+  expect(card()).toHaveAttribute("aria-label", "12장 가운데 4장, 나쁜 짓 2위");
+  expect(card().querySelector(".flow-judge-reason")).toHaveTextContent("협력 점수 69점에 그쳤어요");
+  expect(screen.getByRole("button", { name: "나쁜 짓 2위 카드 저장" })).toBeInTheDocument();
+  jumpTo(5);
+  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("착한 아이");
+  jumpTo(10);
   expect(screen.getByRole("button", { name: "최종 선고 카드 저장" })).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "공유 카드 설정" })).toBeNull();
-  jumpTo(10);
+  jumpTo(11);
   expect(screen.getByRole("group", { name: "공유 카드 설정" })).toBeInTheDocument();
   expect(region).not.toHaveTextContent(/null|undefined/);
+});
+
+test("a score breakdown card a server still sends is left out of the live deck", async () => {
+  renderJudgment({ ...judgmentRecap, cards: [...judgmentCards, scoreBreakdownCard] as unknown as RecapResponse["cards"] });
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(counter()).toHaveTextContent("01 / 12");
+  goTo("목차");
+  expect(screen.getByLabelText("카드 목차")).not.toHaveTextContent("점수 계산서");
+});
+
+test("while a v3 deck is still being written only the writing slot shows, never a deck that skips 착한 짓 1위, and the finished deck opens on 착한 짓 1위", async () => {
+  setReducedMotion(true);
+  // What the server sends meanwhile (deck_version 3, recap_pending): only the verdict card the gift panel reads its rank from.
+  const verdict = judgmentCards.filter(item => item.kind === "JUDGMENT");
+  const waiting = { ...judgmentRecap, ranking_pending: true, recap_pending: true, cards: verdict as unknown as RecapResponse["cards"] };
+  const client = renderDeck(waiting);
+  const region = await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  expect(counter()).toHaveTextContent("01 / 01");
+  expect(card()).toHaveClass("is-writing");
+  expect(region.querySelector(".flow-recap-stage .flow-judge-card")).toBeNull();
+  expect(card()).not.toHaveTextContent("벌써 카드");
+  expect(within(region).getByRole("region", { name: "산타 판정" })).toHaveTextContent("전체 등수우리 방 5명 중 2등");
+  expect(screen.queryByRole("button", { name: /카드 저장$/ })).toBeNull();
+  goTo("목차");
+  expect(within(screen.getByLabelText("카드 목차")).getAllByRole("button").map(button => button.textContent)).toEqual(["01산타가 쓰는 중인 카드"]);
+  goTo("목차");
+  // Even an older server that still sends the other written-by-server cards never shows them before the deeds.
+  act(() => { client.setQueryData(["me", "recap"], { ...waiting, judgment_cards: judgmentCards.filter(item => item.kind !== "NICE_TOP" && item.kind !== "NAUGHTY_TOP") }); });
+  expect(counter()).toHaveTextContent("01 / 01");
+  expect(region.querySelector(".flow-recap-stage .flow-judge-card")).toBeNull();
+  act(() => { client.setQueryData(["me", "recap"], { ...waiting, ranking_pending: false, recap_pending: false, cards: [], judgment_cards: judgmentCards }); });
+  await waitFor(() => expect(counter()).toHaveTextContent("01 / 12"));
+  expect(card()).toHaveClass("is-nice-top");
+  expect(card().querySelector(".flow-recap-kicker")).toHaveTextContent("착한 짓 1위");
 });
 
 test("a deck without deck_version keeps the old cards and has no tone button", async () => {
@@ -458,15 +502,16 @@ test("judgment copy uses one fixed tone without a tone control", async () => {
   renderJudgment();
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
   expect(screen.queryByRole("button", { name: /^말투 / })).toBeNull();
+  jumpTo(5);
   expect(card()).toHaveTextContent("약속 잡는 건 너, 정작 늦는 것도 너. 그래도 선물은 준다.");
-  jumpTo(9);
+  jumpTo(10);
   expect(card()).toHaveTextContent("겨우 붙었다. 내년엔 답장부터 빨리 해라.");
 });
 
 test("on the share cards the toggles mask speakers as 나 / ○○ and hide quotes, also in the export copy", async () => {
   renderJudgment();
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  jumpTo(11);
+  jumpTo(12);
   const group = screen.getByRole("group", { name: "공유 카드 설정" });
   const mask = within(group).getByRole("button", { name: "이름 가리기" });
   const quotes = within(group).getByRole("button", { name: "인용문 숨기기" });
@@ -482,18 +527,19 @@ test("on the share cards the toggles mask speakers as 나 / ○○ and hide quot
   fireEvent.click(mask);
   expect(speakers()).toEqual(["본인", "상대1", "상대2", "상대3", "상대4"]);
   // Evidence cards outside the share pair keep their quotes as sent.
-  jumpTo(2);
+  jumpTo(1);
   expect(card().querySelector("blockquote")).toHaveTextContent("토요일 7시 강남역 ㄱ? 내가 예약할게");
 });
 
 test("a 나쁜 아이 deck opens on 나쁜 아이 and is sentenced to 석탄", async () => {
   renderJudgment({ ...judgmentRecap, gift_eligible: false, cards: naughtyJudgmentCards as unknown as RecapResponse["cards"] });
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(5);
   expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("나쁜 아이");
   expect(card()).toHaveClass("is-coal");
-  jumpTo(9);
-  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("석탄");
   jumpTo(10);
+  expect(within(card()).getByRole("heading", { level: 3 })).toHaveTextContent("석탄");
+  jumpTo(11);
   expect(card()).toHaveClass("is-coal");
   expect(card()).toHaveTextContent("석탄 도착");
 });
@@ -609,13 +655,13 @@ test("sharing the conclusion falls back to a download when files cannot be share
   expect(share).not.toHaveBeenCalled();
   expect(downloads).toEqual(["santacut-conclusion.png"]);
   await waitFor(() => expect(within(verdict).getByRole("button", { name: /결론 카드 공유하기/ })).toBeEnabled());
-  jumpTo(11);
+  jumpTo(12);
   expect(screen.queryByRole("button", { name: "우리 방 판결표 카드 공유" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "우리 방 판결표 카드 저장" }));
-  await waitFor(() => expect(downloads).toEqual(["santacut-conclusion.png", "santacut-recap-11.png"]));
+  await waitFor(() => expect(downloads).toEqual(["santacut-conclusion.png", "santacut-recap-12.png"]));
   jumpTo(1);
-  fireEvent.click(screen.getByRole("button", { name: "산타의 판정 카드 저장" }));
-  await waitFor(() => expect(downloads).toEqual(["santacut-conclusion.png", "santacut-recap-11.png", "santacut-recap-01.png"]));
+  fireEvent.click(screen.getByRole("button", { name: "착한 짓 1위 카드 저장" }));
+  await waitFor(() => expect(downloads).toEqual(["santacut-conclusion.png", "santacut-recap-12.png", "santacut-recap-01.png"]));
   // Saving never opens the share sheet or shows the share fallback message again.
   expect(share).not.toHaveBeenCalled();
 });
@@ -627,11 +673,26 @@ test("the export copy draws the share card with the viewer's toggles", async () 
   html2canvas.mockImplementation(async (node: HTMLElement) => { drawn.push(node.textContent ?? ""); return document.createElement("canvas"); });
   renderJudgment();
   await screen.findByRole("region", { name: "팩폭 산타 카드" });
-  jumpTo(11);
+  jumpTo(12);
   fireEvent.click(screen.getByRole("button", { name: "이름 가리기" }));
   fireEvent.click(screen.getByRole("button", { name: "우리 방 판결표 카드 저장" }));
   await waitFor(() => expect(drawn).toHaveLength(1));
   expect(drawn[0]).toContain("○○");
   expect(drawn[0]).not.toContain("상대1");
   expect(drawn[0]).toContain("santacut.me ✳");
+});
+
+test("the saved PNG of a 나쁜 짓 card keeps the black face, the 나쁜 짓 2위 pill and the reason", async () => {
+  const { downloads } = stubExport({ canShare: false });
+  const html2canvas = (await import("html2canvas-pro")).default as unknown as ReturnType<typeof vi.fn>;
+  const drawn: HTMLElement[] = [];
+  html2canvas.mockImplementation(async (node: HTMLElement) => { drawn.push(node.cloneNode(true) as HTMLElement); return document.createElement("canvas"); });
+  renderJudgment();
+  await screen.findByRole("region", { name: "팩폭 산타 카드" });
+  jumpTo(4);
+  fireEvent.click(screen.getByRole("button", { name: "나쁜 짓 2위 카드 저장" }));
+  await waitFor(() => expect(downloads).toEqual(["santacut-recap-04.png"]));
+  expect(drawn[0]).toHaveClass("flow-judge-card", "is-naughty-top");
+  expect(drawn[0].querySelector(".flow-recap-kicker.flow-recap-side.is-naughty")).toHaveTextContent("나쁜 짓 2위");
+  expect(drawn[0].querySelector(".flow-judge-reason")).toHaveTextContent("이유산타가 대화에서 함께 돕고 나누는 말을 아쉽게 봐 협력 점수 69점에 그쳤어요.");
 });
