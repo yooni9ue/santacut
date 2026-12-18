@@ -91,7 +91,9 @@ export interface JudgmentQuoteLine { speaker?: string | null; text?: string | nu
 type JudgmentBase = { index?: number; score_text?: string | null; width?: number; height?: number; rank?: number | null; rank_label?: string | null; top_percent?: number | null };
 export type JudgmentCard = JudgmentBase & (
   | ({ kind: "JUDGMENT"; gift_eligible?: boolean | null; verdict_word?: string | null; score?: number | null; cut?: number | null; cut_distance?: string | number | null; cut_distance_text?: string | null; type_title?: string | null } & Toned<"type_line">)
-  | ({ kind: "NICE_TOP" | "NAUGHTY_TOP"; label?: string | null; quote?: string | null; sent_at?: string | null; speaker?: string | null; chip_text?: string | null } & Toned<"line">)
+  /** reason (2026-12-18): why this deed raised or cut a score, always sent by newer servers; links shared before it have none and hide the row. */
+  | ({ kind: "NICE_TOP" | "NAUGHTY_TOP"; label?: string | null; quote?: string | null; sent_at?: string | null; speaker?: string | null; chip_text?: string | null; reason?: string | null } & Toned<"line">)
+  /** SCORE_BREAKDOWN left the deck on 2026-12-18 (owner: "점수 계산서 빼"); only links shared before it still carry one. */
   | { kind: "SCORE_BREAKDOWN"; items?: Array<{ name: string; score: number; weight: number; contribution: number }> | null; excluded?: Array<{ name: string; reason: string }> | null; total?: number | null; weight_sum?: number | null; cut?: number | null; cut_distance?: string | number | null; formula?: string | null }
   | { kind: "ROOM_TITLES"; titles?: Array<{ title: string; rank: number; of: number; value_text?: string | null }> | null; headline?: string | null }
   | ({ kind: "SCENE_OF_YEAR"; date?: string | null; message_count?: number | null; lines?: JudgmentQuoteLine[] | null } & Toned<"line">)
@@ -175,8 +177,10 @@ function withSummarySlots(cards: RecapCard[]): RecapCard[] {
 function drawableRecap(recap: RecapResponse): RecapResponse | null {
   if (isJudgmentDeck(recap)) {
     // v3: keep only the judgment kinds this build knows, in the server's order. `cards` stays empty so no old renderer path picks them up.
-    const judgment = ((recap.cards ?? []) as Array<RecapCard | JudgmentCard>).filter(isJudgmentCard);
-    return judgment.length > 0 ? { ...recap, cards: [], judgment_cards: judgment, report: null } : null;
+    // The score breakdown card left the deck (2026-12-18); a server still sending it during a deploy does not bring it back.
+    const judgment = ((recap.cards ?? []) as Array<RecapCard | JudgmentCard>).filter(isJudgmentCard).filter(card => card.kind !== "SCORE_BREAKDOWN");
+    // While the writer is still going the deck is not drawn at all (only a writing slot), so a pending v3 recap is kept even with no cards.
+    return judgment.length > 0 || recap.recap_pending ? { ...recap, cards: [], judgment_cards: judgment, report: null } : null;
   }
   // Skip card kinds this build does not know so a newer server deck still renders.
   const facts = recap.phrase_facts ?? [];

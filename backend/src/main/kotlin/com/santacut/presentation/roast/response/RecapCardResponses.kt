@@ -15,7 +15,6 @@ import com.santacut.application.roast.result.RecapRelationCard
 import com.santacut.application.roast.result.RecapResult
 import com.santacut.application.roast.result.RecapRoomTitlesCard
 import com.santacut.application.roast.result.RecapSceneCard
-import com.santacut.application.roast.result.RecapScoreBreakdownCard
 import com.santacut.application.roast.result.RecapShareSummaryCard
 import com.santacut.application.roast.result.RecapSideTopCard
 import com.santacut.application.roast.result.RecapStatCard
@@ -40,7 +39,6 @@ class RecapCardResponses(@field:JsonValue private val values: List<RecapCardResp
             is RecapConclusionCard -> ConclusionCardResponse.from(card, result.top, result.scoreText)
             is RecapJudgmentCard -> JudgmentCardResponse.from(card, result.top, result.scoreText)
             is RecapSideTopCard -> SideTopCardResponse.from(card, result.top, result.scoreText)
-            is RecapScoreBreakdownCard -> ScoreBreakdownCardResponse.from(card, result.top, result.scoreText)
             is RecapRoomTitlesCard -> RoomTitlesCardResponse.from(card, result.top, result.scoreText)
             is RecapSceneCard -> SceneCardResponse.from(card, result.top, result.scoreText)
             is RecapActivityCard -> ActivityCardResponse.from(card, result.top, result.scoreText)

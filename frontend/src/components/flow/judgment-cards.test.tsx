@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import type { JudgmentCard, JudgmentKind, RecapTone } from "@/lib/results";
-import { judgmentCards, naughtyJudgmentCards } from "@/test/judgment-deck";
+import { judgmentCards, naughtyJudgmentCards, scoreBreakdownCard } from "@/test/judgment-deck";
 import { JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
 
 const plain: JudgmentShareOptions = { maskNames: false, hideQuotes: false };
@@ -9,11 +9,40 @@ function face(card: JudgmentCard, tone: RecapTone = "spicy", options: JudgmentSh
   const { container, unmount } = render(<article className={judgmentCardClass(card)}><JudgmentFace card={card} tone={tone} options={options} /></article>);
   return { article: container.firstElementChild as HTMLElement, unmount };
 }
-const of = <K extends JudgmentKind>(kind: K, deck = judgmentCards) => deck.find(card => card.kind === kind) as Extract<JudgmentCard, { kind: K }>;
+const of = <K extends JudgmentKind>(kind: K, deck = [...judgmentCards, scoreBreakdownCard]) => deck.find(card => card.kind === kind) as Extract<JudgmentCard, { kind: K }>;
 const big = (article: HTMLElement) => article.querySelector(".flow-judge-big");
 
-test("the deck fixture follows the contract order of the 11 kinds", () => {
-  expect(judgmentCards.map(card => card.kind)).toEqual(["JUDGMENT", "NICE_TOP", "NAUGHTY_TOP", "SCORE_BREAKDOWN", "ROOM_TITLES", "SCENE_OF_YEAR", "ACTIVITY", "RELATION", "GIFT_SENTENCE", "SHARE_SUMMARY", "GROUP_TABLE"]);
+test("the deck fixture follows the contract order: 착한 짓 1·2위, 나쁜 짓 1·2위, the verdict, then the rest, with no score breakdown", () => {
+  expect(judgmentCards.map(card => card.kind)).toEqual(["NICE_TOP", "NICE_TOP", "NAUGHTY_TOP", "NAUGHTY_TOP", "JUDGMENT", "ROOM_TITLES", "SCENE_OF_YEAR", "ACTIVITY", "RELATION", "GIFT_SENTENCE", "SHARE_SUMMARY", "GROUP_TABLE"]);
+});
+
+test.each(["NICE_TOP", "NAUGHTY_TOP"] as const)("every %s card shows its reason right under the title", kind => {
+  for (const card of judgmentCards.filter(item => item.kind === kind)) {
+    const { article, unmount } = face(card);
+    const reason = article.querySelector(".flow-judge-reason");
+    expect(reason).toHaveTextContent(`이유${card.kind === kind && "reason" in card ? card.reason : ""}`);
+    const title = article.querySelector(".flow-judge-title");
+    if (title) expect(title.compareDocumentPosition(reason!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reason!.compareDocumentPosition(big(article)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+  }
+});
+
+test("a deed card from a link shared before reasons existed hides the reason row", () => {
+  const { article } = face({ ...(of("NAUGHTY_TOP") as JudgmentCard), reason: undefined } as JudgmentCard);
+  expect(article.querySelector(".flow-judge-reason")).toBeNull();
+  expect(article).not.toHaveTextContent("이유");
+});
+
+test("the kicker names the side and its place: 나쁜 짓 1위 and 2위 like 착한 짓", () => {
+  const names = judgmentCards.filter(card => card.kind === "NICE_TOP" || card.kind === "NAUGHTY_TOP").map(card => {
+    const { container, unmount } = render(<article className={judgmentCardClass(card)}><JudgmentFace card={card} tone="spicy" options={plain} deck={judgmentCards} /></article>);
+    const kicker = container.querySelector(".flow-recap-kicker.flow-recap-side");
+    const name = [kicker?.classList.contains("is-naughty") ? "naughty" : "nice", kicker?.textContent];
+    unmount();
+    return name;
+  });
+  expect(names).toEqual([["nice", "착한 짓 1위"], ["nice", "착한 짓 2위"], ["naughty", "나쁜 짓 1위"], ["naughty", "나쁜 짓 2위"]]);
 });
 
 test.each([

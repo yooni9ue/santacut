@@ -82,6 +82,7 @@ import java.time.format.DateTimeFormatter
  * @property naughtyLabel 판정 요약 카드의 나쁜 짓 상 이름
  * @property rows 단체 판정표 카드의 줄
  * @property basis 단체 판정표 카드의 판정 근거 설명
+ * @property reason 착한 짓·나쁜 짓 대표 카드의 이유(카드 내용 22판, 왜 점수를 올렸는지·깎았는지). 이 필드 전에 공유했으면 null이고 그때는 이유 줄을 숨긴다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -159,6 +160,7 @@ data class RecapDeckCard(
     val naughtyLabel: String? = null,
     val rows: List<RecapDeckGroupRow>? = null,
     val basis: String? = null,
+    val reason: String? = null,
 ) {
     /** 서울 날짜로 표시한 선물 도착 예정일. 남이 보는 화면이라 시각은 뺀다. 없으면 null이다. */
     fun displayDeliveryEta(): String? = deliveryEta?.let { Instant.parse(it).atZone(SeoulTime.ZONE).format(SEOUL_DATE_FORMAT) }

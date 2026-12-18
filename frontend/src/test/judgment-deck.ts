@@ -1,20 +1,21 @@
 import type { JudgmentCard, RecapResponse } from "@/lib/results";
 
 /**
- * Realistic v3 judgment deck (docs/design/recap-judgment-deck.md): 11 cards in contract order. Quotes, dates and speakers are shaped like
- * the server's (masked labels, Seoul "YYYY-MM-DD HH:mm"); numbers are consistent (4 items re-add to the 72.40 total).
+ * Realistic v3 judgment deck (docs/design/recap-judgment-deck.md): 12 cards in contract order, 착한 짓 1·2위 and 나쁜 짓 1·2위 first
+ * (owner rules 2026-12-17/18), each with its reason. Quotes, dates and speakers are shaped like the server's (masked labels, Seoul "YYYY-MM-DD HH:mm").
+ * The score breakdown card left the deck on 2026-12-18; scoreBreakdownCard below is only for links shared before that.
  */
 export const judgmentCards: JudgmentCard[] = [
+  { kind: "NICE_TOP", label: "약속발사상", quote: "토요일 7시 강남역 ㄱ? 내가 예약할게", sent_at: "2026-03-16 13:56", speaker: "본인", chip_text: "약속 제안 19번",
+    reason: "약속을 먼저 잡는 사람. 이 행동이 협력 점수를 올렸어요.", line_mild: "판은 늘 여기서 열렸다.", line_spicy: "거절은 받아 본 적 없다. 받아 줄 사람이 없었을 뿐." },
+  { kind: "NICE_TOP", label: "공감 모범상", quote: null, sent_at: null, speaker: null, chip_text: "공감 점수 80점",
+    reason: "산타가 대화에서 상대 기분을 살피고 챙기는 말을 높게 봐 공감 점수 80점이 나왔어요. 그래서 착한 짓으로 쳤어요.", line_mild: "공감 점수 80점, 산타 장부에 착한 짓으로 적혔어", line_spicy: "공감 80점, 이건 인정" },
+  { kind: "NAUGHTY_TOP", label: "읽씹장인상", quote: "아 미안 지금 봤어 ✳ 내일 답할게", sent_at: "2026-08-02 02:24", speaker: "본인", chip_text: "하루 넘긴 답장 23번",
+    reason: "질문에 답을 하루 넘게 미룸. 이 행동이 존중 점수를 깎았어요.", line_mild: "답장이 조금 느렸던 한 해.", line_spicy: "'지금 봤어'가 23번. 산타도 지금 봤다." },
+  { kind: "NAUGHTY_TOP", label: "협력 보충상", quote: null, sent_at: null, speaker: null, chip_text: "협력 점수 69점",
+    reason: "산타가 대화에서 함께 돕고 나누는 말을 아쉽게 봐 협력 점수 69점에 그쳤어요. 그래서 나쁜 짓으로 적었어요.", line_mild: "협력 점수 69점, 산타 장부에 살짝 적혔어", line_spicy: "협력 69점, 내년엔 좀 더 하자" },
   { kind: "JUDGMENT", gift_eligible: true, verdict_word: "착한 아이", score: 72.4, score_text: "72.40", cut: 65, cut_distance: "+7.40", cut_distance_text: "+7.40", type_title: "총대 메는 애",
     type_line_mild: "약속은 늘 네가 먼저 잡았어. 산타가 고마워해.", type_line_spicy: "약속 잡는 건 너, 정작 늦는 것도 너. 그래도 선물은 준다.", rank_label: "우리 방 5명 중 2등 · 참가자 1,284명 중 311등" },
-  { kind: "NICE_TOP", label: "약속발사상", quote: "토요일 7시 강남역 ㄱ? 내가 예약할게", sent_at: "2026-03-16 13:56", speaker: "본인", chip_text: "약속 제안 19번",
-    line_mild: "판은 늘 여기서 열렸다.", line_spicy: "거절은 받아 본 적 없다. 받아 줄 사람이 없었을 뿐." },
-  { kind: "NAUGHTY_TOP", label: "읽씹장인상", quote: "아 미안 지금 봤어 ✳ 내일 답할게", sent_at: "2026-08-02 02:24", speaker: "본인", chip_text: "하루 넘긴 답장 23번",
-    line_mild: "답장이 조금 느렸던 한 해.", line_spicy: "'지금 봤어'가 23번. 산타도 지금 봤다." },
-  { kind: "SCORE_BREAKDOWN", items: [
-    { name: "공감", score: 80, weight: 30, contribution: 24 }, { name: "응원", score: 70, weight: 30, contribution: 21 },
-    { name: "존중", score: 68, weight: 20, contribution: 13.6 }, { name: "협력", score: 69, weight: 20, contribution: 13.8 },
-  ], excluded: [], total: 72.4, weight_sum: 100, cut: 65, cut_distance: "+7.40", formula: "항목 점수 × 가중치를 모두 더한 값" },
   { kind: "ROOM_TITLES", headline: "선톡왕", titles: [
     { title: "선톡왕", rank: 1, of: 5, value_text: "대화의 41%를 먼저 열었어요" }, { title: "수다왕", rank: 2, of: 5, value_text: "3,412개" },
     { title: "답장 속도왕", rank: 4, of: 5, value_text: "보통 18분" }, { title: "올빼미", rank: 1, of: 5, value_text: "새벽 메시지 31%" },
@@ -52,3 +53,9 @@ export const judgmentRecap: RecapResponse = {
   assessment_id: "judge-1", deck_version: 3, skin: "GIFT", gift_eligible: true, score: 72.4, score_text: "72.40", share_text: "산타 판결: 착한 아이 72.40점",
   rank: 311, top_percent: null, ranking_pending: false, cards: judgmentCards as unknown as RecapResponse["cards"],
 };
+
+/** The score breakdown card links shared before 2026-12-18 still carry (4 items re-add to the 72.40 total). New decks never have it. */
+export const scoreBreakdownCard: JudgmentCard = { kind: "SCORE_BREAKDOWN", items: [
+    { name: "공감", score: 80, weight: 30, contribution: 24 }, { name: "응원", score: 70, weight: 30, contribution: 21 },
+    { name: "존중", score: 68, weight: 20, contribution: 13.6 }, { name: "협력", score: 69, weight: 20, contribution: 13.8 },
+  ], excluded: [], total: 72.4, weight_sum: 100, cut: 65, cut_distance: "+7.40", formula: "항목 점수 × 가중치를 모두 더한 값" };
