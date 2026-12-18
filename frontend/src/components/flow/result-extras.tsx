@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StuckSanta } from "@/components/stuck-santa";
-import { evidenceSide, getMyRecap, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type JudgmentCard, type RecapCard, type RecapResponse, type RecapSide, type RecapTone } from "@/lib/results";
+import { evidenceSide, getMyRecap, isJudgmentDeck, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError, timingLine, type AnalysisScope, type JudgmentCard, type RecapCard, type RecapResponse, type RecapSide, type RecapTone } from "@/lib/results";
 
 import { COVER_NAME, CoverFace, deckDelivery, deckRankLabel, giftLine, isEvidence, RankText, RecapFace, recapCardClass, recapListName, SideMark, type GiftLine } from "./recap-cards";
 import { isShareCard, JudgmentFace, judgmentCardClass, judgmentCardName, type JudgmentShareOptions } from "./judgment-cards";
@@ -38,10 +38,9 @@ const NO_SHARE_OPTIONS: JudgmentShareOptions = { maskNames: false, hideQuotes: f
 function slidesOf(recap: RecapResponse | undefined): Slide[] {
   if (!recap) return [];
   // v3 judgment deck: good and naughty deeds lead (2 each, owner rule 2026-12-17), then the verdict; there is no cover.
-  if (recap.judgment_cards?.length) return [
-    ...recap.judgment_cards.map(card => ({ type: "judgment", card }) as const),
-    ...(recap.recap_pending ? [{ type: "writing" } as const] : []),
-  ];
+  // While the writer is still going only the writing slot shows. Drawing the cards the server already has (verdict, room titles, …)
+  // flashed a deck that did not start with 착한 짓 1위, then the finished deck jumped in front (owner report 2026-12-18).
+  if (isJudgmentDeck(recap)) return recap.recap_pending ? [{ type: "writing" }] : (recap.judgment_cards ?? []).map(card => ({ type: "judgment", card }) as const);
   return [
     ...(recap.scope ? [{ type: "cover", scope: recap.scope } as const] : []),
     ...recap.cards.map(card => ({ type: "card", card }) as const),
@@ -118,7 +117,7 @@ export function ResultExtras({ recapAvailable, ranked = false, streaming = false
   // Every card can be saved or shared once the whole deck is written.
   const canShare = Boolean(recap && !recap.recap_pending && (activeSlide?.type === "card" || activeSlide?.type === "judgment"));
   const deckCards: Array<{ type: "card"; card: RecapCard } | { type: "judgment"; card: JudgmentCard }> = recap
-    ? recap.judgment_cards?.length ? recap.judgment_cards.map(card => ({ type: "judgment", card }) as const) : recap.cards.map(card => ({ type: "card", card }) as const) : [];
+    ? isJudgmentDeck(recap) ? (recap.judgment_cards ?? []).map(card => ({ type: "judgment", card }) as const) : recap.cards.map(card => ({ type: "card", card }) as const) : [];
   const conclusionCard = deckCards.find(item => item.card.kind === "JUDGMENT" || item.card.kind === "CONCLUSION" || item.card.kind === "VERDICT");
   const previewOf = (item: (typeof deckCards)[number], snapshot: RecapResponse): ExportPreview => item.type === "judgment"
     ? { type: "judgment", card: item.card, width: EXPORT_WIDTH, tone: RESULT_TONE, options: shareOptions }
@@ -423,7 +422,7 @@ function WritingCard({ recap, animate }: { recap: RecapResponse; animate: boolea
     <p className="flow-recap-kicker">다음 카드</p>
     <div className="flow-recap-copy">
       <p className="flow-recap-writing-title">산타가 착한 짓·나쁜 짓 장부를 정리하는 중</p>
-      <p className="flow-recap-writing-count">벌써 카드 {recap.cards.length}장 도착 · 남은 카드는 이 자리에 바로 나타나요</p>
+      <p className="flow-recap-writing-count">{isJudgmentDeck(recap) ? "착한 짓 1위부터 다 정리되면 카드가 한꺼번에 나타나요" : `벌써 카드 ${recap.cards.length}장 도착 · 남은 카드는 이 자리에 바로 나타나요`}</p>
       <ol className="flow-recap-writing-steps" aria-label="장부 정리 순서">
         {WRITING_STEPS.map((label, index) => <li key={label} className={index < shown ? "is-done" : index === shown ? "is-active" : undefined} aria-current={index === shown ? "step" : undefined}>{label}</li>)}
       </ol>

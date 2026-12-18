@@ -13,7 +13,6 @@ enum class RecapCardKind {
     JUDGMENT,
     NICE_TOP,
     NAUGHTY_TOP,
-    SCORE_BREAKDOWN,
     ROOM_TITLES,
     SCENE_OF_YEAR,
     ACTIVITY,

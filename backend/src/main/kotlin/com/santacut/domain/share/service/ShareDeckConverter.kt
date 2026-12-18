@@ -40,6 +40,7 @@ object ShareDeckConverter {
     private const val BEST_NICE_LABEL = "올해의 착한 짓"
     private const val WORST_NAUGHTY_LABEL = "올해의 나쁜 짓"
     private const val PICK_SEPARATOR = " · "
+    private const val REASON_LABEL = "이유"
 
     fun of(deck: RecapDeck): ShareDeck = ShareDeck(deck.isGift(), ShareSlides(deck.cards.convertEach(::slideOf)))
 
@@ -121,10 +122,11 @@ object ShareDeckConverter {
             ),
     )
 
-    /** 심판 덱 카드(카드 내용 20판). 제목 아래 판정 글자, 한 줄, 본인 말풍선, 서버가 만든 표시 줄을 차례로 둔다. */
+    /** 심판 덱 카드(카드 내용 20판). 제목 아래 판정 글자, 착한 짓·나쁜 짓 이유(22판), 한 줄, 본인 말풍선, 서버가 만든 표시 줄을 차례로 둔다. */
     private fun judgmentRows(card: RecapDeckCard): ShareSlideRows = ShareSlideRows(
         listOfNotNull(
             card.verdict?.let { ShareSlideRow(EMPTY, it) },
+            card.reason?.let { ShareSlideRow(REASON_LABEL, it) },
             card.line?.let { ShareSlideRow(EMPTY, it) },
             card.quote?.let { ShareSlideRow(QUOTE_LABEL, QUOTE_OPEN + it + QUOTE_CLOSE) },
             card.chipText?.let { ShareSlideRow(CHIP_LABEL, it) },

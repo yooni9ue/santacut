@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { JudgmentCard, RecapTone } from "@/lib/results";
 import { getPublicShare, shareMetaText, type PublicShare, type SharedCard } from "@/lib/shared-result";
-import { judgmentCards } from "@/test/judgment-deck";
+import { judgmentCards, scoreBreakdownCard } from "@/test/judgment-deck";
 import { JudgmentFace, judgmentCardClass } from "./judgment-cards";
 import { sharedDeckOf } from "./shared-deck";
 import { SharedResultMissing, SharedResultScreen } from "./shared-result-screen";
@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 const PUBLIC_DELIVERY = "12월 25일";
 
 /**
- * What the backend stores for each result-page judgment card (RecapXxxCard.toDeckCard, card revision 21) and sends through
+ * What the backend stores for each result-page judgment card (RecapXxxCard.toDeckCard, card revision 22) and sends through
  * GET /v1/public/shares/{token}: partner lines dropped from the scene, delivery only as a date, the spicy line as `line`.
  */
 function snapshotOf(card: JudgmentCard, index: number): SharedCard {
@@ -20,7 +20,7 @@ function snapshotOf(card: JudgmentCard, index: number): SharedCard {
   switch (card.kind) {
     case "JUDGMENT": return { ...common, verdict: card.verdict_word, passed: card.gift_eligible, gift_eligible: card.gift_eligible, cut_distance: card.cut_distance_text, title: card.type_title, line: card.type_line_spicy, details: [card.rank_label] };
     case "NICE_TOP":
-    case "NAUGHTY_TOP": return { ...common, label: card.label, title: card.label, quote: card.quote, chip_text: card.chip_text, line: card.line_spicy, sent_at: card.sent_at };
+    case "NAUGHTY_TOP": return { ...common, label: card.label, title: card.label, quote: card.quote, chip_text: card.chip_text, line: card.line_spicy, sent_at: card.sent_at, reason: card.reason };
     case "SCORE_BREAKDOWN": return { ...common, title: "72.40", cut_distance: card.cut_distance, items: card.items, excluded: card.excluded, weight_sum: card.weight_sum, formula: card.formula, details: ["공감 80 × 30", card.formula] };
     case "ROOM_TITLES": return { ...common, title: card.headline, titles: card.titles, details: ["선톡왕 5명 중 1위 · 대화의 41%를 먼저 열었어요"] };
     case "SCENE_OF_YEAR": return { ...common, title: card.date, message_count: card.message_count, line: card.line_spicy, lines: card.lines?.filter(line => line.speaker === "본인") };
@@ -46,12 +46,27 @@ function faceHtml(card: JudgmentCard, deck: JudgmentCard[], tone: RecapTone = "s
   return html;
 }
 
-test.each(["JUDGMENT", "NICE_TOP", "NAUGHTY_TOP", "SCORE_BREAKDOWN", "ROOM_TITLES", "ACTIVITY", "RELATION", "GROUP_TABLE"])(
+test.each(["JUDGMENT", "NICE_TOP", "NAUGHTY_TOP", "ROOM_TITLES", "ACTIVITY", "RELATION", "GROUP_TABLE"])(
   "a shared %s card draws exactly the result page's card", kind => {
     const shared = sharedDeckOf(sharedCards).judgment;
-    const index = judgmentCards.findIndex(card => card.kind === kind);
-    expect(faceHtml(shared[index], shared)).toBe(faceHtml(judgmentCards[index], judgmentCards));
+    for (const [index, card] of judgmentCards.entries()) {
+      if (card.kind === kind) expect(faceHtml(shared[index], shared)).toBe(faceHtml(card, judgmentCards));
+    }
   });
+
+test("shared 착한 짓·나쁜 짓 cards show their reason; links shared before reasons existed hide the row", () => {
+  const shared = sharedDeckOf(sharedCards).judgment;
+  const naughty = shared.findIndex(card => card.kind === "NAUGHTY_TOP");
+  expect(faceHtml(shared[naughty], shared)).toContain("질문에 답을 하루 넘게 미룸. 이 행동이 존중 점수를 깎았어요.");
+  const old = sharedDeckOf(sharedCards.map(card => ({ ...card, reason: undefined }))).judgment;
+  expect(faceHtml(old[naughty], old)).not.toContain("flow-judge-reason");
+});
+
+test("a score breakdown card from a link shared before it left the deck still draws like the result page did", () => {
+  const deck = [...judgmentCards, scoreBreakdownCard];
+  const shared = sharedDeckOf(deck.map(snapshotOf)).judgment;
+  expect(faceHtml(shared[deck.length - 1], shared)).toBe(faceHtml(scoreBreakdownCard, deck));
+});
 
 test("the shared scene keeps only the owner's own lines and the sentence and summary show the arrival as a date only", () => {
   const shared = sharedDeckOf(sharedCards).judgment;
@@ -70,12 +85,13 @@ test("the share page shows the owner's deck read-only: no tone switch, save, sha
   render(<SharedResultScreen share={share()} />);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("루돌프인턴의 산타컷");
   const deck = screen.getByRole("region", { name: "팩폭 산타 카드" });
-  expect(within(deck).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveTextContent("착한 아이");
+  expect(within(deck).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveTextContent("착한 짓 1위");
   for (const name of [/매운맛|순한맛/, /자동 넘김/, /이 카드 공유/, /이 카드 저장/, /개별 저장/, /이름 가리기/, /인용문 숨기기/, /링크/, /결론 카드 공유하기/]) {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   }
-  fireEvent.click(within(deck).getByRole("button", { name: "다음 →" }));
   expect(within(deck).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveTextContent("약속발사상");
+  fireEvent.click(within(deck).getByRole("button", { name: "다음 →" }));
+  expect(within(deck).getByRole("group", { name: /카드를 눌러 넘겨요/ })).toHaveTextContent("착한 짓 2위");
   expect(screen.getByRole("link", { name: /나도 산타컷 받아보기/ })).toHaveAttribute("href", "/start");
   expect(screen.queryByRole("link", { name: /결론 카드 공유하기/ })).not.toBeInTheDocument();
 });
@@ -96,7 +112,7 @@ test("the deck does not move on by itself", () => {
     render(<SharedResultScreen share={share()} />);
     const stage = screen.getByRole("group", { name: /카드를 눌러 넘겨요/ });
     act(() => { vi.advanceTimersByTime(60_000); });
-    expect(stage).toHaveTextContent("착한 아이");
+    expect(stage).toHaveTextContent("착한 짓 1위");
     expect(screen.getByRole("progressbar", { name: "카드 진행" })).toHaveAttribute("aria-valuenow", "1");
   } finally {
     vi.useRealTimers();
@@ -104,18 +120,17 @@ test("the deck does not move on by itself", () => {
 });
 
 test("two 착한 짓 and two 나쁜 짓 cards are numbered 1위 and 2위 as on the result page", () => {
-  const nice = sharedCards.find(card => card.kind === "NICE_TOP")!;
-  const naughty = sharedCards.find(card => card.kind === "NAUGHTY_TOP")!;
-  const cards = [sharedCards[0], nice, { ...nice, label: "칭찬폭격상", title: "칭찬폭격상" }, naughty, { ...naughty, label: "새벽출몰상", title: "새벽출몰상" }, ...sharedCards.slice(3)]
-    .map((card, index) => ({ ...card, index }));
-  render(<SharedResultScreen share={share({ cards })} />);
+  render(<SharedResultScreen share={share()} />);
   fireEvent.click(screen.getByRole("button", { name: /목차/ }));
   const contents = screen.getByLabelText("카드 목차");
-  for (const name of ["착한 짓 1위", "착한 짓 2위", "나쁜 짓 1위", "나쁜 짓 2위"]) expect(contents).toHaveTextContent(name);
-  fireEvent.click(within(contents).getByRole("button", { name: /착한 짓 2위/ }));
+  const names = within(contents).getAllByRole("button").map(button => button.textContent);
+  expect(names.slice(0, 5)).toEqual(["01착한 짓 1위", "02착한 짓 2위", "03나쁜 짓 1위", "04나쁜 짓 2위", "05산타의 판정"]);
+  fireEvent.click(within(contents).getByRole("button", { name: /나쁜 짓 2위/ }));
   const stage = screen.getByRole("group", { name: /카드를 눌러 넘겨요/ });
-  expect(stage).toHaveTextContent("착한 짓 2위");
-  expect(stage).toHaveTextContent("칭찬폭격상");
+  expect(stage).toHaveTextContent("나쁜 짓 2위");
+  expect(stage).toHaveTextContent("협력 보충상");
+  expect(stage.querySelector("article")).toHaveAttribute("aria-label", expect.stringContaining("나쁜 짓 2위"));
+  expect(stage.querySelector(".flow-recap-kicker.flow-recap-side.is-naughty")).toHaveTextContent("나쁜 짓 2위");
 });
 
 test("the score card shows the arrival date without a time and the owner's line only when they chose to share it", () => {

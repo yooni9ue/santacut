@@ -109,6 +109,8 @@ function Body({ card, tone, options, deck }: { card: JudgmentCard; tone: RecapTo
     case "NICE_TOP":
     case "NAUGHTY_TOP": return <>
       {text(card.label) && <h3 className="flow-judge-title flow-beat" style={beat(0.1)}>{text(card.label)}</h3>}
+      {/* Why it counts as a good or bad deed, right under the title (owner rule 2026-12-18 "이유 필수"); old shared links without it hide the row. */}
+      {text(card.reason) && <p className="flow-judge-reason flow-beat" style={beat(0.2)}><span>이유</span>{text(card.reason)}</p>}
       <Big value={text(card.chip_text)} at={0.4} />
       <Quote quote={card.quote} speaker={card.speaker} sentAt={card.sent_at} options={options} at={0.8} />
       <Line value={toned(card, "line", tone)} at={1.2} />

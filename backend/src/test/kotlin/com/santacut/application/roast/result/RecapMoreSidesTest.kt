@@ -120,7 +120,7 @@ class RecapMoreSidesTest {
         val shared = deck.cards.convertEach { card -> card }.single { card -> card.kind == RecapDeckKind.CONCLUSION }
         assertEquals(conclusion.topNice.map(RecapSidePick::toDeck), shared.topNice)
         assertEquals(conclusion.topNaughty.map(RecapSidePick::toDeck), shared.topNaughty)
-        assertEquals(21, RecapDeck.REVISION)
+        assertEquals(22, RecapDeck.REVISION)
         assertEquals(RecapDeck.REVISION, deck.revision)
     }
 

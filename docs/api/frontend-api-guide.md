@@ -407,26 +407,28 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 오너 지시(2026-12-15): 리캡은 연말 결산이 아니라 "선물을 받을 만큼 착한 아이였나, 나쁜 아이였나"를 가리는 심판이고, 모든 카드는 그 판정의 증거다. 계약은 [리캡 심판 덱 계약](../design/recap-judgment-deck.md)이고, 여기에는 화면이 읽는 순서와 필드, 화면이 응답을 다루는 규칙만 적는다. 구현 기준은 `frontend/src/lib/results.ts`의 `JudgmentCard`·`isJudgmentDeck`·`drawableRecap`과 `frontend/src/components/flow/judgment-cards.tsx`다.
 
-응답 최상위에 `deck_version`(number, 없을 수 있음)이 붙는다. `3`이면 `cards`가 아래 순서의 심판 덱이다. 카드는 10~12장이고, 재료가 없는 카드는 서버가 뺀다. 결과 화면에는 표지가 없다. 2026-12-17부터 착한 짓 두 장·나쁜 짓 두 장이 맨 앞이고 판정 카드가 그다음이다. 착한 짓·나쁜 짓은 쪽마다 늘 두 장이다. 근거가 모자라면 서버가 항목 점수 카드(`chip_text`가 `공감 점수 90점` 꼴, `quote` 없음)로 채운다. 등수 같은 판정 값은 첫 장이 아니라 `kind: "JUDGMENT"` 카드에서 읽는다. 카드를 넘길 때 애니메이션은 없다. 덱 위에 따로 두던 선물 판정 카드(`GiftVerdict`, #242·#243)는 판정 카드와 내용이 겹쳐 없앴다. 이 덱에서는 결과 화면에 카드 덱과 덱 아래 접힌 안내만 있다.
+응답 최상위에 `deck_version`(number, 없을 수 있음)이 붙는다. `3`이면 `cards`가 아래 순서의 심판 덱이다. 카드는 보통 12장이고, 재료가 없는 카드는 서버가 뺀다. 결과 화면에는 표지가 없다. 2026-12-17부터 착한 짓 두 장·나쁜 짓 두 장이 맨 앞이고 판정 카드가 그다음이다. 착한 짓·나쁜 짓은 쪽마다 늘 두 장이다. 근거가 모자라면 서버가 항목 점수 카드(`chip_text`가 `공감 점수 90점` 꼴, `quote` 없음)로 채운다. 등수 같은 판정 값은 첫 장이 아니라 `kind: "JUDGMENT"` 카드에서 읽는다. 카드를 넘길 때 애니메이션은 없다. 덱 위에 따로 두던 선물 판정 카드(`GiftVerdict`, #242·#243)는 판정 카드와 내용이 겹쳐 없앴다. 이 덱에서는 결과 화면에 카드 덱과 덱 아래 접힌 안내만 있다.
 
 | 순서 | `kind` | 화면 이름 | 핵심 숫자 | 필드 |
 | --- | --- | --- | --- | --- |
-| 1~2 | `NICE_TOP` | 착한 짓 1·2위 | 근거 횟수 | `label`, `quote`, `sent_at`, `speaker`, `chip_text`, `line`* |
+| 1~2 | `NICE_TOP` | 착한 짓 1·2위 | 근거 횟수 | `label`, `reason`(2026-12-18, 늘 있음), `quote`, `sent_at`, `speaker`, `chip_text`, `line`* |
 | 3~4 | `NAUGHTY_TOP` | 나쁜 짓 1·2위 | 근거 횟수 | `NICE_TOP`과 같다 |
 | 5 | `JUDGMENT` | 산타의 판정 | 총점 | `gift_eligible`, `verdict_word`(`착한 아이`/`나쁜 아이`), `score`, `score_text`, `cut`(65), `cut_distance`, `type_title`, `type_line`*, `rank_label` |
-| 6 | `SCORE_BREAKDOWN` | 점수 계산서 | 총점 | `items[{name, score, weight, contribution}]`, `excluded[{name, reason}]`, `total`, `cut`, `cut_distance`, `formula` |
-| 7 | `ROOM_TITLES` | 방 안 칭호 | 방 안 순위 | `titles[{title, rank, of, value_text}]`, `headline` |
-| 8 | `SCENE_OF_YEAR` | 올해의 장면 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(3~6줄), `line`* |
-| 9 | `ACTIVITY` | 올해의 활동 | 가장 바쁜 달·시간대 | `big_value`, `big_label`, `months[{month, count}]`, `hours[{hour, count}]` |
-| 10 | `RELATION` | 올해의 단짝 | 주고받은 횟수 | `partner`(가린 라벨), `exchange_count`, `median_reply_minutes`, `line`* |
-| 11 | `GIFT_SENTENCE` | 최종 선고 | 도착 시각 | `gift_eligible`, `gift_name`(나쁜 아이면 `"석탄"`), `delivery_label`, `sentence_line`* |
-| 12 | `SHARE_SUMMARY` | 판결 요약 | 총점 | `verdict_word`, `type_title`, `headline_title`, `score_text`, `nice_label`, `naughty_label`, `delivery_label` |
-| 13 | `GROUP_TABLE` | 우리 방 판결표 | 방 인원 | `rows[{speaker, verdict_word, score_text, type_title, is_self}]`, `basis` |
+| 6 | `ROOM_TITLES` | 방 안 칭호 | 방 안 순위 | `titles[{title, rank, of, value_text}]`, `headline` |
+| 7 | `SCENE_OF_YEAR` | 올해의 장면 | 그날 메시지 수 | `date`, `message_count`, `lines[{speaker, text, sent_at}]`(3~6줄), `line`* |
+| 8 | `ACTIVITY` | 올해의 활동 | 가장 바쁜 달·시간대 | `big_value`, `big_label`, `months[{month, count}]`, `hours[{hour, count}]` |
+| 9 | `RELATION` | 올해의 단짝 | 주고받은 횟수 | `partner`(가린 라벨), `exchange_count`, `median_reply_minutes`, `line`* |
+| 10 | `GIFT_SENTENCE` | 최종 선고 | 도착 시각 | `gift_eligible`, `gift_name`(나쁜 아이면 `"석탄"`), `delivery_label`, `sentence_line`* |
+| 11 | `SHARE_SUMMARY` | 판결 요약 | 총점 | `verdict_word`, `type_title`, `headline_title`, `score_text`, `nice_label`, `naughty_label`, `delivery_label` |
+| 12 | `GROUP_TABLE` | 우리 방 판결표 | 방 인원 | `rows[{speaker, verdict_word, score_text, type_title, is_self}]`, `basis` |
 
+- **이유**(`reason`, 2026-12-18): `NICE_TOP`·`NAUGHTY_TOP`에 늘 오는 비지 않은 문자열이다. 왜 착한 짓(점수를 올림)이고 왜 나쁜 짓(점수를 깎음)인지 적은 한두 문장이다. 화면은 제목 바로 아래 "이유" 줄로 찍고, 저장 PNG와 공유 덱에도 같은 줄이 있다. 없으면(옛 공유 링크) 줄을 숨긴다. 숫자는 칩에 있는 값만 쓴다. 만드는 규칙은 [심판 덱 계약](../design/recap-judgment-deck.md)에 있다.
+- **순위 띠**: 착한 짓은 빨간 칠 띠(`착한 짓 1위`), 나쁜 짓은 검은 카드 위 흰 테두리 띠(`나쁜 짓 1위`)다. 같은 종류의 둘째 장은 `2위`이고 목차·버튼 이름·PNG도 같다.
+- **점수 계산서**(`SCORE_BREAKDOWN`)는 2026-12-18부터 서버가 보내지 않는다(오너 요구 "점수 계산서 빼"). 결과 화면은 이 종류가 와도 거르고, 그 전에 만든 공유 링크에서만 그린다.
 - 모든 카드에는 [카드 공통 필드](#카드-공통-필드)의 `index`, `score_text`, `width`, `height`, `rank`, `rank_label`, `top_percent`가 올 수 있다. 화면은 이 덱에서 `rank_label`을 `JUDGMENT`에만 찍는다.
 - **톤 문구**(* 표시): `type_line`, `line`, `sentence_line`은 서버가 두 톤으로 보낸다(`type_line_mild`·`type_line_spicy`처럼 `<필드>_mild`·`<필드>_spicy`). 화면은 고른 톤의 필드 → 꼬리 없는 `<필드>` → 다른 톤 순으로 처음 있는 값을 찍는다. 톤은 덱 위 `매운맛`/`순한맛` 버튼으로 바꾸고 기본은 매운맛이다. 고른 톤은 브라우저 `localStorage`의 `santacut.recap.tone`에 남는다. 저장소를 못 쓰는 브라우저에서도 그 방문 동안은 고른 톤을 유지한다. 저장·공유 PNG도 지금 고른 톤으로 그린다.
 - **인용문**: `quote`·`lines`는 파일에 실제로 있는 메시지이고 `sent_at`(서울 `"YYYY-MM-DD HH:mm"`)과 `speaker`(본인은 `"본인"`, 상대는 `"상대1"` 같은 가린 라벨)가 함께 온다. 화면은 날짜를 `3월 16일 13:56` 꼴로 찍고 꼴이 다르면 날짜를 뺀다.
-- **숫자**: 숫자는 모두 서버가 센 값이고 화면은 숫자를 만들지 않는다. `cut_distance`는 문자열(`"+7.40"`)이면 그대로, 숫자면 부호를 붙여 소수 둘째 자리로 찍는다. `SCORE_BREAKDOWN`의 `total`·`contribution`도 소수 둘째 자리로 찍고, `total`이 없으면 `score_text`를 쓴다. `GIFT_SENTENCE`에 `gift_name`이 없을 때 나쁜 아이면 `석탄`을 찍고, 착한 아이면 선물 이름 줄을 뺀다.
+- **숫자**: 숫자는 모두 서버가 센 값이고 화면은 숫자를 만들지 않는다. `cut_distance`는 문자열(`"+7.40"`)이면 그대로, 숫자면 부호를 붙여 소수 둘째 자리로 찍는다. 옛 공유 링크의 `SCORE_BREAKDOWN`은 `total`·`contribution`을 소수 둘째 자리로 찍고, `total`이 없으면 `score_text`를 쓴다. `GIFT_SENTENCE`에 `gift_name`이 없을 때 나쁜 아이면 `석탄`을 찍고, 착한 아이면 선물 이름 줄을 뺀다.
 - **착한 아이인지**는 그 카드의 `gift_eligible`로 정한다. 없으면 `verdict_word`가 `나쁜 아이`일 때만 나쁜 아이로 본다. `JUDGMENT`·`GIFT_SENTENCE`·`SHARE_SUMMARY`는 착한 아이면 크림·빨강, 나쁜 아이면 숯색으로 칠한다.
 - **공유 토글**: `SHARE_SUMMARY`·`GROUP_TABLE`이 보일 때만 공유 버튼 위에 `이름 가리기`·`인용문 숨기기` 토글(`aria-pressed`)이 있다. 이름 가리기를 켜면 본인 줄은 `나`, 다른 사람은 `○○`로 찍고, 인용문 숨기기를 켜면 인용 말풍선과 대화 줄을 뺀다. 두 토글은 이 두 카드의 화면과 PNG에만 걸린다. 두 카드에는 인용문 필드가 없으므로, 판결 요약은 덱의 `NICE_TOP`·`NAUGHTY_TOP` 실제 인용문(`quote`)을 칭호 아래 함께 싣고 `인용문 숨기기`를 켜면 뺀다. 이름 가리기는 `GROUP_TABLE`의 `speaker`에 걸린다.
 - **저장·공유**: 카드마다 `이 카드 저장` 버튼이 있다(덱이 다 써진 뒤, `recap_pending: false`). 지금 카드의 최종 상태 사본을 PNG로 내려받고, 파일 이름은 `santacut-recap-{순번 두 자리}.png`다. 카드별 `이 카드 공유` 버튼은 2026-12-16에 뺐다. 공유는 덱 위 선물 판정의 `결론 카드 공유하기` 하나다. 이 버튼은 판정 제목 바로 아래에 있어 첫 화면부터 보이고, 카드를 쓰는 중이면 `공유 이미지 준비 중`으로 눌리지 않는다(2026-12-16). 이 버튼은 판정서 포스터(착한 아이/나쁜 아이, 총점, `type_title`, 전체 등수, 선물 순서, 선물 도착 예정, 받을 선물)를 1080×1920 PNG `santacut-conclusion.png`로 만든다. 브라우저가 파일 공유를 받으면(`navigator.canShare({ files })`) Web Share로 PNG와 `share_text`를 보내고, 받지 않으면 PNG를 내려받는다. 전체 등수는 `JUDGMENT`의 `rank_label`에서 ` · ` 앞 참가자 순위만 찍는다. `전체 N장 개별 저장`은 덱의 모든 카드를 차례로 저장한다.
@@ -434,11 +436,11 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 
 화면이 응답을 다루는 규칙(`drawableRecap`):
 
-- `deck_version`이 3 이상이면 `cards`에서 위 11종만 서버 순서대로 골라 `judgment_cards`에 담고, `cards`는 비운다. 옛 렌더러가 이 카드를 잘못 집어 그리는 일이 없다. 장문 보고서(`report`)는 무시한다.
+- `deck_version`이 3 이상이면 `cards`에서 위 10종만 서버 순서대로 골라 `judgment_cards`에 담고, `cards`는 비운다. 옛 렌더러가 이 카드를 잘못 집어 그리는 일이 없다. 장문 보고서(`report`)는 무시한다.
 - `deck_version`이 없거나 1·2면 지금까지처럼 `cards`를 옛 렌더러로 그린다([카드 순서](#카드-순서), [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15)).
 - 모르는 `kind`는 건너뛴다. 고른 뒤 남는 카드가 하나도 없으면 리캡이 없는 것처럼 다룬다.
 - 필드는 모두 없어도 되게 그린다. 값이 없거나 빈 문자열이거나 `"null"`·`"undefined"`라는 글자면 그 줄을 자리째 빼고, 화면과 PNG에 `null`·`undefined`를 찍지 않는다. 배열 안에서도 이름(`name`, `title`, `text`, `speaker`)이 없는 항목은 버린다.
-- 카드 문장을 쓰는 동안(`recap_pending: true`)에는 덱 끝에 쓰는 중 자리 카드를 둔다. 이 동작은 앞 덱과 같다.
+- 카드 문장을 쓰는 동안(`recap_pending: true`)에는 와 있는 카드를 그리지 않고 쓰는 중 자리 카드 한 장만 둔다(2026-12-18). 서버도 이때는 `JUDGMENT` 한 장만 보낸다. 다 쓰면 착한 짓 1위부터 연다. 전에는 착한 짓·나쁜 짓만 빠진 나머지 카드가 먼저 보여, 판정 → 점수 계산서로 시작하는 옛 덱이 잠깐 비쳤다가 바뀌었다.
 
 #### 착한 짓·나쁜 짓 덱 (2026-12-15)
 
@@ -577,7 +579,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
 | `rank` | number | 가능 | 산타컷 참가자 사이 순위(모집단은 그 순위 계산 시각에 점수를 받은 참가자 전체). `ranking_pending`일 때만 `null` |
 | `top_percent` | number | 가능 | 상위 비율(%, 1~100). 순위와 그 계산의 참가자 수로 낸다. 순위가 없거나 참가자가 100명보다 적으면 `null` |
 | `ranking_pending` | boolean | 아님 | 다시 불러야 하면 `true`. 최신 결과가 아직 순위에 반영되지 않았거나 `recap_pending`이나 `report_pending`이 `true`일 때다(리캡을 쓰는 중에는 `rank`가 있어도 `true`). 이때 이 API를 다시 불러 기다린다 |
-| `recap_pending` | boolean | 아님 | 카드 문장을 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `cards`는 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)뿐이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다. 장문 보고서 대기는 따로 `report_pending`이다 |
+| `recap_pending` | boolean | 아님 | 카드 문장을 아직 쓰는 중이면 `true`(2026-12-08 추가). 이때 `cards`는 앞부분(`NUMBERS`, `STAT`, 집계가 없으면 `VERDICT` 한 장)뿐이다. 심판 덱(`deck_version: 3`)이면 `JUDGMENT` 한 장뿐이다(2026-12-18). 채점 뒤 길어야 약 100초 안에 `false`가 된다. 장문 보고서 대기는 따로 `report_pending`이다 |
 | `report_pending` | boolean | 아님 | 장문 보고서를 아직 쓰는 중이면 `true`(2026-12-08 추가). `cards`는 `recap_pending`에 따라 이미 완성 덱일 수 있다. 2026-12-09부터는 판결 묶음이 끝나면 `true`인 동안에도 `report`가 오고 나머지 절은 `report_sections_pending`에 있다. 판결 묶음 전에는 `report`가 `null`이다. 채점 뒤 길어야 약 100초 안에 `false`가 된다 |
 | `report_sections_pending` | string[] | 아님 | 아직 쓰는 중인 보고서 절 key(2026-12-09 추가). 보고서 순서(`ruling`, `nice`, `naughty`, `scenes`, `scores`, `advice` 가운데)로 오고, `report_pending`이 `false`면 빈 배열이다. 2026-12-10부터 프론트는 이 값으로 절마다 쓰는 중 표시를 두지 않고, `report_pending`이 `false`가 될 때까지 보고서 전체를 뼈대로 둔다. `report_pending`이 `false`가 됐는데 `report.sections`에 없는 절은 쓰지 못한 절이니 빼고 보여 준다 |
 | `cards` | array | 아님 | 카드 목록(위 순서) |
@@ -1083,6 +1085,7 @@ type RecapResponse = {
 | `url`, `image_url` | 공개 페이지 주소와 OG 이미지(1200×630) 주소 |
 
 - 카드는 서버가 거른 뒤 내보낸다. 카드의 `delivery_eta`는 빼고 `delivery_label`은 날짜만 남긴다. 공유 화면의 도착 예정 시각은 최상위 `eta`를 쓴다. 장면 카드에는 처음부터 본인 줄만 저장된다. 상대 말은 어느 카드에도 없다.
+- 카드 내용 22판(2026-12-18)부터 심판 덱의 착한 짓·나쁜 짓 카드에 `reason`을 저장하고, 공유 슬라이드에도 `이유` 줄을 둔다. 새 덱에는 `SCORE_BREAKDOWN` 카드가 없다. 21판 이하 링크는 이유 줄을 숨기고, 주인이 다시 공유하면 22판으로 다시 저장된다.
 - 카드 내용 21판(`RecapDeck.REVISION`)부터는 심판 덱 카드에 결과 화면이 그리는 구조 값도 저장한다. `items`, `excluded`, `weight_sum`, `formula`, `titles`, `message_count`, `lines`, `months`, `hours`, `exchange_count`, `median_reply_minutes`, `headline_title`, `nice_label`, `naughty_label`, `rows`, `basis`, `stamp`다. 20판 이하 링크에는 이 값이 없어서 화면이 그 자리를 숨긴다. 주인이 다시 공유하면 같은 토큰에 21판으로 다시 저장된다.
 
 공개 페이지는 메인과 같은 흰색·먹색·빨강과 손글씨 제목을 쓴다. 응답에는 `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `Content-Security-Policy`(인라인 스크립트는 해시로만 허용, 글꼴은 공개 출처의 `/fonts`, 이미지는 같은 출처)가 붙는다. 이 HTML은 백엔드 템플릿이므로 변경 반영에는 백엔드 배포가 필요하다.
