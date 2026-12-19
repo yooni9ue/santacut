@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { getAdsCohort, initialAdsCohort } from "./adsense";
+import { getAdsCohort, initialAdsCohort, readAdsCohort } from "./adsense";
 
 afterEach(() => {
   window.localStorage.clear();
@@ -14,8 +14,10 @@ test("paid social first visits never enter the ads cohort", () => {
 });
 
 test("the first paid visit stays ads off on later visits", () => {
+  expect(readAdsCohort()).toBeNull();
   window.history.replaceState(null, "", "/?utm_medium=paid_social");
   expect(getAdsCohort()).toBe("ads_off");
+  expect(readAdsCohort()).toBe("ads_off");
   window.history.replaceState(null, "", "/ranking");
   expect(getAdsCohort()).toBe("ads_off");
 });

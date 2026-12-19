@@ -3,7 +3,7 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { adsenseClient, adsenseSlot, getAdsCohort } from "@/lib/adsense";
+import { ADS_COHORT_EVENT, adsenseClient, adsenseSlot, readAdsCohort } from "@/lib/adsense";
 import "./adsense-slot.css";
 
 declare global {
@@ -19,8 +19,15 @@ export function AdsenseSlot() {
   return <AdUnit key={pathname} client={adsenseClient} slot={adsenseSlot} />;
 }
 
-function subscribe() { return () => {}; }
-function adsEnabled() { return Boolean(adsenseClient && adsenseSlot && getAdsCohort() === "ads_on"); }
+function subscribe(onChange: () => void) {
+  window.addEventListener(ADS_COHORT_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(ADS_COHORT_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+function adsEnabled() { return Boolean(adsenseClient && adsenseSlot && readAdsCohort() === "ads_on"); }
 
 function AdUnit({ client, slot }: { client: string; slot: string }) {
   const pushed = useRef(false);
