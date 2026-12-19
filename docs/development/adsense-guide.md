@@ -2,7 +2,7 @@
 
 산타컷 프론트(`frontend/`, Next.js 16 App Router, Vercel 배포)에 Google AdSense를 붙일 때 이 문서를 따른다. 어디에 광고를 둘지, 언제 끌지 같은 사업 판단은 [GTM 08 AdSense 수익화](../../gtm/08-adsense-monetization.md)가 정하고, 이 문서는 구현 조건만 다룬다.
 
-기준일 2026-11-30. 아직 아무것도 구현하지 않았다. 구글 정책 문구는 2026-11-30에 확인했으며 바뀔 수 있으니 구현 직전에 링크를 다시 연다. 이 문서는 법률 자문이 아니다.
+2026-12-20에 프론트 연결 코드를 준비했다. 게시자 ID·광고 단위 ID가 없으면 광고와 소유권 태그를 출력하지 않으며 `/ads.txt`는 404다. AdSense 사이트 승인과 운영 환경 변수 설정은 아직 필요하다. 구글 정책과 승인 조건은 활성화 전에 다시 확인한다.
 
 ## 1. 승인 전제 조건
 
@@ -10,12 +10,12 @@ AdSense는 사이트를 심사한 뒤 광고를 내보낸다. 아래 항목이 �
 
 | # | 조건 | 산타컷 현재 상태 | 할 일 |
 | --- | --- | --- | --- |
-| P1 | 운영 사이트가 공개돼 있음 | `santacut.me` 운영(`main`)은 아직 켜지 않았다(`backend/docs/deployment.md`, GTM Day-0 D1) | D1 통과 뒤 신청 |
-| P2 | 사이트 소유권 확인 | 없음 | **메타 태그 또는 `ads.txt`로 확인한다.** 메타 태그는 루트 레이아웃 `metadata.other`에 `google-adsense-account: "ca-pub-…"`를 넣으면 `<meta name="google-adsense-account">`로 나간다. AdSense 스니펫을 `<head>`에 넣는 방법은 쓰지 않는다. 로더를 루트 레이아웃에 두지 않는다는 4.1절과 충돌한다 |
-| P3 | 개인정보 처리방침 페이지 | **없다.** 프론트에 처리방침·약관 경로나 링크가 없다(`frontend/src/app` 확인) | 4절의 제3자 광고 쿠키 고지를 담아 새로 만든다 |
-| P4 | 이용약관 페이지 | **없다** | 처리방침과 함께 만든다. **구글 요구사항이 아니라 산타컷 자체 기준**이다(서비스 종료·공유·재미용 고지를 한곳에 둔다) |
-| P5 | 충분한 원본 콘텐츠 | 사이트 대부분이 업로드 도구 화면이라 글이 적다. "콘텐츠가 부족하다"는 반려 사유에 걸릴 수 있다 | 사용 안내(카톡·인스타 내보내기), FAQ, 산타컷 소개 페이지를 서버 렌더링 글로 만든다 |
-| P6 | `ads.txt`가 사이트 루트에서 응답 | 없음 | 2절 |
+| P1 | 운영 사이트가 공개돼 있음 | 2026-12-20에 `santacut.me`가 200으로 응답함 | AdSense 사이트 목록에 추가 |
+| P2 | 사이트 소유권 확인 | 게시자 ID 미설정 | `NEXT_PUBLIC_ADSENSE_CLIENT` 설정 뒤 메타 태그와 `ads.txt` 확인 |
+| P3 | 개인정보 처리방침 페이지 | `/privacy` 200, 광고 고지 있음 | 법률 검토와 실제 운영 설정 대조 |
+| P4 | 이용약관 페이지 | `/terms` 구현됨 | 법률 검토 |
+| P5 | 충분한 원본 콘텐츠 | `/about`·`/guide`·`/faq` 200 | AdSense 심사 결과 확인 |
+| P6 | `ads.txt`가 사이트 루트에서 응답 | ID가 없어 404 | 2절대로 운영 환경 변수 설정 후 재배포 |
 
 참고:
 
@@ -25,14 +25,13 @@ AdSense는 사이트를 심사한 뒤 광고를 내보낸다. 아래 항목이 �
 
 ## 2. `ads.txt`
 
-`frontend/public/ads.txt`에 두면 Next.js가 `https://santacut.me/ads.txt`로 그대로 내보낸다. 백엔드(`api.santacut.me`)에는 두지 않는다. `ads.txt`는 광고가 나가는 도메인의 루트에 있어야 한다.
+`frontend/src/app/ads.txt/route.ts`가 `NEXT_PUBLIC_ADSENSE_CLIENT`의 `ca-pub-…`를 `pub-…`로 바꿔 `https://santacut.me/ads.txt`에 내보낸다. ID가 없거나 형식이 틀리면 404를 반환한다. 백엔드(`api.santacut.me`)에는 두지 않는다.
 
 ```text
 google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
 ```
 
-- `pub-…`는 AdSense 계정의 게시자 ID로 바꾼다. 마지막 값 `f08c47fec0942fa0`은 구글의 인증 기관 ID라 그대로 둔다.
-- 서식 있는 편집기에서 복사하지 말고 일반 텍스트로 저장한다.
+- `NEXT_PUBLIC_ADSENSE_CLIENT=ca-pub-…`에는 AdSense 계정의 게시자 ID를 넣는다. 마지막 값 `f08c47fec0942fa0`은 구글의 인증 기관 ID라 코드가 그대로 출력한다.
 - 배포 뒤 브라우저로 `https://santacut.me/ads.txt`를 열어 확인하고, AdSense 「사이트」 화면에서 상태가 "승인됨"으로 바뀌는지 본다. 반영까지 며칠 걸릴 수 있다.
 - `dev.santacut.me`(Preview)에는 광고를 켜지 않는다. 광고 환경 변수는 Production에만 등록한다.
 
@@ -61,7 +60,8 @@ google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
 - AdSense 로더(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-…`)는 **루트 레이아웃에 넣지 않는다.** 루트에 두면 금지 경로에서도 로드된다. 광고 슬롯 컴포넌트 안에서 `next/script`로 부른다. 같은 `id`의 `next/script`는 한 번만 로드된다.
 - `strategy="lazyOnload"`를 쓴다. 브라우저가 한가할 때 받으므로 랜딩 첫 화면(LCP)을 덜 늦춘다. `beforeInteractive`는 쓰지 않는다.
 - `crossOrigin="anonymous"`를 붙인다(AdSense가 주는 스니펫과 같게).
-- 환경 변수 `NEXT_PUBLIC_ADSENSE_CLIENT`(예: `ca-pub-…`)가 없으면 아무것도 그리지 않는다. 기존 GA4 컴포넌트(`frontend/src/app/analytics.tsx`)가 `NEXT_PUBLIC_GA_MEASUREMENT_ID`로 하는 방식과 같다. 이 변수를 지우고 재배포하면 광고가 모두 꺼진다(중단 스위치).
+- 환경 변수 `NEXT_PUBLIC_ADSENSE_CLIENT`(예: `ca-pub-…`)와 `NEXT_PUBLIC_ADSENSE_SLOT`(디스플레이 광고 단위의 숫자 ID)이 모두 있어야 슬롯을 그린다. 기존 GA4 컴포넌트(`frontend/src/app/analytics.tsx`)가 `NEXT_PUBLIC_GA_MEASUREMENT_ID`로 하는 방식과 같다. 게시자 ID 변수를 지우고 재배포하면 광고가 모두 꺼진다(중단 스위치).
+- 두 변수는 Vercel Production에만 등록하고 재배포한다. 승인 전이나 Preview에는 등록하지 않는다. `/about`·`/guide`·`/faq`와 실제 랭킹 목록이 있는 `/ranking`에만 수동 슬롯이 있다.
 
 ### 4.2 클라이언트 이동(SPA)
 
@@ -167,20 +167,20 @@ base-uri 'none';
 - [ ] 개인정보 처리방침 페이지: 제3자 광고 쿠키(Google), 행태정보 수집 도구·사업자·항목·거부 방법, GA4·Pixel 포함, 법률 검토 완료
 - [ ] 이용약관 페이지
 - [ ] 사용 안내·FAQ·소개 등 원본 콘텐츠 페이지
-- [ ] `frontend/public/ads.txt` 배포, `https://santacut.me/ads.txt` 응답 확인
+- [ ] `NEXT_PUBLIC_ADSENSE_CLIENT` 설정 뒤 `https://santacut.me/ads.txt` 응답 확인
 - [ ] 사이트 소유권 확인(메타 태그 `metadata.other` 또는 `ads.txt`)
 - [ ] 푸터에 처리방침·약관 링크
 
 구현
 
-- [ ] `NEXT_PUBLIC_ADSENSE_CLIENT`가 없으면 아무것도 그리지 않음(Production에만 등록)
-- [ ] 로더는 슬롯 컴포넌트 안 `next/script`, `strategy="lazyOnload"`, 루트 레이아웃에는 없음
+- [x] `NEXT_PUBLIC_ADSENSE_CLIENT`·`NEXT_PUBLIC_ADSENSE_SLOT`가 없으면 광고 슬롯을 그리지 않음(Production에만 등록)
+- [x] 로더는 슬롯 컴포넌트 안 `next/script`, `strategy="lazyOnload"`, 루트 레이아웃에는 없음
 - [ ] 수동 광고 단위만 사용, 자동 광고 끔, 자동 광고 페이지 제외 목록에 금지 경로 등록
-- [ ] 금지 경로(`/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`)에 슬롯 없음. 랜딩 `/`는 시즌 중(12/24까지) 슬롯 없음
-- [ ] 첫 방문 UTM이 `utm_medium=paid_social`이면 클라이언트에 저장하고, 그 브라우저는 모든 경로에서 영구 `ads_off`(GTM 03 G5, GTM 06 N5에 의존)
-- [ ] 코호트 `ads_on`/`ads_off` 배정, `ads_off`면 슬롯 미표시, GA4에 `ads_cohort` 기록
-- [ ] 경로 변경마다 `<ins>` 새로 만들고 `push` 1회
-- [ ] 슬롯 높이 고정, 첫 화면 밖, 버튼과 24px 이상 간격, `광고` 라벨
+- [x] 금지 경로(`/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`)에 슬롯 없음. 랜딩 `/`는 시즌 중(12/24까지) 슬롯 없음
+- [x] 첫 방문 UTM이 `utm_medium=paid_social`이면 클라이언트에 저장하고, 그 브라우저는 모든 경로에서 영구 `ads_off`(GTM 03 G5)
+- [x] 코호트 `ads_on`/`ads_off` 배정, `ads_off`면 슬롯 미표시, GA4 페이지 설정에 `ads_cohort` 기록
+- [x] 경로 변경마다 `<ins>` 새로 만들고 `push` 1회
+- [x] 슬롯 높이 고정, 첫 화면 밖, 버튼과 24px 이상 간격, `광고` 라벨
 - [ ] 광고 요청 URL에 토큰·ID·닉네임 쿼리 없음
 
 배포 전후 확인

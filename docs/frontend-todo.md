@@ -181,7 +181,8 @@
   - 왜: 숫자 카드와 같은 리듬으로 판정을 연다. 필수는 아니다.
   - 어디: `result-extras.tsx`의 `VERDICT` 카드
 - [ ] **AdSense 연동**(승인 뒤)
-  - 무엇을: `frontend/public/ads.txt`, 소유권 확인 메타 태그(루트 레이아웃 `metadata.other`의 `google-adsense-account`), `/ranking`·콘텐츠 페이지에만 수동 광고 단위, `ads_on`/`ads_off` 코호트와 GA4 `ads_cohort`. 유료 첫 유입 브라우저는 모든 경로에서 영구 `ads_off`(G5). 금지 경로 `/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`, 시즌 중(12/24까지) 랜딩 `/`도 금지.
+  - 무엇을: `/ads.txt` 응답, 소유권 확인 메타 태그, `/ranking`·콘텐츠 페이지에만 수동 광고 단위, `ads_on`/`ads_off` 코호트와 GA4 `ads_cohort`. 유료 첫 유입 브라우저는 모든 경로에서 영구 `ads_off`(G5). 금지 경로 `/start` `/prepare` `/upload` `/join` `/review` `/analysis` `/result` `/s/*` `/classic` `/original` `/post-office`, 시즌 중(12/24까지) 랜딩 `/`도 금지.
+  - 상태(2026-12-20): 프론트 연결 코드는 구현·로컬 검증 완료. 게시자 ID·광고 단위 ID·사이트 승인과 Production 환경 변수 설정 전이라 실제 광고는 아직 꺼져 있다.
   - 왜·어디: [AdSense 연동 가이드](development/adsense-guide.md) 8절 체크리스트, [GTM 08](../gtm/08-adsense-monetization.md), GTM 06 N11
   - 기한·관문: AdSense 승인 뒤, N5 완료 후. **G5**
 - [ ] **서버 렌더링 콘텐츠 페이지**(사용 안내·FAQ·소개)
