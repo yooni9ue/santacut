@@ -13,6 +13,7 @@ const only = process.argv.slice(2).find((arg) => arg !== "--gallery-only"); // O
 
 // 2026-12-19부터 시작하는 게시 순서. 카운트다운은 실제 D-숫자 날짜에만 쓴다.
 const REELS = [
+  ["r10-arrest-dance", "R10. 산타·루돌프 체포하겠어", "12/19(토) 18:30 · 무음"],
   ["r1-santa-read-groupchat", "R1. 산타가 우리 단톡방 다 읽음", "12/19(토) 21:00"],
   ["r2-coal-vs-gift", "R2. 나쁜 아이 판정 받음. 사유: 질문 17개 읽씹", "12/20(일) 12:00"],
   ["r5-nice-naughty-top", "R5. 산타 장부 공개: 내 착한 짓 vs 나쁜 짓", "12/20(일) 21:00"],
@@ -20,13 +21,10 @@ const REELS = [
   ["r4-countdown-d3", "R4. 마감 D-3", "12/21(월) 21:00"],
   ["r3-summon-friends", "R3. 단톡방 6명 중 착한 아이 1명", "12/22(화) 12:00"],
   ["r7-thanks-counter", "R7. POV: 산타가 내 새벽 메시지를 세는 중", "12/22(화) 21:00"],
+  ["r11-neon-dance", "R11. 산타·루돌프 니욘앤비욘", "12/23(수) 12:00 · 무음"],
   ["r8-one-point", "R8. 컷 65점, 1점 차이로 갈림", "12/23(수) 21:00"],
   ["r4-countdown-dday", "R4. 마감 D-DAY", "12/24(목) 12:00"],
   ["r9-santa-delivery", "R9. 선물 배송 조회 해 봄", "12/24(목) 18:00"],
-];
-const OPTIONAL_REELS = [
-  ["r10-arrest-dance", "R10. 산타·루돌프 체포하겠어", "선택 게시 · 무음"],
-  ["r11-neon-dance", "R11. 산타·루돌프 니욘앤비욘", "선택 게시 · 무음"],
 ];
 const ARCHIVED_REELS = [
   ["r4-countdown-d7", "R4. 마감 D-7", "12/17 경과 · 게시 제외"],
@@ -34,7 +32,7 @@ const ARCHIVED_REELS = [
 
 mkdirSync(join(root, "previews"), { recursive: true });
 const rows = [];
-for (const [slug, title, slot] of [...REELS, ...OPTIONAL_REELS, ...ARCHIVED_REELS]) {
+for (const [slug, title, slot] of [...REELS, ...ARCHIVED_REELS]) {
   const src = join(root, "renders", `${slug}.mp4`);
   const gif = join(root, "previews", `${slug}.gif`);
   if (!galleryOnly && (!only || slug.includes(only))) execFileSync(ffmpeg, [
@@ -69,10 +67,6 @@ writeFileSync(join(root, "renders", "README.md"), `<!-- scripts/make-previews.mj
 ${makeTable(rows.slice(0, REELS.length))}
 
 게시 시트의 날짜·UTM은 이전 일정이므로 실제 게시 시 위 일정에 맞게 수정한다. 서비스 링크가 들어가는 본편은 [Day-0 관문 D1~D5](../../05-december-calendar.md#0-day-0-관문모든-채널-공통)를 통과한 뒤 올린다. 통과 전에는 링크 없는 티저만 사용한다.
-
-## 선택 게시
-
-${makeTable(rows.slice(REELS.length, REELS.length + OPTIONAL_REELS.length))}
 
 ## 지난 날짜 소재
 
