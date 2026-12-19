@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default function FaqPage() {
-  return <DocShell kicker="FAQ" title="자주 묻는 질문" intro="산타컷을 쓰면서 많이 궁금해하시는 것들을 모았어요.">
+  return <DocShell kicker="FAQ" title="자주 묻는 질문" intro="산타컷을 쓰면서 많이 궁금해하시는 것들을 모았어요." adSlot>
     <section aria-labelledby="faq-data">
       <h2 id="faq-data">대화와 개인정보</h2>
       <dl>
