@@ -73,7 +73,7 @@ D-3판과 D-DAY판은 `daysLeft`만 다른 컴포지션 `r12-deadline-d3`(3), `r
 - **착한 짓·나쁜 짓 카드**: 쪽마다 두 장이다. 착한 짓은 크림 `#fffaf0` 바탕에 빨간 칠 띠("착한 짓 1위/2위"), 나쁜 짓은 검정 `#161514` 바탕에 흰 테두리·흰 글자 띠("나쁜 짓 1위/2위")다. 띠는 기울이지 않는다. 제목 바로 아래 「이유」 줄이 온다. 착한 짓은 `#f4ead8` 바탕에 빨간 "이유" 딱지, 나쁜 짓은 반투명 흰 바탕에 흰 딱지다. 그 아래로 큰 숫자(나쁜 짓은 `#ff7a6e`), 본인 인용문과 날짜(`M월 D일 HH:mm`), 한 줄이 차례로 놓인다. 그 밖의 카드는 흰 바탕이다.
 - **이유 문장**: 서버 규칙 꼴 `{관찰}. 이 행동이 {항목} 점수를 올렸어요/깎았어요.`를 따른다. 항목은 공감·응원·존중·협력(가중치 30·25·25·20) 가운데 하나이고, 숫자는 칩에 찍힌 값만 쓴다.
 - **움직임**: 카드는 넘기거나 뒤집는 움직임 없이 톡 누르면 바로 바뀐다(`Phone`의 `swipes`, R13 큰 카드도 같다). 움직임은 장면 사이 편집 전환에만 있다. R13이 이유 줄에 두르는 노란 테두리는 설명용 표시이고 제품에는 없다.
-- **결과 화면 흐름**: 대기 화면("산타가 리캡 카드를 만드는 중." / "판정은 나왔어요. 카드 덱을 끝까지 다 만들면 바로 결과로 넘어가요.")이 끝나면 결과가 덱 전체로 바로 열린다. 덱 끝에서 남은 카드를 기다리는 자리는 보여 주지 않는다.
+- **결과 화면 흐름**: 대기 화면("산타가 착한 짓·나쁜 짓을 정리하는 중." / "판정은 나왔어요. 다 정리되면 바로 결과로 넘어가요.")이 끝나면 결과가 덱 전체로 바로 열린다. 덱 끝에서 남은 카드를 기다리는 자리는 보여 주지 않는다.
 - **공유**: 결과 화면 판정 패널의 「결론 카드 공유하기 ↗」(판정 제목 바로 아래)를 한 번 누르면 9:16 판정서 포스터가 나온다. 포스터에는 SANTA CUT / 2026 산타 판정서, 선물 명단 등재·석탄 배송 확정 띠, 착한 아이·나쁜 아이, 유형, 산타 점수, 전체 등수, 선물 순서, 선물 도착 예정, 받을 선물(나쁜 아이는 받을 것 "석탄 한 덩이"), "너도 산타 판정 받아 봐 · santacut.me"가 들어간다.
 - **서비스 사실**: 컷 65점(이상이면 착한 아이·선물, 아래면 나쁜 아이·석탄), 업로드 마감 12/25 0시(권장 문구 "12월 24일 밤 11시 전에"), 서비스 종료 12/31, 재미로 보는 시뮬레이션, 선물 도착 예정은 12/25 분 단위(착한 아이만).
 - **등수는 늘 보인다**(제품 조건). 표기는 `참가자 1,284명 중 N등`이고 상위 비율은 쓰지 않는다. 판정 카드만 방 안 순위를 덧붙인다(`· 방 5명 중 선톡 1등`).
@@ -107,7 +107,7 @@ D-3판과 D-DAY판은 `daysLeft`만 다른 컴포지션 `r12-deadline-d3`(3), `r
 | 일러스트 | 굴뚝에 낀 산타 | `frontend/src/components/stuck-santa.tsx`를 `src/components.tsx`의 `Santa`로 옮김 |
 | 심판 덱 카드 | R12 덱 화면 속 카드, R13 큰 카드(`JudgmentCard`) | `judgment-cards.tsx`의 `JudgmentFace`, `(flow)/flow.css`의 `.flow-recap-card*`, `result-polish.css`의 `.flow-judge-*`와 맨 끝 2026-12-18 블록(착한 짓·나쁜 짓 띠, `.flow-judge-reason`). 카드 순서·필드는 `docs/design/recap-judgment-deck.md` |
 | 덱 화면 | R12 휴대폰(`DeckPage`: 지금 카드 N / 12, 목차, 진행 막대, 무대) | `result-extras.tsx`의 `ResultExtras`, `result-polish.css`의 `.flow-recap-top`·`.flow-recap-progress`·`.flow-recap-stage` |
-| 대기 화면 | R12 휴대폰 첫 화면(`WaitingPage`) | `screens.tsx` 분석 화면 문구(`RECAP`)와 산타·루돌프 춤(`center-motion.json`, `src/DanceCharacter.tsx`) |
+| 대기 화면 | R12 휴대폰 첫 화면(`WaitingPage`) | `screens.tsx` 분석 화면의 덱 정리 문구와 산타·루돌프 춤(`center-motion.json`, `src/DanceCharacter.tsx`) |
 | 결과 화면 판정 패널 | R14 휴대폰 화면(`ResultPage`, `GiftVerdict`) | `result-extras.tsx`의 `GiftVerdict`와 `result-polish.css`의 `.flow-gift-verdict*`. 데이터는 예시 |
 | 공유 이미지 | 9:16 판정서 포스터(`ConclusionPoster`, R14) | `result-extras.tsx`의 `ConclusionPoster`와 `.flow-conclusion-poster*` |
 | 판정 유형 | 유형 이름·선물·한 줄 | `backend/.../domain/roast/model/JudgmentType.kt`, 선물 꾸밈말은 `GiftName.kt`. `src/data.ts`에 옮겨 두고 `check:terms`가 대조 |

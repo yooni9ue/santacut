@@ -12,7 +12,7 @@ import { CUT, cutGap, gift, giftName, orderLabel, Person, rankLabel, typeLine, v
 // - 덱 화면(지금 카드 N / 12, 진행 막대, 무대): result-extras.tsx ResultExtras, result-polish.css .flow-recap-top/.flow-recap-progress/.flow-recap-stage
 // - 판정 패널: result-extras.tsx GiftVerdict, .flow-gift-verdict*
 // - 공유 이미지(판정서 포스터): result-extras.tsx ConclusionPoster, .flow-conclusion-poster*
-// - 대기 화면: screens.tsx 분석 화면(산타·루돌프 춤 + "산타가 리캡 카드를 만드는 중.")
+// - 대기 화면: screens.tsx 분석 화면(산타·루돌프 춤 + "산타가 착한 짓·나쁜 짓을 정리하는 중.")
 // 덱 순서는 docs/design/recap-judgment-deck.md: 착한 짓 1·2위 → 나쁜 짓 1·2위 → 산타의 판정 → 방 안 칭호 → 올해의 장면 → 올해의 활동 → 올해의 단짝 → 최종 선고 → 판결 요약 → 우리 방 판결표.
 
 export const SCREEN_W = 520;
@@ -311,7 +311,7 @@ const AppBar: React.FC = () => (
   </div>
 );
 
-/** 분석 대기 화면: 덱을 끝까지 다 만들면 바로 결과로 넘어간다(screens.tsx analysisTitles.RECAP / analysisNotes.RECAP). */
+/** 분석 대기 화면: 착한 짓·나쁜 짓을 다 정리하면 바로 결과로 넘어간다(screens.tsx 덱 문장을 다 쓸 때까지의 writing 문구). */
 export const WaitingPage: React.FC = () => {
   const frame = useCurrentFrame();
   const pose = motion[(frame * 1 + 120) % motion.length];
@@ -324,8 +324,8 @@ export const WaitingPage: React.FC = () => {
           <Dancer pose={pose} offsetX={139} rudolph />
         </g>
       </svg>
-      <h2 style={{ margin: `${18 * kp}px 0 0`, textAlign: "center", fontSize: 22 * kp, fontWeight: 800, letterSpacing: "-0.04em" }}>산타가 리캡 카드를 만드는 중.</h2>
-      <p style={{ margin: `${10 * kp}px ${10 * kp}px 0`, textAlign: "center", fontSize: 13 * kp, lineHeight: 1.55, color: "#62625b", wordBreak: "keep-all" }}>판정은 나왔어요. 카드 덱을 끝까지 다 만들면 바로 결과로 넘어가요.</p>
+      <h2 style={{ margin: `${18 * kp}px 0 0`, textAlign: "center", fontSize: 22 * kp, fontWeight: 800, letterSpacing: "-0.04em" }}>산타가 착한 짓·나쁜 짓을 정리하는 중.</h2>
+      <p style={{ margin: `${10 * kp}px ${10 * kp}px 0`, textAlign: "center", fontSize: 13 * kp, lineHeight: 1.55, color: "#62625b", wordBreak: "keep-all" }}>판정은 나왔어요. 다 정리되면 바로 결과로 넘어가요.</p>
     </div>
   );
 };

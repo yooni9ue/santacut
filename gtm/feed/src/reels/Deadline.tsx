@@ -9,7 +9,7 @@ import { cardName, DeckPage, Phone, WaitingPage } from "../ProductScreen";
 import { DECK } from "../deck";
 
 // R12. 마감 카운트다운(D-3 / D-DAY). 지금 결과 화면 흐름을 그대로 보여 준다:
-// 대기 화면("산타가 리캡 카드를 만드는 중.") → 덱이 다 써지면 바로 결과 → 착한 짓 1위부터 12장 덱(덱 끝에 기다리는 자리 없음).
+// 대기 화면("산타가 착한 짓·나쁜 짓을 정리하는 중.") → 덱이 다 써지면 바로 결과 → 착한 짓 1위부터 12장 덱(덱 끝에 기다리는 자리 없음).
 // daysLeft = 마지막 심사일(12/24)까지 남은 날. 12/21 → 3, 12/24 → 0(D-DAY, 오늘 밤 0시 마감).
 const D = [60, 120, 200, 110, 110];
 const { starts, total } = timeline(D);
@@ -85,7 +85,7 @@ const OPEN = 46;
 const SWIPES = [OPEN, OPEN + 32, OPEN + 64, OPEN + 96, OPEN + 128];
 const captionFor = (frame: number) => {
   const at = SWIPES.filter((s) => frame >= s).length - 1; // -1 대기, 0.. 덱 카드
-  if (at < 0) return { text: "다 만들면 바로 열림", red: false };
+  if (at < 0) return { text: "다 정리되면 바로 열림", red: false };
   const card = DECK[at];
   return { text: `${String(at + 1).padStart(2, "0")} ${cardName(card)}`, red: card.kind === "NICE_TOP" };
 };
