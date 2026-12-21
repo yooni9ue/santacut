@@ -2,7 +2,7 @@
 import glob, os
 from PIL import Image, ImageDraw
 os.chdir(os.path.join(os.path.dirname(__file__), "..", "qa"))
-for r in ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"]:
+for r in ["r12", "r13", "r14"]:
     fs = sorted(f for f in glob.glob(r + "-*-f*.png") if "teaser" not in f)
     if not fs:
         continue
