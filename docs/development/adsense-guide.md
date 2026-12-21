@@ -2,7 +2,7 @@
 
 산타컷 프론트(`frontend/`, Next.js 16 App Router, Vercel 배포)에 Google AdSense를 붙일 때 이 문서를 따른다. 어디에 광고를 둘지, 언제 끌지 같은 사업 판단은 [GTM 08 AdSense 수익화](../../gtm/08-adsense-monetization.md)가 정하고, 이 문서는 구현 조건만 다룬다.
 
-2026-12-20에 프론트 연결 코드를 준비했다. 게시자 ID·광고 단위 ID가 없으면 광고와 소유권 태그를 출력하지 않으며 `/ads.txt`는 404다. AdSense 사이트 승인과 운영 환경 변수 설정은 아직 필요하다. 구글 정책과 승인 조건은 활성화 전에 다시 확인한다.
+2026-12-20에 프론트 연결 코드를 준비했고, 2026-12-21에 게시자 ID `ca-pub-9223279517916727`을 전달받아 Vercel Production의 `NEXT_PUBLIC_ADSENSE_CLIENT`에 등록했다. PR #297의 배포 전까지 운영 사이트에는 소유권 메타 태그와 `/ads.txt`가 반영되지 않는다. 광고 단위 ID와 사이트 승인은 아직 필요하다. 구글 정책과 승인 조건은 활성화 전에 다시 확인한다.
 
 ## 1. 승인 전제 조건
 
@@ -11,11 +11,11 @@ AdSense는 사이트를 심사한 뒤 광고를 내보낸다. 아래 항목이 �
 | # | 조건 | 산타컷 현재 상태 | 할 일 |
 | --- | --- | --- | --- |
 | P1 | 운영 사이트가 공개돼 있음 | 2026-12-20에 `santacut.me`가 200으로 응답함 | AdSense 사이트 목록에 추가 |
-| P2 | 사이트 소유권 확인 | 게시자 ID 미설정 | `NEXT_PUBLIC_ADSENSE_CLIENT` 설정 뒤 메타 태그와 `ads.txt` 확인 |
+| P2 | 사이트 소유권 확인 | 게시자 ID 운영 환경 변수 등록, 배포 전 | PR 배포 뒤 메타 태그와 `ads.txt` 확인 |
 | P3 | 개인정보 처리방침 페이지 | `/privacy` 200, 광고 고지 있음 | 법률 검토와 실제 운영 설정 대조 |
 | P4 | 이용약관 페이지 | `/terms` 구현됨 | 법률 검토 |
 | P5 | 충분한 원본 콘텐츠 | `/about`·`/guide`·`/faq` 200 | AdSense 심사 결과 확인 |
-| P6 | `ads.txt`가 사이트 루트에서 응답 | ID가 없어 404 | 2절대로 운영 환경 변수 설정 후 재배포 |
+| P6 | `ads.txt`가 사이트 루트에서 응답 | 게시자 ID 등록, 배포 전 | PR 배포 뒤 운영 URL 확인 |
 
 참고:
 
@@ -28,7 +28,7 @@ AdSense는 사이트를 심사한 뒤 광고를 내보낸다. 아래 항목이 �
 `frontend/src/app/ads.txt/route.ts`가 `NEXT_PUBLIC_ADSENSE_CLIENT`의 `ca-pub-…`를 `pub-…`로 바꿔 `https://santacut.me/ads.txt`에 내보낸다. ID가 없거나 형식이 틀리면 404를 반환한다. 백엔드(`api.santacut.me`)에는 두지 않는다.
 
 ```text
-google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+google.com, pub-9223279517916727, DIRECT, f08c47fec0942fa0
 ```
 
 - `NEXT_PUBLIC_ADSENSE_CLIENT=ca-pub-…`에는 AdSense 계정의 게시자 ID를 넣는다. 마지막 값 `f08c47fec0942fa0`은 구글의 인증 기관 ID라 코드가 그대로 출력한다.
