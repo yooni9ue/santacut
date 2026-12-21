@@ -45,24 +45,10 @@ export const cutGap = (p: Person) => {
   return `${d >= 0 ? "+" : ""}${d.toFixed(2)}`;
 };
 
-const P = (name: string, score: string, type: TypeTitle, rank: number, arrival?: string): Person => ({ name, score, type, rank, arrival });
+export const P = (name: string, score: string, type: TypeTitle, rank: number, arrival?: string): Person => ({ name, score, type, rank, arrival });
 
-// 점수 내림차순. 이름 없는 화자(R1·R5·R9의 "나")는 72.40점 한 사람이다.
+// 릴스에 나오는 두 사람. 72.40점 착한 아이 "나"(R12~R14 화자)와 41.30점 나쁜 아이 "친구"(R14 판정서 비교).
 export const PEOPLE = {
-  fastReply: P("칼답 요정", "93.60", "칼답 요정", 3, "12월 25일 새벽 1:01"),
-  dotori: P("도토리", "82.10", "단톡방 확성기", 41, "12월 25일 새벽 1:11"),
-  starter: P("총대 메는 애", "81.40", "총대 메는 애", 47, "12월 25일 새벽 1:12"),
   me: P("나", "72.40", "총대 메는 애", 311, "12월 25일 새벽 2:24"),
-  steady: P("무난한 모범생", "70.20", "무난한 모범생", 402, "12월 25일 새벽 2:49"),
-  chatter: P("단톡방 확성기", "67.80", "단톡방 확성기", 540, "12월 25일 새벽 3:26"),
-  ddangkong: P("땅콩", "65.10", "무난한 모범생", 618, "12월 25일 새벽 3:47"),
-  oneShort: P("나", "64.10", "새벽 감성 올빼미", 652),
-  hodu: P("호두", "63.90", "총대 메는 애", 660),
-  owl: P("새벽 감성 올빼미", "61.20", "새벽 감성 올빼미", 760),
-  gamja: P("감자", "58.20", "칼답 요정", 851),
-  question: P("물음표 살포기", "57.40", "물음표 살포기", 880),
-  mint: P("민트", "52.70", "물음표 살포기", 1019),
-  lurker: P("눈팅 장인", "51.30", "눈팅 장인", 1044),
-  gyul: P("귤", "47.80", "새벽 감성 올빼미", 1127),
-  coalMe: P("나", "41.30", "눈팅 장인", 1203),
+  coalFriend: P("친구", "41.30", "눈팅 장인", 1203),
 } satisfies Record<string, Person>;
