@@ -10,10 +10,10 @@
 
 | slug | 길이 | 게시(캘린더) | 훅 | 제품 장면 | 게시 시트 |
 | --- | --- | --- | --- | --- | --- |
-| `r12-deadline-d3` | 18.3초 | **12/21(월) 21:00** | 마감 D-3 / 산타 판결문 / 아직 안 받음? | 대기 화면 → 덱 화면(지금 카드 01~05 / 12): 착한 짓 1·2위 → 나쁜 짓 1·2위 → 산타의 판정 | [posts/r12-deadline-d3.md](posts/r12-deadline-d3.md) |
-| `r13-evidence-cards` | 20.3초 | **12/22(화) 21:00** | 산타 판결 / 증거 공개 | 착한 짓 1·2위, 나쁜 짓 1·2위 큰 카드와 이유 줄 → 05 산타의 판정 → 06~12 나머지 덱 | [posts/r13-evidence-cards.md](posts/r13-evidence-cards.md) |
-| `r14-poster-share` | 17.7초 | **12/23(수) 21:00**, 12/24 18:00 스토리 | 단톡방에 / 판정서 올림 | 판정 패널 「결론 카드 공유하기 ↗」 → 판정서 포스터(착한 아이·나쁜 아이) | [posts/r14-poster-share.md](posts/r14-poster-share.md) |
-| `r12-deadline-dday` | 18.3초 | **12/24(목) 12:00**, 22:30 스토리 | 마감 D-DAY / 오늘 밤 0시 / 컷 닫힘 | R12와 같음 | [posts/r12-deadline-d3.md](posts/r12-deadline-d3.md) |
+| `r12-deadline-d3` | 18.7초 | **12/21(월) 21:00** | 마감 D-3 / 산타 판결문 / 아직 안 받음? | 대기 화면 → 덱 화면(지금 카드 01~05 / 12): 착한 짓 1·2위 → 나쁜 짓 1·2위 → 산타의 판정 | [posts/r12-deadline-d3.md](posts/r12-deadline-d3.md) |
+| `r13-evidence-cards` | 20.7초 | **12/22(화) 21:00** | 산타 판결 / 증거 공개 | 착한 짓 1·2위, 나쁜 짓 1·2위 큰 카드와 이유 줄 → 05 산타의 판정 → 06~12 나머지 덱 | [posts/r13-evidence-cards.md](posts/r13-evidence-cards.md) |
+| `r14-poster-share` | 18.0초 | **12/23(수) 21:00**, 12/24 18:00 스토리 | 단톡방에 / 판정서 올림 | 판정 패널 「결론 카드 공유하기 ↗」 → 판정서 포스터(착한 아이·나쁜 아이) | [posts/r14-poster-share.md](posts/r14-poster-share.md) |
+| `r12-deadline-dday` | 18.7초 | **12/24(목) 12:00**, 22:30 스토리 | 마감 D-DAY / 오늘 밤 0시 / 컷 닫힘 | R12와 같음 | [posts/r12-deadline-d3.md](posts/r12-deadline-d3.md) |
 | `r10-arrest-dance` | 29.1초, 무음 | 미정 | 착한 척한 죄로 / 체포하겠어. | 없음 | [posts/r10-arrest-dance.md](posts/r10-arrest-dance.md) |
 | `r11-neon-dance` | 22.3초, 무음 | 미정 | 산타·루돌프 니욘앤비욘 | 없음 | [posts/r11-neon-dance.md](posts/r11-neon-dance.md) |
 | `grid-cover` | 정지 1080×1350 | 프로필 고정 게시물 | 너 올해 착한 아이 가능? | 없음 | 아래 「그리드 커버」 |
