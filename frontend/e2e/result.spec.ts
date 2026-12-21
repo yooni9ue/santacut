@@ -393,7 +393,8 @@ test("순위 반영 중에는 서버 라벨을 대기 모양으로 찍고 순위
   await expect.poll(() => recapRequests).toBe(2);
 });
 
-test("덱이 저장되면 카드 문장을 기다리지 않고 바로 결과로 넘어가 쓰는 중 자리 카드로 나머지를 기다린다", async ({ page }) => {
+test("덱이 저장돼도 산타가 착한 짓·나쁜 짓을 다 정리할 때까지 심사 화면에 머물다가, 다 쓰면 결과를 착한 짓 1위부터 연다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   let stage = "RECAP";
   let written = false;
   const status = () => ({ id: "analysis-recap", status: stage, error_code: null, assessment_id: null, created_at: "2026-12-01T00:00:00Z", finished_at: null });
@@ -406,26 +407,26 @@ test("덱이 저장되면 카드 문장을 기다리지 않고 바로 결과로 
     eta: null, ranking_pending: false, recap_available: true, dossier_available: false,
   } }));
   await page.route("**/v1/me/recap", route => {
-    const full = recapDeck("recap-wait");
-    return route.fulfill({ json: written ? { ...full, recap_pending: false, report_pending: false, report: null }
-      : { ...full, cards: full.cards.slice(0, 4), ranking_pending: true, recap_pending: true, report_pending: false, report: null } });
+    const verdictOnly = judgmentCards.filter(card => card.kind === "JUDGMENT");
+    return route.fulfill({ json: written ? judgmentDeck() : { ...judgmentDeck(), recap_pending: true, ranking_pending: true, cards: verdictOnly } });
   });
   await page.clock.install();
   await page.goto("/analysis");
   await expect(page.getByRole("heading", { name: "산타가 리캡 카드를 만드는 중." })).toBeVisible();
-  // The deck is saved while its card text is still being written: go to the result page right away (owner report 2026-12-15).
+  // The deck is saved but its text is still being written: stay on the wait screen (owner request 2026-12-18).
   stage = "RANKING_PENDING";
   await page.clock.runFor(3_100);
-  await expect(page).toHaveURL(/\/result$/);
-  await expect(page.getByRole("heading", { name: "산타가 카드를 쓰는 중." })).toHaveCount(0);
-  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
-  await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("올해의 숫자");
-  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 05");
-  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "산타가 착한 짓·나쁜 짓을 정리하는 중." })).toBeVisible();
+  await page.clock.runFor(3_100);
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(page.getByRole("link", { name: /내 결과 보기/ })).toHaveCount(0);
   written = true;
   await page.clock.runFor(3_100);
-  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 09");
-  await expect(deck.getByText("산타가 남은 카드를 쓰는 중이에요")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/result$/);
+  const deck = page.getByRole("region", { name: "팩폭 산타 카드" });
+  await expect(deck.locator(".flow-recap-stage .flow-recap-kicker")).toHaveText("착한 짓 1위");
+  await expect(deck.locator(".flow-recap-top strong")).toContainText("01 / 12");
+  await expect(deck.locator(".is-writing")).toHaveCount(0);
 });
 
 test("결과를 못 불러오면 심사 화면으로 보내지 않고 그 자리에서 다시 불러온다", async ({ page }) => {

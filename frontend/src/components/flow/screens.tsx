@@ -12,7 +12,7 @@ import { FlowSelect } from "./flow-select";
 import { sourceName, usePreview } from "./preview-context";
 import { analysisError, analysisFailure, getAnalysis, getLatestAnalysis, isAnalysisNotFound, isDone, isRecapReady, isRetryableAnalysisError, pollAnalysis, pollBackoffMs, uploadAnalysis, watchAnalysis, type AnalysisState, type AnalysisStatus } from "@/lib/analyses";
 import { getParticipant, participantKey } from "@/lib/participants";
-import { formatKoreanDate, formatScore, getMyRecap, getMyResult, resultError } from "@/lib/results";
+import { formatKoreanDate, formatScore, getMyRecap, getMyResult, isRecapWaitOver, RECAP_STREAM_SAFETY_POLL_MS, recapRefetchInterval, resultError } from "@/lib/results";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ResultShare } from "./result-share";
@@ -204,8 +204,23 @@ function LiveAnalysisScreen() {
   const recapReady = isRecapReady(status?.status);
   const hasStatus = status !== null;
   const stopped = Boolean(error) || missing;
-  // The result page already renders cards as they arrive. A late recap must not trap a finished analysis here.
-  useEffect(() => { if (recapReady) router.replace("/result"); }, [recapReady, router]);
+  // Once the deck is saved, keep the dance going until Santa has written its cards, then open the result on the whole deck
+  // (owner request 2026-12-18). Same query key and timing as the result page, so the written deck is already cached there.
+  // A recap error or the recap poll cap ends the wait anyway (isRecapWaitOver); the result page then shows its writing slot.
+  const queryClient = useQueryClient();
+  const recapStreaming = useRecapStream(recapReady);
+  const recapQuery = useQuery({
+    queryKey: ["me", "recap"],
+    queryFn: ({ signal }) => getMyRecap(signal),
+    enabled: recapReady,
+    staleTime: 0,
+    refetchInterval: query => { const interval = recapRefetchInterval(query.state); return recapStreaming && interval !== false ? Math.max(interval, RECAP_STREAM_SAFETY_POLL_MS) : interval; },
+  });
+  // The poll cap counts data updates, which only the query state carries; reading dataUpdatedAt re-renders on every update.
+  const recapUpdates = recapQuery.dataUpdatedAt && queryClient.getQueryState(["me", "recap"])?.dataUpdateCount;
+  const resultReady = recapReady && isRecapWaitOver({ status: recapQuery.status, data: recapQuery.data, dataUpdateCount: recapUpdates || 0 });
+  const writing = recapReady && !resultReady;
+  useEffect(() => { if (resultReady) router.replace("/result"); }, [resultReady, router]);
   // Poll alongside SSE so a silently stalled stream cannot hide the finished status.
   useEffect(() => { if (!jobId || !hasStatus || done || polling || stopped) return; return watchAnalysis(jobId, next => setStatus(next), () => setPolling(true)); }, [jobId, hasStatus, done, polling, stopped]);
   useEffect(() => {
@@ -213,12 +228,12 @@ function LiveAnalysisScreen() {
     return pollAnalysis(jobId, next => { setStatus(next); setUnstable(false); }, (failure, fatal) => { if (fatal) fail(failure); else setUnstable(true); });
   }, [jobId, done, stopped]);
   if (missing) return <FlowFrame back="/review" step={2} title={<>아직 낸 심사가<br />없어요.</>} description="대화 파일을 올리면 산타가 심사를 시작해요." action={<NextLink href="/upload">파일 올리러 가기</NextLink>}><span /></FlowFrame>;
-  const title = !status ? "심사 상태를 확인하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
+  const title = !status ? "심사 상태를 확인하는 중." : writing ? "산타가 착한 짓·나쁜 짓을 정리하는 중." : analysisTitles[status.status] ?? "산타가 기록을 읽는 중.";
   const failed = status?.status === "FAILED";
-  return <FlowFrame back="/review" step={2} title={recapReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={recapReady ? "결과 화면으로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={recapReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
+  return <FlowFrame back="/review" step={2} title={resultReady ? "산타의 판정이 나왔어요." : <>판정 중에는<br />얌전히 계세요.</>} description={resultReady ? "결과 화면으로 이동하고 있어요." : "실제 심사 상태를 서버에서 확인하고 있어요."} action={resultReady ? <NextLink href="/result">내 결과 보기</NextLink> : undefined}>
     <div className={`flow-analysis ${failed ? "is-failed" : ""}`}>
       <SantaDance active={!failed && !error} />
-      <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!recapReady && <p>{failed ? analysisFailure(status.error_code) : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
+      <span className="flow-status-pill">{status?.status ?? "확인 중"}</span><h2 aria-live="polite">{title}</h2>{!resultReady && <p>{failed ? analysisFailure(status.error_code) : writing ? "판정은 나왔어요. 다 정리되면 바로 결과로 넘어가요." : (status && analysisNotes[status.status]) ?? "새로운 POST 요청 없이 현재 작업만 확인합니다."}</p>}
     </div>
     {unstable && !done && !error && <p role="status">연결이 잠깐 불안정해요. 심사는 서버에서 계속되고 있고, 자동으로 다시 확인할게요.</p>}{error && <p className="flow-error" role="alert">{error}</p>}{failed && <Link href="/upload" className="flow-text-link">다른 파일 준비하기 ↗</Link>}
   </FlowFrame>;

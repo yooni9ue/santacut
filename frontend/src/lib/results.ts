@@ -213,6 +213,17 @@ export function recapRefetchInterval(state: { status: "pending" | "error" | "suc
   return data?.ranking_pending || data?.recap_pending ? RECAP_POLL_MS : false;
 }
 /**
+ * The loading screen holds the visitor until Santa has written the deck (owner request 2026-12-18), then goes to the result page.
+ * It also stops waiting on a recap error or once the recap poll cap is spent (RECAP_POLL_LIMIT updates: about four minutes at
+ * RECAP_POLL_MS, longer while the stream's RECAP_STREAM_SAFETY_POLL_MS applies), so a stuck writer never traps the visitor;
+ * the result page then shows its writing slot for the rest.
+ */
+export function isRecapWaitOver(state: { status: "pending" | "error" | "success"; data?: RecapResponse | null; dataUpdateCount: number }) {
+  if (state.status === "error") return true;
+  if (state.status !== "success") return false;
+  return !state.data?.recap_pending || state.dataUpdateCount >= RECAP_POLL_LIMIT;
+}
+/**
  * The deck text and the report are final: written, or definitively absent (no recap at all counts as final).
  * The recap stream closes on this. The report is off by default since 2026-12-14, so report_pending is normally false.
  */
