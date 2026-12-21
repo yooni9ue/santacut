@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
-import { getMyRecap, isRecapSettled, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, recapRefetchInterval, watchRecap, type RecapCard, type RecapResponse } from "./results";
+import { getMyRecap, isRecapSettled, isRecapWaitOver, RECAP_POLL_LIMIT, RECAP_POLL_MS, RECAP_REPORT_POLL_MS, recapRefetchInterval, watchRecap, type RecapCard, type RecapResponse } from "./results";
 
 const original = api.defaults.adapter;
 afterEach(() => { api.defaults.adapter = original; });
@@ -137,4 +137,15 @@ test("TOP 3 lists on the summary card: the server's lists win, else the deck's f
   const slotOnly = await load([{ ...conclusion, best_nice: server, worst_naughty: null } as RecapCard]);
   expect(slotOnly.top_nice).toEqual([server]);
   expect(slotOnly.top_naughty).toEqual([]);
+});
+
+test("the wait screen waits for the deck text, but not past an error or the recap poll cap", () => {
+  const pending = { recap_pending: true, ranking_pending: true } as RecapResponse;
+  expect(isRecapWaitOver({ status: "pending", data: undefined, dataUpdateCount: 0 })).toBe(false);
+  expect(isRecapWaitOver({ status: "success", data: pending, dataUpdateCount: 1 })).toBe(false);
+  expect(isRecapWaitOver({ status: "success", data: pending, dataUpdateCount: RECAP_POLL_LIMIT - 1 })).toBe(false);
+  expect(isRecapWaitOver({ status: "success", data: pending, dataUpdateCount: RECAP_POLL_LIMIT })).toBe(true);
+  expect(isRecapWaitOver({ status: "success", data: { ...pending, recap_pending: false }, dataUpdateCount: 2 })).toBe(true);
+  expect(isRecapWaitOver({ status: "success", data: null, dataUpdateCount: 1 })).toBe(true);
+  expect(isRecapWaitOver({ status: "error", data: undefined, dataUpdateCount: 0 })).toBe(true);
 });
