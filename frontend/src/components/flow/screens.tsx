@@ -20,6 +20,7 @@ import { ResultExtras } from "./result-extras";
 import { LowConfidenceNote } from "./result-disclosure";
 import { getRankings, rankingBasis, rankingError, type RankingRow } from "@/lib/rankings";
 import { useRecapStream } from "@/lib/use-recap-stream";
+import { AdsenseSlot } from "@/components/adsense-slot";
 
 export function StartScreen() {
   const { update } = usePreview();
@@ -333,5 +334,6 @@ function LiveRankingScreen() {
     {error && <p className="flow-error" role="alert">{error}</p>}
     {!loading && !error && rows.length === 0 && <InfoNote>아직 계산된 랭킹이 없어요. 첫 순위 계산을 기다려 주세요.</InfoNote>}
     {rows.length > 0 && <><div className="flow-ranking-caption"><b>전체 랭킹</b><span>{basis || "실제 참가자 · 서버 계산"}</span></div><ol className="flow-ranking-list">{rows.slice(0, expanded ? undefined : 5).map((entry, index) => <li key={`${entry.rank}-${entry.nickname}-${index}`}><span className={index === 0 ? "is-first" : ""}>{entry.tied ? `공동 ${entry.rank}` : entry.rank}</span><b>{entry.nickname}</b><strong>{formatScore(entry.score_hundredths)}<small>점</small></strong></li>)}</ol>{!expanded && (rows.length > 5 || cursor) && <button className="flow-load-more" onClick={() => { setExpanded(true); if (rows.length <= 5) void loadMore(); }}>랭킹 더 보기 ＋</button>}{expanded && cursor && <button className="flow-load-more" onClick={() => void loadMore()}>다음 랭킹 불러오기 ＋</button>}</>}
+    {!loading && !error && rows.length > 0 && <AdsenseSlot />}
   </FlowFrame>;
 }

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
-  return <DocShell kicker="ABOUT SANTA CUT" title="산타컷은 이런 서비스예요" intro="올해 단톡방에서 나는 착한 아이였을까요? 산타컷은 카카오톡 대화를 AI 산타가 읽고 점수와 판정, 선물 도착 예정일을 알려 주는 크리스마스 시즌 한정 놀이예요.">
+  return <DocShell kicker="ABOUT SANTA CUT" title="산타컷은 이런 서비스예요" intro="올해 단톡방에서 나는 착한 아이였을까요? 산타컷은 카카오톡 대화를 AI 산타가 읽고 점수와 판정, 선물 도착 예정일을 알려 주는 크리스마스 시즌 한정 놀이예요." adSlot>
     <section aria-labelledby="about-what">
       <h2 id="about-what">무엇을 하는 서비스인가요</h2>
       <p>카카오톡 대화방에서 내보낸 대화 파일을 올리면, AI가 올해 1월 1일부터 내가 보낸 메시지를 읽고 산타 점수를 매겨요. 결과는 「팩폭 산타」 리캡 카드로 나와요. 올해의 입버릇, 단톡방에서 내 캐릭터, 착한 짓과 아쉬운 말, 산타의 최종 판정까지 카드로 넘겨 보면서 친구들과 웃자고 만든 서비스예요.</p>

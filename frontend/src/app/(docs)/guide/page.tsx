@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function GuidePage() {
-  return <DocShell kicker="HOW TO USE" title="산타컷 사용 안내" intro="대화 파일 하나만 준비하면 돼요. 카카오톡에서 대화를 내보내고, 파일을 올리고, 결과를 받는 순서를 차례대로 알려 드릴게요.">
+  return <DocShell kicker="HOW TO USE" title="산타컷 사용 안내" intro="대화 파일 하나만 준비하면 돼요. 카카오톡에서 대화를 내보내고, 파일을 올리고, 결과를 받는 순서를 차례대로 알려 드릴게요." adSlot>
     <section aria-labelledby="guide-export">
       <h2 id="guide-export">1. 카카오톡 대화 내보내기</h2>
       <p>심사받고 싶은 대화방을 골라 대화 내용을 텍스트(TXT) 파일로 저장해요. 내가 참여한 대화방이면 1:1 대화도, 단체 대화방도 괜찮아요. 메뉴 이름과 위치는 카카오톡 버전에 따라 조금 다를 수 있어요.</p>
