@@ -22,7 +22,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 
 표시가 없는 항목은 모두 지금 동작하는 API에 화면을 붙이는 프론트 작업이다.
 
-- [x] **덱이 저장될 때까지 춤 화면 유지, 그 뒤 바로 이동**(프론트 작업, 2026-12-15 오후 다시 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 `recap_pending`을 기다리지 않고 바로 `/result`로 넘어간다(`router.replace`). 오너가 "장부 왤케 느림"이라고 해서, 같은 날 오전에 넣은 "카드 문장까지 춤 유지(상한 110초)"와 25초 뒤 `먼저 결과 보기` 링크를 되돌렸다. 아직 쓰는 카드는 결과 화면 덱 끝의 쓰는 중 자리 카드가 기다리고, 리캡 스트림과 다시 부르기로 그 자리에 채운다. 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
+- [x] **카드 문장을 다 쓸 때까지 춤 화면 유지, 그 뒤 이동**(프론트 작업, 2026-12-18 다시 바뀜): `QUEUED`·`ANALYZING`·`RECAP` 동안에는 산타·루돌프 춤 화면에 머문다. `RANKING_PENDING`이나 `SUCCEEDED`를 받아도 바로 넘어가지 않고, 리캡 스트림과 리캡 다시 부르기로 `recap_pending`이 `false`가 될 때까지 `산타가 착한 짓·나쁜 짓을 정리하는 중.`을 보여 준 뒤 `/result`로 넘어간다(`router.replace`). 결과 화면은 받아 둔 완성 덱으로 착한 짓 1위부터 연다. 리캡 조회가 오류를 내거나 다시 부르기 상한(`RECAP_POLL_LIMIT` 80번, 약 4분~6분 40초)을 다 쓰면 그때 넘어간다(`isRecapWaitOver`). 오너 요청 "다 정리되면 그때 리캡 화면으로 넘어가셈"에 따른 것이다. 아래는 2026-12-15~12-17의 동작 기록이다. `RANKING_PENDING`이나 `SUCCEEDED`를 받으면 `recap_pending`을 기다리지 않고 바로 `/result`로 넘어갔다. 오너가 "장부 왤케 느림"이라고 해서, 같은 날 오전에 넣은 "카드 문장까지 춤 유지(상한 110초)"와 25초 뒤 `먼저 결과 보기` 링크를 되돌렸다. 아직 쓰는 카드는 결과 화면 덱 끝의 쓰는 중 자리 카드가 기다리고, 리캡 스트림과 다시 부르기로 그 자리에 채운다. 순위가 아직이면 결과 화면의 리캡이 순위를 다시 부른다(6.0절).
 - [x] **심판 덱(`deck_version: 3`)**(2026-12-15 추가, 프론트 반영 `feat/recap-judgment-deck`) `GET /v1/me/recap`: 응답의 `deck_version`이 3 이상이면 `cards`가 판정 카드(`JUDGMENT`)로 시작하는 11종 심판 덱이다. 화면은 새 렌더러로 그리고, 덱 위에 따로 두던 선물 판정 카드는 없앴다. `deck_version`이 없거나 3보다 작으면 지금까지의 렌더러로 그린다. 카드 종류·필드·톤 문구·정규화 규칙은 [심판 덱](#심판-덱-deck_version-3-2026-12-15)에 있다. 백엔드가 `deck_version: 3`을 보내야 새 화면이 켜진다.
 - [x] **결론 카드 착한 짓·나쁜 짓 TOP 3**(2026-12-15 추가, 프론트 반영 `feat/recap-conclusion-redesign`) `GET /v1/me/recap`: 근거 카드가 착한 짓 최대 4장·나쁜 짓 최대 4장으로 늘고, `CONCLUSION`에 선택 필드 `top_nice`·`top_naughty`(각각 최대 3개, `best_nice`와 같은 `{label, quote, chip_text}`)가 붙는다. 화면은 결론 포스터의 두 칸에 번호를 매겨 찍고, 칩을 먼저 쓰며 칩이 없으면 인용문을 쓴다. 필드가 없거나 `null`이면 덱의 착한 짓·나쁜 짓 카드 앞 세 장, 그마저 없으면 `best_nice`·`worst_naughty`로 채운다. 빈 배열이면 그 칸에 "산타가 못 찾았어요"를 찍는다.
 - [x] **착한 짓·나쁜 짓 리캡 덱**(2026-12-15 추가, 프론트 반영 `feat/recap-deck`) `GET /v1/me/recap`: 근거 카드에 `side`(`"NICE"`·`"NAUGHTY"`)와 `sent_at`이, `CONCLUSION`에 `best_nice`·`worst_naughty`가 붙는다. 넷 다 더하기만 한 nullable 필드라 없어도 화면은 돈다. `side`가 없으면 `kind`로 쪽을 정하고(`REASON`·`KEEP`은 착한 짓, `CUT`은 나쁜 짓), 요약 칸 필드가 아예 없는 옛 덱은 덱의 첫 착한 짓·나쁜 짓 카드에서 옮겨 쓴다. 덱 순서와 그리는 규칙은 [착한 짓·나쁜 짓 덱](#착한-짓나쁜-짓-덱-2026-12-15)에 있다.
@@ -199,7 +199,7 @@ PR #81(문구 v3)과 PR #82(사실 다양화, 새 지표, `slang.json`, 임시 �
 | `QUEUED` | 산타 심사를 기다리고 있어요 | 계속 조회 |
 | `ANALYZING` | 산타가 기록을 읽고 있어요 | 계속 조회 |
 | `RECAP` | 산타가 리캡 카드를 만드는 중 | 계속 조회(2026-12-02 새 값). 채점은 끝났고 팩폭 작가·편집 호출로 덱을 만드는 중이다. 보통 수십 초, 최대 약 3분(아래 최대 대기) |
-| `RANKING_PENDING` | 리캡 완성, 결과로 가는 중 | 덱이 저장됐다. 조회를 멈추고 `/result`로 이동해 덱(`GET /v1/me/recap`)을 그린다. 순위는 보통 1~2초(몰리면 최대 약 6초) 뒤 나오며 결과 화면의 리캡이 다시 부른다 |
+| `RANKING_PENDING` | 리캡 완성, 결과로 가는 중 | 덱이 저장됐다. 작업 조회를 멈추고, 카드 문장을 다 쓸 때까지(`GET /v1/me/recap`의 `recap_pending: false`) 춤 화면에서 기다린 뒤 `/result`로 이동해 덱을 그린다(2026-12-18). 순위는 보통 1~2초(몰리면 최대 약 6초) 뒤 나오며 결과 화면의 리캡이 다시 부른다 |
 | `SUCCEEDED` | 리캡 완성, 결과로 가는 중 | 조회를 멈추고 `/result`로 이동 |
 | `FAILED` | `error_code`로 구분 | 조회를 멈추고 실패 안내 |
 
@@ -380,7 +380,7 @@ function watchAnalysis(id: string, onStatus: (status: AnalysisStatus) => void, o
    - `recap_pending`·`report_pending`이 모두 `false`인 리캡을 보낸 뒤 서버가 닫는다. `EventSource`는 닫히면 스스로 다시 연결하므로, 그 리캡을 받으면 클라이언트가 먼저 `close()`한다. 그 뒤에도 `ranking_pending`이 `true`면 6번처럼 리캡 GET을 다시 불러 순위를 받는다. 스트림은 순위 반영을 따로 보내지 않는다.
    - 15초마다 주석 줄(`: heartbeat`)이 오고, 3분이 지나면 서버가 닫는다. 참가자 한 명은 리캡 스트림을 하나만 쓰고, 새로 열면 이전 것이 닫힌다.
    - 결과가 없으면 `404 RESULT_NOT_FOUND`, 카드 문장이 없는 옛 결과면 `404 RECAP_NOT_FOUND`, 세션이 없으면 `401`, 서버 전체 스트림 수가 상한이면 `503 ANALYSIS_STREAM_LIMIT`이다. `EventSource`는 응답 코드를 알려 주지 않으니 오류가 나면 닫고 리캡 GET 폴링으로 돌아간다.
-   - 구현 기준은 `frontend/src/lib/results.ts`의 `watchRecap`과 `frontend/src/lib/use-recap-stream.ts`의 `useRecapStream`이다. 심사 화면은 2026-12-14부터 리캡 스트림을 듣지 않고, 작업 상태가 `RANKING_PENDING`·`SUCCEEDED`가 되면 바로 결과로 넘어간다(그 전에는 스트림으로 보고서를 기다렸다). 결과 화면은 결과 조회(`GET /v1/me/result`)가 `recap_available: true`를 주면 스트림을 열어 리캡 캐시(`["me", "recap"]`)를 채우고, 스트림이 살아 있는 동안은 다시 부르지 않는다.
+   - 구현 기준은 `frontend/src/lib/results.ts`의 `watchRecap`과 `frontend/src/lib/use-recap-stream.ts`의 `useRecapStream`이다. 심사 화면은 2026-12-18부터 작업 상태가 `RANKING_PENDING`·`SUCCEEDED`가 되면 리캡 스트림을 열고 같은 리캡 캐시를 채우며, `recap_pending`이 `false`가 되면 결과로 넘어간다(2026-12-14~12-17에는 스트림을 듣지 않고 바로 넘어갔다). 결과 화면은 결과 조회(`GET /v1/me/result`)가 `recap_available: true`를 주면 스트림을 열어 리캡 캐시(`["me", "recap"]`)를 채우고, 스트림이 살아 있는 동안은 다시 부르지 않는다.
 6. **순위 기다리기**: 응답의 `ranking_pending`이 `true`면 덱은 그대로 그리고, 같은 API를 몇 초 간격으로 다시 불러 `ranking_pending`이 `false`가 되면 상단 바를 새 `rank_label`로 바꿔 찍는다. 보통 1~2초, 몰리면 약 6초 걸린다. 기다리는 동안에도 모든 카드의 `rank_label`은 `"곧 나올 등수"`로 오니 그대로 찍는다(2026-12-02부터, 순위는 늘 보인다). 대기 중 모양(흐리게, 깜빡임 등)은 `rank_label` 글이 아니라 응답의 `ranking_pending`으로 고른다. "순위 집계 전" 같은 문구는 쓰지 않는다.
 7. **공유**: 결론 카드(`CONCLUSION`)를 공유 기본 이미지로 쓴다. 카드를 1080×1920 PNG로 그려 Web Share API(`navigator.share({ files, text })`)에 넘기고, `text`는 응답의 `share_text`를 그대로 쓴다. 파일 공유를 못 하면 이미지 내려받기와 `share_text` 복사로 대신한다.
 
